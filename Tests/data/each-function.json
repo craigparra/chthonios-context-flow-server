@@ -1,0 +1,28 @@
+{
+  "flows": [
+    {
+      "name": "one",
+      "start": "look",
+      "nodes": [
+        { "name": "look", "kind": "function", "in": "{ n: Int }", "out": "| Seen { n: Int }", "ends": ["Seen"], "transform": "Seen { n: in.n }" }
+      ],
+      "edges": []
+    },
+    {
+      "name": "all",
+      "start": "split",
+      "nodes": [
+        { "name": "split", "kind": "function", "in": "{ xs: List Int }", "out": "| Many { xs: List Int }", "transform": "Many { xs: in.xs }" },
+        {
+          "name": "meet", "kind": "function", "gathers": "fan",
+          "in": "{ from: { xs: List Int }, results: List (| Seen { n: Int })? }",
+          "out": "| Done", "ends": ["Done"],
+          "transform": "if any(in.results, r => r == none) then Wait else Done"
+        }
+      ],
+      "edges": [
+        { "name": "fan", "from": "split", "case": "Many", "to": "meet", "each": "out.xs", "via": "one", "bind": "{ n: it + 1 }" }
+      ]
+    }
+  ]
+}

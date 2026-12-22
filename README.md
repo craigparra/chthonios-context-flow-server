@@ -106,6 +106,42 @@ A run rests in one of these ways:
 | `noEdge` | No single edge accepted an output. A `guards` obligation that is proved rules this out |
 | `broken`, `outOfFuel` | Never happen in a flow that passes the check. Theorem 3 proves it |
 
+## Step a node
+
+```bash
+docker run --rm chthonios/context-flow-server:local \
+  step /examples/corpus-check.json check-item route-item /examples/requests/route-item-in.json
+```
+
+This runs one `function` node on one input, and prints what it gives and where the run goes:
+
+| Field | Holds |
+|---|---|
+| `output` | The node's output |
+| `edge` | The edge taken, or `null` when the run rests here |
+| `rest` | Where the run rests, as `run` prints it, or `null` when it goes on |
+| `next` | Each node that starts next: its `flow`, its `node` and its `input` |
+
+After an `each` edge, `next` has the start node of the `via` flow once for each element. The gathering node starts
+when they finish, so it is in `next` only when the list is empty. A step doesn't know how often an edge was taken
+before, so whoever steps a flow counts the uses of an edge that has a `bound`.
+
+## Judge an output
+
+```bash
+docker run --rm chthonios/context-flow-server:local \
+  judge /examples/corpus-check.json corpus-check summarise-check \
+  /examples/requests/summarise-check-in.json /examples/requests/summarise-check-out.json
+```
+
+This says whether the output is one that the node may give for the input: it has the node's type and keeps the
+node's `ensures`. It prints `{"ok": true}`, or `{"ok": false, "reason": …}`. It doesn't compare the output with a
+`function` node's transform: `step` gives that.
+
+Both commands exit with 0 when they have an answer, and with 2 when they refuse: the file has a fault, there is no
+such flow or node, or the input isn't of the node's type. `step` refuses a node that isn't a `function`, and `judge`
+refuses a handoff.
+
 ## Check flows stored in Chthonios
 
 A flow is stored in a Chthonios server as `Flow`, `Node` and `Edge` resources of `flow.chthonios.org/v1`. Where each

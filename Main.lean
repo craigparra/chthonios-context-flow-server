@@ -3,7 +3,9 @@ open Flow
 
 def usage : String :=
 "usage: flow check <file.json> [--bound N] [--json]
-       flow run <file.json> <flow> <input.json> [--answers <answers.json>]"
+       flow run <file.json> <flow> <input.json> [--answers <answers.json>]
+       flow step <file.json> <flow> <node> <input.json>
+       flow judge <file.json> <flow> <node> <input.json> <output.json>"
 
 /-- Reads a file as JSON, or says which file is wrong. -/
 def readJson (path : String) : IO (Except String Lean.Json) := do
@@ -32,6 +34,25 @@ def runCommand (file flow inputFile : String) (answersFile : Option String) : IO
     | .ok j =>
       IO.println j.pretty
       return 0
+
+/-- Prints what a request gives, or fails with its reason. -/
+def answer (r : Except String Lean.Json) : IO UInt32 := do
+  match r with
+  | .error e => fail e
+  | .ok j =>
+    IO.println j.pretty
+    return 0
+
+def stepCommand (file flow node inputFile : String) : IO UInt32 := do
+  let flows ← readFlows file
+  let input ← readJson inputFile
+  answer (do stepRequest (← flows) flow node (← input))
+
+def judgeCommand (file flow node inputFile outputFile : String) : IO UInt32 := do
+  let flows ← readFlows file
+  let input ← readJson inputFile
+  let output ← readJson outputFile
+  answer (do judgeRequest (← flows) flow node (← input) (← output))
 
 /-- The cap on the values tried for one obligation. -/
 def searchCap : Nat := 10000
@@ -72,6 +93,8 @@ def main (args : List String) : IO UInt32 := do
   | "check" :: rest => checkCommand rest
   | ["run", file, flow, input] => runCommand file flow input none
   | ["run", file, flow, input, "--answers", answers] => runCommand file flow input (some answers)
+  | ["step", file, flow, node, input] => stepCommand file flow node input
+  | ["judge", file, flow, node, input, output] => judgeCommand file flow node input output
   | _ =>
     IO.println usage
     return 2
