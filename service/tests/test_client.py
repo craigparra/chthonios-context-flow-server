@@ -1,5 +1,6 @@
 import httpx
 import pytest
+import yaml
 
 from flow_service.client import PAGE, Chthonios
 
@@ -73,7 +74,9 @@ def test_apply_posts_yaml_and_fails_when_refused():
         bodies.append(request.content.decode())
         return httpx.Response(400 if len(bodies) > 1 else 200, json={})
     c = client(handler)
-    c.apply([{"kind": "FlowCheck", "metadata": {"name": "é"}}])
-    assert bodies == ["kind: FlowCheck\nmetadata:\n  name: é\n"]
+    docs = [{"kind": "FlowCheck", "metadata": {"name": "é"}, "text": "1e3"}, {"kind": "FlowCheck", "text": "a: b\n- c"}]
+    c.apply(docs)
+    assert list(yaml.safe_load_all(bodies[0])) == docs
+    assert '"1e3"' in bodies[0], "text is always quoted, because YAML readers differ on what is a number"
     with pytest.raises(httpx.HTTPStatusError):
         c.apply([{"kind": "FlowCheck"}])

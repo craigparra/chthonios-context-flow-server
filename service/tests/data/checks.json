@@ -1,0 +1,111 @@
+{
+ "3713a9eb525da28c9dbefbb4f341df4f08e8eb38ba906566d59f6c00f3c986d6": [
+  {
+   "faults": [],
+   "flow": "corpus-check",
+   "obligations": [
+    {
+     "cutShort": true,
+     "id": "gather:check-completion",
+     "kind": "gather",
+     "searched": 7014,
+     "statement": "for every in where no place of in.results is none: the output isn't Wait",
+     "status": "open",
+     "subject": "check-completion"
+    },
+    {
+     "cutShort": false,
+     "id": "guards:summarise-check:Summary",
+     "kind": "guards",
+     "searched": 147,
+     "statement": "for every out of case Summary: exactly one of (out.passed + out.failed <= 0), (0 < out.passed + out.failed)",
+     "status": "open",
+     "subject": "summarise-check"
+    }
+   ],
+   "status": "open",
+   "unreached": []
+  },
+  {
+   "faults": [],
+   "flow": "check-item",
+   "obligations": [
+    {
+     "cutShort": false,
+     "id": "ensures:route-item",
+     "kind": "ensures",
+     "searched": 6,
+     "statement": "for every in, with out the transform's output: out == in",
+     "status": "open",
+     "subject": "route-item"
+    }
+   ],
+   "status": "open",
+   "unreached": []
+  }
+ ],
+ "6224869499f40cb9ac7852483da0efec12a7af3546633169eee15b6acca86fce": [
+  {
+   "faults": [],
+   "flow": "check-item",
+   "obligations": [
+    {
+     "cutShort": false,
+     "id": "ensures:route-item",
+     "kind": "ensures",
+     "searched": 6,
+     "statement": "for every in, with out the transform's output: out == in",
+     "status": "open",
+     "subject": "route-item"
+    }
+   ],
+   "status": "open",
+   "unreached": []
+  }
+ ],
+ "d94cc8ee9588906d8585ce2db9c9eba09cff9e07e3ddd3af355d2a9c4b9e0541": [
+  {
+   "faults": [
+    {
+     "message": "the case Failed has no edge and isn't in ends",
+     "subject": "check-corpus"
+    }
+   ],
+   "flow": "corpus-check",
+   "obligations": [],
+   "status": "unsound",
+   "unreached": []
+  },
+  {
+   "faults": [],
+   "flow": "check-item",
+   "obligations": [
+    {
+     "cutShort": false,
+     "id": "ensures:route-item",
+     "kind": "ensures",
+     "searched": 6,
+     "statement": "for every in, with out the transform's output: out == in",
+     "status": "open",
+     "subject": "route-item"
+    }
+   ],
+   "status": "open",
+   "unreached": []
+  }
+ ],
+ "e8c07fa0a832669cbfd0c657ef67ce884779ad561cf2d17fd6c97b5a1ccf167c": [
+  {
+   "faults": [
+    {
+     "message": "via names check-item, which isn't a flow",
+     "subject": "split"
+    }
+   ],
+   "flow": "corpus-check",
+   "obligations": [],
+   "status": "unsound",
+   "unreached": []
+  }
+ ]
+}

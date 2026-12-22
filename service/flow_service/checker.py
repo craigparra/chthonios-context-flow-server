@@ -1,0 +1,112 @@
+"""Checks stored flows and writes what the Lean program found, as a FlowCheck beside each Flow."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import threading
+from datetime import datetime, timezone
+from typing import Any
+
+from .lean import LeanRefused
+from .resources import FLOW_API, STATEMENT_API, FlowExportError, export
+
+log = logging.getLogger("flow.checker")
+
+COMPARED = ("status", "graph", "faults", "obligations", "unreached")
+
+
+def digest(flows: dict) -> str:
+    return hashlib.sha256(json.dumps(flows, sort_keys=True, ensure_ascii=False).encode("utf-8", "surrogatepass")).hexdigest()
+
+
+def check_name(flow: str) -> str:
+    return f"{flow}-check"
+
+
+def _without_nulls(value: Any) -> Any:
+    """The value as the Chthonios server keeps it: a field whose value is null may be left out."""
+    if isinstance(value, dict):
+        return {k: _without_nulls(v) for k, v in value.items() if v is not None}
+    if isinstance(value, list):
+        return [_without_nulls(v) for v in value]
+    return value
+
+
+def _same(stored: dict | None, found: dict) -> bool:
+    kept = ((stored or {}).get("spec") or {}).get("flow") or {}
+    return all(_without_nulls(kept.get(f)) == _without_nulls(found.get(f)) for f in COMPARED)
+
+
+class Checker:
+    def __init__(self, client, lean, version: str):
+        self.client, self.lean, self.version = client, lean, version
+        # One check at a time, so that a slow check never overwrites the result of a later one.
+        self._lock = threading.Lock()
+
+    def _read(self, ns: str) -> tuple[list[dict], dict[str, str]]:
+        """The namespace's flow resources and Statements, and each Flow's name as stored, by its lower-cased name."""
+        docs = [d for api, kind in ((FLOW_API, "Flow"), (FLOW_API, "Node"), (FLOW_API, "Edge"), (STATEMENT_API, "Statement"))
+                for d in self.client.list(api, ns, kind)]
+        return docs, {d["metadata"]["name"].lower(): d["metadata"]["name"] for d in docs if d["kind"] == "Flow"}
+
+    def flow_file(self, ns: str, name: str) -> dict:
+        """The stored flow and the flows it runs, as the Lean program reads them."""
+        docs, names = self._read(ns)
+        if name.lower() not in names:
+            raise KeyError(name)
+        return export(docs, [name])
+
+    def _find(self, docs: list[dict], flow: str) -> dict:
+        """What a check of one flow finds, without who found it."""
+        def unsound(message: str) -> dict:
+            return {"status": "unsound", "faults": [{"subject": flow, "message": message}], "obligations": [], "unreached": []}
+        try:
+            flows = export(docs, [flow])
+        except FlowExportError as e:
+            return unsound(str(e))
+        graph = {"graph": digest(flows)}
+        try:
+            check = next(c for c in self.lean.check(flows) if c["flow"] == flow)
+        except LeanRefused as e:
+            return {**unsound(str(e)), **graph}
+        return {**{f: check[f] for f in COMPARED if f in check}, **graph}
+
+    def _check(self, ns: str, docs: list[dict], flow: str, stored_name: str) -> dict:
+        found = self._find(docs, flow)
+        stored = self.client.get(FLOW_API, ns, "FlowCheck", check_name(flow))
+        if _same(stored, found):
+            log.info("%s/%s: %s, as before", ns, flow, found["status"])
+            return stored
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        doc = {"apiVersion": FLOW_API, "kind": "FlowCheck", "metadata": {"name": check_name(flow), "namespace": ns},
+               "spec": {"flow": {"checks": {"apiVersion": FLOW_API, "kind": "Flow", "name": stored_name}, **found,
+                                 "computedBy": f"chthonios-context-flow-server {self.version}, {now}"}}}
+        self.client.apply([doc])
+        log.info("%s/%s: %s, %d faults, written", ns, flow, found["status"], len(found["faults"]))
+        return doc
+
+    def check_flow(self, ns: str, name: str) -> dict:
+        """Checks one flow now. Raises KeyError when it isn't stored."""
+        with self._lock:
+            docs, names = self._read(ns)
+            return self._check(ns, docs, name.lower(), names[name.lower()])
+
+    def check_namespace(self, ns: str) -> list[dict]:
+        """Checks every flow in the namespace, and deletes the FlowCheck of each flow that is gone."""
+        with self._lock:
+            docs, names = self._read(ns)
+            log.info("checking %s: %d flows", ns, len(names))
+            checks = []
+            for flow in sorted(names):
+                try:
+                    checks.append(self._check(ns, docs, flow, names[flow]))
+                except Exception:
+                    log.exception("checking %s/%s failed; the check verb repairs it", ns, flow)
+            wanted = {check_name(flow) for flow in names}
+            for left in self.client.list(FLOW_API, ns, "FlowCheck"):
+                if left["metadata"]["name"].lower() not in wanted:
+                    self.client.delete(FLOW_API, ns, "FlowCheck", left["metadata"]["name"])
+                    log.info("%s: deleted %s, whose flow is gone", ns, left["metadata"]["name"])
+            return checks

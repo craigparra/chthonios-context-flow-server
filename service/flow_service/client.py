@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+import json
 from urllib.parse import quote
 
 import httpx
-import yaml
 
 PAGE = 500
 
@@ -40,7 +40,8 @@ class Chthonios:
                 return out
 
     def apply(self, docs: list[dict]) -> None:
-        body = yaml.safe_dump_all(docs, sort_keys=False, allow_unicode=True)
+        # JSON is YAML whose text is always quoted, so no reader takes text for a number or a date.
+        body = "\n---\n".join(json.dumps(d, ensure_ascii=False) for d in docs)
         r = self.http.post(f"{self.base}/resources", content=body.encode(), headers={"Content-Type": "application/yaml"})
         r.raise_for_status()
 

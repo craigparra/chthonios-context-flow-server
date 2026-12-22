@@ -1,0 +1,144 @@
+import json
+import re
+import shutil
+
+import pytest
+
+from fake_client import FLOW, NS, RECORDED, FakeChthonios, FakeLean, example, stored
+from flow_service.checker import Checker
+from flow_service.lean import LeanRefused
+
+
+@pytest.fixture
+def server():
+    return FakeChthonios(stored(example()))
+
+
+@pytest.fixture
+def checker(server):
+    return Checker(server, FakeLean(), "9.9")
+
+
+def spec(server, name):
+    return server.get(FLOW, NS, "FlowCheck", name)["spec"]["flow"]
+
+
+def test_the_corpus_flows_give_two_open_checks(server, checker):
+    docs = checker.check_namespace(NS)
+    assert [d["metadata"] for d in docs] == [{"name": "check-item-check", "namespace": NS}, {"name": "corpus-check-check", "namespace": NS}]
+    assert docs == server.applied and all((d["apiVersion"], d["kind"]) == (FLOW, "FlowCheck") for d in docs)
+    got = spec(server, "corpus-check-check")
+    assert got["checks"] == {"apiVersion": FLOW, "kind": "Flow", "name": "corpus-check"}
+    assert (got["status"], got["faults"], got["unreached"]) == ("open", [], [])
+    assert {o["kind"] for o in got["obligations"]} == {"gather", "guards"}
+    assert re.fullmatch(r"[0-9a-f]{64}", got["graph"])
+    assert re.fullmatch(r"chthonios-context-flow-server 9\.9, \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", got["computedBy"])
+
+
+def test_nothing_changed_writes_nothing_and_returns_what_is_stored(server, checker):
+    first = checker.check_namespace(NS)
+    server.applied.clear()
+    assert checker.check_namespace(NS) == first
+    assert server.applied == [] and server.deleted == []
+
+
+def test_deleting_an_error_edge_is_an_unsound_check_with_a_new_graph(server, checker):
+    checker.check_namespace(NS)
+    before = spec(server, "corpus-check-check")["graph"]
+    server.remove("Statement", "corpus-check-listing-failed-from", "context.chthonios.org/v1")
+    server.remove("Statement", "corpus-check-listing-failed-to", "context.chthonios.org/v1")
+    server.applied.clear()
+    checker.check_namespace(NS)
+    assert [d["metadata"]["name"] for d in server.applied] == ["corpus-check-check"]
+    after = spec(server, "corpus-check-check")
+    assert after["status"] == "unsound" and after["graph"] != before
+    assert after["faults"][0]["subject"] == "check-corpus" and "Failed" in after["faults"][0]["message"]
+
+
+def test_an_edge_with_one_end_is_an_unsound_check_and_the_other_flow_is_still_checked(server, checker):
+    server.remove("Statement", "corpus-check-listing-failed-to", "context.chthonios.org/v1")
+    checker.check_namespace(NS)
+    got = spec(server, "corpus-check-check")
+    assert got["status"] == "unsound" and len(got["faults"]) == 1
+    assert got["faults"][0]["subject"] == "corpus-check" and "edge listing-failed" in got["faults"][0]["message"]
+    assert got["obligations"] == [] and got["unreached"] == [] and "graph" not in got
+    assert spec(server, "check-item-check")["status"] == "open"
+
+
+def test_a_via_flow_that_isnt_stored_is_a_fault_that_names_it(server, checker):
+    server.remove("Flow", "check-item")
+    checker.check_namespace(NS)
+    got = spec(server, "corpus-check-check")
+    assert got["status"] == "unsound" and any("check-item" in f["message"] for f in got["faults"])
+
+
+def test_deleting_a_flow_deletes_its_check(server, checker):
+    checker.check_namespace(NS)
+    server.remove("Flow", "corpus-check")
+    assert [d["metadata"]["name"] for d in checker.check_namespace(NS)] == ["check-item-check"]
+    assert server.deleted == [("FlowCheck", "corpus-check-check")]
+
+
+def test_a_namespace_with_no_flows_writes_nothing_and_loses_its_checks(server, checker):
+    checker.check_namespace(NS)
+    server.applied.clear()
+    server.remove("Flow", "corpus-check")
+    server.remove("Flow", "check-item")
+    assert checker.check_namespace(NS) == []
+    assert server.applied == [] and len(server.deleted) == 2
+
+
+def test_what_lean_refuses_is_an_unsound_check(server, checker):
+    checker.lean.refuse = LeanRefused("flow check-item, node route-item, field in: unknown type Itme")
+    checker.check_namespace(NS)
+    got = spec(server, "check-item-check")
+    assert (got["status"], got["faults"]) == ("unsound", [
+        {"subject": "check-item", "message": "flow check-item, node route-item, field in: unknown type Itme"}])
+    assert "graph" in got
+
+
+def test_a_check_that_breaks_leaves_the_stored_one_and_goes_on_to_the_next_flow(server, checker, caplog):
+    real = checker.lean.check
+
+    def crash(flows):
+        if flows["flows"][0]["name"] == "check-item":
+            raise RuntimeError("flow check exited with 139")
+        return real(flows)
+    checker.lean.check = crash
+    assert [d["metadata"]["name"] for d in checker.check_namespace(NS)] == ["corpus-check-check"]
+    assert "check-item" in caplog.text and "139" in caplog.text
+
+
+def test_check_flow_checks_one_flow_whatever_the_case_of_its_name(server, checker):
+    assert checker.check_flow(NS, "Corpus-Check")["metadata"]["name"] == "corpus-check-check"
+    assert [d["metadata"]["name"] for d in server.applied] == ["corpus-check-check"]
+
+
+def test_check_flow_of_a_flow_that_isnt_stored(checker):
+    with pytest.raises(KeyError):
+        checker.check_flow(NS, "ghost")
+
+
+def test_a_null_that_the_server_drops_is_no_difference(server, checker):
+    """The server leaves out a field whose value is null, so a counterexample can come back without it."""
+    real = checker.lean.check
+    checker.lean.check = lambda flows: [{**c, "obligations": [{"id": "x", "counterexample": {"in": {"a": None, "b": [None]}}}]} for c in real(flows)]
+    checker.check_flow(NS, "check-item")
+    kept = server.get(FLOW, NS, "FlowCheck", "check-item-check")
+    del kept["spec"]["flow"]["obligations"][0]["counterexample"]["in"]["a"]
+    server.put(kept)
+    server.applied.clear()
+    checker.check_flow(NS, "check-item")
+    assert server.applied == []
+
+
+def test_flow_file_gives_a_flow_with_the_flows_it_runs(checker):
+    assert [f["name"] for f in checker.flow_file(NS, "corpus-check")["flows"]] == ["corpus-check", "check-item"]
+    with pytest.raises(KeyError):
+        checker.flow_file(NS, "ghost")
+
+
+@pytest.mark.skipif(shutil.which("flow") is None, reason="the program flow isn't on the path")
+def test_the_recorded_answers_are_what_the_program_gives():
+    from record import record
+    assert record() == json.loads(RECORDED.read_text())
