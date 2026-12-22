@@ -108,17 +108,17 @@ structure Obligation extends Claim where
   /-- Each stored proof that was tried and didn't prove it, with the reason. -/
   attempts : List (String × String) := []
 
-/-- For each case with a guarded edge: every output of that case is accepted by exactly one edge. -/
+/-- Every output of the case `tag` of the node `n` is accepted by exactly one edge. -/
+def guardClaim (f : Flow) (n : Node) (tag : String) : Claim :=
+  let shown := (edgesOn f n tag).map (fun e => if e.guard.isSome then s!"({e.guardText})" else s!"(true, on {e.name})")
+  { id := s!"guards:{n.name}:{tag}", subject := n.name, kind := "guards",
+    statement := s!"for every out of case {tag}: exactly one of {join ", " shown}",
+    goal := guardGoal f n tag }
+
+/-- One for each case that doesn't end the run. A case with one edge and no guard needs none (`guardGoal_single`). -/
 def guardClaims (f : Flow) (n : Node) : List Claim :=
   n.out.names.filterMap (fun tag =>
-    let es := edgesOn f n tag
-    if es.all (fun e => e.guard.isNone) then none
-    else
-      let shown := es.map (fun e => if e.guard.isSome then s!"({e.guardText})" else s!"(true, on {e.name})")
-      some {
-        id := s!"guards:{n.name}:{tag}", subject := n.name, kind := "guards",
-        statement := s!"for every out of case {tag}: exactly one of {join ", " shown}",
-        goal := guardGoal f n tag })
+    if n.ends.contains tag || (edgesOn f n tag).map (·.guard) == [none] then none else some (guardClaim f n tag))
 
 /-- A gathering node doesn't wait once every place is filled. -/
 def gatherClaims (n : Node) : List Claim :=
@@ -139,7 +139,7 @@ def ensuresClaims (n : Node) : List Claim :=
   | _, _, _ => []
 
 def nodeClaims (f : Flow) (n : Node) : List Claim :=
-  if n.kind == .handoff then [] else guardClaims f n ++ gatherClaims n ++ ensuresClaims n
+  guardClaims f n ++ gatherClaims n ++ ensuresClaims n
 
 /-- Every obligation of a flow, unsettled. -/
 def claims (f : Flow) : List Claim := f.nodes.flatMap (nodeClaims f)

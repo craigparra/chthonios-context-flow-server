@@ -85,10 +85,11 @@ def Goal.fails (g : Goal) (i o : Value) : Option Bool :=
   | .ensures _ _ ens, o => some (!givesTrue [("out", o), ("in", i)] ens)
   | _, _ => none
 
-/-- Where a node's outputs come from. -/
+/-- Where a node's outputs come from. A flow node takes no `ensures`: what it gives is what its flow ends with. -/
 def sourceOf (n : Node) : Source :=
   match n.kind, n.transform with
   | .function, some tr => .transform tr n.outW
+  | .flow, _ => .anyOutput n.out none
   | _, _ => .anyOutput n.out n.ensures
 
 /-- The edges that leave the node `n` on the case `tag`. -/

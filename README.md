@@ -330,12 +330,23 @@ Lean proves these things about the language, once, for every flow. They are in [
    when its run finished. `exec_order`: for the same elements in another order, the branches gather exactly when
    they did before, and the places are the same places reordered.
 
+5. **Proved guards leave no gap.** `exec_no_gap`: in a checked file where every `guards` obligation holds, a flow
+   run from its start, with answers of the right types that keep each node's `ensures`, never rests at `noEdge`.
+   With theorem 3, such a run ends, is handed off, waits at a gathering node, or stops at an effect that gave no
+   answer, and nothing else. `guards_of_claims` says that the `guards` obligations `flow check` lists are all there
+   are: a case it lists none for has one edge with no guard.
+
 "Checked" means that `faultsOf` finds no fault in any flow of the file, which is what `flow check` reports.
 
-Two limits are worth knowing:
+These limits are worth knowing:
 
-- Theorem 3 doesn't rule out `noEdge`. Whether exactly one guard accepts each output depends on what the guards say,
-  so it is a `guards` obligation for each flow, not a theorem about all flows.
+- Theorem 3 alone doesn't rule out `noEdge`. Whether exactly one guard accepts each output depends on what the
+  guards say, so it is a `guards` obligation for each flow, and theorem 5 says what proving it buys.
+- Theorem 5 takes the obligations as proved. `flow check` shows that by the search, by `flow_auto` or by a stored
+  proof. No theorem says that the search's `proved`, every value tried, is right: that rests on the enumeration
+  giving every value of a finite type, which is tested and not proved.
+- Theorem 5 asks that an effect's answers keep its `ensures`. [`judge`](#judge-an-output) is what holds real code
+  to that.
 - Theorem 4 is about the places, not the whole run. The gathering node sees the places in order, so a transform that
   depends on that order can give a different answer. None of the list operations lets it reorder, but `fold` can
   tell orders apart.

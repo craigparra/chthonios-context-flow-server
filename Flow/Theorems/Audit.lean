@@ -3,6 +3,7 @@ import Flow.Theorems.Structure
 import Flow.Theorems.Termination
 import Flow.Theorems.Order
 import Flow.Proofs.Lemmas
+import Flow.Theorems.Guards
 /-! Prints what each theorem depends on. `audit.sh` reads this output. -/
 #print axioms Flow.eval_sound
 #print axioms Flow.hasType_iff
@@ -18,3 +19,6 @@ import Flow.Proofs.Lemmas
 #print axioms Flow.hasType_record
 #print axioms Flow.hasType_tag
 #print axioms Flow.hasType_union
+#print axioms Flow.exec_no_gap
+#print axioms Flow.guards_of_claims
+#print axioms Flow.eval_fold_invariant
