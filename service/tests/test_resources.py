@@ -1,17 +1,10 @@
-"""Tests of the exporter: stored flow resources and Statements become the file `flow check` reads.
-
-    python3 -I -m unittest discover -s tools -p 'test_*.py'
-"""
-import sys
+"""Tests of the exporter: stored flow resources and Statements become the file `flow check` reads."""
+import contextlib
+import io
+import tempfile
 import unittest
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import contextlib  # noqa: E402
-import io  # noqa: E402
-import tempfile  # noqa: E402
-
-from flow_resources import FlowExportError, export, main  # noqa: E402
+from flow_service.resources import FlowExportError, export, main
 
 API = "flow.chthonios.org/v1"
 
@@ -207,7 +200,3 @@ class ExportTest(unittest.TestCase):
                 code = main(["--file", f.name])
         self.assertEqual((code, out.getvalue()), (1, ""))
         self.assertIn("no flows", err.getvalue())
-
-
-if __name__ == "__main__":
-    unittest.main()
