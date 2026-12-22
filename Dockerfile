@@ -13,6 +13,7 @@ FROM toolchain AS build
 COPY . .
 RUN lake build flow tests
 RUN lake test
+RUN ./audit.sh
 
 FROM ubuntu:24.04
 COPY --from=build /src/.lake/build/bin/flow /usr/local/bin/flow
