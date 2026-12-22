@@ -1,6 +1,7 @@
 import Tests.Harness
+import Tests.Values
 open Tests
 
 def main : IO UInt32 := do
-  expectEq "harness" 1 1
+  Tests.Values.run
   finish
