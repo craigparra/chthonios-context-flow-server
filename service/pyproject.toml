@@ -1,6 +1,6 @@
 [project]
 name = "chthonios-context-flow-service"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Checks the flows stored in a Chthonios server, and answers the verbs on a Flow. The Lean program flow does the work"
 requires-python = ">=3.12"
 dependencies = ["fastapi>=0.110", "uvicorn>=0.29", "httpx>=0.27", "pyyaml>=6"]
@@ -14,6 +14,9 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = ["flow_service"]
+
+[tool.setuptools.dynamic]
+version = { attr = "flow_service.__version__" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

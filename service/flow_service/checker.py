@@ -39,6 +39,10 @@ def _same(stored: dict | None, found: dict) -> bool:
     return all(_without_nulls(kept.get(f)) == _without_nulls(found.get(f)) for f in COMPARED)
 
 
+class NoSuchFlow(KeyError):
+    """The flow isn't stored in the namespace."""
+
+
 class Checker:
     def __init__(self, client, lean, version: str):
         self.client, self.lean, self.version = client, lean, version
@@ -55,7 +59,7 @@ class Checker:
         """The stored flow and the flows it runs, as the Lean program reads them."""
         docs, names = self._read(ns)
         if name.lower() not in names:
-            raise KeyError(name)
+            raise NoSuchFlow(name)
         return export(docs, [name])
 
     def _find(self, docs: list[dict], flow: str) -> dict:
@@ -88,9 +92,11 @@ class Checker:
         return doc
 
     def check_flow(self, ns: str, name: str) -> dict:
-        """Checks one flow now. Raises KeyError when it isn't stored."""
+        """Checks one flow now. Raises NoSuchFlow when it isn't stored."""
         with self._lock:
             docs, names = self._read(ns)
+            if name.lower() not in names:
+                raise NoSuchFlow(name)
             return self._check(ns, docs, name.lower(), names[name.lower()])
 
     def check_namespace(self, ns: str) -> list[dict]:
