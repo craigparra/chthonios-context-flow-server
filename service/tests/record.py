@@ -22,8 +22,9 @@ def cases():
     fading = export(stored(echo()), ["fading-echo"])
     proofs = echo_proofs()
     changed = json.loads(json.dumps(fading).replace("length(e.lines) == length(in.words)", "length(e.lines) == length(in.words) + 1"))
+    stale = json.loads(json.dumps(fading).replace("length(e.lines) == length(in.words)", "length(e.lines) < 50"))
     return [(f, []) for f in corpus] + [(fading, proofs), (fading, []), (fading, proofs[1:]), (fading, [WRONG] + proofs[1:]),
-                                        (changed, proofs)]
+                                        (changed, proofs), (stale, proofs)]
 
 
 def record():

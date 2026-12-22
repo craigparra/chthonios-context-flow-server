@@ -165,6 +165,7 @@ The tactics and lemmas a proof can use are in [Flow/Proofs/](Flow/Proofs/):
 - **Lean's kernel checks it.** Whatever the tactics produce is replayed through the kernel, starting from the
   library as it was built. A tactic can't talk the kernel round.
 - **Only the three standard axioms.** A proof that rests on `sorry`, on a new axiom or on the compiler is refused.
+  The program reads every lemma the proof uses or makes, to its end, so a `sorry` put inside a lemma is found too.
 - **A change to the flow is a change to the statement.** A proof is checked again on every check, against the flow
   as it is now. One that no longer fits stops counting, and the obligation is `open` again with Lean's reason.
 - **A proof never makes a flow unsound.** One that fails is listed, and the obligation stays `open`.
@@ -173,10 +174,16 @@ What is trusted: Lean's kernel, the definition of `eval` and `Goal.Holds`, and t
 and builds its goals.
 
 A proof is parsed as one term, so it can't hold a command such as `#eval`. The program also refuses the few things
-inside a term that run code, read a file or lift a limit: `run_tac`, `native_decide`, `include_str`, `set_option`
-and names under `Lean`, `IO` and `System`. The list is in [Prove/Lint.lean](Prove/Lint.lean). It is a block list,
-so treat a proof from a stranger as you would any program from one. Each proof has a limit of 400,000 heartbeats
-and 60 seconds (`--heartbeats`, `--seconds`), and `flow_auto` one of 20,000 (`--auto-heartbeats`).
+inside a term that run code, read a file, lift a limit or wait: `run_tac`, `native_decide`, `decide +kernel`,
+`include_str`, `set_option`, `open`, `sleep` and names under `Lean`, `IO` and `System`. The list is in
+[Prove/Lint.lean](Prove/Lint.lean). It is a block list, so treat a proof from a stranger as you would any program
+from one.
+
+Each proof has a limit of 400,000 heartbeats and 60 seconds (`--heartbeats`, `--seconds`), and `flow_auto` one of
+20,000 (`--auto-heartbeats`). A whole `flow check` has 200 seconds for proofs (`--total-seconds`): what is left
+then stays `open`, and each proof not reached says it wasn't tried. These limits stop elaboration. They don't stop
+Lean's kernel, which checks the result afterwards, so a proof can still make the kernel work for a long time or use
+all the memory. The program then dies, and nothing is proved. Run it with a memory limit.
 
 ## Run a flow
 
@@ -297,7 +304,7 @@ result differs from the stored one, and deletes the `FlowCheck` of a flow that i
 |---|---|
 | `status` | `sound`, `open` or `unsound`, as [above](#check-a-flow) |
 | `graph` | The SHA-256 of the flow and the flows it runs, as exported. It is absent when they can't be exported |
-| `faults` | Each fault's `subject` and `message`. A graph that can't be exported or loaded has one, whose subject is the flow |
+| `faults` | Each fault's `subject` and `message`. A graph that can't be exported or loaded has one, whose subject is the flow. So has a check that didn't finish, because the program died or ran out of time: its `status` is `open`, and it has no obligations |
 | `obligations`, `unreached` | What `flow check --json` prints. Each obligation has its statement in Lean, how it was proved, and why each stored proof of it failed |
 | `checks`, `computedBy` | The `Flow`, and the service's version with the time |
 

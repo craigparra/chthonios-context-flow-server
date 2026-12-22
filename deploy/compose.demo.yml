@@ -9,4 +9,7 @@ services:
       CHTHONIOS_BASE: http://chthonios:8080/iac
     depends_on: [chthonios]
     networks: [context]
+    # A proof can ask Lean's kernel for more memory than any limit inside the program stops. The check then dies, and
+    # the FlowCheck says it didn't finish.
+    mem_limit: 4g
     restart: unless-stopped

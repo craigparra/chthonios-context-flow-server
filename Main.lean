@@ -4,7 +4,7 @@ open Flow
 
 def usage : String :=
 "usage: flow check <file.json> [--bound N] [--json] [--proofs <proofs.json>] [--no-prove]
-                  [--heartbeats N] [--auto-heartbeats N] [--seconds N]
+                  [--heartbeats N] [--auto-heartbeats N] [--seconds N] [--total-seconds N]
        flow goal <file.json> <flow> <obligation>
        flow prove <file.json> <flow> <obligation> <tactics.lean>
        flow run <file.json> <flow> <input.json> [--answers <answers.json>]
@@ -69,7 +69,7 @@ structure CheckArgs where
   prove : Bool := true
   limits : Prove.Limits := {}
 
-def numbered : List String := ["--bound", "--heartbeats", "--auto-heartbeats", "--seconds"]
+def numbered : List String := ["--bound", "--heartbeats", "--auto-heartbeats", "--seconds", "--total-seconds"]
 
 def checkArgs : List String → CheckArgs → Except String CheckArgs
   | [], a => pure a
@@ -86,7 +86,8 @@ def checkArgs : List String → CheckArgs → Except String CheckArgs
             | "--bound" => { a with bound := v }
             | "--heartbeats" => { a with limits := { a.limits with heartbeats := v } }
             | "--auto-heartbeats" => { a with limits := { a.limits with auto := v } }
-            | _ => { a with limits := { a.limits with seconds := v } })
+            | "--seconds" => { a with limits := { a.limits with seconds := v } }
+            | _ => { a with limits := { a.limits with total := v } })
         | none => throw s!"{flag} takes a whole number, not {n}"
       | [] => throw s!"{flag} takes a whole number"
     else if flag == "--proofs" then throw "--proofs takes a file"

@@ -67,6 +67,9 @@ flow under a good proof. It takes about two minutes and exits 1 at the first thi
 [`routes.yaml.tmpl`](routes.yaml.tmpl) is the template, and `render.sh` fills it from an env file.
 `.venv/bin/python -I deploy/test_render.py` tests the result.
 
+The container has 4 GB of memory. A stored proof can make Lean's kernel ask for more. The check then dies, and the
+`FlowCheck` says that it didn't finish.
+
 ## Settings
 
 | Variable | Default | Sets |

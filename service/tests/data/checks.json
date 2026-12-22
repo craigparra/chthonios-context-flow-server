@@ -123,6 +123,52 @@
    "unreached": []
   }
  ],
+ "7b44661b81561148782ec36d545f205a32ffdb0e356cffc03945c299f669d214": [
+  {
+   "faults": [],
+   "flow": "fading-echo",
+   "obligations": [
+    {
+     "by": "auto",
+     "id": "guards:fade:Echoed",
+     "kind": "guards",
+     "lean": "∀ (i p : Value),\n  HasType i\n      (Ty.record\n        (Fields.cons \"joiner\" Ty.text\n          (Fields.cons \"separator\" Ty.text (Fields.cons \"words\" Ty.text.list Fields.nil)))) →\n    (Source.transform\n            (Expr.tag \"Echoed\"\n              (((Expr.var \"in\").field \"words\").fold\n                (Expr.record\n                  (EFields.cons \"full\" (Expr.lit (Value.text \"\"))\n                    (EFields.cons \"lines\" (Expr.listLit Exprs.nil) EFields.nil)))\n                \"acc\" \"w\"\n                (Expr.letIn \"line\"\n                  ((Expr.bin BinOp.eq ((Expr.var \"acc\").field \"lines\").length\n                        (Expr.lit (Value.int 0))).ite\n                    (Expr.var \"w\")\n                    (Expr.bin BinOp.concat\n                      (Expr.bin BinOp.concat ((Expr.var \"acc\").field \"full\")\n                        ((Expr.var \"in\").field \"joiner\"))\n                      (Expr.var \"w\")))\n                  (Expr.record\n                    (EFields.cons \"full\" (Expr.var \"line\")\n                      (EFields.cons \"lines\"\n                        (Expr.bin BinOp.concat\n                          (Expr.listLit (Exprs.cons (Expr.var \"line\") Exprs.nil))\n                          ((Expr.var \"acc\").field \"lines\"))\n                        EFields.nil))))))\n            (Fields.cons \"Echoed\"\n              (Ty.record (Fields.cons \"full\" Ty.text (Fields.cons \"lines\" Ty.text.list Fields.nil)))\n              Fields.nil)).gives\n        i (Value.tag \"Echoed\" p) →\n      (List.filter (accepts (guardEnv i p))\n            [some\n                (Expr.bin BinOp.le ((Expr.var \"out\").field \"lines\").length\n                  (Expr.lit (Value.int 0))),\n              some\n                (Expr.bin BinOp.lt (Expr.lit (Value.int 0))\n                  ((Expr.var \"out\").field \"lines\").length)]).length =\n        1",
+     "statement": "for every out of case Echoed: exactly one of (length(out.lines) <= 0), (0 < length(out.lines))",
+     "status": "proved",
+     "subject": "fade"
+    },
+    {
+     "attempts": [
+      {
+       "proof": "fade-keeps-every-word",
+       "reason": "unsolved goals\njoiner sep : String\nws : Values\nhws : AllHave ws Ty.text\nfull : String\nls : Values\nhlen : ls.toList.length = ws.toList.length\nhr :\n  eval\n      [(\"in\",\n          Value.record\n            (VFields.cons \"joiner\" (Value.text joiner)\n              (VFields.cons \"separator\" (Value.text sep) (VFields.cons \"words\" (Value.list ws) VFields.nil))))]\n      (((Expr.var \"in\").field \"words\").fold\n        (Expr.record\n          (EFields.cons \"full\" (Expr.lit (Value.text \"\")) (EFields.cons \"lines\" (Expr.listLit Exprs.nil) EFields.nil)))\n        \"acc\" \"w\"\n        (Expr.letIn \"line\"\n          ((Expr.bin BinOp.eq ((Expr.var \"acc\").field \"lines\").length (Expr.lit (Value.int 0))).ite (Expr.var \"w\")\n            (Expr.bin BinOp.concat\n              (Expr.bin BinOp.concat ((Expr.var \"acc\").field \"full\") ((Expr.var \"in\").field \"joiner\")) (Expr.var \"w\")))\n          (Expr.record\n            (EFields.cons \"full\" (Expr.var \"line\")\n              (EFields.cons \"lines\"\n                (Expr.bin BinOp.concat (Expr.listLit (Exprs.cons (Expr.var \"line\") Exprs.nil))\n                  ((Expr.var \"acc\").field \"lines\"))\n                EFields.nil))))) =\n    some (Value.record (VFields.cons \"full\" (Value.text full) (VFields.cons \"lines\" (Value.list ls) VFields.nil)))\nho :\n  HasType\n    (Value.tag \"Echoed\"\n      (Value.record (VFields.cons \"full\" (Value.text full) (VFields.cons \"lines\" (Value.list ls) VFields.nil))))\n    (Ty.union\n      (Fields.cons \"Echoed\" (Ty.record (Fields.cons \"full\" Ty.text (Fields.cons \"lines\" Ty.text.list Fields.nil)))\n        Fields.nil))\nheval :\n  eval\n      [(\"in\",\n          Value.record\n            (VFields.cons \"joiner\" (Value.text joiner)\n              (VFields.cons \"separator\" (Value.text sep) (VFields.cons \"words\" (Value.list ws) VFields.nil))))]\n      (Expr.tag \"Echoed\"\n        (((Expr.var \"in\").field \"words\").fold\n          (Expr.record\n            (EFields.cons \"full\" (Expr.lit (Value.text \"\"))\n              (EFields.cons \"lines\" (Expr.listLit Exprs.nil)  …"
+      }
+     ],
+     "cutShort": false,
+     "id": "ensures:fade",
+     "kind": "ensures",
+     "lean": "∀ (i o : Value),\n  HasType i\n      (Ty.record\n        (Fields.cons \"joiner\" Ty.text\n          (Fields.cons \"separator\" Ty.text (Fields.cons \"words\" Ty.text.list Fields.nil)))) →\n    (Source.transform\n            (Expr.tag \"Echoed\"\n              (((Expr.var \"in\").field \"words\").fold\n                (Expr.record\n                  (EFields.cons \"full\" (Expr.lit (Value.text \"\"))\n                    (EFields.cons \"lines\" (Expr.listLit Exprs.nil) EFields.nil)))\n                \"acc\" \"w\"\n                (Expr.letIn \"line\"\n                  ((Expr.bin BinOp.eq ((Expr.var \"acc\").field \"lines\").length\n                        (Expr.lit (Value.int 0))).ite\n                    (Expr.var \"w\")\n                    (Expr.bin BinOp.concat\n                      (Expr.bin BinOp.concat ((Expr.var \"acc\").field \"full\")\n                        ((Expr.var \"in\").field \"joiner\"))\n                      (Expr.var \"w\")))\n                  (Expr.record\n                    (EFields.cons \"full\" (Expr.var \"line\")\n                      (EFields.cons \"lines\"\n                        (Expr.bin BinOp.concat\n                          (Expr.listLit (Exprs.cons (Expr.var \"line\") Exprs.nil))\n                          ((Expr.var \"acc\").field \"lines\"))\n                        EFields.nil))))))\n            (Fields.cons \"Echoed\"\n              (Ty.record (Fields.cons \"full\" Ty.text (Fields.cons \"lines\" Ty.text.list Fields.nil)))\n              Fields.nil)).gives\n        i o →\n      givesTrue [(\"out\", o), (\"in\", i)]\n          ((Expr.var \"out\").matchOn\n            (Arms.cons \"Echoed\" \"e\"\n              (Expr.bin BinOp.lt ((Expr.var \"e\").field \"lines\").length (Expr.lit (Value.int 50)))\n              Arms.nil)) =\n        true",
+     "searched": 360,
+     "statement": "for every in, with out the transform's output: match out { Echoed e => length(e.lines) < 50 }",
+     "status": "open",
+     "subject": "fade"
+    },
+    {
+     "by": {
+      "proof": "join-counts-its-lines"
+     },
+     "id": "ensures:join",
+     "kind": "ensures",
+     "lean": "∀ (i o : Value),\n  HasType i\n      (Ty.record (Fields.cons \"separator\" Ty.text (Fields.cons \"lines\" Ty.text.list Fields.nil))) →\n    (Source.transform\n            (Expr.tag \"Spoken\"\n              (((Expr.var \"in\").field \"lines\").fold\n                (Expr.record\n                  (EFields.cons \"text\" (Expr.lit (Value.text \"\"))\n                    (EFields.cons \"lines\" (Expr.lit (Value.int 0)) EFields.nil)))\n                \"acc\" \"l\"\n                (Expr.record\n                  (EFields.cons \"text\"\n                    ((Expr.bin BinOp.eq ((Expr.var \"acc\").field \"lines\")\n                          (Expr.lit (Value.int 0))).ite\n                      (Expr.var \"l\")\n                      (Expr.bin BinOp.concat\n                        (Expr.bin BinOp.concat ((Expr.var \"acc\").field \"text\")\n                          ((Expr.var \"in\").field \"separator\"))\n                        (Expr.var \"l\")))\n                    (EFields.cons \"lines\"\n                      (Expr.bin BinOp.add ((Expr.var \"acc\").field \"lines\") (Expr.lit (Value.int 1)))\n                      EFields.nil)))))\n            (Fields.cons \"Spoken\"\n              (Ty.record (Fields.cons \"text\" Ty.text (Fields.cons \"lines\" Ty.int Fields.nil)))\n              Fields.nil)).gives\n        i o →\n      givesTrue [(\"out\", o), (\"in\", i)]\n          ((Expr.var \"out\").matchOn\n            (Arms.cons \"Spoken\" \"s\"\n              (Expr.bin BinOp.eq ((Expr.var \"s\").field \"lines\")\n                ((Expr.var \"in\").field \"lines\").length)\n              Arms.nil)) =\n        true",
+     "statement": "for every in, with out the transform's output: match out { Spoken s => s.lines == length(in.lines) }",
+     "status": "proved",
+     "subject": "join"
+    }
+   ],
+   "status": "open",
+   "unreached": []
+  }
+ ],
  "7e1d6bf4b375e168b70b34b919bd83a0af13daf9100fa6cfa347d09dff60518e": [
   {
    "faults": [],

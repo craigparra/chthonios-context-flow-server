@@ -72,13 +72,18 @@ class Checker:
         except FlowExportError as e:
             return unsound(str(e))
         graph = {"graph": digest(flows)}
-        # The proofs of this flow and of the flows it runs. Lean checks each against the flow as it is now.
-        names = {f["name"] for f in flows["flows"]}
-        stored = [p for p in proofs(docs) if p["flow"] in names]
+        # This flow's proofs only: a flow it runs has a check of its own. Lean checks each against the flow as it is now.
+        stored = [p for p in proofs(docs) if p["flow"] == flow]
         try:
             check = next(c for c in self.lean.check(flows, stored) if c["flow"] == flow)
         except LeanRefused as e:
             return {**unsound(str(e)), **graph}
+        except RuntimeError as e:
+            # The program crashed or ran out of time, which a stored proof can cause. Nothing is known about the flow
+            # as it is now, so the check that is stored must not go on saying what was true of another graph.
+            log.error("%s: the check didn't finish: %s", flow, e)
+            return {"status": "open", "faults": [{"subject": flow, "message": f"the check didn't finish: {str(e)[:500]}"}],
+                    "obligations": [], "unreached": [], **graph}
         for stray in check.get("strays", []):
             log.info("%s: the proof %s isn't used: %s", flow, stray["proof"], stray["reason"].splitlines()[0])
         return {**{f: check[f] for f in COMPARED if f in check}, **graph}

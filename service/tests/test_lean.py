@@ -47,6 +47,12 @@ def test_exit_1_is_an_answer_only_for_check(tmp_path):
         fake(tmp_path, "echo '{}'; exit 1").run({"flows": []}, "f", {})
 
 
+def test_a_check_that_runs_too_long_is_a_failure_and_not_a_refusal(tmp_path, monkeypatch):
+    monkeypatch.setattr("flow_service.lean.TIMEOUT_SECONDS", 0.2)
+    with pytest.raises(RuntimeError, match="didn't answer in 0.2 seconds"):
+        fake(tmp_path, "sleep 5").check({"flows": []})
+
+
 def test_the_bound_is_passed_on(tmp_path):
     lean = fake(tmp_path, "echo \"[\\\"$*\\\"]\"")
     lean.bound = 2

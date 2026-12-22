@@ -30,7 +30,10 @@ class Lean:
             names = [n for n in files if n not in ("flows.json", "answers.json", "proofs.json")]
             # Relative names, so that no message holds the directory's random one.
             args = [self.binary, command, "flows.json", *arguments, *names, *options]
-            done = subprocess.run(args, cwd=work, capture_output=True, text=True, encoding="utf-8", timeout=TIMEOUT_SECONDS)
+            try:
+                done = subprocess.run(args, cwd=work, capture_output=True, text=True, encoding="utf-8", timeout=TIMEOUT_SECONDS)
+            except subprocess.TimeoutExpired:
+                raise RuntimeError(f"flow {command} didn't answer in {TIMEOUT_SECONDS} seconds") from None
         if done.returncode == 2:
             raise LeanRefused(done.stderr.strip().removeprefix("flows.json: "))
         if done.returncode not in answers:

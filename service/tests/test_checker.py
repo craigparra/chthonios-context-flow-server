@@ -98,16 +98,61 @@ def test_what_lean_refuses_is_an_unsound_check(server, checker):
     assert "graph" in got
 
 
-def test_a_check_that_breaks_leaves_the_stored_one_and_goes_on_to_the_next_flow(server, checker, caplog):
+def test_a_check_that_doesnt_finish_says_so_and_the_next_flow_is_still_checked(server, checker, caplog):
     real = checker.lean.check
 
     def crash(flows, proofs=None):
         if flows["flows"][0]["name"] == "check-item":
-            raise RuntimeError("flow check exited with 139")
-        return real(flows)
+            raise RuntimeError("flow check exited with 137: Killed")
+        return real(flows, proofs)
     checker.lean.check = crash
+    assert [d["metadata"]["name"] for d in checker.check_namespace(NS)] == ["check-item-check", "corpus-check-check"]
+    got = spec(server, "check-item-check")
+    # Not sound, and not unsound: nothing is known about the flow as it is now.
+    assert (got["status"], got["obligations"]) == ("open", []) and re.fullmatch(r"[0-9a-f]{64}", got["graph"])
+    assert got["faults"] == [{"subject": "check-item", "message": "the check didn't finish: flow check exited with 137: Killed"}]
+    assert "137" in caplog.text
+    assert spec(server, "corpus-check-check")["status"] == "sound"
+
+
+def test_a_write_that_breaks_leaves_the_stored_check_and_goes_on_to_the_next_flow(server, checker, caplog):
+    real = server.apply
+
+    def refuse(docs):
+        if docs[0]["metadata"]["name"] == "check-item-check":
+            raise RuntimeError("HTTP 503")
+        return real(docs)
+    server.apply = refuse
     assert [d["metadata"]["name"] for d in checker.check_namespace(NS)] == ["corpus-check-check"]
-    assert "check-item" in caplog.text and "139" in caplog.text
+    assert "check-item" in caplog.text and "503" in caplog.text
+
+
+def test_a_flow_is_given_only_its_own_proofs(echoes):
+    checker = Checker(echoes, FakeLean(), "9.9")
+    seen = []
+    real = checker.lean.check
+
+    def watch(flows, proofs=None):
+        seen.append([p["name"] for p in proofs])
+        return real(flows, proofs)
+    checker.lean.check = watch
+    echoes.put({"apiVersion": FLOW, "kind": "Proof", "metadata": {"name": "other", "namespace": NS}, "spec": {"flow": {
+        "proves": {"apiVersion": FLOW, "kind": "Flow", "name": "elsewhere"}, "obligation": "ensures:x", "lean": "flow_auto"}}})
+    checker.check_namespace(NS)
+    assert seen == [["fade-keeps-every-word", "join-counts-its-lines"]]
+
+
+def test_a_proof_that_no_longer_fits_its_flow_leaves_the_obligation_open_and_says_why(echoes):
+    checker = Checker(echoes, FakeLean(), "9.9")
+    checker.check_namespace(NS)
+    fade = echoes.get(FLOW, NS, "Node", "fade")
+    fade["spec"]["flow"]["ensures"] = fade["spec"]["flow"]["ensures"].replace("length(e.lines) == length(in.words)", "length(e.lines) < 50")
+    echoes.put(fade)
+    checker.check_namespace(NS)
+    got = spec(echoes, "fading-echo-check")
+    stale = next(o for o in got["obligations"] if o["id"] == "ensures:fade")
+    assert (got["status"], stale["status"]) == ("open", "open")
+    assert stale["attempts"][0]["proof"] == "fade-keeps-every-word" and "unsolved goals" in stale["attempts"][0]["reason"]
 
 
 def test_check_flow_checks_one_flow_whatever_the_case_of_its_name(server, checker):

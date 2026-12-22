@@ -92,7 +92,7 @@ settles() {
     case "$got" in *"$1"*) pass "ensures:fade: $1"; return ;; esac
     sleep 0.5
   done
-  fail "ensures:fade is $got after 30 seconds, without: $1"
+  fail "ensures:fade is ${got:0:600} after 30 seconds, without: $1"
 }
 sleep 3  # so that the deletes above aren't counted below
 since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -158,6 +158,17 @@ pass "no proof that fails or cheats closes the obligation"
 apply "$work/proofs.yaml"
 becomes fading-echo-check sound
 settles "'by': {'proof': 'fade-keeps-every-word'}"
+# First a change the search can't refute: the proof is tried against the new statement, and fails.
+sed 's/length(e.lines) == length(in.words)/length(e.lines) < 50/' "$work/echo.yaml" > "$work/echo-stale.yaml"
+cmp -s "$work/echo.yaml" "$work/echo-stale.yaml" && fail "the echo's ensures isn't what this script changes"
+apply "$work/echo-stale.yaml"
+becomes fading-echo-check open
+settles "'reason': 'unsolved goals"
+proof a-wrong-one 'as_aux_lemma => sorry'
+settles 'sorryAx'
+[ "$(field fading-echo-check status)" = open ] || fail "a sorry inside a lemma made the echo $(field fading-echo-check status)"
+pass "a sorry inside a lemma proves nothing"
+# Then one it can.
 sed 's/length(e.lines) == length(in.words)/length(e.lines) == length(in.words) + 1/' "$work/echo.yaml" > "$work/echo-changed.yaml"
 cmp -s "$work/echo.yaml" "$work/echo-changed.yaml" && fail "the echo's ensures isn't what this script changes"
 apply "$work/echo-changed.yaml"

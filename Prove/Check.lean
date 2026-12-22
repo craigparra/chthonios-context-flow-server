@@ -27,6 +27,8 @@ structure Limits where
   auto : Nat := 20000
   /-- For elaborating one proof. -/
   seconds : Nat := 60
+  /-- For settling a whole file. Once it is spent, what is left stays open. -/
+  total : Nat := 200
 
 inductive Outcome where
   | proved (axioms : List Name)
@@ -69,7 +71,8 @@ def showStatement (env : Environment) (goal : Flow.Goal) : IO String := do
     return f.pretty 100
   catch _ => return ""
 
-/-- Every axiom the constant rests on, and `missing.<name>` for a constant the environment doesn't have. -/
+/-- Every axiom the constant rests on, and `missing.<name>` for a constant the environment doesn't have. It reads
+the proofs of theorems too, and what an inductive type's constructors use. -/
 partial def axiomsOf (env : Kernel.Environment) (root : Name) : List Name := Id.run do
   let mut seen : NameSet := {}
   let mut todo := [root]
@@ -82,7 +85,11 @@ partial def axiomsOf (env : Kernel.Environment) (root : Name) : List Name := Id.
     match env.find? n with
     | some ci =>
       if ci matches .axiomInfo _ then out := n :: out
-      todo := (ci.type.getUsedConstants ++ (ci.value?.map (·.getUsedConstants)).getD #[]).toList ++ todo
+      let within := match ci with
+        | .inductInfo v => v.ctors
+        | _ => []
+      let value := ((ci.value? (allowOpaque := true)).map (·.getUsedConstants)).getD #[]
+      todo := within ++ (ci.type.getUsedConstants ++ value).toList ++ todo
     | none => out := (`missing ++ n) :: out
   return out
 
@@ -162,8 +169,10 @@ def prove (env : Environment) (goal : Flow.Goal) (tactics : String) (limits : Li
 
 /-- Tries `flow_auto`, then each stored proof in name order. Gives how it was proved, if it was, and each stored
 proof that failed with the reason, and each that wasn't needed. -/
-def settleOne (env : Environment) (goal : Flow.Goal) (stored : List Stored) (limits : Limits) :
+def settleOne (env : Environment) (goal : Flow.Goal) (stored : List Stored) (limits : Limits) (late : IO Bool) :
     IO (Option Flow.How × List (String × String) × List (String × String)) := do
+  let outOfTime := s!"it wasn't tried: the check had spent its {limits.total} seconds"
+  if ← late then return (none, stored.map (fun p => (p.name, outOfTime)), [])
   if let .proved _ ← prove env goal "flow_auto" { limits with heartbeats := limits.auto } then
     return (some .auto, [], stored.map (fun p => (p.name, "it isn't needed: flow_auto proves it")))
   let mut failed := []
@@ -171,6 +180,9 @@ def settleOne (env : Environment) (goal : Flow.Goal) (stored : List Stored) (lim
   while !rest.isEmpty do
     let p := rest.head!
     rest := rest.tail!
+    if ← late then
+      failed := (p.name, outOfTime) :: failed
+      continue
     match ← prove env goal p.lean limits with
     | .proved _ =>
       return (some (.proof p.name), failed.reverse,
@@ -184,6 +196,8 @@ def byName (ps : List Stored) : List Stored := (ps.toArray.qsort (fun a b => a.n
 have. A proof never makes a flow unsound: one that fails is recorded, and the obligation stays open. -/
 def settle (env : Environment) (flows : List Flow.Flow) (checks : List Flow.Check) (proofs : List Stored)
     (limits : Limits := {}) : IO (List Flow.Check × List Stored) := do
+  let start ← IO.monoMsNow
+  let late : IO Bool := do return (← IO.monoMsNow) - start ≥ limits.total * 1000
   let names := checks.map (·.flow)
   let orphans := proofs.filter (fun p => !names.contains p.flow.toLower)
   let mut out := []
@@ -199,7 +213,7 @@ def settle (env : Environment) (flows : List Flow.Flow) (checks : List Flow.Chec
       let lean ← showStatement env o.goal
       match o.status with
       | .unsettled _ _ =>
-        let (how, failed, unused) ← settleOne env o.goal («for» o.id) limits
+        let (how, failed, unused) ← settleOne env o.goal («for» o.id) limits late
         strays := strays ++ unused
         obligations := { o with lean, attempts := failed, status := (how.map Flow.Status.proved).getD o.status } :: obligations
       | .proved _ =>
@@ -213,7 +227,7 @@ def settle (env : Environment) (flows : List Flow.Flow) (checks : List Flow.Chec
       let id := s!"never:{n.edge}"
       match n.status with
       | .unsettled _ _ =>
-        let (how, failed, unused) ← settleOne env n.goal («for» id) limits
+        let (how, failed, unused) ← settleOne env n.goal («for» id) limits late
         strays := strays ++ unused ++ failed.map (fun (name, reason) => (name, s!"it doesn't prove {id}: {reason}"))
         nevers := { n with status := (how.map Flow.Status.proved).getD n.status } :: nevers
       | .proved _ =>

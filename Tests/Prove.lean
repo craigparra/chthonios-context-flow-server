@@ -60,7 +60,11 @@ unsafe def run : IO Unit := do
     | some g => check s!"flow_auto proves {id}" (isProved (← Prove.prove env g "flow_auto"))
   match ← goalOf corpus "corpus-check" "never:summarised" with
   | none => check "the example has never:summarised" false
-  | some g => expectRefused "flow_auto doesn't prove that a live guard is dead" (← Prove.prove env g "flow_auto") []
+  | some g =>
+    expectRefused "flow_auto doesn't prove that a live guard is dead" (← Prove.prove env g "flow_auto") []
+    -- From the review: a sorry hidden in a lemma the proof makes. The statement is false, so nothing may prove it.
+    expectRefused "a sorry inside a lemma the proof makes" (← Prove.prove env g "as_aux_lemma => sorry") ["sorryAx"]
+    expectRefused "a sorry inside a lemma, further in" (← Prove.prove env g "flow_intro\nexact (by as_aux_lemma => sorry)") ["sorryAx"]
 
   -- Stored proofs
   let stored ← storedIn "examples/fading-echo.proofs.json"
@@ -74,6 +78,7 @@ unsafe def run : IO Unit := do
       check "the stored proof proves ensures:fade" true
       expectEq "it uses none but the three standard axioms"
         (axioms.filter (fun a => !Prove.allowedAxioms.contains a)) []
+      check "and the axioms inside the lemmas it uses are found" (axioms.contains ``propext)
     | .refused r => check s!"the stored proof proves ensures:fade ({r})" false
     check "the stored proof proves ensures:join" (isProved (← Prove.prove env join pj.lean))
     expectRefused "a correct proof of another obligation doesn't count" (← Prove.prove env join pf.lean) []
@@ -102,6 +107,12 @@ unsafe def run : IO Unit := do
     refuse "a name from Lean's own machinery" "have := @Lean.Elab.Command.elabCommand\nflow_auto" ["Lean.Elab"]
     refuse "reading a file" "have s : String := include_str \"/etc/hostname\"\nflow_auto" ["include_str"]
     refuse "lifting the limit" "set_option maxHeartbeats 0 in\nflow_auto" ["set_option"]
+    refuse "a name from IO by its full path" "have := @_root_.IO.Process.output\nflow_auto" ["IO.Process.output"]
+    refuse "opening a namespace" "open Nat in\nflow_auto" ["open"]
+    refuse "sleeping" "sleep 100\nflow_auto" ["sleep"]
+    refuse "the kernel as an evaluator" "decide +kernel" ["kernel"]
+    refuse "unsafe IO by name" "have := @unsafeIO\nflow_auto" ["unsafeIO"]
+    refuse "a debugging sleep" "have := dbgSleep 100000 (fun _ => 1)\nflow_auto" ["dbgSleep"]
     refuse "an axiom of the compiler" "exact Lean.ofReduceBool _ _ rfl" []
     refuse "text that isn't Lean" "this is not a proof" []
     refuse "nothing at all" "" []
@@ -132,6 +143,11 @@ unsafe def run : IO Unit := do
   let (failed, _) ← Prove.settle env flows checks [wrong]
   expectEq "a proof that fails leaves the flow open, never unsound" (failed.map (·.status)) ["open"]
   check "and says why" ((failed.flatMap (·.obligations)).any (fun o => o.attempts.any (fun a => has a.2 "sorry")))
+
+  let (late, _) ← Prove.settle env flows checks stored { total := 0 }
+  expectEq "a check that is out of time leaves the rest open" (late.map (·.status)) ["open"]
+  check "and says that the proofs weren't tried"
+    ((late.flatMap (·.obligations)).any (fun o => o.attempts.any (fun a => has a.2 "wasn't tried")))
 
   let extras : List Prove.Stored := [
     { name := "no-such-obligation", flow := "fading-echo", obligation := "ensures:nope", lean := "flow_auto" },
