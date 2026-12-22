@@ -6,7 +6,8 @@ Tactics for proving a goal.
   as its type fixes its shape: a record into its fields, a Bool, an Int or a Text into its Lean value, a list into its
   elements and the fact that each has the element type. A union is left whole. Name what it introduces with
   `rename_i`.
-- `flow_eval` evaluates the flow language's expressions as far as the values allow.
+- `flow_eval` evaluates the flow language's expressions in the goal as far as the values allow. `flow_eval at h`
+  does so in a hypothesis.
 - `flow_auto` does both and then tries to finish with arithmetic and by cases. The checker tries it on every
   obligation the search leaves open.
 -/
@@ -18,11 +19,13 @@ macro "flow_intro" : tactic => `(tactic|
    (try simp [hasType_bool, hasType_int, hasType_text, hasType_opaque, hasType_list, hasType_unit,
       hasType_record, hasType_tag, Fields.find?]) <;> intros <;> subst_vars))
 
-macro "flow_eval" : tactic => `(tactic|
-  (set_option linter.unusedSimpArgs false in
-   try simp [eval, evalBin, evalFields, evalList, evalArms, List.lookup, VFields.find?, givesTrue, accepts, guardEnv,
-     filled, anyVals_eq, allVals_eq, length_eq, List.filter_cons, Value.none, Value.some, Value.tag0, Value.unit,
-     Values.toList, Values.append, Values.length] at *))
+syntax "flow_eval" (Lean.Parser.Tactic.location)? : tactic
+macro_rules
+  | `(tactic| flow_eval $[$loc]?) => `(tactic|
+    (set_option linter.unusedSimpArgs false in
+     try simp [eval, evalBin, evalFields, evalList, evalArms, List.lookup, VFields.find?, givesTrue, accepts, guardEnv,
+       filled, anyVals_eq, allVals_eq, length_eq, List.filter_cons, Value.none, Value.some, Value.tag0, Value.unit,
+       Values.toList, Values.append, Values.length] $[$loc]?))
 
 /-- Closes a goal by arithmetic, by simplifying with the hypotheses, by `grind`, or by cases on each `if` and
 `match` and then those. -/
@@ -33,6 +36,6 @@ macro "flow_finish" : tactic => `(tactic|
     | grind
     | ((repeat' split) <;> first | omega | (simp_all; done) | (simp_all; omega) | (simp_all; grind) | grind))
 
-macro "flow_auto" : tactic => `(tactic| (flow_intro <;> flow_eval <;> flow_finish))
+macro "flow_auto" : tactic => `(tactic| (flow_intro <;> flow_eval at * <;> flow_finish))
 
 end Flow

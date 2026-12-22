@@ -44,13 +44,14 @@ def run : IO Unit := do
       (.guards summary (.anyOutput out none) "Summary"
         [some (exprOf "0 < out.passed + out.failed"), some (exprOf "out.passed + out.failed <= 0")])
   match obs.find? (·.id == "gather:check-completion") with
-  | some { goal := .gather _ tr, .. } =>
+  | some { goal := .gather _ (.transform tr out), .. } =>
+    expectEq "gather: the transform's output may be Wait" (out.names) ["Summarise", "Wait"]
     expectEq "gather: the goal has the transform"
       tr (exprOf "if any(in.results, r => r == none) then Wait\nelse Summarise { name: in.from.check ++ \"-final\" }")
   | _ => check "the example has the gather obligation, with a gather goal" false
   let item ← obligationsOf "examples/corpus-check.json" "check-item"
   match item.find? (·.id == "ensures:route-item") with
-  | some { goal := .ensures _ tr ens, .. } => expectEq "ensures: the goal has the transform and the promise" (tr, ens) (exprOf "in", exprOf "out == in")
+  | some { goal := .ensures _ (.transform tr _) ens, .. } => expectEq "ensures: the goal has the transform and the promise" (tr, ens) (exprOf "in", exprOf "out == in")
   | _ => check "the example has the ensures obligation, with an ensures goal" false
 
   let flows ← flowsOf "examples/corpus-check.json"

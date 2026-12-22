@@ -12,8 +12,9 @@ namespace Flow
 
 /-- Where the outputs an obligation ranges over come from. -/
 inductive Source where
-  /-- A function node: what its transform gives. -/
-  | transform (tr : Expr)
+  /-- A function node: what its transform gives. It has the node's output type, which the type check has shown, and
+  which a proof may use. -/
+  | transform (tr : Expr) (out : Fields)
   /-- Any other node: any output of its type that keeps its `ensures`. -/
   | anyOutput (out : Fields) (promise : Option Expr)
   deriving DecidableEq, Repr, Lean.ToExpr
@@ -24,10 +25,10 @@ inductive Goal where
   | guards (inTy : Ty) (source : Source) (tag : String) (guards : List (Option Expr))
   /-- The guard holds for no output of the case `tag`. -/
   | never (inTy : Ty) (source : Source) (tag : String) (guard : Expr)
-  /-- When every place of `in.results` is filled, the transform doesn't give `Wait`. -/
-  | gather (inTy : Ty) (tr : Expr)
-  /-- What the transform gives keeps `ensures`. -/
-  | ensures (inTy : Ty) (tr : Expr) (ens : Expr)
+  /-- When every place of `in.results` is filled, the node doesn't give `Wait`. -/
+  | gather (inTy : Ty) (source : Source)
+  /-- What the node gives keeps `ensures`. -/
+  | ensures (inTy : Ty) (source : Source) (ens : Expr)
   deriving DecidableEq, Repr, Lean.ToExpr
 
 /-- Whether an expression gives `true`. -/
@@ -44,7 +45,7 @@ def guardEnv (i p : Value) : Env := [("out", p), ("in", i)]
 /-- The node may give the output `o` for the input `i`. -/
 def Source.gives (s : Source) (i o : Value) : Prop :=
   match s with
-  | .transform tr => eval [("in", i)] tr = some o
+  | .transform tr out => eval [("in", i)] tr = some o ∧ HasType o (.union out)
   | .anyOutput out none => HasType o (.union out)
   | .anyOutput out (some ens) => HasType o (.union out) ∧ givesTrue [("out", o), ("in", i)] ens = true
 
@@ -62,18 +63,17 @@ def Goal.Holds : Goal → Prop
     ∀ i p, HasType i inTy → s.gives i (.tag tag p) → (gs.filter (accepts (guardEnv i p))).length = 1
   | .never inTy s tag g =>
     ∀ i p, HasType i inTy → s.gives i (.tag tag p) → givesTrue (guardEnv i p) g = false
-  | .gather inTy tr =>
-    ∀ i p, HasType i inTy → filled i = true → eval [("in", i)] tr ≠ some (.tag "Wait" p)
-  | .ensures inTy tr ens =>
-    ∀ i o, HasType i inTy → eval [("in", i)] tr = some o → givesTrue [("out", o), ("in", i)] ens = true
+  | .gather inTy s =>
+    ∀ i p, HasType i inTy → filled i = true → ¬ s.gives i (.tag "Wait" p)
+  | .ensures inTy s ens =>
+    ∀ i o, HasType i inTy → s.gives i o → givesTrue [("out", o), ("in", i)] ens = true
 
 def Goal.inTy : Goal → Ty
   | .guards t _ _ _ | .never t _ _ _ | .gather t _ | .ensures t _ _ => t
 
 /-- Where the outputs a goal ranges over come from. -/
 def Goal.source : Goal → Source
-  | .guards _ s _ _ | .never _ s _ _ => s
-  | .gather _ tr | .ensures _ tr _ => .transform tr
+  | .guards _ s _ _ | .never _ s _ _ | .gather _ s | .ensures _ s _ => s
 
 /-- What the search tries: whether the pair of an input and an output the node may give for it breaks the goal.
 `none` when the goal isn't about the pair. -/
@@ -88,7 +88,7 @@ def Goal.fails (g : Goal) (i o : Value) : Option Bool :=
 /-- Where a node's outputs come from. -/
 def sourceOf (n : Node) : Source :=
   match n.kind, n.transform with
-  | .function, some tr => .transform tr
+  | .function, some tr => .transform tr n.outW
   | _, _ => .anyOutput n.out n.ensures
 
 /-- The edges that leave the node `n` on the case `tag`. -/

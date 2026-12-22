@@ -118,13 +118,58 @@ theorem fails_refutes {g : Goal} {i o : Value} (hi : HasType i g.inTy) (ho : g.s
     obtain ⟨rfl, ht⟩ := h
     have := hh i _ hi ho
     simp [ht] at this
-  | gather inTy tr =>
+  | gather inTy s =>
     cases o <;> simp [Goal.fails] at h
     obtain ⟨hf, rfl⟩ := h
     exact hh i _ hi hf ho
-  | ensures inTy tr ens =>
+  | ensures inTy s ens =>
     simp [Goal.fails] at h
     have := hh i o hi ho
     simp [h] at this
+
+end Flow
+
+namespace Flow
+
+/-- A fold keeps an invariant. `I done a` says what holds of the value so far, `a`, once the elements `done` have
+been folded in. It holds at the start, and each step keeps it, so it holds of the result with every element done. -/
+theorem foldVals_invariant {f : Value → Value → Option Value} (I : List Value → Value → Prop) :
+    ∀ (vs : Values) (done : List Value) (init r : Value), I done init →
+      (∀ done a v a', v ∈ vs.toList → I done a → f a v = some a' → I (done ++ [v]) a') →
+      foldVals f init vs = some r → I (done ++ vs.toList) r
+  | .nil, done, init, r, h0, _, h => by
+    simp only [foldVals, Option.some.injEq] at h
+    subst h
+    simpa [Values.toList] using h0
+  | .cons v rest, done, init, r, h0, hstep, h => by
+    simp only [foldVals] at h
+    split at h
+    · next a' ha' =>
+      have := foldVals_invariant I rest (done ++ [v]) a' r (hstep done init v a' (by simp [Values.toList]) h0 ha')
+        (fun d a w a'' hw => hstep d a w a'' (by simp [Values.toList, hw])) h
+      simpa [Values.toList] using this
+    · simp at h
+
+end Flow
+
+namespace Flow
+
+/-- What a case evaluates to, one step at a time: the payload gave `p`, and the case is `n` of it. -/
+theorem eval_tag_some {env : Env} {n : String} {e : Expr} {o : Value} (h : eval env (.tag n e) = some o) :
+    ∃ p, eval env e = some p ∧ o = .tag n p := by
+  simp only [eval, Option.map_eq_some_iff] at h
+  obtain ⟨p, hp, rfl⟩ := h
+  exact ⟨p, hp, rfl⟩
+
+/-- `foldVals_invariant` for a `fold` expression: say what the list and the starting value are, give an invariant
+that holds at the start and that the body keeps, and it holds of the result. -/
+theorem eval_fold_invariant {env : Env} {xs init body : Expr} {acc x : String} {vs : Values} {i r : Value}
+    (I : List Value → Value → Prop) (hxs : eval env xs = some (.list vs)) (hi : eval env init = some i)
+    (h0 : I [] i)
+    (hstep : ∀ done a v a', v ∈ vs.toList → I done a → eval ((x, v) :: (acc, a) :: env) body = some a' →
+      I (done ++ [v]) a')
+    (h : eval env (.fold xs init acc x body) = some r) : I vs.toList r := by
+  simp only [eval, hxs, hi] at h
+  simpa using foldVals_invariant I vs [] i r h0 hstep h
 
 end Flow

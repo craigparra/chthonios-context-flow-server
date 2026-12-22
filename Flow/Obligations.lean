@@ -112,7 +112,7 @@ def gatherClaims (n : Node) : List Claim :=
   | some _, .function, some tr =>
     [{ id := s!"gather:{n.name}", subject := n.name, kind := "gather",
        statement := "for every in where no place of in.results is none: the output isn't Wait",
-       goal := .gather n.inTy tr }]
+       goal := .gather n.inTy (.transform tr n.outW) }]
   | _, _, _ => []
 
 /-- A function node's transform keeps its `ensures`. -/
@@ -121,7 +121,7 @@ def ensuresClaims (n : Node) : List Claim :=
   | .function, some tr, some ens =>
     [{ id := s!"ensures:{n.name}", subject := n.name, kind := "ensures",
        statement := s!"for every in, with out the transform's output: {n.ensuresText}",
-       goal := .ensures n.inTy tr ens }]
+       goal := .ensures n.inTy (.transform tr n.outW) ens }]
   | _, _, _ => []
 
 def nodeClaims (f : Flow) (n : Node) : List Claim :=

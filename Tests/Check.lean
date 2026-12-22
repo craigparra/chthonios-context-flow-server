@@ -1,5 +1,6 @@
 import Tests.Harness
 import Flow.Report
+import Flow.Command
 open Tests Flow
 
 namespace Tests.Check
@@ -66,6 +67,27 @@ def run : IO Unit := do
   expectEq "the example: the guards obligation names its node and case"
     (((good.flatMap (·.obligations)).filter (·.kind == "guards")).map (fun o => (o.id, o.subject)))
     [("guards:summarise-check:Summary", "summarise-check")]
+
+  -- The fading echo: words, a joiner and a separator; each line drops the last word of the one before.
+  let echo ← checksOf "fading-echo.json"
+  expectEq "the echo: no faults" (echo.flatMap (fun c => c.faults.map (·.message))) []
+  expectEq "the echo: the search leaves all three open"
+    ((echo.flatMap (·.obligations)).map (fun o => (o.id, kindOfStatus o.status)))
+    [("guards:fade:Echoed", "open"), ("ensures:fade", "open"), ("ensures:join", "open")]
+  match (Lean.Json.parse (← IO.FS.readFile "examples/fading-echo.json")).bind loadFlows with
+  | .error e => check s!"the echo loads ({e})" false
+  | .ok flows =>
+    let say := fun (words : List String) => (runRequest flows "fading-echo" (Lean.Json.mkObj
+      [("joiner", " "), ("separator", "\n"), ("words", Lean.Json.arr (words.map Lean.Json.str).toArray)]) none).map
+        (fun j => ((j.getObjVal? "rest").map (·.compress)).toOption.getD "") |>.toOption
+    expectEq "the echo: three words fade to one"
+      (say ["one", "two", "three"])
+      (some "{\"case\":\"Spoken\",\"ended\":\"join\",\"value\":{\"lines\":3,\"text\":\"one two three\\none two\\none\"}}")
+    expectEq "the echo: one word is said once" (say ["one"])
+      (some "{\"case\":\"Spoken\",\"ended\":\"join\",\"value\":{\"lines\":1,\"text\":\"one\"}}")
+    check "the echo: no words says nothing" (has ((say []).getD "") "\"handedOff\":\"silent\"")
+    expectEq "the echo: an empty word still takes its joiner" (say ["", "a"])
+      (some "{\"case\":\"Spoken\",\"ended\":\"join\",\"value\":{\"lines\":2,\"text\":\" a\\n\"}}")
 
   for (file, want) in [("guards-overlap", (1 : Int)), ("guards-gap", -1)] do
     let cs ← checksOf s!"broken/{file}.json"
