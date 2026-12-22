@@ -3,6 +3,7 @@ import Tests.Values
 import Tests.Parse
 import Tests.Eval
 import Tests.Structure
+import Tests.Exec
 open Tests
 
 def main : IO UInt32 := do
@@ -10,4 +11,5 @@ def main : IO UInt32 := do
   Tests.Parse.run
   Tests.Eval.run
   Tests.Structure.run
+  Tests.Exec.run
   finish
