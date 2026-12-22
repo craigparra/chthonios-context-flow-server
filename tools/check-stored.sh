@@ -7,8 +7,8 @@
 # It reads the Flow, Node and Edge resources and their Statements, turns them into the file `flow check` reads, and
 # checks that file with the Lean program in the image chthonios/context-flow-server:local (build it with
 # `docker build -t chthonios/context-flow-server:local .`). It exits as `flow check` does: 0 when every flow is sound
-# or open, 1 when one is unsound, 2 when the file can't be loaded. It exits 3 when the stored graph can't be read
-# or is malformed, and says why.
+# or open, 1 when one is unsound, 2 when the file can't be loaded. It exits 3 when the stored graph can't be read,
+# is malformed or holds no flows, and says why. It exits 64 when called wrongly.
 set -euo pipefail
 if [ $# -lt 2 ]; then
   echo "usage: tools/check-stored.sh <base> <namespace> [flow check options]" >&2

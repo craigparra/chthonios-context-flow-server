@@ -26,6 +26,8 @@ FLOW_API = "flow.chthonios.org/v1"
 STATEMENT_API = "context.chthonios.org/v1"
 NODE_FIELDS = ["kind", "in", "out", "ends", "transform", "ensures", "examples"]
 EDGE_FIELDS = ["case", "guard", "bind", "each", "bound"]
+# Every field a resource of each kind may have. Anything else is refused, so a misspelt field isn't dropped.
+ALLOWED = {"Flow": ["start", "types"], "Node": NODE_FIELDS + ["gathers", "runs"], "Edge": EDGE_FIELDS + ["via", "otherwise"]}
 
 
 class FlowExportError(Exception):
@@ -66,6 +68,17 @@ def _context(statement):
     return None
 
 
+def _only_fields(flow_name, kind, name, doc):
+    f = _fields(doc)
+    if not isinstance(f, dict):
+        raise FlowExportError(f"flow {flow_name}, {kind.lower()} {name}: spec.flow must be an object")
+    for field in f:
+        if field not in ALLOWED[kind]:
+            where = f"flow {flow_name}" if kind == "Flow" else f"flow {flow_name}, {kind.lower()} {name}"
+            raise FlowExportError(f"{where}: {field} isn't a field of {'an' if kind == 'Edge' else 'a'} {kind}. "
+                                  f"The fields are {', '.join(ALLOWED[kind])}")
+
+
 def _copy(source, names):
     return {n: source[n] for n in names if source.get(n) is not None}
 
@@ -95,7 +108,10 @@ def _edge(name, doc, src, dst):
 
 
 def export(resources, flows=None):
-    """The flows among `resources`, in the shape `flow check` loads. `flows` names the ones wanted; None means all."""
+    """The flows among `resources`, in the shape `flow check` loads.
+
+    `flows` names the ones wanted, and each brings the stored flows it runs, through `runs` and `via`. None means all.
+    """
     by = {"Flow": {}, "Node": {}, "Edge": {}}
     statements = []
     for doc in resources:
@@ -107,9 +123,10 @@ def export(resources, flows=None):
 
     wanted = sorted(by["Flow"]) if flows is None else [f.lower() for f in flows]
     result = []
-    for flow_name in wanted:
+    for flow_name in wanted:  # grows as flows name the flows they run
         if flow_name not in by["Flow"]:
             raise FlowExportError(f"no flow is called {flow_name}")
+        _only_fields(flow_name, "Flow", flow_name, by["Flow"][flow_name])
         fields = _fields(by["Flow"][flow_name])
         ends = {}  # edge -> {"from": [nodes], "to": [nodes]}
         for s in statements:
@@ -135,6 +152,7 @@ def export(resources, flows=None):
                 if len(found) != 1:
                     raise FlowExportError(
                         f"flow {flow_name}, edge {edge}: it needs exactly one Statement flow:{which} in this flow, and has {len(found)}")
+            _only_fields(flow_name, "Edge", edge, by["Edge"][edge])
             src, dst = ends[edge]["from"][0], ends[edge]["to"][0]
             node_names |= {src, dst}
             made = _edge(edge, by["Edge"][edge], src, dst)
@@ -144,12 +162,17 @@ def export(resources, flows=None):
         for node in sorted(node_names):
             if node not in by["Node"]:
                 raise FlowExportError(f"flow {flow_name}: it names the node {node}, and no Node has that name")
+            _only_fields(flow_name, "Node", node, by["Node"][node])
         one = {"name": flow_name, "start": start}
         if fields.get("types") is not None:
             one["types"] = fields["types"]
         one["nodes"] = [_node(n, by["Node"][n]) for n in sorted(node_names)]
         one["edges"] = edges
         result.append(one)
+        # A flow that is run must be in the file too. One that isn't stored is left out, and Lean reports it.
+        for run in [n.get("flow") for n in one["nodes"]] + [e.get("via") for e in edges]:
+            if run is not None and run in by["Flow"] and run not in wanted:
+                wanted.append(run)
     return {"flows": result}
 
 
@@ -198,7 +221,11 @@ def main(argv):
         headers[h.split(":", 1)[0].strip()] = h.split(":", 1)[1].strip()
     try:
         docs = read_file(args.file) if args.file else read_server(args.base, args.namespace, headers)
-        print(json.dumps(export(docs, args.flow), indent=2, ensure_ascii=False))
+        exported = export(docs, args.flow)
+        if not exported["flows"]:
+            where = args.file if args.file else f"the namespace {args.namespace} at {args.base}"
+            raise FlowExportError(f"no flows in {where}")
+        print(json.dumps(exported, indent=2, ensure_ascii=False))
     except FlowExportError as e:
         print(e, file=sys.stderr)
         return 1

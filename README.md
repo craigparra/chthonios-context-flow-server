@@ -119,7 +119,9 @@ tools/check-stored.sh http://127.0.0.1:18080/iac context-flows
 
 The script reads the namespace, turns the resources into the file `flow check` reads, and checks it. It takes the
 same options as `flow check`, after the namespace. It exits as `flow check` does, and with 3 when the stored graph
-can't be read or is malformed, for example when an edge has no `flow:to` Statement.
+can't be read or is malformed: an edge has no `flow:to` Statement, a resource has a field that isn't one, or the
+namespace holds no flows. It exits with 64 when it is called wrongly, and with Docker's own code, such as 125, when
+the image is missing.
 
 [`tools/flow_resources.py`](tools/flow_resources.py) is the exporter the script uses. It also reads a file:
 
@@ -130,7 +132,8 @@ docker run --rm -v /tmp:/work chthonios/context-flow-server:local check /work/co
 ```
 
 The exporter only reshapes. It copies every text field as it is and never reads the flow language. It lists nodes and
-edges by name, because a stored graph has no order of its own.
+edges by name, because a stored graph has no order of its own. `--flow NAME` exports that flow and every stored flow
+it runs.
 
 The corpus praxis stores the corpus check this way, in `corpus/flows.yaml`. A test holds it equal to
 [`examples/corpus-check.json`](examples/corpus-check.json), so change the two together:

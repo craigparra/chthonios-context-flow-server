@@ -40,6 +40,8 @@ def _(d): node(d, ITEM, "route-item")["transform"] = "1"
 def _(d): node(d, ITEM, "route-item")["ensures"] = "out"
 @case("example-wrong-type")
 def _(d): node(d, MAIN, "summarise-check")["examples"][0]["in"] = {"name": 3}
+@case("example-extra-field")
+def _(d): node(d, MAIN, "summarise-check")["examples"][0]["note"] = "x"
 @case("ends-unknown-case")
 def _(d): node(d, MAIN, "summarise-check")["ends"] = ["Nope"]
 @case("case-named-wait")

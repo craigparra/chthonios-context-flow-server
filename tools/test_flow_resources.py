@@ -7,7 +7,11 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from flow_resources import FlowExportError, export  # noqa: E402
+import contextlib  # noqa: E402
+import io  # noqa: E402
+import tempfile  # noqa: E402
+
+from flow_resources import FlowExportError, export, main  # noqa: E402
 
 API = "flow.chthonios.org/v1"
 
@@ -159,6 +163,50 @@ class ExportTest(unittest.TestCase):
     def test_nodes_and_edges_are_in_name_order(self):
         docs = small() + [res("Edge", "back", case="Done", bind="out"), st("one", "back", "from", "a"), st("one", "back", "to", "h")]
         self.assertEqual([e["name"] for e in export(docs)["flows"][0]["edges"]], ["back", "go"])
+
+    def test_a_misspelt_field_is_refused_and_named(self):
+        for index, field, word in [(1, "ensure", "node a"), (3, "gaurd", "edge go"), (0, "typs", "flow one")]:
+            with self.subTest(word):
+                docs = small()
+                docs[index]["spec"]["flow"][field] = "x"
+                with self.assertRaisesRegex(FlowExportError, rf"{word}.*{field}"):
+                    export(docs)
+
+    def test_a_field_the_statements_say_is_refused_as_a_field(self):
+        docs = small()
+        docs[3]["spec"]["flow"]["from"] = ref("Node", "a")
+        with self.assertRaisesRegex(FlowExportError, r"edge go.*from"):
+            export(docs)
+
+    def test_asking_for_a_flow_also_gives_the_flows_it_runs(self):
+        docs = small() + [
+            res("Flow", "inner", start=ref("Node", "h")),
+            res("Flow", "deep", start=ref("Node", "h")),
+            res("Flow", "apart", start=ref("Node", "h")),
+            res("Node", "f", kind="flow", in_="{ n: Int }", out="| Ok", ends=["Ok"], runs=ref("Flow", "deep")),
+            res("Flow", "mid", start=ref("Node", "f")),
+            res("Flow", "outer", start=ref("Node", "a")),
+            res("Edge", "split", case="Done", each="[out]", via=ref("Flow", "mid"), bind="it"),
+            st("outer", "split", "from", "a"), st("outer", "split", "to", "h"),
+        ]
+        self.assertEqual([f["name"] for f in export(docs, ["outer"])["flows"]], ["outer", "mid", "deep"])
+
+    def test_a_missing_flow_that_is_run_is_left_for_lean_to_report(self):
+        docs = small() + [res("Node", "f", kind="flow", in_="{}", out="| Ok", runs=ref("Flow", "ghost")),
+                          res("Flow", "outer", start=ref("Node", "f"))]
+        flows = export(docs, ["outer"])["flows"]
+        self.assertEqual([f["name"] for f in flows], ["outer"])
+        self.assertEqual(flows[0]["nodes"][0]["flow"], "ghost")
+
+    def test_a_source_with_no_flows_is_a_failure(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml") as f:
+            f.write("apiVersion: flow.chthonios.org/v1\nkind: Node\nmetadata: {name: a}\nspec: {flow: {kind: handoff, in: '{}'}}\n")
+            f.flush()
+            err, out = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
+                code = main(["--file", f.name])
+        self.assertEqual((code, out.getvalue()), (1, ""))
+        self.assertIn("no flows", err.getvalue())
 
 
 if __name__ == "__main__":

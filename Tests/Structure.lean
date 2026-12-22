@@ -51,6 +51,7 @@ def run : IO Unit := do
   expectFault "transform-wrong-type" item "route-item" "transform"
   expectFault "ensures-not-bool" item "route-item" "ensures"
   expectFault "example-wrong-type" main "summarise-check" "example"
+  expectFault "example-extra-field" main "summarise-check" "note"
   expectFault "ends-unknown-case" main "summarise-check" "Nope"
   expectFault "case-named-wait" main "summarise-check" "Wait"
   expectFault "case-without-edge" main "summarise-check" "Failed"

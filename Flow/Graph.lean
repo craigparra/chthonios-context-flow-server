@@ -140,6 +140,7 @@ def loadNode (types : TyEnv) (j : Json) : Except String Node := do
     let mut i := 0
     for ex in ← optArr j "examples" do
       let read := do
+        onlyFields ex "an example" ["in", "out"]
         let ij ← (ex.getObjVal? "in").mapError (fun _ => "in is missing")
         let oj ← (ex.getObjVal? "out").mapError (fun _ => "out is missing")
         let iv ← (Value.fromJson inTy ij).mapError (fun e => s!"in: {e}")
