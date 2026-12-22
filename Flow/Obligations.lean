@@ -1,6 +1,7 @@
 import Flow.Exec
 import Flow.Enumerate
 import Flow.Json
+import Flow.Goal
 import Std.Data.HashSet
 /-!
 What the structure of a flow can't settle: that the guards on a case accept exactly one edge, that a gathering node
@@ -25,6 +26,8 @@ structure Obligation where
   kind : String
   /-- What must hold, in the flow language. -/
   statement : String
+  /-- What a proof of it is a proof of. -/
+  goal : Goal
   status : Status
 
 mutual
@@ -79,9 +82,9 @@ def pairsOf (n : Node) (bound cap : Nat) : Pairs :=
 def counterexample (n : Node) (i o : Value) : Json :=
   Json.mkObj [("in", i.toJson n.inTy), ("out", o.toJson (.union n.outW))]
 
-/-- Tries `fails` on each pair it applies to. `fails` gives `none` for a pair the obligation isn't about. -/
-def settle (n : Node) (ps : Pairs) (fails : Value → Value → Option Bool) : Status :=
-  let tried := ps.pairs.filterMap (fun (i, o) => (fails i o).map (fun bad => (i, o, bad)))
+/-- Tries the goal on each pair it is about. -/
+def settle (n : Node) (ps : Pairs) (g : Goal) : Status :=
+  let tried := ps.pairs.filterMap (fun (i, o) => (g.fails i o).map (fun bad => (i, o, bad)))
   match tried.find? (fun (_, _, bad) => bad) with
   | some (i, o, _) => .refuted (counterexample n i o)
   | none => if ps.all && !ps.cutShort then .proved else .unsettled tried.length ps.cutShort
@@ -91,49 +94,35 @@ def join (sep : String) (parts : List String) : String := sep.intercalate parts
 /-- For each case with a guarded edge: every output of that case is accepted by exactly one edge. -/
 def guardObligations (f : Flow) (n : Node) (ps : Pairs) : List Obligation :=
   n.out.names.filterMap (fun tag =>
-    let es := f.edges.filter (fun e => e.src == n.name && e.onCase == tag)
+    let es := edgesOn f n tag
     if es.all (fun e => e.guard.isNone) then none
     else
       let shown := es.map (fun e => if e.guard.isSome then s!"({e.guardText})" else s!"(true, on {e.name})")
+      let goal := guardGoal f n tag
       some {
         id := s!"guards:{n.name}:{tag}", subject := n.name, kind := "guards",
         statement := s!"for every out of case {tag}: exactly one of {join ", " shown}",
-        status := settle n ps (fun i o =>
-          match o with
-          | .tag t p =>
-            if t == tag then
-              some ((es.filter (fun e => guardHolds [("out", p), ("in", i)] e == some true)).length != 1)
-            else none
-          | _ => none) })
-
-def filled (i : Value) : Bool :=
-  match i with
-  | .record fs =>
-    match fs.find? "results" with
-    | some (.list places) => places.toList.all (fun p => p != Value.none)
-    | _ => false
-  | _ => false
+        goal, status := settle n ps goal })
 
 /-- A gathering node doesn't wait once every place is filled. -/
 def gatherObligations (n : Node) (ps : Pairs) : List Obligation :=
-  if n.gathers.isNone then []
-  else [{
-    id := s!"gather:{n.name}", subject := n.name, kind := "gather",
-    statement := "for every in where no place of in.results is none: the output isn't Wait",
-    status := settle n ps (fun i o =>
-      if filled i then
-        match o with
-        | .tag t _ => some (t == "Wait")
-        | _ => some true
-      else none) }]
+  match n.gathers, n.kind, n.transform with
+  | some _, .function, some tr =>
+    let goal := Goal.gather n.inTy tr
+    [{ id := s!"gather:{n.name}", subject := n.name, kind := "gather",
+       statement := "for every in where no place of in.results is none: the output isn't Wait",
+       goal, status := settle n ps goal }]
+  | _, _, _ => []
 
 /-- A function node's transform keeps its `ensures`. -/
 def ensuresObligations (n : Node) (ps : Pairs) : List Obligation :=
-  if n.kind != .function || n.ensures.isNone then []
-  else [{
-    id := s!"ensures:{n.name}", subject := n.name, kind := "ensures",
-    statement := s!"for every in, with out the transform's output: {n.ensuresText}",
-    status := settle n ps (fun i o => some (!ensuresHolds n i o)) }]
+  match n.kind, n.transform, n.ensures with
+  | .function, some tr, some ens =>
+    let goal := Goal.ensures n.inTy tr ens
+    [{ id := s!"ensures:{n.name}", subject := n.name, kind := "ensures",
+       statement := s!"for every in, with out the transform's output: {n.ensuresText}",
+       goal, status := settle n ps goal }]
+  | _, _, _ => []
 
 def obligations (f : Flow) (bound cap : Nat) : List Obligation :=
   f.nodes.flatMap (fun n =>

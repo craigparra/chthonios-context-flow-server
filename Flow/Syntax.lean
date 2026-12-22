@@ -1,3 +1,4 @@
+import Lean.ToExpr
 /-!
 The data of the flow language: types and values.
 
@@ -14,12 +15,12 @@ inductive Ty where
   | list (t : Ty)
   | record (fields : Fields)
   | union (cases : Fields)
-  deriving DecidableEq, Repr
+  deriving DecidableEq, Repr, Lean.ToExpr
 /-- Named types in order: a record's fields, or a union's cases. -/
 inductive Fields where
   | nil
   | cons (name : String) (t : Ty) (rest : Fields)
-  deriving DecidableEq, Repr
+  deriving DecidableEq, Repr, Lean.ToExpr
 end
 
 mutual
@@ -31,15 +32,15 @@ inductive Value where
   | list (vs : Values)
   | record (fields : VFields)
   | tag (name : String) (payload : Value)
-  deriving DecidableEq, Repr
+  deriving DecidableEq, Repr, Lean.ToExpr
 inductive Values where
   | nil
   | cons (v : Value) (rest : Values)
-  deriving DecidableEq, Repr
+  deriving DecidableEq, Repr, Lean.ToExpr
 inductive VFields where
   | nil
   | cons (name : String) (v : Value) (rest : VFields)
-  deriving DecidableEq, Repr
+  deriving DecidableEq, Repr, Lean.ToExpr
 end
 
 def Fields.ofList : List (String × Ty) → Fields
@@ -101,11 +102,11 @@ def Ty.optOf? : Ty → Option Ty
 
 inductive BinOp where
   | add | sub | mul | eq | ne | lt | le | and | or | concat
-  deriving DecidableEq, Repr
+  deriving DecidableEq, Repr, Lean.ToExpr
 
 inductive ListOp where
   | map | filter | all | any
-  deriving DecidableEq, Repr
+  deriving DecidableEq, Repr, Lean.ToExpr
 
 mutual
 /-- An expression of the flow language. It has no recursion and no loop, so it always terminates. -/
@@ -127,20 +128,20 @@ inductive Expr where
   /-- `fold(xs, init, acc, x => body)`. -/
   | fold (xs init : Expr) (acc x : String) (body : Expr)
   | listLit (es : Exprs)
-  deriving DecidableEq, Repr
+  deriving DecidableEq, Repr, Lean.ToExpr
 inductive EFields where
   | nil
   | cons (name : String) (e : Expr) (rest : EFields)
-  deriving DecidableEq, Repr
+  deriving DecidableEq, Repr, Lean.ToExpr
 inductive Exprs where
   | nil
   | cons (e : Expr) (rest : Exprs)
-  deriving DecidableEq, Repr
+  deriving DecidableEq, Repr, Lean.ToExpr
 /-- The arms of a `match`: a case, the name its payload is bound to, and the result. -/
 inductive Arms where
   | nil
   | cons (tag : String) (x : String) (body : Expr) (rest : Arms)
-  deriving DecidableEq, Repr
+  deriving DecidableEq, Repr, Lean.ToExpr
 end
 
 end Flow

@@ -7,6 +7,7 @@ import Tests.Exec
 import Tests.Check
 import Tests.Review
 import Tests.Command
+import Tests.Goal
 open Tests
 
 def main : IO UInt32 := do
@@ -18,4 +19,5 @@ def main : IO UInt32 := do
   Tests.Check.run
   Tests.Review.run
   Tests.Command.run
+  Tests.Goal.run
   finish

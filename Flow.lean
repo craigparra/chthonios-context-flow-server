@@ -12,5 +12,6 @@ import Flow.Report
 import Flow.Theorems.Structure
 import Flow.Theorems.Termination
 import Flow.Theorems.Order
+import Flow.Goal
 import Flow.Obligations
 import Flow.Command
