@@ -1,0 +1,288 @@
+{
+  "flows": [
+    {
+      "name": "check-item",
+      "start": "route-item",
+      "types": "type Item = | Claim { id: Text } | Unit { id: Text }\ntype Verdict = | Passed | Failed | Unsure",
+      "nodes": [
+        {
+          "name": "route-item",
+          "kind": "function",
+          "in": "Item",
+          "out": "| Claim { id: Text } | Unit { id: Text }",
+          "transform": "in",
+          "ensures": "out == in"
+        },
+        {
+          "name": "check-claim",
+          "kind": "effect",
+          "in": "{ id: Text }",
+          "out": "| Judged { verdict: Verdict } | Failed { reason: Text }",
+          "ends": [
+            "Judged",
+            "Failed"
+          ],
+          "examples": [
+            {
+              "in": {
+                "id": "claim-1"
+              },
+              "out": {
+                "tag": "Judged",
+                "value": {
+                  "verdict": {
+                    "tag": "Passed"
+                  }
+                }
+              }
+            },
+            {
+              "in": {
+                "id": "claim-2"
+              },
+              "out": {
+                "tag": "Judged",
+                "value": {
+                  "verdict": {
+                    "tag": "Failed"
+                  }
+                }
+              }
+            },
+            {
+              "in": {
+                "id": "claim-3"
+              },
+              "out": {
+                "tag": "Failed",
+                "value": {
+                  "reason": "the model didn't answer"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "check-unit",
+          "kind": "effect",
+          "in": "{ id: Text }",
+          "out": "| Judged { verdict: Verdict } | Failed { reason: Text }",
+          "ends": [
+            "Judged",
+            "Failed"
+          ],
+          "examples": [
+            {
+              "in": {
+                "id": "unit-1"
+              },
+              "out": {
+                "tag": "Judged",
+                "value": {
+                  "verdict": {
+                    "tag": "Passed"
+                  }
+                }
+              }
+            },
+            {
+              "in": {
+                "id": "unit-2"
+              },
+              "out": {
+                "tag": "Judged",
+                "value": {
+                  "verdict": {
+                    "tag": "Unsure"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "name": "to-claim",
+          "from": "route-item",
+          "case": "Claim",
+          "to": "check-claim",
+          "bind": "out"
+        },
+        {
+          "name": "to-unit",
+          "from": "route-item",
+          "case": "Unit",
+          "to": "check-unit",
+          "bind": "out"
+        }
+      ]
+    },
+    {
+      "name": "corpus-check",
+      "start": "check-corpus",
+      "types": "type Item = | Claim { id: Text } | Unit { id: Text }\ntype Verdict = | Passed | Failed | Unsure\ntype ItemResult = | Judged { verdict: Verdict } | Failed { reason: Text }",
+      "nodes": [
+        {
+          "name": "check-corpus",
+          "kind": "effect",
+          "in": "{ corpus: Text }",
+          "out": "| Listed { check: Text, items: List Item } | Failed { reason: Text }",
+          "examples": [
+            {
+              "in": {
+                "corpus": "handbook"
+              },
+              "out": {
+                "tag": "Listed",
+                "value": {
+                  "check": "c1",
+                  "items": [
+                    {
+                      "tag": "Claim",
+                      "value": {
+                        "id": "claim-1"
+                      }
+                    },
+                    {
+                      "tag": "Unit",
+                      "value": {
+                        "id": "unit-1"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "in": {
+                "corpus": "empty"
+              },
+              "out": {
+                "tag": "Listed",
+                "value": {
+                  "check": "c2",
+                  "items": []
+                }
+              }
+            },
+            {
+              "in": {
+                "corpus": "missing"
+              },
+              "out": {
+                "tag": "Failed",
+                "value": {
+                  "reason": "no such corpus"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "check-completion",
+          "kind": "function",
+          "gathers": "split",
+          "in": "{ from: { check: Text, items: List Item }, results: List ItemResult? }",
+          "out": "| Summarise { name: Text }",
+          "transform": "if any(in.results, r => r == none) then Wait\nelse Summarise { name: in.from.check ++ \"-final\" }"
+        },
+        {
+          "name": "summarise-check",
+          "kind": "effect",
+          "in": "{ name: Text }",
+          "out": "| Summary { passed: Int, failed: Int } | Failed { reason: Text }",
+          "examples": [
+            {
+              "in": {
+                "name": "c1-final"
+              },
+              "out": {
+                "tag": "Summary",
+                "value": {
+                  "passed": 2,
+                  "failed": 0
+                }
+              }
+            },
+            {
+              "in": {
+                "name": "c2-final"
+              },
+              "out": {
+                "tag": "Summary",
+                "value": {
+                  "passed": 0,
+                  "failed": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "report",
+          "kind": "handoff",
+          "in": "{ passed: Int, failed: Int }"
+        },
+        {
+          "name": "report-failure",
+          "kind": "handoff",
+          "in": "{ reason: Text }"
+        },
+        {
+          "name": "orphan",
+          "kind": "handoff",
+          "in": "{ x: Int }"
+        }
+      ],
+      "edges": [
+        {
+          "name": "split",
+          "from": "check-corpus",
+          "case": "Listed",
+          "to": "check-completion",
+          "each": "out.items",
+          "via": "check-item",
+          "bind": "it"
+        },
+        {
+          "name": "listing-failed",
+          "from": "check-corpus",
+          "case": "Failed",
+          "to": "report-failure",
+          "bind": "out"
+        },
+        {
+          "name": "summarise",
+          "from": "check-completion",
+          "case": "Summarise",
+          "to": "summarise-check",
+          "bind": "out"
+        },
+        {
+          "name": "summarised",
+          "from": "summarise-check",
+          "case": "Summary",
+          "to": "report",
+          "guard": "0 < out.passed + out.failed",
+          "bind": "out"
+        },
+        {
+          "name": "nothing-checked",
+          "from": "summarise-check",
+          "case": "Summary",
+          "to": "report-failure",
+          "guard": "out.passed + out.failed <= 0",
+          "bind": "{ reason: \"nothing was checked\" }"
+        },
+        {
+          "name": "summary-failed",
+          "from": "summarise-check",
+          "case": "Failed",
+          "to": "report-failure",
+          "bind": "out"
+        }
+      ]
+    }
+  ]
+}

@@ -5,3 +5,5 @@ import Flow.Parse
 import Flow.Typing
 import Flow.Eval
 import Flow.Theorems.Soundness
+import Flow.Graph
+import Flow.Structure
