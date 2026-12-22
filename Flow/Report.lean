@@ -1,4 +1,5 @@
 import Flow.Exec
+import Flow.Obligations
 /-! What the program prints: a run, and later a check, as JSON and as text. -/
 namespace Flow
 open Lean (Json)
@@ -50,5 +51,34 @@ def Rest.toJson (flows : List Flow) (flow : String) (r : Rest) : Json :=
 def Run.toJson (flows : List Flow) (r : Run) : Json :=
   let flow := (r.visits.getLast?.map (·.flow)).getD ""
   Json.mkObj [("visits", Json.arr (r.visits.map (Visit.toJson flows)).toArray), ("rest", r.rest.toJson flows flow)]
+
+def Obligation.toJson (o : Obligation) : Json :=
+  Json.mkObj ([("id", Json.str o.id), ("subject", .str o.subject), ("kind", .str o.kind), ("statement", .str o.statement)]
+    ++ (match o.status with
+        | .proved => [("status", Json.str "proved")]
+        | .refuted c => [("status", .str "refuted"), ("counterexample", c)]
+        | .unsettled n cut => [("status", .str "open"), ("searched", Json.num n), ("cutShort", .bool cut)]))
+
+def Check.toJson (c : Check) : Json :=
+  Json.mkObj [
+    ("flow", .str c.flow), ("status", .str c.status),
+    ("faults", Json.arr (c.faults.map (fun x => Json.mkObj [("subject", .str x.subject), ("message", .str x.message)])).toArray),
+    ("obligations", Json.arr (c.obligations.map Obligation.toJson).toArray),
+    ("unreached", Json.arr (c.unreached.map Json.str).toArray)]
+
+def Obligation.toText (o : Obligation) : String :=
+  let head := s!"{o.kind} {o.subject}: {o.statement}"
+  match o.status with
+  | .proved => s!"  proved   {head}\n           every value was tried"
+  | .refuted c => s!"  refuted  {head}\n           counterexample: {c.compress}"
+  | .unsettled n cut =>
+    s!"  open     {head}\n           {n} tried, none failed" ++ (if cut then "; the search was cut short" else "")
+
+def Check.toText (c : Check) : String :=
+  "\n".intercalate (
+    [s!"flow {c.flow}: {c.status}"]
+    ++ c.faults.map (fun x => s!"  fault    {x.subject}: {x.message}")
+    ++ c.obligations.map Obligation.toText
+    ++ c.unreached.map (fun n => s!"  note     the node {n} can't be reached from the start"))
 
 end Flow

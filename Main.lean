@@ -54,8 +54,43 @@ def runCommand (file flow inputFile : String) (answersFile : Option String) : IO
             IO.println (Run.toJson flows (exec flows f answers input (fuel flows f))).pretty
             return 0
 
+/-- The cap on the values tried for one obligation. -/
+def searchCap : Nat := 10000
+
+structure CheckArgs where
+  file : Option String := none
+  bound : Nat := 3
+  json : Bool := false
+
+def checkArgs : List String → CheckArgs → Except String CheckArgs
+  | [], a => pure a
+  | "--json" :: rest, a => checkArgs rest { a with json := true }
+  | "--bound" :: n :: rest, a =>
+    match n.toNat? with
+    | some b => checkArgs rest { a with bound := b }
+    | none => throw s!"--bound takes a whole number, not {n}"
+  | ["--bound"], _ => throw "--bound takes a whole number"
+  | x :: rest, a =>
+    if x.startsWith "--" then throw s!"unknown option {x}"
+    else if a.file.isSome then throw s!"one file at a time: {x} is a second"
+    else checkArgs rest { a with file := some x }
+
+def checkCommand (args : List String) : IO UInt32 := do
+  match checkArgs args {} with
+  | .error e => fail s!"{e}\n{usage}"
+  | .ok { file := none, .. } => fail usage
+  | .ok { file := some file, bound, json } =>
+    match ← readFlows file with
+    | .error e => fail e
+    | .ok flows =>
+      let checks := flows.map (fun f => checkFlow flows f bound searchCap)
+      if json then IO.println (Lean.Json.arr (checks.map Check.toJson).toArray).pretty
+      else IO.println ("\n\n".intercalate (checks.map Check.toText))
+      return if checks.any (·.status == "unsound") then 1 else 0
+
 def main (args : List String) : IO UInt32 := do
   match args with
+  | "check" :: rest => checkCommand rest
   | ["run", file, flow, input] => runCommand file flow input none
   | ["run", file, flow, input, "--answers", answers] => runCommand file flow input (some answers)
   | _ =>

@@ -33,6 +33,8 @@ structure Node where
   gathers : Option String
   /-- For a `flow` node, the flow it stands for. -/
   sub : Option String
+  /-- `ensures` as it was written, for reports. -/
+  ensuresText : String := ""
   deriving Repr
 
 structure Edge where
@@ -49,6 +51,8 @@ structure Edge where
   /-- The most times one run may take this edge. When they are spent, the run goes to `otherwise`. -/
   bound : Option Nat
   otherwise : Option String
+  /-- `guard` as it was written, for reports. -/
+  guardText : String := ""
   deriving Repr
 
 structure Flow where
@@ -135,7 +139,8 @@ def loadNode (types : TyEnv) (j : Json) : Except String Node := do
       | .ok pair => examples := examples ++ [pair]
       | .error e => bad := bad ++ [s!"example {i}: {e}"]
       i := i + 1
-    pure { name, kind, inTy, out, ends, transform, ensures, examples, badExamples := bad, gathers, sub : Node }
+    pure { name, kind, inTy, out, ends, transform, ensures, examples, badExamples := bad, gathers, sub,
+           ensuresText := (← optStr j "ensures").getD "" : Node }
   ).mapError (fun e => s!"node {name}, {e}")
 
 def loadEdge (j : Json) : Except String Edge := do
@@ -157,7 +162,8 @@ def loadEdge (j : Json) : Except String Edge := do
         | .ok n => pure (some n)
         | .error _ => throw "field bound: expected a whole number, zero or more"
     let otherwise := (← optStr j "otherwise").map String.toLower
-    pure { name, src, dst, onCase, guard, bind, each, via, bound, otherwise : Edge }
+    pure { name, src, dst, onCase, guard, bind, each, via, bound, otherwise,
+           guardText := (← optStr j "guard").getD "" : Edge }
   ).mapError (fun e => s!"edge {name}, {e}")
 
 def loadFlow (j : Json) : Except String Flow := do

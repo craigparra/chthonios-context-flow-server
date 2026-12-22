@@ -1,0 +1,129 @@
+import Tests.Harness
+import Flow.Report
+open Tests Flow
+
+namespace Tests.Check
+
+def has (text word : String) : Bool := (text.splitOn word).length > 1
+
+def checksOf (file : String) (bound : Nat := 3) (capOf : Nat := 10000) : IO (List Check) := do
+  let text ← IO.FS.readFile s!"examples/{file}"
+  match (Lean.Json.parse text).bind loadFlows with
+  | .error e =>
+    check s!"{file} loads ({e})" false
+    return []
+  | .ok flows => return flows.map (fun f => checkFlow flows f bound capOf)
+
+/-- A flow with one function node that passes its input on, and two guarded edges on its one case. -/
+def twoGuards (inTy guard1 guard2 : String) : String :=
+  "{\"flows\":[{\"name\":\"t\",\"start\":\"a\",\"nodes\":[" ++
+  "{\"name\":\"a\",\"kind\":\"function\",\"in\":\"" ++ inTy ++ "\",\"out\":\"| P " ++ inTy ++ "\",\"transform\":\"P(in)\"}," ++
+  "{\"name\":\"h1\",\"kind\":\"handoff\",\"in\":\"" ++ inTy ++ "\"}," ++
+  "{\"name\":\"h2\",\"kind\":\"handoff\",\"in\":\"" ++ inTy ++ "\"}]," ++
+  "\"edges\":[{\"name\":\"e1\",\"from\":\"a\",\"case\":\"P\",\"to\":\"h1\",\"guard\":\"" ++ guard1 ++ "\",\"bind\":\"out\"}," ++
+  "{\"name\":\"e2\",\"from\":\"a\",\"case\":\"P\",\"to\":\"h2\",\"guard\":\"" ++ guard2 ++ "\",\"bind\":\"out\"}]}]}"
+
+def checkText (name src : String) (cap : Nat := 10000) : IO (Option Check) := do
+  match (Lean.Json.parse src).bind loadFlows with
+  | .error e =>
+    check s!"{name} loads ({e})" false
+    return none
+  | .ok flows =>
+    let cs := flows.map (fun f => checkFlow flows f 3 cap)
+    expectEq s!"{name}: no faults" (cs.flatMap (fun c => c.faults.map (·.message))) []
+    return cs.head?
+
+def kindOfStatus : Status → String
+  | .proved => "proved"
+  | .refuted _ => "refuted"
+  | .unsettled _ _ => "open"
+
+def counter (c : Check) (kind : String) : Option Lean.Json :=
+  c.obligations.findSome? (fun o =>
+    match o.status with
+    | .refuted j => if o.kind == kind then some j else none
+    | _ => none)
+
+def sumOf (j : Lean.Json) : Option Int :=
+  match (j.getObjVal? "out").bind (·.getObjVal? "value") with
+  | .ok v =>
+    match v.getObjValAs? Int "passed", v.getObjValAs? Int "failed" with
+    | .ok p, .ok f => some (p + f)
+    | _, _ => none
+  | .error _ => none
+
+def run : IO Unit := do
+  let good ← checksOf "corpus-check.json"
+  expectEq "the example: no faults" (good.flatMap (fun c => c.faults.map (·.message))) []
+  expectEq "the example: each flow is open" (good.map (·.status)) ["open", "open"]
+  expectEq "the example: nothing is refuted"
+    ((good.flatMap (·.obligations)).filter (fun o => kindOfStatus o.status == "refuted")).length 0
+  for kind in ["guards", "gather", "ensures"] do
+    check s!"the example: has an obligation of kind {kind}" ((good.flatMap (·.obligations)).any (·.kind == kind))
+  check "the example: a guards statement is in the flow language"
+    ((good.flatMap (·.obligations)).any (fun o => o.statement ==
+      "for every out of case Summary: exactly one of (0 < out.passed + out.failed), (out.passed + out.failed <= 0)"))
+  expectEq "the example: the guards obligation names its node and case"
+    (((good.flatMap (·.obligations)).filter (·.kind == "guards")).map (fun o => (o.id, o.subject)))
+    [("guards:summarise-check:Summary", "summarise-check")]
+
+  for (file, want) in [("guards-overlap", (1 : Int)), ("guards-gap", -1)] do
+    let cs ← checksOf s!"broken/{file}.json"
+    match cs.find? (·.flow == "corpus-check") with
+    | none => check s!"{file}: has the flow" false
+    | some c =>
+      expectEq s!"{file}: is unsound" c.status "unsound"
+      expectEq s!"{file}: the counterexample's passed + failed" ((counter c "guards").bind sumOf) (some want)
+      if file == "guards-gap" then
+        check "guards-gap: the text names the case and prints the counterexample"
+          (has c.toText "Summary" && has c.toText "refuted" && has c.toText "counterexample" && has c.toText "\"passed\"")
+
+  let gw ← checksOf "broken/gather-waits-when-full.json"
+  match gw.find? (·.flow == "corpus-check") with
+  | none => check "gather-waits-when-full: has the flow" false
+  | some c =>
+    expectEq "gather-waits-when-full: is unsound" c.status "unsound"
+    expectEq "gather-waits-when-full: the output of the counterexample is Wait"
+      (((counter c "gather").bind (fun j => ((j.getObjVal? "out").bind (·.getObjValAs? String "tag")).toOption))) (some "Wait")
+
+  let eb ← checksOf "broken/ensures-broken.json"
+  match eb.find? (·.flow == "check-item") with
+  | none => check "ensures-broken: has the flow" false
+  | some c =>
+    expectEq "ensures-broken: is unsound" c.status "unsound"
+    check "ensures-broken: the ensures obligation is refuted" (counter c "ensures").isSome
+
+  match ← checkText "two Bool fields" (twoGuards "{ x: Bool, y: Bool }" "out.x and out.y" "not (out.x and out.y)") with
+  | none => pure ()
+  | some c =>
+    expectEq "two Bool fields: the guards are proved" (c.obligations.map (fun o => kindOfStatus o.status)) ["proved"]
+    expectEq "two Bool fields: the flow is sound" c.status "sound"
+  match ← checkText "two Bool fields that overlap" (twoGuards "{ x: Bool, y: Bool }" "out.x" "out.y") with
+  | none => pure ()
+  | some c => expectEq "two Bool fields that overlap: refuted" (c.obligations.map (fun o => kindOfStatus o.status)) ["refuted"]
+  match ← checkText "an Int" (twoGuards "{ n: Int }" "0 < out.n" "out.n <= 0") with
+  | none => pure ()
+  | some c =>
+    expectEq "an Int: the guards are open" (c.obligations.map (fun o => kindOfStatus o.status)) ["open"]
+    expectEq "an Int: the flow is open" c.status "open"
+  match ← checkText "lists of lists" (twoGuards "{ xs: List (List Int) }" "length(out.xs) == 0" "0 < length(out.xs)") 5 with
+  | none => pure ()
+  | some c =>
+    expectEq "lists of lists, cap 5: open, five tried, cut short"
+      (c.obligations.map (fun o => match o.status with
+        | .unsettled n cut => (n, cut)
+        | _ => (0, false))) [(5, true)]
+    check "lists of lists, cap 5: the text says the search was cut short" (has c.toText "cut short")
+
+  match good.find? (·.flow == "corpus-check") with
+  | none => check "the example has corpus-check" false
+  | some c =>
+    let j := c.toJson
+    for field in ["flow", "status", "faults", "obligations", "unreached"] do
+      check s!"toJson has {field}" (j.getObjVal? field).toOption.isSome
+    expectEq "toJson: an open obligation says how many were tried"
+      ((j.getObjValAs? (Array Lean.Json) "obligations").toOption.map (fun os =>
+        os.toList.all (fun o => (o.getObjValAs? String "status").toOption == some "open"
+          && (o.getObjValAs? Nat "searched").toOption.isSome))) (some true)
+
+end Tests.Check

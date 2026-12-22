@@ -15,7 +15,113 @@ docker build -t chthonios/context-flow-server:local .
 docker run --rm chthonios/context-flow-server:local
 ```
 
-The build compiles the program, runs the tests, and stops if any fails. The second command prints the usage.
+The build compiles the program, runs the tests, checks that no theorem leans on an unproved step, and stops if any
+of these fails. The second command prints the usage.
+
+## Check a flow
+
+```bash
+docker run --rm chthonios/context-flow-server:local check /examples/corpus-check.json
+```
+
+The image carries the example, [examples/corpus-check.json](examples/corpus-check.json): the corpus check written as
+two flows. The command prints, for each flow in the file:
+
+```text
+flow corpus-check: open
+  open     gather check-completion: for every in where no place of in.results is none: the output isn't Wait
+           7014 tried, none failed; the search was cut short
+  open     guards summarise-check: for every out of case Summary: exactly one of (0 < out.passed + out.failed), (out.passed + out.failed <= 0)
+           147 tried, none failed
+```
+
+A flow is one of three things:
+
+| Status | Meaning |
+|---|---|
+| `unsound` | The structure has a fault, or an obligation has a counterexample. Don't run it |
+| `open` | The structure is right, and the theorems below hold of it. Some obligation is neither proved nor refuted |
+| `sound` | The structure is right and every obligation is proved |
+
+The lines under a flow are:
+
+- **`fault`**: something the structure gets wrong, such as a bind of the wrong type or a cycle with no bound.
+- **`refuted`**: an obligation with a counterexample, printed as the node's input and output.
+- **`open`**: an obligation that held for every value tried. The line says how many, and whether the search stopped
+  at its cap of 10,000.
+- **`proved`**: an obligation whose type has finitely many values, all of which were tried.
+- **`note`**: a node that can't be reached from the start.
+
+There are three kinds of obligation:
+
+| Kind | What must hold |
+|---|---|
+| `guards` | Every output of a case is accepted by exactly one of the edges that leave on it |
+| `gather` | A gathering node doesn't answer `Wait` once every place is filled |
+| `ensures` | A function node's transform keeps the node's `ensures` |
+
+`--bound N` sets how large the values tried are, and defaults to 3. `--json` prints the same as JSON. The command
+exits with 0, with 1 if any flow is unsound, and with 2 if the file can't be read.
+
+To see a refutation, check one of the broken flows in [examples/broken/](examples/broken/):
+
+```bash
+docker run --rm chthonios/context-flow-server:local check /examples/broken/guards-gap.json
+```
+
+To check a file of your own, mount its folder:
+
+```bash
+docker run --rm -v "$PWD:/work" chthonios/context-flow-server:local check /work/my-flow.json
+```
+
+## Run a flow
+
+```bash
+docker run --rm chthonios/context-flow-server:local run /examples/corpus-check.json corpus-check /examples/input.json
+```
+
+This runs the flow `corpus-check` on the input and prints every node it visited and where the run came to rest, as
+JSON. The effect nodes answer from the examples written on them. To give other answers, pass
+`--answers /examples/answers.json`: a JSON object from a node's name to a list of `{"in", "out"}`.
+
+A run rests in one of these ways:
+
+| Rest | Meaning |
+|---|---|
+| `ended` | A node gave a case that ends the run |
+| `handedOff` | The run reached a handoff node, which a person or another system takes from here |
+| `waiting` | A gathering node is waiting for places to be filled |
+| `unanswered` | A node that isn't a function had no answer for its input |
+| `noEdge` | No single edge accepted an output. A `guards` obligation rules this out |
+| `broken`, `outOfFuel` | Never happen in a flow that passes the check. Theorem 3 proves it |
+
+## The theorems
+
+Lean proves four things about the language, once, for every flow. They are in [Flow/Theorems/](Flow/Theorems/).
+`./audit.sh` checks that none of them depends on an unproved step.
+
+1. **A well-typed expression always gives a value of its type.** `eval_sound`: if `typeOf ctx expect e = .ok t` and
+   the environment has the types `ctx` says, then `eval env e = some v` for some `v` with `HasType v t`.
+   `hasType_iff` says that the checker's test for "this value has this type" is exactly `HasType`.
+2. **Every case goes somewhere, and every bind fits.** `checked_cases`: in a checked file, each case of each node
+   either ends the run or has an edge. `checked_bind`: on a plain edge, `bind` gives a value of the next node's input
+   type, whatever well-typed output and input it is given.
+3. **A checked flow comes to rest.** `exec_rests`: in a checked file, a flow run from its start on an input of its
+   type, with answers of the right types, and with the fuel `fuel flows f`, never rests at `outOfFuel` and never
+   rests at `broken`. The proof also shows that a run that ends carries a value of the type the flow declares.
+4. **The order of the branches doesn't matter.** `exec_order`: at an `each` edge, for the same elements in another
+   order, the branches gather exactly when they did before, and fill the same places in the matching order.
+
+"Checked" means that `faultsOf` finds no fault in any flow of the file, which is what `flow check` reports.
+
+Two limits are worth knowing:
+
+- Theorem 3 doesn't rule out `noEdge`. Whether exactly one guard accepts each output depends on what the guards say,
+  so it is a `guards` obligation for each flow, not a theorem about all flows.
+- Theorem 4 is about the places, not the whole run. The gathering node sees the places in order, so a transform that
+  depends on that order can give a different answer. None of the list operations lets it reorder, but `fold` can
+  tell orders apart.
 
 ## Work on it
 
@@ -38,3 +144,20 @@ lake test
 Recorded as they are made.
 
 - The program depends on Lean's own library and nothing else.
+- The types and values are mutual inductive types with their own list types, because Lean can't derive equality for
+  a type nested inside `List`.
+- A case of a union always carries a value. A bare case such as `Passed` carries the empty record.
+- `T?` is the union of `none` and `some`. In JSON it is `null` or the value, and an absent field reads as `none`.
+- A union value in JSON is `{"tag": "Judged", "value": {…}}`.
+- `and`, `or`, `all` and `any` evaluate every part. Nothing in the language can fail, so it makes no difference.
+- An `each` edge runs a separate flow, named by `via`, once for each element, and goes to its gathering node. Each
+  place holds what that flow ended with, or `none` if it rested another way. The branches aren't a region of the
+  same graph, as the design first had it. This is what makes theorem 4 simple and true.
+- A cycle must contain an edge with a `bound` and an `otherwise`. The bound counts uses on one path of a run.
+- The checker works out a rank for each node and each flow and then verifies it edge by edge, so the proof of
+  theorem 3 needs only the verification, not the way the ranks were found.
+- The checker's conditions are Boolean functions, and a fault is reported whenever one is false, even if no
+  detailed message covers it. So "no faults" gives the proofs everything the conditions say.
+- An obligation is `proved` in this step only by trying every value of a finite type. Step 4 of the design adds
+  proofs for the rest.
+- For a node that isn't a function, the search tries every output of the node's type that meets its `ensures`.

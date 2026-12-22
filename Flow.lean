@@ -12,3 +12,4 @@ import Flow.Report
 import Flow.Theorems.Structure
 import Flow.Theorems.Termination
 import Flow.Theorems.Order
+import Flow.Obligations
