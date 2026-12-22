@@ -18,3 +18,9 @@ are in `chthonios-session-work`.
   If a statement must change, record the new one in the README.
 - **Add a dependency only when a proof needs it,** and say why in the README.
 - **Ask Craig before pushing.** This repository has no remote yet.
+- **The exporter in `tools/` only reshapes.** It never parses, checks or evaluates the flow language. If it needs to
+  know what a text field means, the work belongs in Lean.
+- **Three things say what a stored flow may hold:** the Lean loader here, and the Turtle and `shape.yaml` of the `flow`
+  vocabulary in `chthonios-context`. Change them together. Where they differ, Lean is right.
+- **`examples/corpus-check.json` and `corpus/flows.yaml` in `chthonios-context-praxes` are one flow.** Change them
+  together. `tools/test_corpus_flows.py` fails when they differ.

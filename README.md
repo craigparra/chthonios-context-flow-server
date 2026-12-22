@@ -106,6 +106,39 @@ A run rests in one of these ways:
 | `noEdge` | No single edge accepted an output. A `guards` obligation that is proved rules this out |
 | `broken`, `outOfFuel` | Never happen in a flow that passes the check. Theorem 3 proves it |
 
+## Check flows stored in Chthonios
+
+A flow is stored in a Chthonios server as `Flow`, `Node` and `Edge` resources of `flow.chthonios.org/v1`. Where each
+edge leaves and arrives is said by two Statements, `flow:from` and `flow:to`, with the Flow as their context. The
+context pack's [`flow` vocabulary](../chthonios-context/flow/index.md) defines the kinds, and its schema refuses a
+malformed resource when it is written.
+
+```sh
+tools/check-stored.sh http://127.0.0.1:18080/iac context-flows
+```
+
+The script reads the namespace, turns the resources into the file `flow check` reads, and checks it. It takes the
+same options as `flow check`, after the namespace. It exits as `flow check` does, and with 3 when the stored graph
+can't be read or is malformed, for example when an edge has no `flow:to` Statement.
+
+[`tools/flow_resources.py`](tools/flow_resources.py) is the exporter the script uses. It also reads a file:
+
+```sh
+python3 -m venv .venv && .venv/bin/pip install pyyaml
+.venv/bin/python -I tools/flow_resources.py --file ../chthonios-context-praxes/corpus/flows.yaml > /tmp/corpus-flows.json
+docker run --rm -v /tmp:/work chthonios/context-flow-server:local check /work/corpus-flows.json
+```
+
+The exporter only reshapes. It copies every text field as it is and never reads the flow language. It lists nodes and
+edges by name, because a stored graph has no order of its own.
+
+The corpus praxis stores the corpus check this way, in `corpus/flows.yaml`. A test holds it equal to
+[`examples/corpus-check.json`](examples/corpus-check.json), so change the two together:
+
+```sh
+.venv/bin/python -I -m unittest discover -s tools -p 'test_*.py'
+```
+
 ## The theorems
 
 Lean proves four things about the language, once, for every flow. They are in [Flow/Theorems/](Flow/Theorems/).
