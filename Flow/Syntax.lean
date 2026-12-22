@@ -99,4 +99,48 @@ def Ty.optOf? : Ty → Option Ty
   | .union (.cons "none" (.record .nil) (.cons "some" t .nil)) => some t
   | _ => none
 
+inductive BinOp where
+  | add | sub | mul | eq | ne | lt | le | and | or | concat
+  deriving DecidableEq, Repr
+
+inductive ListOp where
+  | map | filter | all | any
+  deriving DecidableEq, Repr
+
+mutual
+/-- An expression of the flow language. It has no recursion and no loop, so it always terminates. -/
+inductive Expr where
+  | lit (v : Value)
+  | var (x : String)
+  | field (e : Expr) (f : String)
+  | record (fields : EFields)
+  /-- A case of a union. A case that carries nothing has the empty record as its payload. -/
+  | tag (name : String) (payload : Expr)
+  | ite (c t e : Expr)
+  | matchOn (e : Expr) (arms : Arms)
+  | letIn (x : String) (e body : Expr)
+  | bin (op : BinOp) (l r : Expr)
+  | not (e : Expr)
+  /-- `map(xs, x => body)` and its kin. -/
+  | listOp (op : ListOp) (xs : Expr) (x : String) (body : Expr)
+  | length (xs : Expr)
+  /-- `fold(xs, init, acc, x => body)`. -/
+  | fold (xs init : Expr) (acc x : String) (body : Expr)
+  | listLit (es : Exprs)
+  deriving DecidableEq, Repr
+inductive EFields where
+  | nil
+  | cons (name : String) (e : Expr) (rest : EFields)
+  deriving DecidableEq, Repr
+inductive Exprs where
+  | nil
+  | cons (e : Expr) (rest : Exprs)
+  deriving DecidableEq, Repr
+/-- The arms of a `match`: a case, the name its payload is bound to, and the result. -/
+inductive Arms where
+  | nil
+  | cons (tag : String) (x : String) (body : Expr) (rest : Arms)
+  deriving DecidableEq, Repr
+end
+
 end Flow

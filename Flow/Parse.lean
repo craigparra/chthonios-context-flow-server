@@ -1,0 +1,446 @@
+import Flow.Syntax
+/-!
+Text to types and expressions. A hand-written lexer and recursive-descent parser, with no library.
+
+Tags and type names start with a capital letter, and other names with a small one. `none` and `some` are tags.
+In an expression a tag takes its payload as a record, `Summarise { name: x }`, or in brackets, `some(x)`.
+-/
+namespace Flow
+
+abbrev TyEnv := List (String × Ty)
+
+inductive Tok where
+  | ident (s : String) | upper (s : String) | int (n : Int) | str (s : String)
+  | sym (s : String) | eof
+  deriving BEq, Repr, Inhabited
+
+structure Token where
+  tok : Tok
+  line : Nat
+  col : Nat
+  deriving Inhabited
+
+def Tok.show : Tok → String
+  | .ident s | .upper s | .sym s => s
+  | .int n => toString n
+  | .str s => s!"\"{s}\""
+  | .eof => "the end of the text"
+
+def isIdentChar (c : Char) : Bool := c.isAlphanum || c == '_'
+
+def symbols : List String :=
+  ["=>", "==", "!=", "<=", "++", "{", "}", "(", ")", "[", "]", ",", ":", ".", "|", "?", "=", "<", "+", "-", "*"]
+
+/-- Splits text into tokens, each with its line and column. -/
+partial def lex (src : String) : Except String (Array Token) :=
+  let cs := src.toList.toArray
+  let rec go (i line col : Nat) (acc : Array Token) : Except String (Array Token) :=
+    if h : i < cs.size then
+      let c := cs[i]
+      if c == '\n' then go (i + 1) (line + 1) 1 acc
+      else if c.isWhitespace then go (i + 1) line (col + 1) acc
+      else if c == '-' && cs[i + 1]? == some '-' then
+        let rec skip (j : Nat) : Nat := if j < cs.size && cs[j]! != '\n' then skip (j + 1) else j
+        go (skip i) line col acc
+      else if c == '"' then
+        let rec text (j : Nat) (s : String) : Except String (Nat × String) :=
+          match cs[j]? with
+          | none => throw s!"line {line}, column {col}: this text never closes"
+          | some '"' => pure (j + 1, s)
+          | some '\\' =>
+            match cs[j + 1]? with
+            | some 'n' => text (j + 2) (s.push '\n')
+            | some 't' => text (j + 2) (s.push '\t')
+            | some '"' => text (j + 2) (s.push '"')
+            | some '\\' => text (j + 2) (s.push '\\')
+            | _ => throw s!"line {line}, column {col}: after a backslash comes n, t, \" or \\"
+          | some '\n' => throw s!"line {line}, column {col}: this text never closes"
+          | some ch => text (j + 1) (s.push ch)
+        do
+          let (j, s) ← text (i + 1) ""
+          go j line (col + (j - i)) (acc.push ⟨.str s, line, col⟩)
+      else if c.isDigit then
+        let rec digits (j : Nat) (n : Nat) : Nat × Nat :=
+          match cs[j]? with
+          | some d => if d.isDigit then digits (j + 1) (n * 10 + (d.toNat - '0'.toNat)) else (j, n)
+          | none => (j, n)
+        let (j, n) := digits i 0
+        go j line (col + (j - i)) (acc.push ⟨.int n, line, col⟩)
+      else if c.isAlpha || c == '_' then
+        let rec word (j : Nat) (s : String) : Nat × String :=
+          match cs[j]? with
+          | some ch => if isIdentChar ch then word (j + 1) (s.push ch) else (j, s)
+          | none => (j, s)
+        let (j, s) := word i ""
+        let tok := if c.isUpper then Tok.upper s else Tok.ident s
+        go j line (col + (j - i)) (acc.push ⟨tok, line, col⟩)
+      else
+        let two := String.ofList ((cs.extract i (i + 2)).toList)
+        let one := String.singleton c
+        if two.length == 2 && symbols.contains two then go (i + 2) line (col + 2) (acc.push ⟨.sym two, line, col⟩)
+        else if symbols.contains one then go (i + 1) line (col + 1) (acc.push ⟨.sym one, line, col⟩)
+        else throw s!"line {line}, column {col}: unexpected {one}"
+    else pure (acc.push ⟨.eof, line, col⟩)
+  go 0 1 1 #[]
+
+/-- The parser: the tokens, and the place reached. -/
+abbrev P := ReaderT (Array Token) (StateT Nat (Except String))
+
+def peek : P Token := do return (← read)[← get]!
+def advance : P Unit := modify (· + 1)
+
+def failAt (tk : Token) (expected : String) : P α :=
+  throw s!"line {tk.line}, column {tk.col}: expected {expected}, found {tk.tok.show}"
+
+def expectSym (s : String) : P Unit := do
+  let tk ← peek
+  if tk.tok == .sym s then advance else failAt tk s
+
+def expectWord (s : String) : P Unit := do
+  let tk ← peek
+  if tk.tok == .ident s then advance else failAt tk s
+
+def isSym (s : String) : P Bool := do return (← peek).tok == .sym s
+def isWord (s : String) : P Bool := do return (← peek).tok == .ident s
+
+def trySym (s : String) : P Bool := do
+  if ← isSym s then advance; return true else return false
+
+def keywords : List String :=
+  ["if", "then", "else", "match", "let", "in", "not", "and", "or", "type", "true", "false", "none", "some",
+   "map", "filter", "all", "any", "fold", "length"]
+
+/-- A name that may be bound: a small-letter word that isn't a keyword. `in` is the one keyword that is also a name. -/
+def name (what : String) : P String := do
+  let tk ← peek
+  match tk.tok with
+  | .ident s => if s == "in" || !keywords.contains s then advance; return s else failAt tk what
+  | _ => failAt tk what
+
+/-- A type as written, before names are replaced. -/
+inductive RawTy where
+  | bool | int | text | opaque
+  | named (n : String) (line col : Nat)
+  | list (t : RawTy)
+  | opt (t : RawTy) (line col : Nat)
+  | record (fields : List (String × RawTy)) (line col : Nat)
+  | union (cases : List (String × Option RawTy)) (line col : Nat)
+  deriving Inhabited
+
+def startsType (t : Tok) : Bool :=
+  match t with
+  | .upper _ => true
+  | .sym "{" | .sym "(" => true
+  | _ => false
+
+mutual
+partial def rawTy : P RawTy := do
+  let tk ← peek
+  if tk.tok == .sym "|" then
+    let mut cases : List (String × Option RawTy) := []
+    while ← trySym "|" do
+      let ct ← peek
+      match ct.tok with
+      | .upper n =>
+        advance
+        let payload ← if startsType (← peek).tok then some <$> rawPostfix else pure none
+        cases := cases ++ [(n, payload)]
+      | .ident "none" => advance; cases := cases ++ [("none", none)]
+      | .ident "some" => advance; cases := cases ++ [("some", some (← rawPostfix))]
+      | _ => failAt ct "the name of a case"
+    return .union cases tk.line tk.col
+  else rawPostfix
+partial def rawPostfix : P RawTy := do
+  let tk ← peek
+  if tk.tok == .upper "List" then
+    advance
+    return .list (← rawPostfix)
+  let mut t ← rawAtom
+  repeat
+    let q ← peek
+    if q.tok == .sym "?" then advance; t := .opt t q.line q.col else break
+  return t
+partial def rawAtom : P RawTy := do
+  let tk ← peek
+  match tk.tok with
+  | .upper "Bool" => advance; return .bool
+  | .upper "Int" => advance; return .int
+  | .upper "Text" => advance; return .text
+  | .upper "Opaque" => advance; return .opaque
+  | .upper n => advance; return .named n tk.line tk.col
+  | .sym "(" =>
+    advance
+    let t ← rawTy
+    expectSym ")"
+    return t
+  | .sym "{" =>
+    advance
+    let mut fields : List (String × RawTy) := []
+    if !(← isSym "}") then
+      repeat
+        let f ← name "the name of a field"
+        expectSym ":"
+        fields := fields ++ [(f, ← rawTy)]
+        if !(← trySym ",") then break
+    expectSym "}"
+    return .record fields tk.line tk.col
+  | _ => failAt tk "a type"
+end
+
+def firstRepeat (names : List String) : Option String :=
+  let rec go (seen : List String) : List String → Option String
+    | [] => none
+    | n :: rest => if seen.contains n then some n else go (n :: seen) rest
+  go [] names
+
+/-- Replaces names with their definitions. `lookup` gives a name's type, or an error. -/
+partial def resolve (lookup : String → Nat → Nat → Except String Ty) : RawTy → Except String Ty
+  | .bool => pure .bool
+  | .int => pure .int
+  | .text => pure .text
+  | .opaque => pure .opaque
+  | .named n line col => lookup n line col
+  | .list t => do pure (.list (← resolve lookup t))
+  | .opt t line col => do
+    let inner ← resolve lookup t
+    if (Ty.optOf? inner).isSome then
+      throw s!"line {line}, column {col}: a type can't have ? twice. Give the inner optional a case of its own"
+    pure (Ty.opt inner)
+  | .record fields line col => do
+    if let some f := firstRepeat (fields.map (·.1)) then
+      throw s!"line {line}, column {col}: the field {f} appears twice"
+    let fs ← fields.mapM (fun (n, t) => do pure (n, ← resolve lookup t))
+    pure (Ty.recordOf fs)
+  | .union cases line col => do
+    if let some c := firstRepeat (cases.map (·.1)) then
+      throw s!"line {line}, column {col}: the case {c} appears twice"
+    let cs ← cases.mapM (fun (n, t) => do
+      match t with
+      | some t => pure (n, ← resolve lookup t)
+      | none => pure (n, Ty.unit))
+    pure (Ty.cases cs)
+
+def runP (p : P α) (src : String) : Except String α := do
+  let toks ← lex src
+  let (a, i) ← (p.run toks).run 0
+  let tk := toks[i]!
+  if tk.tok == .eof then pure a
+  else throw s!"line {tk.line}, column {tk.col}: unexpected {tk.tok.show}"
+
+/-- A type, with the names in `env` replaced by their definitions. -/
+def parseTy (env : TyEnv) (src : String) : Except String Ty := do
+  let raw ← runP rawTy src
+  resolve (fun n line col =>
+    match env.lookup n with
+    | some t => pure t
+    | none => throw s!"line {line}, column {col}: no type is called {n}") raw
+
+def typeDefs : P (List (String × RawTy × Nat × Nat)) := do
+  let mut defs := []
+  repeat
+    let tk ← peek
+    if tk.tok == .eof then break
+    expectWord "type"
+    let nt ← peek
+    match nt.tok with
+    | .upper n =>
+      advance
+      expectSym "="
+      defs := defs ++ [(n, ← rawTy, nt.line, nt.col)]
+    | _ => failAt nt "the name of a type, starting with a capital letter"
+  return defs
+
+/-- A flow's type definitions, each with its names replaced. A type may not refer to itself. -/
+def parseTypes (src : String) : Except String TyEnv := do
+  let defs ← runP typeDefs src
+  if let some n := firstRepeat (defs.map (·.1)) then
+    throw s!"the type {n} is defined twice"
+  let rec expand (path : List String) (fuel : Nat) (n : String) (line col : Nat) : Except String Ty :=
+    match fuel with
+    | 0 => throw s!"the type {n} refers to itself"
+    | fuel + 1 =>
+      if path.contains n then throw s!"line {line}, column {col}: the type {n} refers to itself"
+      else match defs.find? (·.1 == n) with
+        | some (_, raw, _, _) => resolve (expand (n :: path) fuel) raw
+        | none => throw s!"line {line}, column {col}: no type is called {n}"
+  defs.mapM (fun (n, _, line, col) => do pure (n, ← expand [] (defs.length + 1) n line col))
+
+def unitExpr : Expr := .record .nil
+
+mutual
+partial def expr : P Expr := do
+  let tk ← peek
+  match tk.tok with
+  | .ident "if" =>
+    advance
+    let c ← expr
+    expectWord "then"
+    let t ← expr
+    expectWord "else"
+    return .ite c t (← expr)
+  | .ident "let" =>
+    advance
+    let x ← name "a name"
+    expectSym "="
+    let e ← expr
+    expectWord "in"
+    return .letIn x e (← expr)
+  | _ => orExpr
+partial def orExpr : P Expr := do
+  let mut l ← andExpr
+  while ← isWord "or" do
+    advance
+    l := .bin .or l (← andExpr)
+  return l
+partial def andExpr : P Expr := do
+  let mut l ← cmpExpr
+  while ← isWord "and" do
+    advance
+    l := .bin .and l (← cmpExpr)
+  return l
+partial def cmpExpr : P Expr := do
+  let l ← concatExpr
+  let tk ← peek
+  let op : Option BinOp := match tk.tok with
+    | .sym "==" => some .eq | .sym "!=" => some .ne | .sym "<" => some .lt | .sym "<=" => some .le | _ => none
+  match op with
+  | some op => advance; return .bin op l (← concatExpr)
+  | none => return l
+partial def concatExpr : P Expr := do
+  let mut l ← addExpr
+  while ← isSym "++" do
+    advance
+    l := .bin .concat l (← addExpr)
+  return l
+partial def addExpr : P Expr := do
+  let mut l ← mulExpr
+  repeat
+    if ← trySym "+" then l := .bin .add l (← mulExpr)
+    else if ← trySym "-" then l := .bin .sub l (← mulExpr)
+    else break
+  return l
+partial def mulExpr : P Expr := do
+  let mut l ← notExpr
+  while ← isSym "*" do
+    advance
+    l := .bin .mul l (← notExpr)
+  return l
+partial def notExpr : P Expr := do
+  if ← isWord "not" then
+    advance
+    return .not (← notExpr)
+  else accessExpr
+partial def accessExpr : P Expr := do
+  let mut e ← primary
+  while ← isSym "." do
+    advance
+    e := .field e (← name "the name of a field")
+  return e
+partial def tagPayload : P Expr := do
+  if ← isSym "{" then recordExpr
+  else if ← trySym "(" then
+    let e ← expr
+    expectSym ")"
+    return e
+  else return unitExpr
+partial def recordExpr : P Expr := do
+  expectSym "{"
+  let mut fields : List (String × Expr) := []
+  if !(← isSym "}") then
+    repeat
+      let f ← name "the name of a field"
+      expectSym ":"
+      fields := fields ++ [(f, ← expr)]
+      if !(← trySym ",") then break
+  expectSym "}"
+  return .record (fields.foldr (fun (n, e) rest => .cons n e rest) .nil)
+partial def primary : P Expr := do
+  let tk ← peek
+  match tk.tok with
+  | .int n => advance; return .lit (.int n)
+  | .sym "-" =>
+    advance
+    let nt ← peek
+    match nt.tok with
+    | .int n => advance; return .lit (.int (-n))
+    | _ => failAt nt "a number"
+  | .str s => advance; return .lit (.text s)
+  | .ident "true" => advance; return .lit (.bool true)
+  | .ident "false" => advance; return .lit (.bool false)
+  | .ident "none" => advance; return .tag "none" unitExpr
+  | .ident "some" => advance; return .tag "some" (← tagPayload)
+  | .upper t => advance; return .tag t (← tagPayload)
+  | .sym "(" =>
+    advance
+    let e ← expr
+    expectSym ")"
+    return e
+  | .sym "{" => recordExpr
+  | .sym "[" =>
+    advance
+    let mut es : List Expr := []
+    if !(← isSym "]") then
+      repeat
+        es := es ++ [← expr]
+        if !(← trySym ",") then break
+    expectSym "]"
+    return .listLit (es.foldr .cons .nil)
+  | .ident "if" | .ident "let" => expr
+  | .ident "match" =>
+    advance
+    let e ← expr
+    expectSym "{"
+    let mut arms : List (String × String × Expr) := []
+    while !(← isSym "}") do
+      let at_ ← peek
+      let t ← match at_.tok with
+        | .upper t => advance; pure t
+        | .ident "none" => advance; pure "none"
+        | .ident "some" => advance; pure "some"
+        | _ => failAt at_ "the name of a case"
+      let x ← if ← isSym "=>" then pure "_" else name "a name for the case's payload"
+      expectSym "=>"
+      arms := arms ++ [(t, x, ← expr)]
+    expectSym "}"
+    return .matchOn e (arms.foldr (fun (t, x, b) rest => .cons t x b rest) .nil)
+  | .ident "length" =>
+    advance
+    expectSym "("
+    let xs ← expr
+    expectSym ")"
+    return .length xs
+  | .ident "fold" =>
+    advance
+    expectSym "("
+    let xs ← expr
+    expectSym ","
+    let init ← expr
+    expectSym ","
+    let acc ← name "a name for the value so far"
+    expectSym ","
+    let x ← name "a name for the element"
+    expectSym "=>"
+    let body ← expr
+    expectSym ")"
+    return .fold xs init acc x body
+  | .ident w =>
+    let op : Option ListOp := match w with
+      | "map" => some .map | "filter" => some .filter | "all" => some .all | "any" => some .any | _ => none
+    match op with
+    | some op =>
+      advance
+      expectSym "("
+      let xs ← expr
+      expectSym ","
+      let x ← name "a name for the element"
+      expectSym "=>"
+      let body ← expr
+      expectSym ")"
+      return .listOp op xs x body
+    | none => return .var (← name "an expression")
+  | _ => failAt tk "an expression"
+end
+
+def parseExpr (src : String) : Except String Expr := runP expr src
+
+end Flow
