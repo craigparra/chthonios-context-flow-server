@@ -1,0 +1,130 @@
+import Flow.Goal
+import Flow.Theorems.Soundness
+/-!
+Lemmas for proving a goal. The first group takes a typed value apart. The second says what the list operations
+give, in terms of Lean's own lists. `flow_intro` and `flow_eval` use them.
+-/
+namespace Flow
+
+theorem hasType_bool {v : Value} : HasType v .bool ↔ ∃ b, v = .bool b :=
+  ⟨bool_inv, fun ⟨_, h⟩ => h ▸ .bool⟩
+theorem hasType_int {v : Value} : HasType v .int ↔ ∃ i, v = .int i :=
+  ⟨int_inv, fun ⟨_, h⟩ => h ▸ .int⟩
+theorem hasType_text {v : Value} : HasType v .text ↔ ∃ s, v = .text s :=
+  ⟨text_inv, fun ⟨_, h⟩ => h ▸ .text⟩
+theorem hasType_opaque {v : Value} : HasType v .opaque ↔ ∃ j, v = .opaque j :=
+  ⟨fun h => by cases h; exact ⟨_, rfl⟩, fun ⟨_, h⟩ => h ▸ .opaque⟩
+theorem hasType_list {v : Value} {t : Ty} : HasType v (.list t) ↔ ∃ vs, v = .list vs ∧ AllHave vs t :=
+  ⟨list_inv, fun ⟨_, h, ha⟩ => h ▸ .list ha⟩
+theorem hasType_unit {v : Value} : HasType v (.record .nil) ↔ v = .record .nil :=
+  ⟨fun h => by cases h with | record h => cases h; rfl, fun h => h ▸ .record .nil⟩
+theorem hasType_record {v : Value} {n : String} {t : Ty} {ts : Fields} :
+    HasType v (.record (.cons n t ts)) ↔
+      ∃ x rest, v = .record (.cons n x rest) ∧ HasType x t ∧ HasType (.record rest) (.record ts) :=
+  ⟨fun h => by
+    cases h with | record h => cases h with | cons hx hr => exact ⟨_, _, rfl, hx, .record hr⟩,
+   fun ⟨_, _, h, hx, hr⟩ => by
+    subst h
+    cases hr with | record hr => exact .record (.cons hx hr)⟩
+/-- A value of a known case: its payload has the case's type. -/
+theorem hasType_tag {n : String} {p : Value} {cs : Fields} :
+    HasType (.tag n p) (.union cs) ↔ ∃ ct, cs.find? n = some ct ∧ HasType p ct :=
+  ⟨fun h => by cases h with | tag hf hp => exact ⟨_, hf, hp⟩, fun ⟨_, hf, hp⟩ => .tag hf hp⟩
+/-- A value of a union is one of its cases. Not used by `flow_intro`: take it apart with `cases` where the proof
+needs to. -/
+theorem hasType_union {v : Value} {cs : Fields} :
+    HasType v (.union cs) ↔ ∃ n p ct, v = .tag n p ∧ cs.find? n = some ct ∧ HasType p ct :=
+  ⟨fun h => by cases h with | tag hf hp => exact ⟨_, _, _, rfl, hf, hp⟩, fun ⟨_, _, _, h, hf, hp⟩ => h ▸ .tag hf hp⟩
+
+theorem allHave_mem : ∀ (vs : Values) (t : Ty), AllHave vs t → ∀ v ∈ vs.toList, HasType v t
+  | .nil, _, _, _, h => by simp [Values.toList] at h
+  | .cons v rest, t, h, w, hw => by
+    cases h with | cons hv hr =>
+    simp only [Values.toList, List.mem_cons] at hw
+    rcases hw with rfl | hw
+    · exact hv
+    · exact allHave_mem rest t hr w hw
+
+theorem allHave_of_mem : ∀ (vs : Values) (t : Ty), (∀ v ∈ vs.toList, HasType v t) → AllHave vs t
+  | .nil, _, _ => .nil
+  | .cons v rest, t, h =>
+    .cons (h v (by simp [Values.toList])) (allHave_of_mem rest t (fun w hw => h w (by simp [Values.toList, hw])))
+
+theorem allHave_iff {vs : Values} {t : Ty} : AllHave vs t ↔ ∀ v ∈ vs.toList, HasType v t :=
+  ⟨allHave_mem vs t, allHave_of_mem vs t⟩
+
+/-- Whether evaluating gave a Bool. -/
+def isBool : Option Value → Bool
+  | some (.bool _) => true
+  | _ => false
+
+@[simp] theorem isBool_bool {b : Bool} : isBool (some (.bool b)) = true := rfl
+@[simp] theorem isBool_none : isBool none = false := rfl
+
+@[simp] theorem beq_bool_true {b : Bool} : (Value.bool b == Value.bool true) = b := by
+  cases b <;> simp
+
+theorem any_step (x : Option Value) (allR anyR : Bool) :
+    (match x, (if allR = true then some anyR else none) with
+      | some (.bool b), some bs => some (b || bs)
+      | _, _ => none)
+      = if (isBool x && allR) = true then some ((x == some (.bool true)) || anyR) else none := by
+  rcases x with _ | (b | _ | _ | _ | _ | _ | _) <;> cases allR <;> simp [isBool] <;> cases b <;> simp
+
+theorem all_step (x : Option Value) (allR allT : Bool) :
+    (match x, (if allR = true then some allT else none) with
+      | some (.bool b), some bs => some (b && bs)
+      | _, _ => none)
+      = if (isBool x && allR) = true then some ((x == some (.bool true)) && allT) else none := by
+  rcases x with _ | (b | _ | _ | _ | _ | _ | _) <;> cases allR <;> simp [isBool] <;> cases b <;> simp
+
+/-- `any` over a list: stuck unless the body gives a Bool for every element. -/
+theorem anyVals_eq (f : Value → Option Value) : ∀ (vs : Values),
+    anyVals f vs = if vs.toList.all (fun v => isBool (f v)) then some (vs.toList.any (fun v => f v == some (.bool true)))
+      else none
+  | .nil => by simp [anyVals, Values.toList]
+  | .cons v rest => by
+    simp only [anyVals, anyVals_eq f rest, Values.toList, List.all_cons, List.any_cons]
+    exact any_step _ _ _
+
+/-- `all` over a list: stuck unless the body gives a Bool for every element. -/
+theorem allVals_eq (f : Value → Option Value) : ∀ (vs : Values),
+    allVals f vs = if vs.toList.all (fun v => isBool (f v)) then some (vs.toList.all (fun v => f v == some (.bool true)))
+      else none
+  | .nil => by simp [allVals, Values.toList]
+  | .cons v rest => by
+    simp only [allVals, allVals_eq f rest, Values.toList, List.all_cons]
+    exact all_step _ _ _
+
+theorem length_eq : ∀ (vs : Values), vs.length = vs.toList.length
+  | .nil => rfl
+  | .cons _ rest => by simp [Values.length, Values.toList, length_eq rest]
+
+end Flow
+
+namespace Flow
+
+/-- A counterexample the search finds is one: the goal doesn't hold. So `refuted` is never wrong. -/
+theorem fails_refutes {g : Goal} {i o : Value} (hi : HasType i g.inTy) (ho : g.source.gives i o)
+    (h : g.fails i o = some true) : ¬ g.Holds := by
+  intro hh
+  cases g with
+  | guards inTy s tag gs =>
+    cases o <;> simp [Goal.fails] at h
+    obtain ⟨rfl, hne⟩ := h
+    exact hne (hh i _ hi ho)
+  | never inTy s tag guard =>
+    cases o <;> simp [Goal.fails] at h
+    obtain ⟨rfl, ht⟩ := h
+    have := hh i _ hi ho
+    simp [ht] at this
+  | gather inTy tr =>
+    cases o <;> simp [Goal.fails] at h
+    obtain ⟨hf, rfl⟩ := h
+    exact hh i _ hi hf ho
+  | ensures inTy tr ens =>
+    simp [Goal.fails] at h
+    have := hh i o hi ho
+    simp [h] at this
+
+end Flow

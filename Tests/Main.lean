@@ -8,6 +8,7 @@ import Tests.Check
 import Tests.Review
 import Tests.Command
 import Tests.Goal
+import Tests.Proofs
 open Tests
 
 def main : IO UInt32 := do

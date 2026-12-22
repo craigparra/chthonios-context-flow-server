@@ -31,12 +31,12 @@ inductive Goal where
   deriving DecidableEq, Repr, Lean.ToExpr
 
 /-- Whether an expression gives `true`. -/
-def isTrue (env : Env) (e : Expr) : Bool := eval env e == some (.bool true)
+def givesTrue (env : Env) (e : Expr) : Bool := eval env e == some (.bool true)
 
 /-- Whether an edge with this guard accepts. An edge with no guard always does. -/
 def accepts (env : Env) : Option Expr → Bool
   | none => true
-  | some g => isTrue env g
+  | some g => givesTrue env g
 
 /-- What a guard sees: the output's payload as `out`, and the node's input as `in`. -/
 def guardEnv (i p : Value) : Env := [("out", p), ("in", i)]
@@ -46,7 +46,7 @@ def Source.gives (s : Source) (i o : Value) : Prop :=
   match s with
   | .transform tr => eval [("in", i)] tr = some o
   | .anyOutput out none => HasType o (.union out)
-  | .anyOutput out (some ens) => HasType o (.union out) ∧ isTrue [("out", o), ("in", i)] ens = true
+  | .anyOutput out (some ens) => HasType o (.union out) ∧ givesTrue [("out", o), ("in", i)] ens = true
 
 /-- Every place of a gathering node's input is filled. -/
 def filled (i : Value) : Bool :=
@@ -61,21 +61,28 @@ def Goal.Holds : Goal → Prop
   | .guards inTy s tag gs =>
     ∀ i p, HasType i inTy → s.gives i (.tag tag p) → (gs.filter (accepts (guardEnv i p))).length = 1
   | .never inTy s tag g =>
-    ∀ i p, HasType i inTy → s.gives i (.tag tag p) → isTrue (guardEnv i p) g = false
+    ∀ i p, HasType i inTy → s.gives i (.tag tag p) → givesTrue (guardEnv i p) g = false
   | .gather inTy tr =>
     ∀ i p, HasType i inTy → filled i = true → eval [("in", i)] tr ≠ some (.tag "Wait" p)
   | .ensures inTy tr ens =>
-    ∀ i o, HasType i inTy → eval [("in", i)] tr = some o → isTrue [("out", o), ("in", i)] ens = true
+    ∀ i o, HasType i inTy → eval [("in", i)] tr = some o → givesTrue [("out", o), ("in", i)] ens = true
+
+def Goal.inTy : Goal → Ty
+  | .guards t _ _ _ | .never t _ _ _ | .gather t _ | .ensures t _ _ => t
+
+/-- Where the outputs a goal ranges over come from. -/
+def Goal.source : Goal → Source
+  | .guards _ s _ _ | .never _ s _ _ => s
+  | .gather _ tr | .ensures _ tr _ => .transform tr
 
 /-- What the search tries: whether the pair of an input and an output the node may give for it breaks the goal.
 `none` when the goal isn't about the pair. -/
 def Goal.fails (g : Goal) (i o : Value) : Option Bool :=
   match g, o with
   | .guards _ _ tag gs, .tag t p => if t == tag then some ((gs.filter (accepts (guardEnv i p))).length != 1) else none
-  | .never _ _ tag guard, .tag t p => if t == tag then some (isTrue (guardEnv i p) guard) else none
+  | .never _ _ tag guard, .tag t p => if t == tag then some (givesTrue (guardEnv i p) guard) else none
   | .gather _ _, .tag t _ => if filled i then some (t == "Wait") else none
-  | .gather _ _, _ => if filled i then some true else none
-  | .ensures _ _ ens, o => some (!isTrue [("out", o), ("in", i)] ens)
+  | .ensures _ _ ens, o => some (!givesTrue [("out", o), ("in", i)] ens)
   | _, _ => none
 
 /-- Where a node's outputs come from. -/

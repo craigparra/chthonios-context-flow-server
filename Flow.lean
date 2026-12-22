@@ -15,3 +15,5 @@ import Flow.Theorems.Order
 import Flow.Goal
 import Flow.Obligations
 import Flow.Command
+import Flow.Proofs.Lemmas
+import Flow.Proofs.Tactics

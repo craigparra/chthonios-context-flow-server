@@ -18,18 +18,6 @@ inductive Status where
   /-- Printed as `open`: nothing failed among the `searched` values, and that isn't all of them. -/
   | unsettled (searched : Nat) (cutShort : Bool)
 
-structure Obligation where
-  id : String
-  /-- The node it is about. -/
-  subject : String
-  /-- `guards`, `gather` or `ensures`. -/
-  kind : String
-  /-- What must hold, in the flow language. -/
-  statement : String
-  /-- What a proof of it is a proof of. -/
-  goal : Goal
-  status : Status
-
 mutual
 /-- A type with finitely many values, all of which `enumerate` gives. -/
 def Ty.finite : Ty → Bool
@@ -91,45 +79,64 @@ def settle (n : Node) (ps : Pairs) (g : Goal) : Status :=
 
 def join (sep : String) (parts : List String) : String := sep.intercalate parts
 
+/-- What an obligation says, before anything has tried to settle it. -/
+structure Claim where
+  id : String
+  /-- The node it is about. -/
+  subject : String
+  /-- `guards`, `gather` or `ensures`. -/
+  kind : String
+  /-- What must hold, in the flow language. -/
+  statement : String
+  /-- What a proof of it is a proof of. -/
+  goal : Goal
+
+structure Obligation extends Claim where
+  status : Status
+
 /-- For each case with a guarded edge: every output of that case is accepted by exactly one edge. -/
-def guardObligations (f : Flow) (n : Node) (ps : Pairs) : List Obligation :=
+def guardClaims (f : Flow) (n : Node) : List Claim :=
   n.out.names.filterMap (fun tag =>
     let es := edgesOn f n tag
     if es.all (fun e => e.guard.isNone) then none
     else
       let shown := es.map (fun e => if e.guard.isSome then s!"({e.guardText})" else s!"(true, on {e.name})")
-      let goal := guardGoal f n tag
       some {
         id := s!"guards:{n.name}:{tag}", subject := n.name, kind := "guards",
         statement := s!"for every out of case {tag}: exactly one of {join ", " shown}",
-        goal, status := settle n ps goal })
+        goal := guardGoal f n tag })
 
 /-- A gathering node doesn't wait once every place is filled. -/
-def gatherObligations (n : Node) (ps : Pairs) : List Obligation :=
+def gatherClaims (n : Node) : List Claim :=
   match n.gathers, n.kind, n.transform with
   | some _, .function, some tr =>
-    let goal := Goal.gather n.inTy tr
     [{ id := s!"gather:{n.name}", subject := n.name, kind := "gather",
        statement := "for every in where no place of in.results is none: the output isn't Wait",
-       goal, status := settle n ps goal }]
+       goal := .gather n.inTy tr }]
   | _, _, _ => []
 
 /-- A function node's transform keeps its `ensures`. -/
-def ensuresObligations (n : Node) (ps : Pairs) : List Obligation :=
+def ensuresClaims (n : Node) : List Claim :=
   match n.kind, n.transform, n.ensures with
   | .function, some tr, some ens =>
-    let goal := Goal.ensures n.inTy tr ens
     [{ id := s!"ensures:{n.name}", subject := n.name, kind := "ensures",
        statement := s!"for every in, with out the transform's output: {n.ensuresText}",
-       goal, status := settle n ps goal }]
+       goal := .ensures n.inTy tr ens }]
   | _, _, _ => []
+
+def nodeClaims (f : Flow) (n : Node) : List Claim :=
+  if n.kind == .handoff then [] else guardClaims f n ++ gatherClaims n ++ ensuresClaims n
+
+/-- Every obligation of a flow, unsettled. -/
+def claims (f : Flow) : List Claim := f.nodes.flatMap (nodeClaims f)
 
 def obligations (f : Flow) (bound cap : Nat) : List Obligation :=
   f.nodes.flatMap (fun n =>
-    if n.kind == .handoff then []
+    let cs := nodeClaims f n
+    if cs.isEmpty then []
     else
       let ps := pairsOf n bound cap
-      guardObligations f n ps ++ gatherObligations n ps ++ ensuresObligations n ps)
+      cs.map (fun c => { c with status := settle n ps c.goal }))
 
 structure Check where
   flow : String
