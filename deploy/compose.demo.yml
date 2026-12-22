@@ -4,7 +4,7 @@ services:
   flow:
     image: chthonios/context-flow-server:local
     entrypoint: []
-    command: [uvicorn, "flow_service.app:build", --factory, --host, 0.0.0.0, --port, "8000"]
+    command: [uvicorn, "flow_service.app:build", --factory, --host, 0.0.0.0, --port, "8000", --no-access-log]
     environment:
       CHTHONIOS_BASE: http://chthonios:8080/iac
     depends_on: [chthonios]

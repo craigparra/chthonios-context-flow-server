@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Tests the flow service through a Chthonios server, end to end, in about a minute:
+#
+#   deploy/e2e.sh [base]          the base defaults to http://127.0.0.1:18080/iac, the demo stack
+#
+# It stores the example flows in a namespace of its own, flow-e2e, and deletes the namespace when it ends. It exits 1
+# at the first thing that differs. It reads the service's log with Docker, so it runs on the machine that has the
+# container, chthonios-agents-flow-1 or the one FLOW_CONTAINER names.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+base="${1:-http://127.0.0.1:18080/iac}"
+container="${FLOW_CONTAINER:-chthonios-agents-flow-1}"
+ns=flow-e2e
+flow_api='apiVersion=flow.chthonios.org/v1'
+statement_api='apiVersion=context.chthonios.org/v1'
+work="$(mktemp -d "${TMPDIR:-/tmp}/flow-e2e.XXXXXX")"
+since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+fail() { echo "FAIL: $*" >&2; exit 1; }
+pass() { echo "ok: $*"; }
+apply() { curl -sS --fail-with-body -o "$work/apply.txt" -X POST "$base/resources" -H 'Content-Type: application/yaml' --data-binary "@$1" || fail "apply $1: $(cat "$work/apply.txt")"; }
+delete() { curl -sS -o /dev/null -X DELETE "$1"; }
+checks() { docker logs --since "$since" "$container" 2>&1 | grep -c "checking $ns:" || true; }
+
+# field NAME PATH: a value inside a FlowCheck's spec.flow, or "absent" when there is no FlowCheck.
+field() {
+  curl -sS "$base/namespaces/$ns/FlowCheck/$1?$flow_api" | python3 -c '
+import json, sys
+try:
+    value = json.load(sys.stdin)["spec"]["flow"]
+    for key in sys.argv[1].split("."):
+        value = value[int(key)] if key.isdigit() else value[key]
+    print(value)
+except (KeyError, TypeError, IndexError, ValueError):
+    print("absent")' "$2"
+}
+
+# becomes NAME STATUS: waits up to 20 seconds for a FlowCheck to have the status.
+becomes() {
+  local got=
+  for _ in $(seq 40); do
+    got="$(field "$1" status)"
+    if [ "$got" = "$2" ]; then pass "$1 is $2"; return; fi
+    sleep 0.5
+  done
+  fail "$1 is $got after 20 seconds, not $2"
+}
+
+# verb FLOW VERB BODY STATUS TEXT: the reply must have the HTTP status and hold the text.
+verb() {
+  local code
+  code="$(curl -sS -o "$work/reply.txt" -w '%{http_code}' -X POST "$base/namespaces/$ns/Flow/$1/$2?$flow_api" -H 'Content-Type: application/json' -d "$3")"
+  [ "$code" = "$4" ] && grep -qF -- "$5" "$work/reply.txt" || fail "$2 on $1 gave HTTP $code: $(cat "$work/reply.txt")"
+  pass "$2 on $1: HTTP $4, $5"
+}
+
+# Deletes the namespace and everything in it.
+clean() { delete "$base/namespaces/$ns?limit=500"; }
+trap 'clean; rm -rf "$work"' EXIT
+
+curl -sS -o /dev/null "$base/kinds/Namespace?limit=1" || fail "no Chthonios server at $base"
+clean
+python3 - "$ns" > "$work/flows.yaml" <<'PY'
+import json, sys
+sys.path[:0] = ["service", "service/tests"]
+from fake_client import example, stored
+ns = {"apiVersion": "iac.chthonios.org/v1", "kind": "Namespace", "metadata": {"name": sys.argv[1]}, "spec": {}}
+print("\n---\n".join(json.dumps(d, ensure_ascii=False) for d in [ns] + stored(example(), sys.argv[1])))
+PY
+sleep 3  # so that the deletes above aren't counted below
+since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+apply "$work/flows.yaml"
+becomes corpus-check-check open
+becomes check-item-check open
+[ "$(checks)" = 1 ] || fail "$(checks) checks for one burst of writes, not 1"
+pass "one check for $(grep -c '"kind"' "$work/flows.yaml") documents"
+sleep 10
+[ "$(checks)" = 1 ] || fail "the service checked again after its own writes"
+pass "ten quiet seconds after the service's own writes"
+
+for end in from to; do delete "$base/namespaces/$ns/Statement/corpus-check-listing-failed-$end?$statement_api"; done
+becomes corpus-check-check unsound
+[ "$(field corpus-check-check faults.0.subject)" = check-corpus ] || fail "the fault's subject is $(field corpus-check-check faults.0.subject)"
+case "$(field corpus-check-check faults.0.message)" in *Failed*) ;; *) fail "the fault is: $(field corpus-check-check faults.0.message)" ;; esac
+pass "its fault: $(field corpus-check-check faults.0.message)"
+verb corpus-check run '{"input":{"corpus":"handbook"}}' 400 'has faults'
+apply "$work/flows.yaml"
+becomes corpus-check-check open
+
+verb corpus-check check '{}' 200 '"status":"open"'
+verb check-item step '{"node":"route-item","input":{"tag":"Claim","value":{"id":"claim-1"}}}' 200 '"edge":"to-claim"'
+verb corpus-check step '{"node":"check-completion","input":{"from":{"check":"c1","items":[]},"results":[null]}}' 200 '"waiting":"check-completion"'
+verb corpus-check run "{\"input\":$(cat examples/input.json)}" 200 '"handedOff":"report"'
+verb corpus-check run "{\"input\":$(cat examples/input.json),\"answers\":$(cat examples/answers.json)}" 200 '"handedOff":"report-failure"'
+verb corpus-check judge "{\"node\":\"summarise-check\",\"input\":$(cat examples/requests/summarise-check-in.json),\"output\":$(cat examples/requests/summarise-check-out.json)}" 200 '"ok":true'
+verb corpus-check judge '{"node":"summarise-check","input":{"name":"c1-final"},"output":{"tag":"Summary","value":{"passed":2}}}' 200 'the field failed is missing'
+verb check-item step '{"input":{}}' 400 "required property 'node' not found"
+verb check-item step '{"node":"check-claim","input":{"id":"claim-1"}}' 400 "isn't a function"
+verb check-item step '{"node":"route-item","input":{"tag":"Claim","value":{}}}' 400 'the field id is missing'
+verb ghost check '{}' 404 'ghost'
+
+delete "$base/namespaces/$ns/Flow/corpus-check?$flow_api"
+becomes corpus-check-check absent
+echo "all passed"

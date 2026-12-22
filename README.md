@@ -4,7 +4,11 @@ The flow language and its checker, for [Proved Flows](../chthonios-session-work/
 A flow is a program written as a graph: each node is a function with a strict input and output, and each edge is a
 rule that says when to go on. This repository defines what a flow means, in Lean 4, and checks one.
 
-It is step 1 of six. It reads flows from a file. It doesn't talk to Chthonios yet.
+It holds two things:
+
+- **The Lean program `flow`,** which checks, runs, steps and judges flows in a file. It is the only thing that reads the
+  flow language.
+- **The flow service,** in `service/`, which does the same for flows stored in Chthonios. See [The service](#the-service).
 
 ## Build and run
 
@@ -15,8 +19,8 @@ docker build -t chthonios/context-flow-server:local .
 docker run --rm chthonios/context-flow-server:local
 ```
 
-The build compiles the program, runs the tests, checks that no theorem leans on an unproved step, and stops if any
-of these fails. The second command prints the usage.
+The build compiles the program, runs its tests, checks that no theorem leans on an unproved step, and runs the
+service's tests against the program. It stops if any of these fails. The second command prints the usage.
 
 ## Check a flow
 
@@ -65,7 +69,7 @@ There are three kinds of obligation:
 | `ensures` | A function node's transform keeps the node's `ensures` |
 
 The search trusts two things it can't check. An `effect` or `relation` node may give any output of its type that
-meets its `ensures`: the service's `judge` verb, in a later step, is what holds real code to that. And a `flow` node
+meets its `ensures`: [`judge`](#judge-an-output) is what holds real code to that. And a `flow` node
 may give any output of its type, so it takes no `ensures` of its own.
 
 `--bound N` sets how large the values tried are, and defaults to 3. `--json` prints the same as JSON. The command
@@ -159,7 +163,8 @@ can't be read or is malformed: an edge has no `flow:to` Statement, a resource ha
 namespace holds no flows. It exits with 64 when it is called wrongly, and with Docker's own code, such as 125, when
 the image is missing.
 
-[`tools/flow_resources.py`](tools/flow_resources.py) is the exporter the script uses. It also reads a file:
+[`tools/flow_resources.py`](tools/flow_resources.py) is the exporter's command. The exporter itself is in the service's
+package, [`resources.py`](service/flow_service/resources.py). It also reads a file:
 
 ```sh
 python3 -m venv .venv && .venv/bin/pip install pyyaml
@@ -177,6 +182,45 @@ The corpus praxis stores the corpus check this way, in `corpus/flows.yaml`. A te
 ```sh
 .venv/bin/python -I -m unittest discover -s tools -p 'test_*.py'
 ```
+
+## The service
+
+The service runs beside a Chthonios server and is called only by it. [deploy/README.md](deploy/README.md) says how to
+install it on the demo stack.
+
+**It checks a flow when the flow changes.** Two seconds after the last write to a flow's resources or Statements, it
+checks every flow in that namespace and writes a `FlowCheck` named `<flow>-check` beside each. It writes one only when the
+result differs from the stored one, and deletes the `FlowCheck` of a flow that is gone.
+
+| Field of a `FlowCheck` | Holds |
+|---|---|
+| `status` | `sound`, `open` or `unsound`, as [above](#check-a-flow) |
+| `graph` | The SHA-256 of the flow and the flows it runs, as exported. It is absent when they can't be exported |
+| `faults` | Each fault's `subject` and `message`. A graph that can't be exported or loaded has one, whose subject is the flow |
+| `obligations`, `unreached` | What `flow check --json` prints |
+| `checks`, `computedBy` | The `Flow`, and the service's version with the time |
+
+**It answers four verbs on a stored `Flow`,** each through the Chthonios server:
+
+```sh
+flows=http://127.0.0.1:18080/iac/namespaces/context-flows/Flow
+ask() { curl -s -X POST "$flows/$1/$2?apiVersion=flow.chthonios.org/v1" -H 'Content-Type: application/json' -d "$3"; }
+
+ask corpus-check check '{}'
+ask check-item step '{"node": "route-item", "input": {"tag": "Claim", "value": {"id": "claim-1"}}}'
+ask corpus-check run '{"input": {"corpus": "handbook"}}'
+ask corpus-check judge '{"node": "summarise-check", "input": {"name": "c1-final"}, "output": {"tag": "Summary", "value": {"passed": 2, "failed": 0}}}'
+```
+
+| Verb | Replies |
+|---|---|
+| `check` | The `FlowCheck`, checked now. It repairs a lost event |
+| `step` | What [`flow step`](#step-a-node) prints |
+| `run` | What [`flow run`](#run-a-flow) prints. `answers` in the body does what `--answers` does |
+| `judge` | What [`flow judge`](#judge-an-output) prints |
+
+A verb is refused with a 400 and the reason when its body doesn't fit the verb's schema, when the flow has a fault, or when
+the program refuses the request. A flow that isn't stored is a 404.
 
 ## The theorems
 
@@ -219,6 +263,25 @@ Two limits are worth knowing:
 ./dev.sh lake test
 ```
 
+The service's tests run without Lean, apart from those that call the program, which run when the image is built:
+
+```bash
+python3.12 -m venv service/.venv && service/.venv/bin/pip install -e 'service[test]'
+(cd service && .venv/bin/pytest)
+```
+
+Some of them use answers recorded from the program, in `service/tests/data/checks.json`. The image's build fails when
+the program no longer gives them. After a change to what `flow check` prints, record them again with
+`service/tests/record.py`:
+
+```bash
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo/service --entrypoint python \
+  chthonios/context-flow-server:local tests/record.py
+```
+
+That needs an image with the changed program. Build one that skips the service's tests with
+`docker build --target service -t chthonios/context-flow-server:local .`
+
 To use Lean directly, install [elan](https://github.com/leanprover/elan). It reads `lean-toolchain` and fetches the
 right version, which is Lean 4.37.1.
 
@@ -252,4 +315,6 @@ Recorded as they are made.
 - A field the loader doesn't know is refused, so a misspelt `ensures` can't silently drop a promise.
 - An example on a node must keep the node's `ensures`. One that doesn't is a fault.
 - A `flow` node takes no `ensures`. What it gives is what its flow ends with, and nothing would check the promise.
+- `flow step` is the step that `run` takes, with nothing after it. After an `each` edge over an empty list, the
+  gathering node is next.
 - `flow run` refuses a file with faults, because the theorems say nothing about one.

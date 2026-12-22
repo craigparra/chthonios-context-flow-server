@@ -1,6 +1,7 @@
 # chthonios-context-flow-server: agent guide
 
-This repository holds the flow language and its checker, in Lean 4. Start with the [README](README.md), then the
+This repository holds the flow language and its checker, in Lean 4, and the service that checks stored flows. Start
+with the [README](README.md), then the
 [design](../chthonios-session-work/docs/superpowers/specs/2026-12-22-proved-flows-design.md). The board and the plans
 are in `chthonios-session-work`.
 
@@ -11,15 +12,21 @@ are in `chthonios-session-work`.
 - **No `sorry`, `admit` or new `axiom`** under `Flow/`. The theorems may depend only on `propext`, `Classical.choice`
   and `Quot.sound`. The build checks this.
 - **Run everything in the container,** with `./dev.sh`. Lean may not be installed on the machine.
-- **Write the test first** and watch it fail. Tests are in `Tests/`, and `lake test` runs them.
+- **Write the test first** and watch it fail. Lean's tests are in `Tests/`, and `lake test` runs them. The
+  service's are in `service/tests/`, and `pytest` runs them.
 - **Names of flows, nodes and edges ignore case,** because Chthonios names do.
 - **Lean reserves** `structure`, `open`, `case`, `from`, `in`, `end` and `at`. Don't use them as names.
 - **Change a definition before a theorem's statement.** If a proof is hard, the definition is usually what is wrong.
   If a statement must change, record the new one in the README.
 - **Add a dependency only when a proof needs it,** and say why in the README.
-- **Ask Craig before pushing.** This repository has no remote yet.
-- **The exporter in `tools/` only reshapes.** It never parses, checks or evaluates the flow language. If it needs to
-  know what a text field means, the work belongs in Lean.
+- **Ask Craig before pushing.**
+- **The service in `service/` holds no meaning.** It moves JSON between Chthonios and the Lean program. Only Chthonios
+  calls it, and it calls only Chthonios. It keeps no state.
+- **Nothing may make the service hear its own writes.** No Route passes a `FlowCheck`, and `events.py` ignores one.
+- **The verbs are in two places:** `flow/verbs.yaml` in `chthonios-context` and `service/flow_service/app.py`. Change them
+  together. `deploy/e2e.sh` tests them on the demo stack.
+- **The exporter, `service/flow_service/resources.py`, only reshapes.** It never parses, checks or evaluates
+  the flow language. If it needs to know what a text field means, the work belongs in Lean.
 - **Three things say what a stored flow may hold:** the Lean loader here, and the Turtle and `shape.yaml` of the `flow`
   vocabulary in `chthonios-context`. Change them together. Where they differ, Lean is right.
 - **`examples/corpus-check.json` and `corpus/flows.yaml` in `chthonios-context-praxes` are one flow.** Change them
