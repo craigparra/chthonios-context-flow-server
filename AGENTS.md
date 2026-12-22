@@ -31,6 +31,10 @@ are in `chthonios-session-work`.
   together. `deploy/e2e.sh` tests them on the demo stack.
 - **The exporter, `service/flow_service/resources.py`, only reshapes.** It never parses, checks or evaluates
   the flow language. If it needs to know what a text field means, the work belongs in Lean.
+- **The service never judges a proof.** It passes the stored `Proof`s to the program with the flow, at every check,
+  and writes what the program found. It keeps no record that a proof once held.
+- **The image's Lean library is what `flow library` lists.** The Dockerfile copies those modules and no others. Don't
+  add the compiler or the rest of the toolchain to the image.
 - **Three things say what a stored flow may hold:** the Lean loader here, and the Turtle and `shape.yaml` of the `flow`
   vocabulary in `chthonios-context`. Change them together. Where they differ, Lean is right.
 - **`examples/corpus-check.json` and `corpus/flows.yaml` in `chthonios-context-praxes` are one flow.** Change them

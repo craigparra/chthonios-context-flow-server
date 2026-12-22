@@ -4,7 +4,13 @@ import io
 import tempfile
 import unittest
 
-from flow_service.resources import FlowExportError, export, main
+import json
+import os
+from pathlib import Path
+
+from flow_service.resources import FlowExportError, export, main, proofs, to_resources
+
+EXAMPLES = Path(os.environ.get("FLOW_EXAMPLES", Path(__file__).resolve().parents[2] / "examples"))
 
 API = "flow.chthonios.org/v1"
 
@@ -200,3 +206,63 @@ class ExportTest(unittest.TestCase):
                 code = main(["--file", f.name])
         self.assertEqual((code, out.getvalue()), (1, ""))
         self.assertIn("no flows", err.getvalue())
+
+
+def proof(name, flow, obligation="ensures:a", lean="flow_auto"):
+    return res("Proof", name, proves=ref("Flow", flow), obligation=obligation, lean=lean)
+
+
+class ProofsTest(unittest.TestCase):
+    def test_proofs_come_in_name_order_with_their_text_unchanged(self):
+        text = "intro i p hi hg\n  flow_eval  -- é 😀\n"
+        got = proofs(small() + [proof("zeta", "One"), proof("Alpha", "one", "guards:a:Done", text)])
+        self.assertEqual(got, [{"name": "Alpha", "flow": "one", "obligation": "guards:a:Done", "lean": text},
+                               {"name": "zeta", "flow": "one", "obligation": "ensures:a", "lean": "flow_auto"}])
+
+    def test_a_proof_without_its_fields_is_passed_over(self):
+        broken = [res("Proof", "a", proves=ref("Flow", "one"), obligation="ensures:a"),
+                  res("Proof", "b", obligation="ensures:a", lean="flow_auto"),
+                  res("Proof", "c", proves=ref("Flow", "one"), obligation=3, lean="flow_auto"),
+                  {"apiVersion": API, "kind": "Proof", "metadata": {"name": "d"}, "spec": {"flow": "text"}},
+                  {**proof("e", "one"), "apiVersion": "other.org/v1"}]
+        self.assertEqual(proofs(broken), [])
+
+    def test_the_command_prints_the_proofs_of_the_flows_asked_for(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml") as f:
+            f.write("\n---\n".join(json.dumps(d) for d in small() + [proof("p", "one"), proof("q", "two")]))
+            f.flush()
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = main(["--file", f.name, "--proofs", "--flow", "One"])
+        self.assertEqual(code, 0)
+        self.assertEqual([p["name"] for p in json.loads(out.getvalue())["proofs"]], ["p"])
+
+
+class ToResourcesTest(unittest.TestCase):
+    def test_what_is_stored_exports_as_the_file_it_came_from(self):
+        for name in ("corpus-check", "fading-echo"):
+            with self.subTest(name):
+                flows = json.loads((EXAMPLES / f"{name}.json").read_text())
+                back = export(to_resources(flows, "ns"))
+                key = lambda f: {**f, "nodes": sorted(f["nodes"], key=lambda n: n["name"]),  # noqa: E731
+                                 "edges": sorted(f["edges"], key=lambda e: e["name"])}
+                self.assertEqual(sorted((key(f) for f in back["flows"]), key=lambda f: f["name"]),
+                                 sorted((key(f) for f in flows["flows"]), key=lambda f: f["name"]))
+
+    def test_proofs_are_stored_and_read_back(self):
+        flows = json.loads((EXAMPLES / "fading-echo.json").read_text())
+        given = json.loads((EXAMPLES / "fading-echo.proofs.json").read_text())["proofs"]
+        docs = to_resources(flows, "ns", given)
+        self.assertEqual(proofs(docs), sorted(given, key=lambda p: p["name"]))
+        self.assertTrue(all(d["metadata"]["namespace"] == "ns" for d in docs))
+        stored = next(d for d in docs if d["kind"] == "Proof")
+        self.assertEqual(sorted(stored["spec"]["flow"]), ["lean", "obligation", "proves"])
+
+    def test_two_nodes_of_one_name_that_differ_are_refused(self):
+        node = lambda out: {"name": "n", "kind": "handoff", "in": out}  # noqa: E731
+        flows = {"flows": [{"name": "a", "start": "n", "nodes": [node("{}")], "edges": []},
+                           {"name": "b", "start": "n", "nodes": [node("{ x: Int }")], "edges": []}]}
+        with self.assertRaisesRegex(FlowExportError, "two nodes are called n and differ"):
+            to_resources(flows, "ns")
+        flows["flows"][1]["nodes"] = [node("{}")]
+        self.assertEqual(len([d for d in to_resources(flows, "ns") if d["kind"] == "Node"]), 1)

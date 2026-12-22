@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 
 from flow_service.checker import digest
+from flow_service.resources import to_resources
 
 FLOW = "flow.chthonios.org/v1"
 CONTEXT = "context.chthonios.org/v1"
@@ -46,6 +47,11 @@ class FakeChthonios:
         self.docs.pop(self.key(api, ns, kind, name), None)
 
 
+def recorded_key(flows, proofs=None):
+    """What a recorded answer is filed under: the flows, and the proofs that came with them."""
+    return digest({"flows": flows, "proofs": proofs or []})
+
+
 class FakeLean:
     """Gives what the real program gave for the same flows. test_checker checks the recording against the program."""
 
@@ -53,49 +59,24 @@ class FakeLean:
         self.recorded = json.loads(RECORDED.read_text())
         self.refuse = None
 
-    def check(self, flows):
+    def check(self, flows, proofs=None):
         if self.refuse:
             raise self.refuse
-        return copy.deepcopy(self.recorded[digest(flows)])
+        return copy.deepcopy(self.recorded[recorded_key(flows, proofs)])
 
 
 def example():
     return json.loads((EXAMPLES / "corpus-check.json").read_text())
 
 
-def _ref(kind, name):
-    return {"apiVersion": FLOW, "kind": kind, "name": name}
-
-
-def stored(flows, ns=NS):
+def stored(flows, ns=NS, proofs=()):
     """The resources and Statements that store `flows`, as chthonios-context-praxes keeps the corpus check."""
-    out = {}
+    return to_resources(flows, ns, proofs)
 
-    def add(api, kind, name, spec):
-        out[(kind, name)] = {"apiVersion": api, "kind": kind, "metadata": {"name": name, "namespace": ns}, "spec": spec}
 
-    for f in flows["flows"]:
-        fields = {"start": _ref("Node", f["start"])}
-        if "types" in f:
-            fields["types"] = f["types"]
-        add(FLOW, "Flow", f["name"], {"flow": fields})
-        for n in f["nodes"]:
-            fields = {k: v for k, v in n.items() if k not in ("name", "gathers", "flow")}
-            if "gathers" in n:
-                fields["gathers"] = _ref("Edge", n["gathers"])
-            if "flow" in n:
-                fields["runs"] = _ref("Flow", n["flow"])
-            add(FLOW, "Node", n["name"], {"flow": fields})
-        for e in f["edges"]:
-            fields = {k: v for k, v in e.items() if k not in ("name", "from", "to", "via", "otherwise")}
-            if "via" in e:
-                fields["via"] = _ref("Flow", e["via"])
-            if "otherwise" in e:
-                fields["otherwise"] = _ref("Node", e["otherwise"])
-            add(FLOW, "Edge", e["name"], {"flow": fields})
-            for which in ("from", "to"):
-                add(CONTEXT, "Statement", f"{f['name']}-{e['name']}-{which}", {
-                    "context": _ref("Flow", f["name"]), "subject": _ref("Edge", e["name"]),
-                    "predicate": {"apiVersion": "owl.chthonios.org/v1", "kind": "ObjectProperty", "namespace": "flow", "name": which},
-                    "object": _ref("Node", e[which])})
-    return list(out.values())
+def echo():
+    return json.loads((EXAMPLES / "fading-echo.json").read_text())
+
+
+def echo_proofs():
+    return json.loads((EXAMPLES / "fading-echo.proofs.json").read_text())["proofs"]

@@ -6,7 +6,7 @@ Turns flows stored as Chthonios resources into the file that `flow check` reads.
 
 A flow is stored as Flow, Node and Edge resources (flow.chthonios.org/v1) and as Statements that have the Flow as
 their context: `<edge> flow:from <node>` and `<edge> flow:to <node>`. This reads them and prints
-{"flows": [...]} as JSON.
+{"flows": [...]} as JSON. With --proofs it prints the stored Proof resources instead, as {"proofs": [...]}.
 
 It reshapes and nothing more. It never reads the flow language: every text field is copied as it is, and only
 the Lean program gives it meaning.
@@ -177,6 +177,64 @@ def export(resources, flows=None):
     return {"flows": result}
 
 
+def proofs(resources):
+    """Each stored Proof as {name, flow, obligation, lean}, in name order. The tactics are copied as they are."""
+    found = []
+    for doc in resources:
+        if not _is(doc, "Proof"):
+            continue
+        f = _fields(doc)
+        flow = _name(f.get("proves")) if isinstance(f, dict) else None
+        if flow is None or not isinstance(f.get("obligation"), str) or not isinstance(f.get("lean"), str):
+            continue  # the schema refuses such a Proof when it is written
+        found.append({"name": doc["metadata"]["name"], "flow": flow, "obligation": f["obligation"], "lean": f["lean"]})
+    return sorted(found, key=lambda p: p["name"])
+
+
+def _ref(kind, name):
+    return {"apiVersion": FLOW_API, "kind": kind, "name": name}
+
+
+def to_resources(flows, namespace, proofs=()):
+    """The resources and Statements that store the flows of a flow file, and its proofs: what `export` and `proofs`
+    read back. The flows of a namespace share its names, so a node that two flows name must be the same in both."""
+    out = {}
+
+    def add(api, kind, name, spec):
+        doc = {"apiVersion": api, "kind": kind, "metadata": {"name": name, "namespace": namespace}, "spec": spec}
+        if out.setdefault((kind, name.lower()), doc)["spec"] != spec:
+            raise FlowExportError(f"two {kind.lower()}s are called {name} and differ: the flows of a namespace share its names")
+
+    for f in flows["flows"]:
+        fields = {"start": _ref("Node", f["start"])}
+        if "types" in f:
+            fields["types"] = f["types"]
+        add(FLOW_API, "Flow", f["name"], {"flow": fields})
+        for n in f["nodes"]:
+            fields = {k: v for k, v in n.items() if k not in ("name", "gathers", "flow")}
+            if "gathers" in n:
+                fields["gathers"] = _ref("Edge", n["gathers"])
+            if "flow" in n:
+                fields["runs"] = _ref("Flow", n["flow"])
+            add(FLOW_API, "Node", n["name"], {"flow": fields})
+        for e in f["edges"]:
+            fields = {k: v for k, v in e.items() if k not in ("name", "from", "to", "via", "otherwise")}
+            if "via" in e:
+                fields["via"] = _ref("Flow", e["via"])
+            if "otherwise" in e:
+                fields["otherwise"] = _ref("Node", e["otherwise"])
+            add(FLOW_API, "Edge", e["name"], {"flow": fields})
+            for which in ("from", "to"):
+                add(STATEMENT_API, "Statement", f"{f['name']}-{e['name']}-{which}", {
+                    "context": _ref("Flow", f["name"]), "subject": _ref("Edge", e["name"]),
+                    "predicate": {"apiVersion": "owl.chthonios.org/v1", "kind": "ObjectProperty", "namespace": "flow", "name": which},
+                    "object": _ref("Node", e[which])})
+    for p in proofs:
+        add(FLOW_API, "Proof", p["name"], {"flow": {
+            "proves": _ref("Flow", p["flow"]), "obligation": p["obligation"], "lean": p["lean"]}})
+    return list(out.values())
+
+
 def read_file(path):
     try:
         import yaml
@@ -187,9 +245,9 @@ def read_file(path):
 
 
 def read_server(base, namespace, headers):
-    """Every Flow, Node, Edge and Statement in the namespace."""
+    """Every Flow, Node, Edge, Proof and Statement in the namespace."""
     docs = []
-    for api, kind in [(FLOW_API, "Flow"), (FLOW_API, "Node"), (FLOW_API, "Edge"), (STATEMENT_API, "Statement")]:
+    for api, kind in [(FLOW_API, "Flow"), (FLOW_API, "Node"), (FLOW_API, "Edge"), (FLOW_API, "Proof"), (STATEMENT_API, "Statement")]:
         offset = 0
         while True:
             url = f"{base.rstrip('/')}/namespaces/{urllib.parse.quote(namespace)}/{kind}?apiVersion={urllib.parse.quote(api, safe='')}&limit=500&offset={offset}"
@@ -212,6 +270,7 @@ def main(argv):
     parser.add_argument("--namespace", help="with --base, the namespace the flows are in")
     parser.add_argument("--flow", action="append", help="a flow to export; repeat for several; all without it")
     parser.add_argument("--header", action="append", default=[], help="a header for every request, as 'Name: value'")
+    parser.add_argument("--proofs", action="store_true", help="print the stored proofs, as the file `flow check --proofs` reads")
     args = parser.parse_args(argv)
     if bool(args.file) == bool(args.base) or (args.base and not args.namespace):
         parser.error("give --file, or --base with --namespace")
@@ -222,6 +281,10 @@ def main(argv):
         headers[h.split(":", 1)[0].strip()] = h.split(":", 1)[1].strip()
     try:
         docs = read_file(args.file) if args.file else read_server(args.base, args.namespace, headers)
+        if args.proofs:
+            wanted = None if args.flow is None else {f.lower() for f in args.flow}
+            print(json.dumps({"proofs": [p for p in proofs(docs) if wanted is None or p["flow"] in wanted]}, indent=2, ensure_ascii=False))
+            return 0
         exported = export(docs, args.flow)
         if not exported["flows"]:
             where = args.file if args.file else f"the namespace {args.namespace} at {args.base}"

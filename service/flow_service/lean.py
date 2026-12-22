@@ -27,7 +27,7 @@ class Lean:
                     (Path(work) / name).write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
                 except UnicodeEncodeError:
                     raise LeanRefused(f"{name.removesuffix('.json')}: it holds text that isn't valid Unicode") from None
-            names = [n for n in files if n not in ("flows.json", "answers.json")]
+            names = [n for n in files if n not in ("flows.json", "answers.json", "proofs.json")]
             # Relative names, so that no message holds the directory's random one.
             args = [self.binary, command, "flows.json", *arguments, *names, *options]
             done = subprocess.run(args, cwd=work, capture_output=True, text=True, encoding="utf-8", timeout=TIMEOUT_SECONDS)
@@ -37,9 +37,14 @@ class Lean:
             raise RuntimeError(f"flow {command} exited with {done.returncode}: {done.stderr.strip()[:2000]}")
         return json.loads(done.stdout)
 
-    def check(self, flows: dict) -> list[dict]:
+    def check(self, flows: dict, proofs: list[dict] | None = None) -> list[dict]:
+        """Checks every flow in the file. `proofs` are stored proofs, each {name, flow, obligation, lean}."""
         bound = [] if self.bound is None else ["--bound", str(self.bound)]
-        return self._call("check", [], {"flows.json": flows}, ["--json", *bound], answers=(0, 1))
+        files = {"flows.json": flows}
+        if proofs:
+            files["proofs.json"] = {"proofs": proofs}
+            bound += ["--proofs", "proofs.json"]
+        return self._call("check", [], files, ["--json", *bound], answers=(0, 1))
 
     def step(self, flows: dict, flow: str, node: str, input: Any) -> dict:
         return self._call("step", [flow, node], {"flows.json": flows, "input.json": input}, [])

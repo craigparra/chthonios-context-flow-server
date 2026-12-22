@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Tests the flow service through a Chthonios server, end to end, in about a minute:
+# Tests the flow service through a Chthonios server, end to end, in about two minutes:
 #
 #   deploy/e2e.sh [base]          the base defaults to http://127.0.0.1:18080/iac, the demo stack
 #
-# It stores the example flows in a namespace of its own, flow-e2e, and deletes the namespace when it ends. It exits 1
+# It stores the example flows and the echo's proofs in a namespace of its own, flow-e2e, and deletes the namespace when
+# it ends. It exits 1
 # at the first thing that differs. It reads the service's log with Docker, so it runs on the machine that has the
 # container, chthonios-agents-flow-1 or the one FLOW_CONTAINER names.
 set -euo pipefail
@@ -67,12 +68,38 @@ from fake_client import example, stored
 ns = {"apiVersion": "iac.chthonios.org/v1", "kind": "Namespace", "metadata": {"name": sys.argv[1]}, "spec": {}}
 print("\n---\n".join(json.dumps(d, ensure_ascii=False) for d in [ns] + stored(example(), sys.argv[1])))
 PY
+python3 -I tools/flow_store.py examples/fading-echo.json --namespace "$ns" > "$work/echo.yaml"
+python3 -I tools/flow_store.py examples/fading-echo.json --namespace "$ns" --proofs examples/fading-echo.proofs.json \
+  | grep '"kind": "Proof"' > "$work/proofs.jsonl"
+[ "$(wc -l < "$work/proofs.jsonl")" -eq 2 ] || fail "the echo should have two proofs"
+awk '{ print; print "---" }' "$work/proofs.jsonl" > "$work/proofs.yaml"
+
+# proof NAME TACTICS: stores a proof of the echo's ensures:fade.
+proof() {
+  python3 -I -c '
+import json, sys
+print(json.dumps({"apiVersion": "flow.chthonios.org/v1", "kind": "Proof", "metadata": {"name": sys.argv[2], "namespace": sys.argv[1]},
+                  "spec": {"flow": {"proves": {"apiVersion": "flow.chthonios.org/v1", "kind": "Flow", "name": "fading-echo"},
+                                    "obligation": "ensures:fade", "lean": sys.argv[3]}}}))' "$ns" "$1" "$2" > "$work/proof.yaml"
+  apply "$work/proof.yaml"
+}
+
+# settles TEXT: waits up to 30 seconds for the echo's ensures:fade, as stored, to hold the text.
+settles() {
+  local got=
+  for _ in $(seq 60); do
+    got="$(field fading-echo-check obligations.1)"
+    case "$got" in *"$1"*) pass "ensures:fade: $1"; return ;; esac
+    sleep 0.5
+  done
+  fail "ensures:fade is $got after 30 seconds, without: $1"
+}
 sleep 3  # so that the deletes above aren't counted below
 since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 apply "$work/flows.yaml"
-becomes corpus-check-check open
-becomes check-item-check open
+becomes corpus-check-check sound
+becomes check-item-check sound
 [ "$(checks)" = 1 ] || fail "$(checks) checks for one burst of writes, not 1"
 pass "one check for $(grep -c '"kind"' "$work/flows.yaml") documents"
 sleep 10
@@ -86,9 +113,9 @@ case "$(field corpus-check-check faults.0.message)" in *Failed*) ;; *) fail "the
 pass "its fault: $(field corpus-check-check faults.0.message)"
 verb corpus-check run '{"input":{"corpus":"handbook"}}' 400 'has faults'
 apply "$work/flows.yaml"
-becomes corpus-check-check open
+becomes corpus-check-check sound
 
-verb corpus-check check '{}' 200 '"status":"open"'
+verb corpus-check check '{}' 200 '"status":"sound"'
 verb check-item step '{"node":"route-item","input":{"tag":"Claim","value":{"id":"claim-1"}}}' 200 '"edge":"to-claim"'
 verb corpus-check step '{"node":"check-completion","input":{"from":{"check":"c1","items":[]},"results":[null]}}' 200 '"waiting":"check-completion"'
 verb corpus-check run "{\"input\":$(cat examples/input.json)}" 200 '"handedOff":"report"'
@@ -99,6 +126,45 @@ verb check-item step '{"input":{}}' 400 "required property 'node' not found"
 verb check-item step '{"node":"check-claim","input":{"id":"claim-1"}}' 400 "isn't a function"
 verb check-item step '{"node":"route-item","input":{"tag":"Claim","value":{}}}' 400 'the field id is missing'
 verb ghost check '{}' 404 'ghost'
+
+# Proofs. The echo is open until its two proofs are stored, and a proof counts only while it checks.
+apply "$work/echo.yaml"
+becomes fading-echo-check open
+settles "'status': 'open'"
+[ "$(field fading-echo-check obligations.0.by)" = auto ] || fail "the guards are settled by $(field fading-echo-check obligations.0.by)"
+pass "the echo's guards are proved by flow_auto"
+apply "$work/proofs.yaml"
+becomes fading-echo-check sound
+settles "'by': {'proof': 'fade-keeps-every-word'}"
+verb fading-echo run "{\"input\":$(cat examples/fading-echo-in.json)}" 200 'one two three\none two\none'
+
+delete "$base/namespaces/$ns/Proof/fade-keeps-every-word?$flow_api"
+becomes fading-echo-check open
+proof a-wrong-one 'intro i o hi hg
+flow_eval'
+settles "'proof': 'a-wrong-one'"
+[ "$(field fading-echo-check status)" = open ] || fail "a proof that doesn't finish made the echo $(field fading-echo-check status)"
+proof a-wrong-one 'sorry'
+settles 'the proof uses sorry'
+proof a-wrong-one 'run_tac (pure ())
+flow_auto'
+settles 'run_tac'
+proof a-wrong-one 'native_decide'
+settles 'native_decide'
+[ "$(field fading-echo-check status)" = open ] || fail "a proof that cheats made the echo $(field fading-echo-check status)"
+pass "no proof that fails or cheats closes the obligation"
+
+# A good proof stops counting when the flow it was written for changes.
+apply "$work/proofs.yaml"
+becomes fading-echo-check sound
+settles "'by': {'proof': 'fade-keeps-every-word'}"
+sed 's/length(e.lines) == length(in.words)/length(e.lines) == length(in.words) + 1/' "$work/echo.yaml" > "$work/echo-changed.yaml"
+cmp -s "$work/echo.yaml" "$work/echo-changed.yaml" && fail "the echo's ensures isn't what this script changes"
+apply "$work/echo-changed.yaml"
+becomes fading-echo-check unsound
+settles "'status': 'refuted'"
+apply "$work/echo.yaml"
+becomes fading-echo-check sound
 
 delete "$base/namespaces/$ns/Flow/corpus-check?$flow_api"
 becomes corpus-check-check absent

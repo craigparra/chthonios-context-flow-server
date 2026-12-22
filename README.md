@@ -22,6 +22,10 @@ docker run --rm chthonios/context-flow-server:local
 The build compiles the program, runs its tests, checks that no theorem leans on an unproved step, and runs the
 service's tests against the program. It stops if any of these fails. The second command prints the usage.
 
+The image holds the program and the compiled library that proofs are checked against: the 870 modules of Lean and of
+this repository that the flow language's meaning is built from, about 530 MB. It holds no Lean compiler. `LEAN_SYSROOT`
+says where the library is, and `flow library` lists its modules.
+
 ## Check a flow
 
 ```bash
@@ -263,6 +267,16 @@ The exporter only reshapes. It copies every text field as it is and never reads 
 edges by name, because a stored graph has no order of its own. `--flow NAME` exports that flow and every stored flow
 it runs.
 
+[`tools/flow_store.py`](tools/flow_store.py) goes the other way. It stores a flow file, and its proofs, in a namespace:
+
+```sh
+python3 -I tools/flow_store.py examples/fading-echo.json --namespace context-flows-echo \
+  --proofs examples/fading-echo.proofs.json --apply http://127.0.0.1:18080/iac
+```
+
+Without `--apply` it prints the resources. The flows of a namespace share its names, so a node that two flows name must
+be the same in both. `tools/flow_resources.py --proofs` prints the stored proofs as the file `flow check --proofs` reads.
+
 The corpus praxis stores the corpus check this way, in `corpus/flows.yaml`. A test holds it equal to
 [`examples/corpus-check.json`](examples/corpus-check.json), so change the two together:
 
@@ -275,8 +289,8 @@ The corpus praxis stores the corpus check this way, in `corpus/flows.yaml`. A te
 The service runs beside a Chthonios server and is called only by it. [deploy/README.md](deploy/README.md) says how to
 install it on the demo stack.
 
-**It checks a flow when the flow changes.** Two seconds after the last write to a flow's resources or Statements, it
-checks every flow in that namespace and writes a `FlowCheck` named `<flow>-check` beside each. It writes one only when the
+**It checks a flow when the flow or a proof of it changes.** Two seconds after the last write to a flow's resources,
+Statements or `Proof`s, it checks every flow in that namespace and writes a `FlowCheck` named `<flow>-check` beside each. It writes one only when the
 result differs from the stored one, and deletes the `FlowCheck` of a flow that is gone.
 
 | Field of a `FlowCheck` | Holds |
@@ -284,8 +298,22 @@ result differs from the stored one, and deletes the `FlowCheck` of a flow that i
 | `status` | `sound`, `open` or `unsound`, as [above](#check-a-flow) |
 | `graph` | The SHA-256 of the flow and the flows it runs, as exported. It is absent when they can't be exported |
 | `faults` | Each fault's `subject` and `message`. A graph that can't be exported or loaded has one, whose subject is the flow |
-| `obligations`, `unreached` | What `flow check --json` prints |
+| `obligations`, `unreached` | What `flow check --json` prints. Each obligation has its statement in Lean, how it was proved, and why each stored proof of it failed |
 | `checks`, `computedBy` | The `Flow`, and the service's version with the time |
+
+**A proof is a `Proof` resource in the flow's namespace.** It names the `Flow` it `proves`, the `obligation` by its id,
+and the tactics in `lean`. Nothing is stored about whether it holds. At every check the service gives the program the
+flow as it is now and the proofs stored for it, and the program checks each [as `flow prove` does](#what-makes-a-proof-count).
+So a proof counts only while it proves the flow as stored: change the flow and the same `Proof` may stop counting, and
+the `FlowCheck` says so. A proof that fails is listed under its obligation's `attempts` with the reason, and the
+obligation stays open. A proof of an obligation that is already settled, or of one the flow doesn't have, is ignored,
+and the service's log names it.
+
+```sh
+echo_ns='http://127.0.0.1:18080/iac/namespaces/context-flows-echo'
+curl -s "$echo_ns/Proof?apiVersion=flow.chthonios.org/v1" | python3 -m json.tool | grep '"name"'
+curl -s "$echo_ns/FlowCheck/fading-echo-check?apiVersion=flow.chthonios.org/v1" | python3 -m json.tool
+```
 
 **It answers four verbs on a stored `Flow`,** each through the Chthonios server:
 

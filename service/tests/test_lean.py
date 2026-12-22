@@ -58,15 +58,49 @@ def test_text_that_isnt_text_is_refused(tmp_path):
         fake(tmp_path, "echo '{}'").step({"flows": []}, "f", "n", "\ud800")
 
 
-@real
-def test_the_example_checks_as_open(example):
-    assert [(c["flow"], c["status"], c["faults"]) for c in Lean().check(example)] == [
-        ("check-item", "open", []), ("corpus-check", "open", [])]
+def test_proofs_go_in_a_file_of_their_own(tmp_path):
+    lean = fake(tmp_path, "cat proofs.json >&2; echo \"[\\\"$*\\\"]\"")
+    proof = {"name": "p", "flow": "f", "obligation": "ensures:n", "lean": "flow_auto"}
+    assert lean.check({"flows": []}, [proof]) == ["check flows.json --json --proofs proofs.json"]
+    assert lean.check({"flows": []}, []) == ["check flows.json --json"]
 
 
 @real
-def test_a_smaller_bound_tries_less(example):
-    tried = [sum(o.get("searched", 0) for c in Lean(bound=b).check(example) for o in c["obligations"]) for b in (1, 3)]
+def test_the_example_checks_as_sound_and_says_how(example):
+    checks = Lean().check(example)
+    assert [(c["flow"], c["status"], c["faults"]) for c in checks] == [("check-item", "sound", []), ("corpus-check", "sound", [])]
+    assert all(o["status"] == "proved" and o["by"] == "auto" and o["lean"] for c in checks for o in c["obligations"])
+
+
+@real
+def test_the_echo_is_sound_only_with_its_proofs():
+    echo = json.loads((EXAMPLES / "fading-echo.json").read_text())
+    proofs = json.loads((EXAMPLES / "fading-echo.proofs.json").read_text())["proofs"]
+    assert [c["status"] for c in Lean().check(echo)] == ["open"]
+    with_proofs = Lean().check(echo, proofs)[0]
+    assert with_proofs["status"] == "sound"
+    assert [o["by"] for o in with_proofs["obligations"]] == [
+        "auto", {"proof": "fade-keeps-every-word"}, {"proof": "join-counts-its-lines"}]
+
+
+@real
+@pytest.mark.parametrize("tactics, word", [
+    ("sorry", "sorry"), ("run_tac (pure ())\nflow_auto", "run_tac"), ("native_decide", "native_decide"),
+    ("flow_auto\n#eval 1", "parse"), ("have s : String := include_str \"/etc/hostname\"\nflow_auto", "include_str")])
+def test_a_proof_that_cheats_is_refused_and_the_flow_stays_open(tactics, word):
+    echo = json.loads((EXAMPLES / "fading-echo.json").read_text())
+    cheat = {"name": "cheat", "flow": "fading-echo", "obligation": "ensures:fade", "lean": tactics}
+    check = Lean().check(echo, [cheat])[0]
+    fade = next(o for o in check["obligations"] if o["id"] == "ensures:fade")
+    assert (check["status"], fade["status"]) == ("open", "open")
+    assert fade["attempts"][0]["proof"] == "cheat" and word in fade["attempts"][0]["reason"]
+
+
+@real
+def test_a_smaller_bound_tries_less():
+    # The echo without its proofs, because only an obligation left open says how many values were tried.
+    echo = json.loads((EXAMPLES / "fading-echo.json").read_text())
+    tried = [sum(o.get("searched", 0) for c in Lean(bound=b).check(echo) for o in c["obligations"]) for b in (1, 3)]
     assert 0 < tried[0] < tried[1]
 
 

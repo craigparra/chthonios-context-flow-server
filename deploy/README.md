@@ -47,8 +47,9 @@ curl -X POST 'http://127.0.0.1:18080/iac/namespaces/context-flows/Flow/corpus-ch
 deploy/e2e.sh
 ```
 
-It stores the example flows in a namespace of its own, `flow-e2e`, tests the checks and the verbs through the Chthonios
-server, and deletes the namespace. It takes about half a minute and exits 1 at the first thing that differs.
+It stores the example flows in a namespace of its own, `flow-e2e`, tests the checks, the verbs and the proofs through
+the Chthonios server, and deletes the namespace. It stores good proofs, wrong ones and ones that cheat, and changes a
+flow under a good proof. It takes about two minutes and exits 1 at the first thing that differs.
 
 ## The Routes
 

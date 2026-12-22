@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from .lean import LeanRefused
-from .resources import FLOW_API, STATEMENT_API, FlowExportError, export
+from .resources import FLOW_API, STATEMENT_API, FlowExportError, export, proofs
 
 log = logging.getLogger("flow.checker")
 
@@ -50,8 +50,9 @@ class Checker:
         self._lock = threading.Lock()
 
     def _read(self, ns: str) -> tuple[list[dict], dict[str, str]]:
-        """The namespace's flow resources and Statements, and each Flow's name as stored, by its lower-cased name."""
-        docs = [d for api, kind in ((FLOW_API, "Flow"), (FLOW_API, "Node"), (FLOW_API, "Edge"), (STATEMENT_API, "Statement"))
+        """The namespace's flow resources, proofs and Statements, and each Flow's name as stored, by its lower-cased name."""
+        docs = [d for api, kind in ((FLOW_API, "Flow"), (FLOW_API, "Node"), (FLOW_API, "Edge"), (FLOW_API, "Proof"),
+                                    (STATEMENT_API, "Statement"))
                 for d in self.client.list(api, ns, kind)]
         return docs, {d["metadata"]["name"].lower(): d["metadata"]["name"] for d in docs if d["kind"] == "Flow"}
 
@@ -71,10 +72,15 @@ class Checker:
         except FlowExportError as e:
             return unsound(str(e))
         graph = {"graph": digest(flows)}
+        # The proofs of this flow and of the flows it runs. Lean checks each against the flow as it is now.
+        names = {f["name"] for f in flows["flows"]}
+        stored = [p for p in proofs(docs) if p["flow"] in names]
         try:
-            check = next(c for c in self.lean.check(flows) if c["flow"] == flow)
+            check = next(c for c in self.lean.check(flows, stored) if c["flow"] == flow)
         except LeanRefused as e:
             return {**unsound(str(e)), **graph}
+        for stray in check.get("strays", []):
+            log.info("%s: the proof %s isn't used: %s", flow, stray["proof"], stray["reason"].splitlines()[0])
         return {**{f: check[f] for f in COMPARED if f in check}, **graph}
 
     def _check(self, ns: str, docs: list[dict], flow: str, stored_name: str) -> dict:
@@ -104,6 +110,9 @@ class Checker:
         with self._lock:
             docs, names = self._read(ns)
             log.info("checking %s: %d flows", ns, len(names))
+            for p in proofs(docs):
+                if p["flow"] not in names:
+                    log.info("%s: the proof %s is for the flow %s, which isn't stored", ns, p["name"], p["flow"])
             checks = []
             for flow in sorted(names):
                 try:
