@@ -19,4 +19,5 @@ base="$1"; namespace="$2"; shift 2
 work="$(mktemp -d "${TMPDIR:-/tmp}/flow-stored.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 python3 -I "$here/flow_resources.py" --base "$base" --namespace "$namespace" > "$work/flows.json" || exit 3
-docker run --rm -v "$work:/work:ro" "${FLOW_IMAGE:-chthonios/context-flow-server:local}" check /work/flows.json "$@"
+# As this user, because the image's own can't read a private directory.
+docker run --rm --user "$(id -u):$(id -g)" -v "$work:/work:ro" "${FLOW_IMAGE:-chthonios/context-flow-server:local}" check /work/flows.json "$@"

@@ -1,0 +1,101 @@
+# The flow service's Routes, a template. Render it with deploy/render.sh and an env file.
+#
+# flow-events-topic takes the resource event topic, keeps the writes that can change a flow, and puts them on a queue.
+# flow-events-forward sends the queue to the service. flow-verbs answers the Flow kind's check, step, run and judge,
+# whose advice sends them to direct:flow-verbs.
+#
+# The filter is coarse for a Statement, because the event body's wrapper isn't fixed: it looks for a reference to a
+# Flow in the text. The service filters exactly. A FlowCheck never passes, so the service never hears its own writes.
+#
+# One Camel route in each Route resource, with spec.id its id: Chthonios finds, replaces and removes it by spec.id.
+---
+apiVersion: iac.chthonios.org/v1
+kind: Route
+metadata:
+  namespace: flow
+  name: flow-events-topic
+spec:
+  id: flow-events-topic
+  dsl: yaml
+  definition:
+    - route:
+        id: flow-events-topic
+        description: flow - writes that can change a flow, from the resource event topic to the flow queue
+        from:
+          # One consumer: on a topic, each consumer gets its own copy of every event.
+          uri: "$FLOW_TOPIC_URI"
+          steps:
+            # Writes only: Chthonios also publishes list and get events, and the service's own reads would loop.
+            - filter:
+                simple: "${header[x-chth-iac-event-verb]} in 'create,update,patch,delete'"
+                steps:
+                  - choice:
+                      when:
+                        - simple: "${header[x-chth-iac-event-api-version]} == 'flow.chthonios.org/v1' && ${header[x-chth-iac-event-kind]} in 'Flow,Node,Edge,Proof'"
+                          steps:
+                            - convertBodyTo:
+                                type: java.lang.String
+                            - removeHeaders:
+                                pattern: "x-chth-iam*"
+                            - to:
+                                uri: "$FLOW_QUEUE_URI"
+                        - simple: "${header[x-chth-iac-event-api-version]} == 'context.chthonios.org/v1' && ${header[x-chth-iac-event-kind]} == 'Statement' && ${body} contains '\"kind\":\"Flow\"'"
+                          steps:
+                            - convertBodyTo:
+                                type: java.lang.String
+                            - removeHeaders:
+                                pattern: "x-chth-iam*"
+                            - to:
+                                uri: "$FLOW_QUEUE_URI"
+---
+apiVersion: iac.chthonios.org/v1
+kind: Route
+metadata:
+  namespace: flow
+  name: flow-events-forward
+spec:
+  id: flow-events-forward
+  dsl: yaml
+  definition:
+    - route:
+        id: flow-events-forward
+        description: flow - the flow queue to the flow service. Not transacted, so a service that fails can't start a
+          redelivery storm. The check verb repairs a missed event.
+        from:
+          uri: "$FLOW_QUEUE_URI"
+          steps:
+            - removeHeaders:
+                pattern: "JMS*"
+            - removeHeaders:
+                pattern: "x-chth-iam*"
+            - setHeader:
+                name: Content-Type
+                constant: application/json
+            - to:
+                uri: "$FLOW_URI/events?httpMethod=POST"
+---
+apiVersion: iac.chthonios.org/v1
+kind: Route
+metadata:
+  namespace: flow
+  name: flow-verbs
+spec:
+  id: flow-verbs
+  dsl: yaml
+  definition:
+    - route:
+        id: flow-verbs
+        description: flow - the Flow kind's check, step, run and judge, from its advice to the flow service, which reads
+          x-chth-iac-event-verb and replies with JSON
+        from:
+          uri: "direct:flow-verbs"
+          steps:
+            - removeHeaders:
+                pattern: "x-chth-iam*"
+            - removeHeaders:
+                pattern: "CamelHttp*"
+            - setHeader:
+                name: Content-Type
+                constant: application/json
+            - to:
+                uri: "$FLOW_URI/verbs?httpMethod=POST&bridgeEndpoint=true"
