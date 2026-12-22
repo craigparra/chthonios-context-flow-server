@@ -12,8 +12,18 @@ value there is. Step 4 of the design adds proofs.
 namespace Flow
 open Lean (Json)
 
+/-- How an obligation was proved. -/
+inductive How where
+  /-- The search tried every value there is. -/
+  | tried
+  /-- The tactic `flow_auto` proved it. -/
+  | auto
+  /-- A stored proof with this name proved it. -/
+  | proof (name : String)
+  deriving DecidableEq, Repr
+
 inductive Status where
-  | proved
+  | proved (how : How)
   | refuted (counterexample : Json)
   /-- Printed as `open`: nothing failed among the `searched` values, and that isn't all of them. -/
   | unsettled (searched : Nat) (cutShort : Bool)
@@ -75,7 +85,7 @@ def settle (n : Node) (ps : Pairs) (g : Goal) : Status :=
   let tried := ps.pairs.filterMap (fun (i, o) => (g.fails i o).map (fun bad => (i, o, bad)))
   match tried.find? (fun (_, _, bad) => bad) with
   | some (i, o, _) => .refuted (counterexample n i o)
-  | none => if ps.all && !ps.cutShort then .proved else .unsettled tried.length ps.cutShort
+  | none => if ps.all && !ps.cutShort then .proved .tried else .unsettled tried.length ps.cutShort
 
 def join (sep : String) (parts : List String) : String := sep.intercalate parts
 
@@ -93,6 +103,10 @@ structure Claim where
 
 structure Obligation extends Claim where
   status : Status
+  /-- What a proof must prove, as Lean prints it. Empty until the prover has looked. -/
+  lean : String := ""
+  /-- Each stored proof that was tried and didn't prove it, with the reason. -/
+  attempts : List (String × String) := []
 
 /-- For each case with a guarded edge: every output of that case is accepted by exactly one edge. -/
 def guardClaims (f : Flow) (n : Node) : List Claim :=
@@ -130,13 +144,25 @@ def nodeClaims (f : Flow) (n : Node) : List Claim :=
 /-- Every obligation of a flow, unsettled. -/
 def claims (f : Flow) : List Claim := f.nodes.flatMap (nodeClaims f)
 
+/-- The guard of an edge, the goal that says it never holds, and what the search found: `refuted` when the guard
+holds for some output, so the edge is live, and `proved` when it holds for none of every output there is. -/
+structure Never where
+  edge : String
+  goal : Goal
+  status : Status
+
+/-- A node's obligations, and for each guarded edge that leaves it whether its guard can hold, both by the search. -/
+def nodeResults (f : Flow) (n : Node) (bound cap : Nat) : List Obligation × List Never :=
+  let cs := nodeClaims f n
+  let guarded := (neverGoals f).filter (fun (e, _) => f.edges.any (fun x => x.name == e && x.src == n.name))
+  if cs.isEmpty && guarded.isEmpty then ([], [])
+  else
+    let ps := pairsOf n bound cap
+    (cs.map (fun c => { c with status := settle n ps c.goal }),
+     guarded.map (fun (e, g) => { edge := e, goal := g, status := settle n ps g }))
+
 def obligations (f : Flow) (bound cap : Nat) : List Obligation :=
-  f.nodes.flatMap (fun n =>
-    let cs := nodeClaims f n
-    if cs.isEmpty then []
-    else
-      let ps := pairsOf n bound cap
-      cs.map (fun c => { c with status := settle n ps c.goal }))
+  f.nodes.flatMap (fun n => (nodeResults f n bound cap).1)
 
 structure Check where
   flow : String
@@ -144,21 +170,40 @@ structure Check where
   status : String
   faults : List Fault
   obligations : List Obligation
+  /-- Nodes that no path from the start reaches. -/
   unreached : List String
+  /-- Each guarded edge, and whether its guard can hold. -/
+  nevers : List Never := []
+  /-- Stored proofs that weren't used, each with the reason. -/
+  strays : List (String × String) := []
+
+def Status.isRefuted : Status → Bool
+  | .refuted _ => true
+  | _ => false
+
+def Status.isOpen : Status → Bool
+  | .unsettled _ _ => true
+  | _ => false
+
+def Status.isProved : Status → Bool
+  | .proved _ => true
+  | _ => false
+
+/-- `unsound`, `open` or `sound`, from the faults and the obligations. -/
+def statusOf (faults : List Fault) (obs : List Obligation) : String :=
+  if !faults.isEmpty || obs.any (·.status.isRefuted) then "unsound"
+  else if obs.any (·.status.isOpen) then "open" else "sound"
+
+/-- The edges that are never taken: their guard is proved never to hold. -/
+def Check.deadEdges (c : Check) : List String := (c.nevers.filter (·.status.isProved)).map (·.edge)
 
 /-- Checks one flow. The obligations are looked at only when the structure has no faults, because they are stated
 over a flow whose types agree. -/
 def checkFlow (flows : List Flow) (f : Flow) (bound cap : Nat) : Check :=
   let faults := faultsOf flows f
-  let obs := if faults.isEmpty then obligations f bound cap else []
-  let refuted := obs.any (fun o => match o.status with
-    | .refuted _ => true
-    | _ => false)
-  let unsettled := obs.any (fun o => match o.status with
-    | .unsettled _ _ => true
-    | _ => false)
-  { flow := f.name,
-    status := if !faults.isEmpty || refuted then "unsound" else if unsettled then "open" else "sound",
-    faults, obligations := obs, unreached := unreached f }
+  let results := if faults.isEmpty then f.nodes.map (fun n => nodeResults f n bound cap) else []
+  let obs := results.flatMap (·.1)
+  { flow := f.name, status := statusOf faults obs, faults, obligations := obs, unreached := unreached f,
+    nevers := results.flatMap (·.2) }
 
 end Flow

@@ -1,8 +1,12 @@
 import Flow
+import Prove
 open Flow
 
 def usage : String :=
-"usage: flow check <file.json> [--bound N] [--json]
+"usage: flow check <file.json> [--bound N] [--json] [--proofs <proofs.json>] [--no-prove]
+                  [--heartbeats N] [--auto-heartbeats N] [--seconds N]
+       flow goal <file.json> <flow> <obligation>
+       flow prove <file.json> <flow> <obligation> <tactics.lean>
        flow run <file.json> <flow> <input.json> [--answers <answers.json>]
        flow step <file.json> <flow> <node> <input.json>
        flow judge <file.json> <flow> <node> <input.json> <output.json>"
@@ -61,36 +65,99 @@ structure CheckArgs where
   file : Option String := none
   bound : Nat := 3
   json : Bool := false
+  proofs : Option String := none
+  prove : Bool := true
+  limits : Prove.Limits := {}
+
+def numbered : List String := ["--bound", "--heartbeats", "--auto-heartbeats", "--seconds"]
 
 def checkArgs : List String → CheckArgs → Except String CheckArgs
   | [], a => pure a
   | "--json" :: rest, a => checkArgs rest { a with json := true }
-  | "--bound" :: n :: rest, a =>
-    match n.toNat? with
-    | some b => checkArgs rest { a with bound := b }
-    | none => throw s!"--bound takes a whole number, not {n}"
-  | ["--bound"], _ => throw "--bound takes a whole number"
-  | x :: rest, a =>
-    if x.startsWith "--" then throw s!"unknown option {x}"
-    else if a.file.isSome then throw s!"one file at a time: {x} is a second"
-    else checkArgs rest { a with file := some x }
+  | "--no-prove" :: rest, a => checkArgs rest { a with prove := false }
+  | "--proofs" :: path :: rest, a => checkArgs rest { a with proofs := some path }
+  | flag :: rest, a =>
+    if numbered.contains flag then
+      match rest with
+      | n :: rest =>
+        match n.toNat? with
+        | some v =>
+          checkArgs rest (match flag with
+            | "--bound" => { a with bound := v }
+            | "--heartbeats" => { a with limits := { a.limits with heartbeats := v } }
+            | "--auto-heartbeats" => { a with limits := { a.limits with auto := v } }
+            | _ => { a with limits := { a.limits with seconds := v } })
+        | none => throw s!"{flag} takes a whole number, not {n}"
+      | [] => throw s!"{flag} takes a whole number"
+    else if flag == "--proofs" then throw "--proofs takes a file"
+    else if flag.startsWith "--" then throw s!"unknown option {flag}"
+    else if a.file.isSome then throw s!"one file at a time: {flag} is a second"
+    else checkArgs rest { a with file := some flag }
 
-def checkCommand (args : List String) : IO UInt32 := do
+/-- The library the proofs are checked against, or why it can't be loaded. -/
+unsafe def library : IO (Except String Lean.Environment) := do
+  try return .ok (← Prove.loadEnv)
+  catch e =>
+    return .error s!"can't load the Lean library that proofs are checked against: {e}\nUse --no-prove to check without it."
+
+unsafe def checkCommand (args : List String) : IO UInt32 := do
   match checkArgs args {} with
   | .error e => fail s!"{e}\n{usage}"
   | .ok { file := none, .. } => fail usage
-  | .ok { file := some file, bound, json } =>
-    match ← readFlows file with
-    | .error e => fail e
-    | .ok flows =>
-      let checks := flows.map (fun f => checkFlow flows f bound searchCap)
+  | .ok { file := some file, bound, json, proofs, prove, limits } =>
+    let stored ← match proofs with
+      | none => pure (.ok [])
+      | some path => do pure ((← readJson path).bind (fun j => (Prove.readProofs j).mapError (fun e => s!"{path}: {e}")))
+    match ← readFlows file, stored with
+    | .error e, _ | _, .error e => fail e
+    | .ok flows, .ok stored =>
+      let mut checks := flows.map (fun f => checkFlow flows f bound searchCap)
+      if prove then
+        match ← library with
+        | .error e => return ← fail e
+        | .ok env =>
+          let (settled, orphans) ← Prove.settle env flows checks stored limits
+          checks := settled
+          for p in orphans do
+            IO.eprintln s!"note: the proof {p.name} is for the flow {p.flow}, which {file} doesn't have"
       if json then IO.println (Lean.Json.arr (checks.map Check.toJson).toArray).pretty
       else IO.println ("\n\n".intercalate (checks.map Check.toText))
       return if checks.any (·.status == "unsound") then 1 else 0
 
-def main (args : List String) : IO UInt32 := do
+/-- The goal of an obligation, or of `never:<edge>`. -/
+def goalOf (flows : List Flow.Flow) (flow id : String) : Except String Goal := do
+  let f ← (findFlow flows flow.toLower).elim (.error s!"no flow {flow}") .ok
+  let named := (claims f).map (fun (c : Claim) => (c.id, c.goal))
+    ++ (neverGoals f).map (fun (p : String × Goal) => (s!"never:{p.1}", p.2))
+  if !(faultsOf flows f).isEmpty then throw s!"the flow {flow} has faults, so nothing is proved about it"
+  (named.lookup id).elim (.error s!"the flow {flow} has no obligation {id}. It has: {named.map (·.1)}") .ok
+
+unsafe def goalCommand (file flow id : String) : IO UInt32 := do
+  match (← readFlows file).bind (fun flows => goalOf flows flow id), ← library with
+  | .error e, _ | _, .error e => fail e
+  | .ok goal, .ok env =>
+    IO.println (← Prove.showStatement env goal)
+    return 0
+
+unsafe def proveCommand (file flow id tacticsFile : String) : IO UInt32 := do
+  let tactics : Except String String ←
+    try pure (Except.ok (← IO.FS.readFile tacticsFile)) catch e => pure (Except.error s!"{tacticsFile}: {e}")
+  match (← readFlows file).bind (fun flows => goalOf flows flow id), tactics, ← library with
+  | .error e, _, _ | _, .error e, _ | _, _, .error e => fail e
+  | .ok goal, .ok tactics, .ok env =>
+    match ← Prove.prove env goal tactics with
+    | .proved axioms =>
+      IO.println (Lean.Json.mkObj [("ok", true), ("axioms", Lean.Json.arr (axioms.map (fun a => Lean.Json.str a.toString)).toArray)]).pretty
+      return 0
+    | .refused reason =>
+      IO.println (Lean.Json.mkObj [("ok", false), ("reason", reason)]).pretty
+      return 1
+
+unsafe def main (args : List String) : IO UInt32 := do
   match args with
   | "check" :: rest => checkCommand rest
+  | ["goal", file, flow, id] => goalCommand file flow id
+  | ["prove", file, flow, id, tactics] => proveCommand file flow id tactics
   | ["run", file, flow, input] => runCommand file flow input none
   | ["run", file, flow, input, "--answers", answers] => runCommand file flow input (some answers)
   | ["step", file, flow, node, input] => stepCommand file flow node input

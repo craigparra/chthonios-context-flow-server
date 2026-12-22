@@ -9,9 +9,10 @@ import Tests.Review
 import Tests.Command
 import Tests.Goal
 import Tests.Proofs
+import Tests.Prove
 open Tests
 
-def main : IO UInt32 := do
+unsafe def main : IO UInt32 := do
   Tests.Values.run
   Tests.Parse.run
   Tests.Eval.run
@@ -21,4 +22,5 @@ def main : IO UInt32 := do
   Tests.Review.run
   Tests.Command.run
   Tests.Goal.run
+  Tests.Prove.run
   finish

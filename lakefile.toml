@@ -7,12 +7,17 @@ testDriver = "tests"
 name = "Flow"
 
 [[lean_lib]]
+name = "Prove"
+
+[[lean_lib]]
 name = "Tests"
 
 [[lean_exe]]
 name = "flow"
 root = "Main"
+supportInterpreter = true
 
 [[lean_exe]]
 name = "tests"
 root = "Tests.Main"
+supportInterpreter = true

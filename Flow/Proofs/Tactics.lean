@@ -36,6 +36,11 @@ macro "flow_finish" : tactic => `(tactic|
     | grind
     | ((repeat' split) <;> first | omega | (simp_all; done) | (simp_all; omega) | (simp_all; grind) | grind))
 
-macro "flow_auto" : tactic => `(tactic| (flow_intro <;> flow_eval at * <;> flow_finish))
+/-- Evaluates the goal alone first. Only if that doesn't finish does it evaluate the hypotheses too, because a
+hypothesis about a transform that folds over a list is slow to evaluate and seldom needed. -/
+macro "flow_auto" : tactic => `(tactic|
+  first
+    | (flow_intro <;> flow_eval <;> flow_finish)
+    | (flow_intro <;> flow_eval at * <;> flow_finish))
 
 end Flow

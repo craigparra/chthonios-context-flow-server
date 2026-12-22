@@ -6,8 +6,8 @@ rule that says when to go on. This repository defines what a flow means, in Lean
 
 It holds two things:
 
-- **The Lean program `flow`,** which checks, runs, steps and judges flows in a file. It is the only thing that reads the
-  flow language.
+- **The Lean program `flow`,** which checks, proves, runs, steps and judges flows in a file. It is the only thing that
+  reads the flow language.
 - **The flow service,** in `service/`, which does the same for flows stored in Chthonios. See [The service](#the-service).
 
 ## Build and run
@@ -32,15 +32,15 @@ The image carries the example, [examples/corpus-check.json](examples/corpus-chec
 two flows. The command prints, for each flow in the file:
 
 ```text
-flow check-item: open
-  open     ensures route-item: for every in, with out the transform's output: out == in
-           6 tried, none failed
+flow check-item: sound
+  proved   ensures route-item: for every in, with out the transform's output: out == in
+           by flow_auto
 
-flow corpus-check: open
-  open     gather check-completion: for every in where no place of in.results is none: the output isn't Wait
-           7014 tried, none failed; the search was cut short
-  open     guards summarise-check: for every out of case Summary: exactly one of (0 < out.passed + out.failed), (out.passed + out.failed <= 0)
-           147 tried, none failed
+flow corpus-check: sound
+  proved   gather check-completion: for every in where no place of in.results is none: the output isn't Wait
+           by flow_auto
+  proved   guards summarise-check: for every out of case Summary: exactly one of (0 < out.passed + out.failed), (out.passed + out.failed <= 0)
+           by flow_auto
 ```
 
 A flow is one of three things:
@@ -55,10 +55,13 @@ The lines under a flow are:
 
 - **`fault`**: something the structure gets wrong, such as a bind of the wrong type or a cycle with no bound.
 - **`refuted`**: an obligation with a counterexample, printed as the node's input and output.
-- **`open`**: an obligation that held for every value tried. The line says how many, and whether the search stopped
-  at its cap of 10,000.
-- **`proved`**: an obligation whose type has finitely many values, all of which were tried.
-- **`note`**: a node that can't be reached from the start.
+- **`open`**: an obligation that held for every value tried and that nothing proved. The line says how many values,
+  and whether the search stopped at its cap of 10,000. Each stored proof that was tried and failed is listed with
+  the first line of Lean's reason.
+- **`proved`**: an obligation that holds for every value, with how it was shown. See
+  [Prove an obligation](#prove-an-obligation).
+- **`note`**: a node that can't be reached from the start, an edge whose guard is proved never to hold, or a stored
+  proof that wasn't used.
 
 There are three kinds of obligation:
 
@@ -72,8 +75,9 @@ The search trusts two things it can't check. An `effect` or `relation` node may 
 meets its `ensures`: [`judge`](#judge-an-output) is what holds real code to that. And a `flow` node
 may give any output of its type, so it takes no `ensures` of its own.
 
-`--bound N` sets how large the values tried are, and defaults to 3. `--json` prints the same as JSON. The command
-exits with 0, with 1 if any flow is unsound, and with 2 if the file can't be read.
+`--bound N` sets how large the values tried are, and defaults to 3. `--json` prints the same as JSON, where each
+obligation also has `lean`, its statement as Lean prints it. `--no-prove` stops after the search. The command exits
+with 0, with 1 if any flow is unsound, and with 2 if the file can't be read.
 
 To see a refutation, check one of the broken flows in [examples/broken/](examples/broken/):
 
@@ -86,6 +90,89 @@ To check a file of your own, mount its folder:
 ```bash
 docker run --rm -v "$PWD:/work" chthonios/context-flow-server:local check /work/my-flow.json
 ```
+
+## Prove an obligation
+
+The search can't try every list or every number, so it leaves most obligations `open`. Lean then settles them, in
+this order:
+
+1. **Every value was tried.** The type has finitely many values and the search covered them.
+2. **`flow_auto`.** A tactic that takes the typed values apart, evaluates the expressions and finishes with
+   arithmetic and by cases. It is tried on every obligation the search leaves open.
+3. **A stored proof.** Tactics that a person or a model wrote for one obligation.
+
+A stored proof is the text that follows `by` in a Lean proof. A proofs file names each one:
+
+```json
+{ "proofs": [ { "name": "fade-keeps-every-word", "flow": "fading-echo", "obligation": "ensures:fade",
+                "lean": "flow_intro\n…" } ] }
+```
+
+The second example, [examples/fading-echo.json](examples/fading-echo.json), needs two. It takes words, a joiner and a
+separator, and says the words, then all but the last, until one is left. Both its nodes fold over a list, which
+`flow_auto` can't see through, so each `ensures` has a proof with an invariant of the fold, in
+[examples/fading-echo.proofs.json](examples/fading-echo.proofs.json):
+
+```bash
+docker run --rm chthonios/context-flow-server:local check /examples/fading-echo.json \
+  --proofs /examples/fading-echo.proofs.json
+```
+
+```text
+flow fading-echo: sound
+  proved   guards fade: for every out of case Echoed: exactly one of (0 < length(out.lines)), (length(out.lines) <= 0)
+           by flow_auto
+  proved   ensures fade: for every in, with out the transform's output: match out { Echoed e => length(e.lines) == length(in.words) }
+           by the proof fade-keeps-every-word
+  proved   ensures join: for every in, with out the transform's output: match out { Spoken s => s.lines == length(in.lines) }
+           by the proof join-counts-its-lines
+```
+
+Without `--proofs` the two `ensures` are `open`.
+
+To write a proof, print what it must prove, then try your tactics until they pass:
+
+```bash
+docker run --rm chthonios/context-flow-server:local goal /examples/fading-echo.json fading-echo ensures:fade
+docker run --rm -v "$PWD:/work" chthonios/context-flow-server:local \
+  prove /examples/fading-echo.json fading-echo ensures:fade /work/my-tactics.lean
+```
+
+`prove` prints `{"ok": true, …}` or `{"ok": false, "reason": …}` with Lean's error, which shows the goal that is left.
+An obligation's name is its `id` in `check --json`. `never:<edge>` names the claim that an edge's guard never holds:
+a proof of it marks the edge as never taken.
+
+The tactics and lemmas a proof can use are in [Flow/Proofs/](Flow/Proofs/):
+
+| Name | What it does |
+|---|---|
+| `flow_intro` | Unfolds the statement, introduces the input and output, and takes each typed value apart: a record into its fields, a Bool, Int or Text into its Lean value, a list into its elements. Name what it introduces with `rename_i` |
+| `flow_eval`, `flow_eval at h` | Evaluates the flow language's expressions as far as the values allow |
+| `flow_auto` | Both, then arithmetic and cases |
+| `eval_tag_some` | From "the transform gave this case", the payload's value |
+| `eval_fold_invariant` | A property of a `fold`, from one that holds at the start and that each step keeps |
+| `allHave_mem`, `hasType_text`, `hasType_union` and their kin | What a typed value is |
+
+### What makes a proof count
+
+- **The program states what is proved.** It builds the statement from the stored flow, as `Goal.Holds goal`. The
+  proof supplies only tactics, so it can't choose its statement. `Goal.Holds` is defined with `eval`, the evaluator
+  that runs a flow.
+- **Lean's kernel checks it.** Whatever the tactics produce is replayed through the kernel, starting from the
+  library as it was built. A tactic can't talk the kernel round.
+- **Only the three standard axioms.** A proof that rests on `sorry`, on a new axiom or on the compiler is refused.
+- **A change to the flow is a change to the statement.** A proof is checked again on every check, against the flow
+  as it is now. One that no longer fits stops counting, and the obligation is `open` again with Lean's reason.
+- **A proof never makes a flow unsound.** One that fails is listed, and the obligation stays `open`.
+
+What is trusted: Lean's kernel, the definition of `eval` and `Goal.Holds`, and the compiled code that reads a flow
+and builds its goals.
+
+A proof is parsed as one term, so it can't hold a command such as `#eval`. The program also refuses the few things
+inside a term that run code, read a file or lift a limit: `run_tac`, `native_decide`, `include_str`, `set_option`
+and names under `Lean`, `IO` and `System`. The list is in [Prove/Lint.lean](Prove/Lint.lean). It is a block list,
+so treat a proof from a stranger as you would any program from one. Each proof has a limit of 400,000 heartbeats
+and 60 seconds (`--heartbeats`, `--seconds`), and `flow_auto` one of 20,000 (`--auto-heartbeats`).
 
 ## Run a flow
 
@@ -224,9 +311,11 @@ the program refuses the request. A flow that isn't stored is a 404.
 
 ## The theorems
 
-Lean proves four things about the language, once, for every flow. They are in [Flow/Theorems/](Flow/Theorems/).
+Lean proves these things about the language, once, for every flow. They are in [Flow/Theorems/](Flow/Theorems/).
 `./audit.sh` checks that none of them depends on an unproved step.
 
+0. **A counterexample is one.** `fails_refutes`: when the search reports a counterexample to an obligation, the
+   obligation's statement is false. So `refuted` is never wrong.
 1. **A well-typed expression always gives a value of its type.** `eval_sound`: if `typeOf ctx expect e = .ok t` and
    the environment has the types `ctx` says, then `eval env e = some v` for some `v` with `HasType v t`.
    `hasType_iff` says that the checker's test for "this value has this type" is exactly `HasType`.
@@ -261,7 +350,11 @@ Two limits are worth knowing:
 
 ```bash
 ./dev.sh lake test
+./dev.sh lake env .lake/build/bin/flow check examples/fading-echo.json --proofs examples/fading-echo.proofs.json
 ```
+
+`lake env` tells the program where the compiled library is, which it needs to check a proof. Proofs that the tests
+check when they are built are in `Tests/Proofs.lean`: write a new proof there first, where Lean shows each goal.
 
 The service's tests run without Lean, apart from those that call the program, which run when the image is built:
 
@@ -309,8 +402,16 @@ Recorded as they are made.
   theorem 3 needs only the verification, not the way the ranks were found.
 - The checker's conditions are Boolean functions, and a fault is reported whenever one is false, even if no
   detailed message covers it. So "no faults" gives the proofs everything the conditions say.
-- An obligation is `proved` in this step only by trying every value of a finite type. Step 4 of the design adds
-  proofs for the rest.
+- An obligation is a `Goal`: data taken from the flow. The search and the prover read the same one, and
+  `Goal.Holds` says what it means.
+- A function node's goal gives a proof the type of the transform's output. The type check has already shown it
+  (theorem 1), and a proof needs the output's shape.
+- The prover is part of the `flow` program, which carries Lean's elaborator and kernel. A proof isn't written to a
+  file and compiled, so nothing it holds is run as a command.
+- `flow_auto` is tried before any stored proof, with a small limit, so that a stored proof that isn't needed is
+  reported as unused.
+- A fold's starting value needs a type from its surroundings when it holds an empty list. The fading echo's folds
+  are therefore the payload of the case they give.
 - For a node that isn't a function, the search tries every output of the node's type that meets its `ensures`.
 - A field the loader doesn't know is refused, so a misspelt `ensures` can't silently drop a promise.
 - An example on a node must keep the node's `ensures`. One that doesn't is a fault.

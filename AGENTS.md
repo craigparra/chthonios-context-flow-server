@@ -20,6 +20,10 @@ are in `chthonios-session-work`.
   If a statement must change, record the new one in the README.
 - **Add a dependency only when a proof needs it,** and say why in the README.
 - **Ask Craig before pushing.**
+- **A proof counts only through the kernel.** `Prove/Check.lean` builds the statement, replays the result through the
+  kernel and lists the axioms. Never accept a proof on the elaborator's word, and never weaken a statement, a limit
+  or `Prove/Lint.lean` to let a proof pass.
+- **`Flow/` imports only `Lean.Data.Json` and `Lean.ToExpr`.** Whatever needs the elaborator goes in `Prove/`.
 - **The service in `service/` holds no meaning.** It moves JSON between Chthonios and the Lean program. Only Chthonios
   calls it, and it calls only Chthonios. It keeps no state.
 - **Nothing may make the service hear its own writes.** No Route passes a `FlowCheck`, and `events.py` ignores one.

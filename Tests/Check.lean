@@ -35,7 +35,7 @@ def checkText (name src : String) (cap : Nat := 10000) : IO (Option Check) := do
     return cs.head?
 
 def kindOfStatus : Status → String
-  | .proved => "proved"
+  | .proved _ => "proved"
   | .refuted _ => "refuted"
   | .unsettled _ _ => "open"
 
