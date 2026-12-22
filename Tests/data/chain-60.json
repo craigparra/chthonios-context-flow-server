@@ -1,0 +1,857 @@
+{
+ "flows": [
+  {
+   "name": "chain",
+   "start": "n0",
+   "nodes": [
+    {
+     "name": "n0",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n1",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n2",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n3",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n4",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n5",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n6",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n7",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n8",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n9",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n10",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n11",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n12",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n13",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n14",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n15",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n16",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n17",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n18",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n19",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n20",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n21",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n22",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n23",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n24",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n25",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n26",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n27",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n28",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n29",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n30",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n31",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n32",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n33",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n34",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n35",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n36",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n37",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n38",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n39",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n40",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n41",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n42",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n43",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n44",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n45",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n46",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n47",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n48",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n49",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n50",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n51",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n52",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n53",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n54",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n55",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n56",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n57",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n58",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "n59",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Next { x: Int }",
+     "transform": "Next { x: in.x + 1 }"
+    },
+    {
+     "name": "end",
+     "kind": "handoff",
+     "in": "{ x: Int }"
+    }
+   ],
+   "edges": [
+    {
+     "name": "e0",
+     "from": "n0",
+     "case": "Next",
+     "to": "n1",
+     "bind": "out"
+    },
+    {
+     "name": "e1",
+     "from": "n1",
+     "case": "Next",
+     "to": "n2",
+     "bind": "out"
+    },
+    {
+     "name": "e2",
+     "from": "n2",
+     "case": "Next",
+     "to": "n3",
+     "bind": "out"
+    },
+    {
+     "name": "e3",
+     "from": "n3",
+     "case": "Next",
+     "to": "n4",
+     "bind": "out"
+    },
+    {
+     "name": "e4",
+     "from": "n4",
+     "case": "Next",
+     "to": "n5",
+     "bind": "out"
+    },
+    {
+     "name": "e5",
+     "from": "n5",
+     "case": "Next",
+     "to": "n6",
+     "bind": "out"
+    },
+    {
+     "name": "e6",
+     "from": "n6",
+     "case": "Next",
+     "to": "n7",
+     "bind": "out"
+    },
+    {
+     "name": "e7",
+     "from": "n7",
+     "case": "Next",
+     "to": "n8",
+     "bind": "out"
+    },
+    {
+     "name": "e8",
+     "from": "n8",
+     "case": "Next",
+     "to": "n9",
+     "bind": "out"
+    },
+    {
+     "name": "e9",
+     "from": "n9",
+     "case": "Next",
+     "to": "n10",
+     "bind": "out"
+    },
+    {
+     "name": "e10",
+     "from": "n10",
+     "case": "Next",
+     "to": "n11",
+     "bind": "out"
+    },
+    {
+     "name": "e11",
+     "from": "n11",
+     "case": "Next",
+     "to": "n12",
+     "bind": "out"
+    },
+    {
+     "name": "e12",
+     "from": "n12",
+     "case": "Next",
+     "to": "n13",
+     "bind": "out"
+    },
+    {
+     "name": "e13",
+     "from": "n13",
+     "case": "Next",
+     "to": "n14",
+     "bind": "out"
+    },
+    {
+     "name": "e14",
+     "from": "n14",
+     "case": "Next",
+     "to": "n15",
+     "bind": "out"
+    },
+    {
+     "name": "e15",
+     "from": "n15",
+     "case": "Next",
+     "to": "n16",
+     "bind": "out"
+    },
+    {
+     "name": "e16",
+     "from": "n16",
+     "case": "Next",
+     "to": "n17",
+     "bind": "out"
+    },
+    {
+     "name": "e17",
+     "from": "n17",
+     "case": "Next",
+     "to": "n18",
+     "bind": "out"
+    },
+    {
+     "name": "e18",
+     "from": "n18",
+     "case": "Next",
+     "to": "n19",
+     "bind": "out"
+    },
+    {
+     "name": "e19",
+     "from": "n19",
+     "case": "Next",
+     "to": "n20",
+     "bind": "out"
+    },
+    {
+     "name": "e20",
+     "from": "n20",
+     "case": "Next",
+     "to": "n21",
+     "bind": "out"
+    },
+    {
+     "name": "e21",
+     "from": "n21",
+     "case": "Next",
+     "to": "n22",
+     "bind": "out"
+    },
+    {
+     "name": "e22",
+     "from": "n22",
+     "case": "Next",
+     "to": "n23",
+     "bind": "out"
+    },
+    {
+     "name": "e23",
+     "from": "n23",
+     "case": "Next",
+     "to": "n24",
+     "bind": "out"
+    },
+    {
+     "name": "e24",
+     "from": "n24",
+     "case": "Next",
+     "to": "n25",
+     "bind": "out"
+    },
+    {
+     "name": "e25",
+     "from": "n25",
+     "case": "Next",
+     "to": "n26",
+     "bind": "out"
+    },
+    {
+     "name": "e26",
+     "from": "n26",
+     "case": "Next",
+     "to": "n27",
+     "bind": "out"
+    },
+    {
+     "name": "e27",
+     "from": "n27",
+     "case": "Next",
+     "to": "n28",
+     "bind": "out"
+    },
+    {
+     "name": "e28",
+     "from": "n28",
+     "case": "Next",
+     "to": "n29",
+     "bind": "out"
+    },
+    {
+     "name": "e29",
+     "from": "n29",
+     "case": "Next",
+     "to": "n30",
+     "bind": "out"
+    },
+    {
+     "name": "e30",
+     "from": "n30",
+     "case": "Next",
+     "to": "n31",
+     "bind": "out"
+    },
+    {
+     "name": "e31",
+     "from": "n31",
+     "case": "Next",
+     "to": "n32",
+     "bind": "out"
+    },
+    {
+     "name": "e32",
+     "from": "n32",
+     "case": "Next",
+     "to": "n33",
+     "bind": "out"
+    },
+    {
+     "name": "e33",
+     "from": "n33",
+     "case": "Next",
+     "to": "n34",
+     "bind": "out"
+    },
+    {
+     "name": "e34",
+     "from": "n34",
+     "case": "Next",
+     "to": "n35",
+     "bind": "out"
+    },
+    {
+     "name": "e35",
+     "from": "n35",
+     "case": "Next",
+     "to": "n36",
+     "bind": "out"
+    },
+    {
+     "name": "e36",
+     "from": "n36",
+     "case": "Next",
+     "to": "n37",
+     "bind": "out"
+    },
+    {
+     "name": "e37",
+     "from": "n37",
+     "case": "Next",
+     "to": "n38",
+     "bind": "out"
+    },
+    {
+     "name": "e38",
+     "from": "n38",
+     "case": "Next",
+     "to": "n39",
+     "bind": "out"
+    },
+    {
+     "name": "e39",
+     "from": "n39",
+     "case": "Next",
+     "to": "n40",
+     "bind": "out"
+    },
+    {
+     "name": "e40",
+     "from": "n40",
+     "case": "Next",
+     "to": "n41",
+     "bind": "out"
+    },
+    {
+     "name": "e41",
+     "from": "n41",
+     "case": "Next",
+     "to": "n42",
+     "bind": "out"
+    },
+    {
+     "name": "e42",
+     "from": "n42",
+     "case": "Next",
+     "to": "n43",
+     "bind": "out"
+    },
+    {
+     "name": "e43",
+     "from": "n43",
+     "case": "Next",
+     "to": "n44",
+     "bind": "out"
+    },
+    {
+     "name": "e44",
+     "from": "n44",
+     "case": "Next",
+     "to": "n45",
+     "bind": "out"
+    },
+    {
+     "name": "e45",
+     "from": "n45",
+     "case": "Next",
+     "to": "n46",
+     "bind": "out"
+    },
+    {
+     "name": "e46",
+     "from": "n46",
+     "case": "Next",
+     "to": "n47",
+     "bind": "out"
+    },
+    {
+     "name": "e47",
+     "from": "n47",
+     "case": "Next",
+     "to": "n48",
+     "bind": "out"
+    },
+    {
+     "name": "e48",
+     "from": "n48",
+     "case": "Next",
+     "to": "n49",
+     "bind": "out"
+    },
+    {
+     "name": "e49",
+     "from": "n49",
+     "case": "Next",
+     "to": "n50",
+     "bind": "out"
+    },
+    {
+     "name": "e50",
+     "from": "n50",
+     "case": "Next",
+     "to": "n51",
+     "bind": "out"
+    },
+    {
+     "name": "e51",
+     "from": "n51",
+     "case": "Next",
+     "to": "n52",
+     "bind": "out"
+    },
+    {
+     "name": "e52",
+     "from": "n52",
+     "case": "Next",
+     "to": "n53",
+     "bind": "out"
+    },
+    {
+     "name": "e53",
+     "from": "n53",
+     "case": "Next",
+     "to": "n54",
+     "bind": "out"
+    },
+    {
+     "name": "e54",
+     "from": "n54",
+     "case": "Next",
+     "to": "n55",
+     "bind": "out"
+    },
+    {
+     "name": "e55",
+     "from": "n55",
+     "case": "Next",
+     "to": "n56",
+     "bind": "out"
+    },
+    {
+     "name": "e56",
+     "from": "n56",
+     "case": "Next",
+     "to": "n57",
+     "bind": "out"
+    },
+    {
+     "name": "e57",
+     "from": "n57",
+     "case": "Next",
+     "to": "n58",
+     "bind": "out"
+    },
+    {
+     "name": "e58",
+     "from": "n58",
+     "case": "Next",
+     "to": "n59",
+     "bind": "out"
+    },
+    {
+     "name": "e59",
+     "from": "n59",
+     "case": "Next",
+     "to": "end",
+     "bind": "out"
+    }
+   ]
+  }
+ ]
+}

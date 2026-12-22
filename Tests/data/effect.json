@@ -1,0 +1,22 @@
+{
+ "flows": [
+  {
+   "name": "ask",
+   "start": "q",
+   "nodes": [
+    {
+     "name": "q",
+     "kind": "effect",
+     "in": "{ n: Int }",
+     "out": "| Yes { n: Int } | No",
+     "ends": [
+      "Yes",
+      "No"
+     ],
+     "ensures": "out != Yes { n: 0 }"
+    }
+   ],
+   "edges": []
+  }
+ ]
+}

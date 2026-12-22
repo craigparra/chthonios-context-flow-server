@@ -83,7 +83,7 @@ theorem lookup_mem : ∀ (l : List (String × Nat)) (k : String) (v : Nat), l.lo
     · exact .inr (lookup_mem rest k v h)
 
 theorem rank_le_max (f : Flow) (name : String) : rankOf f name ≤ maxRank f := by
-  unfold rankOf maxRank
+  unfold rankOf rankIn maxRank
   cases h : (ranks f).lookup name with
   | none => simp
   | some v => exact le_foldl_max _ _ _ (.inr (lookup_mem _ _ _ h))

@@ -9,6 +9,8 @@ namespace Flow
 /-- Every flow in the file passes the structural checker. -/
 def Checked (flows : List Flow) : Prop := ∀ f ∈ flows, faultsOf flows f = []
 
+theorem rankIn_ranks (f : Flow) (name : String) : rankIn (ranks f) name = rankOf f name := rfl
+
 theorem isOk_ok {ε α : Type} {r : Except ε α} (h : isOk r = true) : ∃ t, r = .ok t := by
   cases r with
   | ok t => exact ⟨t, rfl⟩
@@ -45,7 +47,7 @@ theorem checked_parts {flows : List Flow} {f : Flow} (h : faultsOf flows f = [])
       exact hc
   · intro e hmem
     have := he e hmem
-    simp only [edgeFaults] at this
+    simp only [edgeFaultsWith] at this
     split at this
     · simp at this
     · rename_i hc
@@ -132,7 +134,7 @@ theorem node_flow {flows : List Flow} {f : Flow} {n : Node} (h : nodeOk flows f 
 
 theorem edge_src {flows : List Flow} {f : Flow} {e : Edge} (h : edgeOk flows f e = true) :
     ∃ n ct, f.node? e.src = some n ∧ n.out.find? e.onCase = some ct ∧ guardOk (edgeCtx n ct) e.guard = true := by
-  unfold edgeOk at h
+  unfold edgeOk edgeOkWith at h
   split at h
   · simp at h
   · rename_i n hn
@@ -148,8 +150,8 @@ theorem edge_plain {flows : List Flow} {f : Flow} {e : Edge} (h : edgeOk flows f
       ((e.bound = none ∧ rankOf f e.dst < rankOf f e.src) ∨
        (∃ b o on, e.bound = some b ∧ e.otherwise = some o ∧ f.node? o = some on ∧ on.inTy = d.inTy ∧
           rankOf f o < rankOf f e.src)) := by
-  unfold edgeOk at h
-  simp only [hn, hct, hnone, Bool.and_eq_true] at h
+  unfold edgeOk edgeOkWith at h
+  simp only [hn, hct, hnone, Bool.and_eq_true, rankIn_ranks] at h
   obtain ⟨_, h⟩ := h
   split at h
   · simp at h
@@ -160,12 +162,12 @@ theorem edge_plain {flows : List Flow} {f : Flow} {e : Edge} (h : edgeOk flows f
     refine ⟨d, t, hd, ht, ?_⟩
     split at h
     · rename_i hb ho
-      exact .inl ⟨hb, by simpa using h⟩
+      exact .inl ⟨hb, of_decide_eq_true h⟩
     · rename_i b o hb ho
       split at h
       · rename_i on hon
-        simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
-        exact .inr ⟨b, o, on, hb, ho, hon, h.1, h.2⟩
+        simp only [Bool.and_eq_true, beq_iff_eq] at h
+        exact .inr ⟨b, o, on, hb, ho, hon, h.1, of_decide_eq_true h.2⟩
       · simp at h
     · simp at h
 
@@ -177,8 +179,8 @@ theorem edge_each {flows : List Flow} {f : Flow} {e : Edge} (h : edgeOk flows f 
       flowRankOf flows g.name < flowRankOf flows f.name ∧
       typeOf (("it", et) :: edgeCtx n ct) (some s.inTy) e.bind = .ok t ∧
       d.inTy = gatherIn ct (results g) ∧ rankOf f e.dst < rankOf f e.src := by
-  unfold edgeOk at h
-  simp only [hn, hct, hsome, Bool.and_eq_true] at h
+  unfold edgeOk edgeOkWith at h
+  simp only [hn, hct, hsome, Bool.and_eq_true, rankIn_ranks] at h
   obtain ⟨_, h⟩ := h
   split at h
   · simp at h
@@ -192,7 +194,7 @@ theorem edge_each {flows : List Flow} {f : Flow} {e : Edge} (h : edgeOk flows f 
           simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
           obtain ⟨⟨⟨⟨_, hrank⟩, hb⟩, hin⟩, hr⟩ := h
           obtain ⟨t, ht⟩ := isOk_ok hb
-          exact ⟨d, et, gname, g, s, t, hd, hty, hvia, hg, hs, hrank, ht, hin, hr⟩
+          exact ⟨d, et, gname, g, s, t, hd, hty, hvia, hg, hs, hrank, ht, hin, of_decide_eq_true hr⟩
         · simp at h
       · simp at h
     · simp at h

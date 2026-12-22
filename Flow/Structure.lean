@@ -1,4 +1,5 @@
 import Flow.Graph
+import Flow.Eval
 import Flow.Typing
 /-!
 The structural checker.
@@ -46,10 +47,17 @@ def iterate (step : α → α) : Nat → α → α
   | 0, a => a
   | k + 1, a => iterate step k (step a)
 
+/-- Adds what `next` leads to from `frontier`, one round at a time, and stops when a round adds nothing. -/
+def reach (next : String → List String) : Nat → List String → List String → List String
+  | 0, _, seen => seen
+  | k + 1, frontier, seen =>
+    let fresh := (frontier.flatMap next).foldl
+      (fun acc t => if seen.contains t || acc.contains t then acc else acc ++ [t]) []
+    if fresh.isEmpty then seen else reach next k fresh (seen ++ fresh)
+
 /-- Everything `next` leads to from `start`, in `rounds` rounds. -/
 def closure (next : String → List String) (rounds : Nat) (start : List String) : List String :=
-  iterate (fun seen => (seen.flatMap next).foldl (fun seen t => if seen.contains t then seen else seen ++ [t]) seen)
-    rounds start
+  reach next rounds start start
 
 /-- Where a step from `name` leads without spending a bound: an unbounded edge's `to`, a bounded edge's `otherwise`. -/
 def downTargets (f : Flow) (name : String) : List String :=
@@ -60,14 +68,17 @@ def downTargets (f : Flow) (name : String) : List String :=
 def soundTargets (f : Flow) (name : String) : List String :=
   (downTargets f name).filter (fun t => !(closure (downTargets f) f.nodes.length [t]).contains name)
 
-def rankStep (f : Flow) (r : List (String × Nat)) : List (String × Nat) :=
-  f.nodes.map (fun n => (n.name, ((soundTargets f n.name).map (fun t => (r.lookup t).getD 0 + 1)).foldl max 0))
+def rankStep (targets : List (String × List String)) (r : List (String × Nat)) : List (String × Nat) :=
+  targets.map (fun (name, ts) => (name, (ts.map (fun t => (r.lookup t).getD 0 + 1)).foldl max 0))
 
 /-- A rank for each node: one more than the highest rank it can step down to. -/
 def ranks (f : Flow) : List (String × Nat) :=
-  iterate (rankStep f) f.nodes.length (f.nodes.map (fun n => (n.name, 0)))
+  let targets := f.nodes.map (fun n => (n.name, soundTargets f n.name))
+  iterate (rankStep targets) f.nodes.length (f.nodes.map (fun n => (n.name, 0)))
 
-def rankOf (f : Flow) (name : String) : Nat := ((ranks f).lookup name).getD 0
+def rankIn (r : List (String × Nat)) (name : String) : Nat := (r.lookup name).getD 0
+
+def rankOf (f : Flow) (name : String) : Nat := rankIn (ranks f) name
 
 def maxRank (f : Flow) : Nat := ((ranks f).map (·.2)).foldl max 0
 
@@ -120,8 +131,8 @@ def nodeOk (flows : List Flow) (f : Flow) (n : Node) : Bool :=
        | none => false
      | _ => true
 
-/-- The conditions on an edge that the theorems rest on. -/
-def edgeOk (flows : List Flow) (f : Flow) (e : Edge) : Bool :=
+/-- The conditions on an edge that the theorems rest on, given the flow's ranks. -/
+def edgeOkWith (r : List (String × Nat)) (flows : List Flow) (f : Flow) (e : Edge) : Bool :=
   match f.node? e.src with
   | none => false
   | some n =>
@@ -136,10 +147,10 @@ def edgeOk (flows : List Flow) (f : Flow) (e : Edge) : Bool :=
         | none =>
           isOk (typeOf (edgeCtx n ct) (some d.inTy) e.bind) &&
           match e.bound, e.otherwise with
-          | none, none => rankOf f e.dst < rankOf f e.src
+          | none, none => rankIn r e.dst < rankIn r e.src
           | some _, some o =>
             match f.node? o with
-            | some on => on.inTy == d.inTy && rankOf f o < rankOf f e.src
+            | some on => on.inTy == d.inTy && rankIn r o < rankIn r e.src
             | none => false
           | _, _ => false
         | some ex =>
@@ -152,10 +163,19 @@ def edgeOk (flows : List Flow) (f : Flow) (e : Edge) : Bool :=
                 e.bound.isNone && flowRankOf flows g.name < flowRankOf flows f.name
                   && isOk (typeOf (("it", et) :: edgeCtx n ct) (some s.inTy) e.bind)
                   && d.inTy == gatherIn ct (results g)
-                  && rankOf f e.dst < rankOf f e.src
+                  && rankIn r e.dst < rankIn r e.src
               | none => false
             | none => false
           | _, _ => false
+
+/-- The conditions on an edge that the theorems rest on. -/
+def edgeOk (flows : List Flow) (f : Flow) (e : Edge) : Bool := edgeOkWith (ranks f) flows f e
+
+/-- Whether an output keeps the node's `ensures`, for an input. A node without one promises nothing. -/
+def ensuresHolds (n : Node) (i o : Value) : Bool :=
+  match n.ensures with
+  | none => true
+  | some ens => eval [("out", o), ("in", i)] ens == some (.bool true)
 
 def need (ok : Bool) (subject message : String) : List Fault :=
   if ok then [] else [⟨subject, message⟩]
@@ -254,7 +274,7 @@ def nodeDetail (flows : List Flow) (f : Flow) (n : Node) : List Fault :=
           s!"the case {tag} has several edges, so each needs a guard")
   fields ++ types ++ gathering ++ cases
 
-def edgeDetail (flows : List Flow) (f : Flow) (e : Edge) : List Fault :=
+def edgeDetail (rk : List (String × Nat)) (flows : List Flow) (f : Flow) (e : Edge) : List Fault :=
   let s := e.name
   match f.node? e.src with
   | none => need false s s!"from names {e.src}, which isn't a node"
@@ -286,14 +306,14 @@ def edgeDetail (flows : List Flow) (f : Flow) (e : Edge) : List Fault :=
           ++ need (isOk r) s s!"bind must give the in of {e.dst}: {whyNot r}"
           ++ (match e.bound, e.otherwise with
               | none, none =>
-                need (rankOf f e.dst < rankOf f e.src) s "it is part of a cycle with no bound"
+                need (rankIn rk e.dst < rankIn rk e.src) s "it is part of a cycle with no bound"
               | some _, some o =>
                 match f.node? o with
                 | none => need false s s!"otherwise names {o}, which isn't a node"
                 | some on =>
                   need (on.inTy == d.inTy) s
                     s!"the otherwise node {o} must take what {e.dst} takes, {d.inTy.show}"
-                  ++ need (rankOf f o < rankOf f e.src) s "its otherwise is part of a cycle with no bound"
+                  ++ need (rankIn rk o < rankIn rk e.src) s "its otherwise is part of a cycle with no bound"
               | _, _ => [])
         | some ex =>
           need (e.bound.isNone && e.otherwise.isNone) s "an each edge takes no bound"
@@ -315,7 +335,7 @@ def edgeDetail (flows : List Flow) (f : Flow) (e : Edge) : List Fault :=
                       ++ need (isOk r) s s!"bind must give the in of {gname}'s start node: {whyNot r}"
                       ++ need (d.inTy == gatherIn ct (results g)) s
                         s!"the in of the gathering node {e.dst} must be {(gatherIn ct (results g)).show}"
-                      ++ need (rankOf f e.dst < rankOf f e.src) s "it is part of a cycle with no bound"
+                      ++ need (rankIn rk e.dst < rankIn rk e.src) s "it is part of a cycle with no bound"
               | .ok t => need false s s!"each must give a list, found {t.show}"
               | .error err => need false s s!"each must give a list: {err}")
 
@@ -324,17 +344,26 @@ def flowFaults (flows : List Flow) (f : Flow) : List Fault :=
   let detail := flowDetail flows f
   if detail.isEmpty && !flowOk f then [⟨f.name, "this flow doesn't pass the checker"⟩] else detail
 
+/-- A promise must be one that something checks. A flow node's output is what its flow ends with, so it has no
+`ensures` of its own. An example is an answer the node gave, so it keeps the node's `ensures`. -/
+def promiseFaults (n : Node) : List Fault :=
+  need (n.kind != .flow || n.ensures.isNone) n.name
+    "a flow node takes no ensures: what it gives is what its flow ends with, so write ensures on that flow's nodes"
+  ++ n.examples.zipIdx.flatMap (fun (ex, i) =>
+      need (ensuresHolds n ex.1 ex.2) n.name s!"example {i} breaks the node's ensures")
+
 def nodeFaults (flows : List Flow) (f : Flow) (n : Node) : List Fault :=
-  let detail := nodeDetail flows f n
+  let detail := nodeDetail flows f n ++ promiseFaults n
   if detail.isEmpty && !nodeOk flows f n then [⟨n.name, "this node doesn't pass the checker"⟩] else detail
 
-def edgeFaults (flows : List Flow) (f : Flow) (e : Edge) : List Fault :=
-  let detail := edgeDetail flows f e
-  if detail.isEmpty && !edgeOk flows f e then [⟨e.name, "this edge doesn't pass the checker"⟩] else detail
+def edgeFaultsWith (r : List (String × Nat)) (flows : List Flow) (f : Flow) (e : Edge) : List Fault :=
+  let detail := edgeDetail r flows f e
+  if detail.isEmpty && !edgeOkWith r flows f e then [⟨e.name, "this edge doesn't pass the checker"⟩] else detail
 
-/-- Everything wrong with the structure of `f`. Empty means it passes. -/
+/-- Everything wrong with the structure of `f`. Empty means it passes. The ranks are worked out once. -/
 def faultsOf (flows : List Flow) (f : Flow) : List Fault :=
-  flowFaults flows f ++ f.nodes.flatMap (nodeFaults flows f) ++ f.edges.flatMap (edgeFaults flows f)
+  let r := ranks f
+  flowFaults flows f ++ f.nodes.flatMap (nodeFaults flows f) ++ f.edges.flatMap (edgeFaultsWith r flows f)
 
 /-- The nodes that no path from the start reaches. -/
 def unreached (f : Flow) : List String :=

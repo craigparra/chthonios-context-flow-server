@@ -19,6 +19,10 @@ def Visit.toJson (flows : List Flow) (v : Visit) : Json :=
           | some e => [("edge", Json.str e)]
           | none => []))
 
+def Rest.node : Rest → Option String
+  | .ended n _ _ | .handedOff n _ | .waiting n | .unanswered n _ | .noEdge n _ _ | .broken n _ => some n
+  | .outOfFuel => none
+
 /-- Where a run rests. Values are printed by the types of the node the run rests at, in the flow `flow`. -/
 def Rest.toJson (flows : List Flow) (flow : String) (r : Rest) : Json :=
   let node? := fun name => nodeOf flows flow name
@@ -49,7 +53,14 @@ def Rest.toJson (flows : List Flow) (flow : String) (r : Rest) : Json :=
   | .outOfFuel => Json.mkObj [("outOfFuel", .bool true)]
 
 def Run.toJson (flows : List Flow) (r : Run) : Json :=
-  let flow := (r.visits.getLast?.map (·.flow)).getD ""
+  let top := (r.visits.head?.map (·.flow)).getD ""
+  -- An ending is always the top flow's. Any other rest is at the last visit of the node it names.
+  let flow := match r.rest with
+    | .ended _ _ _ => top
+    | rest =>
+      match rest.node.bind (fun name => r.visits.reverse.find? (·.node == name)) with
+      | some v => v.flow
+      | none => top
   Json.mkObj [("visits", Json.arr (r.visits.map (Visit.toJson flows)).toArray), ("rest", r.rest.toJson flows flow)]
 
 def Obligation.toJson (o : Obligation) : Json :=

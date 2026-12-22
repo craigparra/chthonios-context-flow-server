@@ -5,6 +5,7 @@ import Tests.Eval
 import Tests.Structure
 import Tests.Exec
 import Tests.Check
+import Tests.Review
 open Tests
 
 def main : IO UInt32 := do
@@ -14,4 +15,5 @@ def main : IO UInt32 := do
   Tests.Structure.run
   Tests.Exec.run
   Tests.Check.run
+  Tests.Review.run
   finish

@@ -105,6 +105,14 @@ def _(d): edge(d, MAIN, "nothing-checked")["guard"] = "out.passed + out.failed <
 def _(d): node(d, MAIN, "check-completion")["transform"] = "if length(in.results) == 1 then Wait else Summarise { name: in.from.check }"
 @case("ensures-broken")
 def _(d): node(d, ITEM, "route-item")["ensures"] = "out != in"
+@case("flow-node-with-ensures")
+def _(d):
+    d["flows"][MAIN]["nodes"].append({"name": "one-item", "kind": "flow", "flow": "check-item", "in": "Item",
+        "out": "| Judged { verdict: Verdict } | Failed { reason: Text }", "ends": ["Judged", "Failed"], "ensures": "out == out"})
+@case("example-breaks-ensures")
+def _(d): node(d, ITEM, "check-unit")["ensures"] = "out != Judged { verdict: Unsure }"
+@case("unknown-field")
+def _(d): node(d, ITEM, "route-item")["ensure"] = "out == in"
 
 for name, d in cases.items():
     json.dump(d, open(os.path.join(here, name + ".json"), "w"), indent=2)

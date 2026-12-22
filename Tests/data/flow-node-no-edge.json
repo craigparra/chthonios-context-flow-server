@@ -1,0 +1,49 @@
+{
+ "flows": [
+  {
+   "name": "sub",
+   "start": "s",
+   "nodes": [
+    {
+     "name": "s",
+     "kind": "function",
+     "in": "{}",
+     "out": "| A { b: Bool, t: Text }",
+     "ends": [
+      "A"
+     ],
+     "transform": "A { b: false, t: \"x\" }"
+    }
+   ],
+   "edges": []
+  },
+  {
+   "name": "top",
+   "start": "f",
+   "nodes": [
+    {
+     "name": "f",
+     "kind": "flow",
+     "flow": "sub",
+     "in": "{}",
+     "out": "| A { b: Bool, t: Text }"
+    },
+    {
+     "name": "h",
+     "kind": "handoff",
+     "in": "{}"
+    }
+   ],
+   "edges": [
+    {
+     "name": "go",
+     "from": "f",
+     "case": "A",
+     "to": "h",
+     "guard": "out.b",
+     "bind": "{}"
+    }
+   ]
+  }
+ ]
+}

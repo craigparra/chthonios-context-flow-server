@@ -28,6 +28,10 @@ The image carries the example, [examples/corpus-check.json](examples/corpus-chec
 two flows. The command prints, for each flow in the file:
 
 ```text
+flow check-item: open
+  open     ensures route-item: for every in, with out the transform's output: out == in
+           6 tried, none failed
+
 flow corpus-check: open
   open     gather check-completion: for every in where no place of in.results is none: the output isn't Wait
            7014 tried, none failed; the search was cut short
@@ -60,6 +64,10 @@ There are three kinds of obligation:
 | `gather` | A gathering node doesn't answer `Wait` once every place is filled |
 | `ensures` | A function node's transform keeps the node's `ensures` |
 
+The search trusts two things it can't check. An `effect` or `relation` node may give any output of its type that
+meets its `ensures`: the service's `judge` verb, in a later step, is what holds real code to that. And a `flow` node
+may give any output of its type, so it takes no `ensures` of its own.
+
 `--bound N` sets how large the values tried are, and defaults to 3. `--json` prints the same as JSON. The command
 exits with 0, with 1 if any flow is unsound, and with 2 if the file can't be read.
 
@@ -83,7 +91,9 @@ docker run --rm chthonios/context-flow-server:local run /examples/corpus-check.j
 
 This runs the flow `corpus-check` on the input and prints every node it visited and where the run came to rest, as
 JSON. The effect nodes answer from the examples written on them. To give other answers, pass
-`--answers /examples/answers.json`: a JSON object from a node's name to a list of `{"in", "out"}`.
+`--answers /examples/answers.json`: a JSON object from a node's name to a list of `{"in", "out"}`. Every answer must
+be for a node that exists, be of its types and keep its `ensures`, or the command says which one isn't and exits
+with 2. It also exits with 2, and runs nothing, when the file has a fault: check it first.
 
 A run rests in one of these ways:
 
@@ -93,7 +103,7 @@ A run rests in one of these ways:
 | `handedOff` | The run reached a handoff node, which a person or another system takes from here |
 | `waiting` | A gathering node is waiting for places to be filled |
 | `unanswered` | A node that isn't a function had no answer for its input |
-| `noEdge` | No single edge accepted an output. A `guards` obligation rules this out |
+| `noEdge` | No single edge accepted an output. A `guards` obligation that is proved rules this out |
 | `broken`, `outOfFuel` | Never happen in a flow that passes the check. Theorem 3 proves it |
 
 ## The theorems
@@ -110,8 +120,10 @@ Lean proves four things about the language, once, for every flow. They are in [F
 3. **A checked flow comes to rest.** `exec_rests`: in a checked file, a flow run from its start on an input of its
    type, with answers of the right types, and with the fuel `fuel flows f`, never rests at `outOfFuel` and never
    rests at `broken`. The proof also shows that a run that ends carries a value of the type the flow declares.
-4. **The order of the branches doesn't matter.** `exec_order`: at an `each` edge, for the same elements in another
-   order, the branches gather exactly when they did before, and fill the same places in the matching order.
+4. **The order of the branches doesn't matter.** `exec_places`: at an `each` edge, when the branches gather, each
+   place holds what its own element's run gave, in the elements' order. No place depends on another element or on
+   when its run finished. `exec_order`: for the same elements in another order, the branches gather exactly when
+   they did before, and the places are the same places reordered.
 
 "Checked" means that `faultsOf` finds no fault in any flow of the file, which is what `flow check` reports.
 
@@ -122,6 +134,10 @@ Two limits are worth knowing:
 - Theorem 4 is about the places, not the whole run. The gathering node sees the places in order, so a transform that
   depends on that order can give a different answer. None of the list operations lets it reorder, but `fold` can
   tell orders apart.
+- Theorem 4 holds because a node's answer depends only on its input. An effect whose answer depends on what ran
+  before it, or on when, is outside what the language describes.
+- Theorem 3's proof shows that a run that ends carries a value of the type the flow declares, but the statement of
+  `exec_rests` doesn't say so.
 
 ## Work on it
 
@@ -161,3 +177,7 @@ Recorded as they are made.
 - An obligation is `proved` in this step only by trying every value of a finite type. Step 4 of the design adds
   proofs for the rest.
 - For a node that isn't a function, the search tries every output of the node's type that meets its `ensures`.
+- A field the loader doesn't know is refused, so a misspelt `ensures` can't silently drop a promise.
+- An example on a node must keep the node's `ensures`. One that doesn't is a fault.
+- A `flow` node takes no `ensures`. What it gives is what its flow ends with, and nothing would check the promise.
+- `flow run` refuses a file with faults, because the theorems say nothing about one.

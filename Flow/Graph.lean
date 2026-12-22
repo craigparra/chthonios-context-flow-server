@@ -92,6 +92,15 @@ def optArr (j : Json) (field : String) : Except String (List Json) :=
   | .ok (.arr xs) => pure xs.toList
   | .ok _ => throw s!"field {field}: expected a list"
 
+/-- Refuses a field that isn't one of `allowed`, so a misspelt field isn't dropped without a word. -/
+def onlyFields (j : Json) (what : String) (allowed : List String) : Except String Unit :=
+  match j with
+  | .obj kvs =>
+    match (kvs.toList.map (·.1)).find? (fun k => !allowed.contains k) with
+    | some k => throw s!"field {k}: isn't a field of {what}. The fields are {", ".intercalate allowed}"
+    | none => pure ()
+  | _ => pure ()
+
 /-- Parses an optional text field, and says which field when it fails. -/
 def optParse (j : Json) (field : String) (parse : String → Except String α) : Except String (Option α) := do
   match ← optStr j field with
@@ -110,6 +119,7 @@ def kindOf (s : String) : Except String NodeKind :=
 def loadNode (types : TyEnv) (j : Json) : Except String Node := do
   let name := (← reqStr j "name").toLower
   (do
+    onlyFields j "a node" ["name", "kind", "in", "out", "ends", "transform", "ensures", "examples", "gathers", "flow"]
     let kind ← kindOf (← reqStr j "kind")
     let inTy ← match ← optParse j "in" (parseTy types) with
       | some t => pure t
@@ -146,6 +156,7 @@ def loadNode (types : TyEnv) (j : Json) : Except String Node := do
 def loadEdge (j : Json) : Except String Edge := do
   let name := (← reqStr j "name").toLower
   (do
+    onlyFields j "an edge" ["name", "from", "to", "case", "guard", "bind", "each", "via", "bound", "otherwise"]
     let src := (← reqStr j "from").toLower
     let dst := (← reqStr j "to").toLower
     let onCase ← reqStr j "case"
@@ -169,6 +180,7 @@ def loadEdge (j : Json) : Except String Edge := do
 def loadFlow (j : Json) : Except String Flow := do
   let name := (← reqStr j "name").toLower
   (do
+    onlyFields j "a flow" ["name", "start", "types", "nodes", "edges"]
     let start := (← reqStr j "start").toLower
     let types ← match ← optStr j "types" with
       | some src => (parseTypes src).mapError (fun e => s!"field types: {e}")
@@ -181,7 +193,9 @@ def loadFlow (j : Json) : Except String Flow := do
 /-- Reads every flow in a file, and parses every text field. -/
 def loadFlows (j : Json) : Except String (List Flow) :=
   match j.getObjVal? "flows" with
-  | .ok (.arr fs) => fs.toList.mapM loadFlow
+  | .ok (.arr fs) => do
+    onlyFields j "the file" ["flows"]
+    fs.toList.mapM loadFlow
   | _ => throw "expected an object with a list called flows"
 
 end Flow

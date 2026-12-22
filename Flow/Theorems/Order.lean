@@ -86,7 +86,25 @@ theorem places_stops (run : Value → Option Run) : ∀ (elems : Values),
           | exact ⟨_, by simp only [places, hr, hrest]; rfl⟩
           | exact ⟨_, by simp only [places, hr, hrest, hr']; rfl⟩
 
-/-- Theorem 4. If two lists hold the same elements in different orders, the branches gather for one exactly when
+/-- When the branches gather, no branch halted. -/
+theorem filled_none_halt (run : Value → Option Run) (elems ps : Values) (vs : List Visit)
+    (h : places run elems = .filled ps vs) : ∀ it ∈ elems.toList, halts run it = false := by
+  intro it hit
+  cases hh : halts run it with
+  | false => rfl
+  | true =>
+    obtain ⟨r, hr⟩ := places_stops run elems ⟨it, hit, hh⟩
+    simp [hr] at h
+
+/-- Theorem 4, first part. When the branches gather, each place holds what its own element's run gave, in the
+elements' order. No place depends on another element or on when its run finished. -/
+theorem exec_places (run : Value → Option Run) (elems ps : Values) (vs : List Visit)
+    (h : places run elems = .filled ps vs) : ps.toList = elems.toList.map (place run) := by
+  obtain ⟨q, w, hq, hql⟩ := places_filled run elems (filled_none_halt run elems ps vs h)
+  have e : ps = q := (by simpa [h] using hq : ps = q ∧ vs = w).1
+  rw [e, hql]
+
+/-- Theorem 4, second part. If two lists hold the same elements in different orders, the branches gather for one exactly when
 they gather for the other, and the places they fill are the same places in the matching order. -/
 theorem exec_order (run : Value → Option Run) (elems elems' : Values) (hperm : elems.toList.Perm elems'.toList) :
     ((∃ ps vs, places run elems = .filled ps vs) ↔ (∃ ps vs, places run elems' = .filled ps vs)) ∧

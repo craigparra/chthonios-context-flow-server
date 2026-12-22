@@ -13,11 +13,21 @@ def capped (cap : Nat) (vs : List α) : List α × Bool :=
 def intsUpTo (size : Nat) : List Value :=
   .int 0 :: (List.range size).flatMap (fun (i : Nat) => [Value.int ((i : Int) + 1), Value.int (-((i : Int) + 1))])
 
+/-- `f i o` for each `o` of the list and each `i` of `inner`, the inner varying fastest, stopping after `limit`. It
+never builds more than it gives, which a product followed by a cut would. -/
+def productUpTo (limit : Nat) (inner : List α) (f : α → β → γ) : List β → List γ
+  | [] => []
+  | o :: more =>
+    if limit == 0 then []
+    else
+      let here := (inner.take limit).map (fun i => f i o)
+      here ++ productUpTo (limit - here.length) inner f more
+
 /-- Every list of length `len` whose elements come from `elems`, stopping at `cap`. -/
 def listsOfLength (elems : List Value) (cap : Nat) : Nat → List Values
   | 0 => [.nil]
   | len + 1 =>
-    ((listsOfLength elems cap len).flatMap (fun rest => elems.map (fun v => Values.cons v rest))).take (cap + 1)
+    productUpTo (cap + 1) elems (fun v rest => Values.cons v rest) (listsOfLength elems cap len)
 
 mutual
 /-- The values of `t`. The `Bool` says the list was cut short at `cap`, here or inside. -/
@@ -46,7 +56,7 @@ def enumerateFields (fs : Fields) (size cap : Nat) : List VFields × Bool :=
   | .cons n ft rest =>
     let (heads, cutH) := enumerate ft size cap
     let (tails, cutT) := enumerateFields rest size cap
-    let (rows, cut) := capped cap (tails.flatMap (fun tl => heads.map (fun h => VFields.cons n h tl)))
+    let (rows, cut) := capped cap (productUpTo (cap + 1) heads (fun h tl => VFields.cons n h tl) tails)
     (rows, cut || cutH || cutT)
 def enumerateCases (cs : Fields) (size cap : Nat) : List Value × Bool :=
   match cs with

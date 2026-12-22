@@ -8,4 +8,5 @@ import Flow.Theorems.Order
 #print axioms Flow.checked_cases
 #print axioms Flow.checked_bind
 #print axioms Flow.exec_rests
+#print axioms Flow.exec_places
 #print axioms Flow.exec_order

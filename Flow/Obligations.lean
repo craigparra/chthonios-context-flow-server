@@ -1,6 +1,7 @@
 import Flow.Exec
 import Flow.Enumerate
 import Flow.Json
+import Std.Data.HashSet
 /-!
 What the structure of a flow can't settle: that the guards on a case accept exactly one edge, that a gathering node
 doesn't wait once every place is filled, and that a function node keeps its `ensures`. Each is an obligation. This
@@ -38,13 +39,19 @@ def Fields.allFinite : Fields → Bool
   | .cons _ t rest => t.finite && rest.allFinite
 end
 
+/-- Drops a value that came earlier. Two values of one type are the same when their JSON is. -/
+def distinct (t : Ty) (vs : List Value) : List Value :=
+  (vs.foldl (fun (acc : List Value × Std.HashSet String) v =>
+    let key := (v.toJson t).compress
+    if acc.2.contains key then acc else (v :: acc.1, acc.2.insert key)) ([], {})).1.reverse
+
 /-- Values of `t` to try, smallest first: all of them for a finite type, and otherwise those of each size up to
 `bound`. The `Bool` says some were left out for the cap. -/
 def candidates (t : Ty) (bound cap : Nat) : List Value × Bool :=
   if t.finite then enumerate t bound cap
   else
     let parts := (List.range (bound + 1)).map (fun size => enumerate t size cap)
-    let (vs, cut) := capped cap ((parts.flatMap (·.1)).eraseDups)
+    let (vs, cut) := capped cap (distinct t (parts.flatMap (·.1)))
     (vs, cut || parts.any (·.2))
 
 structure Pairs where
@@ -54,13 +61,8 @@ structure Pairs where
   /-- The pairs are every pair there is, unless `cutShort`. -/
   all : Bool
 
-def ensuresHolds (n : Node) (i o : Value) : Bool :=
-  match n.ensures with
-  | none => true
-  | some ens => eval [("out", o), ("in", i)] ens == some (.bool true)
-
 /-- What to try a node with. A function node's outputs are its transform's. Any other node may give any output of
-its type that meets its `ensures`. -/
+its type that meets its `ensures`. A flow node has no `ensures`, so every output of its type is tried. -/
 def pairsOf (n : Node) (bound cap : Nat) : Pairs :=
   let (ins, cutI) := candidates n.inTy bound cap
   match n.kind, n.transform with
