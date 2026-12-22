@@ -100,6 +100,7 @@ def flowOk (f : Flow) : Bool := (f.node? f.start).isSome
 def nodeOk (flows : List Flow) (f : Flow) (n : Node) : Bool :=
   n.out.find? "Wait" == none
   && n.ends.all (fun tag => (n.out.find? tag).isSome && n.out.find? tag == (results f).find? tag)
+  && n.out.names.all (fun tag => n.ends.contains tag || f.edges.any (fun e => e.src == n.name && e.onCase == tag))
   && match n.kind with
      | .function =>
        match n.transform with

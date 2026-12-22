@@ -9,3 +9,4 @@ import Flow.Graph
 import Flow.Structure
 import Flow.Exec
 import Flow.Report
+import Flow.Theorems.Structure

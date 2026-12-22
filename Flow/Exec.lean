@@ -112,6 +112,72 @@ inductive Step where
 def gatherInput (payload : Value) (ps : Values) : Value :=
   Value.recordOf [("from", payload), ("results", .list ps)]
 
+/-- What a node that isn't a handoff gives for an input. `sub` runs another flow from its start. -/
+def produce (flows : List Flow) (answers : Answers) (sub : Flow → Value → Run)
+    (f : Flow) (n : Node) (name : String) (input : Value) : Step :=
+  match n.kind with
+  | .function =>
+    match n.transform with
+    | some tr =>
+      match eval [("in", input)] tr with
+      | some v => .out v []
+      | none => .stop ⟨[], .broken name "the transform is stuck"⟩
+    | none => .stop ⟨[], .broken name "a function node without a transform"⟩
+  | .flow =>
+    match n.sub.bind (findFlow flows) with
+    | some g =>
+      match (sub g input).rest with
+      | .ended _ tag p => .out (.tag tag p) (sub g input).visits
+      | _ => .stop (sub g input)
+    | none => .stop ⟨[], .broken name "its flow doesn't exist"⟩
+  | _ =>
+    match answers f.name name input with
+    | some v => .out v []
+    | none => .stop ⟨[], .unanswered name input⟩
+
+/-- Where the run goes once the node `name` has given `v`. `cont` goes on from another node of the same flow. -/
+def follow (flows : List Flow) (sub : Flow → Value → Run) (cont : String → Value → Budget → Run)
+    (f : Flow) (n : Node) (name : String) (input : Value) (budget : Budget) (v : Value) (inner : List Visit) : Run :=
+  let seen (edge : Option String) (after : List Visit) : List Visit :=
+    ⟨f.name, name, input, some v, edge⟩ :: (inner ++ after)
+  match v with
+  | .tag tag payload =>
+    if n.gathers.isSome && tag == "Wait" then ⟨seen none [], .waiting name⟩
+    else if n.ends.contains tag then ⟨seen none [], .ended name tag payload⟩
+    else
+      match pick [("out", payload), ("in", input)] (f.edges.filter (fun e => e.src == name && e.onCase == tag)) with
+      | .stuck en => ⟨seen none [], .broken name s!"the guard of {en} is stuck"⟩
+      | .notOne matching => ⟨seen none [], .noEdge name v matching⟩
+      | .one e =>
+        match e.each with
+        | none =>
+          match eval [("out", payload), ("in", input)] e.bind with
+          | none => ⟨seen (some e.name) [], .broken name s!"the bind of {e.name} is stuck"⟩
+          | some w =>
+            match e.bound with
+            | none => ⟨seen (some e.name) (cont e.dst w budget).visits, (cont e.dst w budget).rest⟩
+            | some _ =>
+              if budget e.name = 0 then
+                match e.otherwise with
+                | some o => ⟨seen (some e.name) (cont o w budget).visits, (cont o w budget).rest⟩
+                | none => ⟨seen (some e.name) [], .broken name s!"{e.name} has a bound and no otherwise"⟩
+              else
+                ⟨seen (some e.name) (cont e.dst w (spend budget e.name)).visits,
+                  (cont e.dst w (spend budget e.name)).rest⟩
+        | some ex =>
+          match eval [("out", payload), ("in", input)] ex, e.via.bind (findFlow flows) with
+          | some (.list elems), some g =>
+            match places (fun it =>
+                match eval [("it", it), ("out", payload), ("in", input)] e.bind with
+                | some w => some (sub g w)
+                | none => none) elems with
+            | .stop r => ⟨seen (some e.name) r.visits, r.rest⟩
+            | .filled ps vs =>
+              ⟨seen (some e.name) (vs ++ (cont e.dst (gatherInput payload ps) budget).visits),
+                (cont e.dst (gatherInput payload ps) budget).rest⟩
+          | _, _ => ⟨seen (some e.name) [], .broken name s!"the each of {e.name} is stuck, or its flow doesn't exist"⟩
+  | _ => ⟨seen none [], .broken name "the output isn't a case"⟩
+
 /-- Runs from the node `name` of `f` until the run rests. -/
 def runNode (flows : List Flow) (answers : Answers) : Nat → Flow → String → Value → Budget → Run
   | 0, _, _, _, _ => ⟨[], .outOfFuel⟩
@@ -121,74 +187,11 @@ def runNode (flows : List Flow) (answers : Answers) : Nat → Flow → String �
     | some n =>
       if n.kind = .handoff then ⟨[⟨f.name, name, input, none, none⟩], .handedOff name input⟩
       else
-        let step : Step :=
-          match n.kind with
-          | .function =>
-            match n.transform with
-            | some tr =>
-              match eval [("in", input)] tr with
-              | some v => .out v []
-              | none => .stop ⟨[], .broken name "the transform is stuck"⟩
-            | none => .stop ⟨[], .broken name "a function node without a transform"⟩
-          | .flow =>
-            match n.sub.bind (findFlow flows) with
-            | some g =>
-              let r := runNode flows answers fuel g g.start input (fullBudget g)
-              match r.rest with
-              | .ended _ tag p => .out (.tag tag p) r.visits
-              | _ => .stop r
-            | none => .stop ⟨[], .broken name "its flow doesn't exist"⟩
-          | _ =>
-            match answers f.name name input with
-            | some v => .out v []
-            | none => .stop ⟨[], .unanswered name input⟩
-        match step with
+        match produce flows answers (fun g v => runNode flows answers fuel g g.start v (fullBudget g)) f n name input with
         | .stop r => ⟨⟨f.name, name, input, none, none⟩ :: r.visits, r.rest⟩
         | .out v inner =>
-          let seen (edge : Option String) (after : List Visit) : List Visit :=
-            ⟨f.name, name, input, some v, edge⟩ :: (inner ++ after)
-          match v with
-          | .tag tag payload =>
-            if n.gathers.isSome && tag == "Wait" then ⟨seen none [], .waiting name⟩
-            else if n.ends.contains tag then ⟨seen none [], .ended name tag payload⟩
-            else
-              let env : Env := [("out", payload), ("in", input)]
-              match pick env (f.edges.filter (fun e => e.src == name && e.onCase == tag)) with
-              | .stuck en => ⟨seen none [], .broken name s!"the guard of {en} is stuck"⟩
-              | .notOne matching => ⟨seen none [], .noEdge name v matching⟩
-              | .one e =>
-                match e.each with
-                | none =>
-                  match eval env e.bind with
-                  | none => ⟨seen (some e.name) [], .broken name s!"the bind of {e.name} is stuck"⟩
-                  | some w =>
-                    match e.bound with
-                    | none =>
-                      let r := runNode flows answers fuel f e.dst w budget
-                      ⟨seen (some e.name) r.visits, r.rest⟩
-                    | some _ =>
-                      if budget e.name = 0 then
-                        match e.otherwise with
-                        | some o =>
-                          let r := runNode flows answers fuel f o w budget
-                          ⟨seen (some e.name) r.visits, r.rest⟩
-                        | none => ⟨seen (some e.name) [], .broken name s!"{e.name} has a bound and no otherwise"⟩
-                      else
-                        let r := runNode flows answers fuel f e.dst w (spend budget e.name)
-                        ⟨seen (some e.name) r.visits, r.rest⟩
-                | some ex =>
-                  match eval env ex, e.via.bind (findFlow flows) with
-                  | some (.list elems), some g =>
-                    match places (fun it =>
-                        match eval (("it", it) :: env) e.bind with
-                        | some w => some (runNode flows answers fuel g g.start w (fullBudget g))
-                        | none => none) elems with
-                    | .stop r => ⟨seen (some e.name) r.visits, r.rest⟩
-                    | .filled ps vs =>
-                      let r := runNode flows answers fuel f e.dst (gatherInput payload ps) budget
-                      ⟨seen (some e.name) (vs ++ r.visits), r.rest⟩
-                  | _, _ => ⟨seen (some e.name) [], .broken name s!"the each of {e.name} is stuck, or its flow doesn't exist"⟩
-          | _ => ⟨seen none [], .broken name "the output isn't a case"⟩
+          follow flows (fun g v => runNode flows answers fuel g g.start v (fullBudget g))
+            (runNode flows answers fuel f) f n name input budget v inner
 
 /-- The most fuel one flow needs on its own: every bound spent, at every rank. -/
 def cap (f : Flow) : Nat := budgetSum f (fullBudget f) * (maxRank f + 1) + maxRank f + 1
