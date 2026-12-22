@@ -72,7 +72,7 @@ python3 -I tools/flow_store.py examples/fading-echo.json --namespace "$ns" > "$w
 python3 -I tools/flow_store.py examples/fading-echo.json --namespace "$ns" --proofs examples/fading-echo.proofs.json \
   | grep '"kind": "Proof"' > "$work/proofs.jsonl"
 [ "$(wc -l < "$work/proofs.jsonl")" -eq 2 ] || fail "the echo should have two proofs"
-awk '{ print; print "---" }' "$work/proofs.jsonl" > "$work/proofs.yaml"
+awk 'NR > 1 { print "---" } { print }' "$work/proofs.jsonl" > "$work/proofs.yaml"
 
 # proof NAME TACTICS: stores a proof of the echo's ensures:fade.
 proof() {
