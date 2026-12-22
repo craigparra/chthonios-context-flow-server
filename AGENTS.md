@@ -1,0 +1,20 @@
+# chthonios-context-flow-server: agent guide
+
+This repository holds the flow language and its checker, in Lean 4. Start with the [README](README.md), then the
+[design](../chthonios-session-work/docs/superpowers/specs/2026-12-22-proved-flows-design.md). The board and the plans
+are in `chthonios-session-work`.
+
+## Rules
+
+- **One meaning.** Only Lean evaluates the flow language. Never parse or evaluate it in another language, even in a
+  test script.
+- **No `sorry`, `admit` or new `axiom`** under `Flow/`. The theorems may depend only on `propext`, `Classical.choice`
+  and `Quot.sound`. The build checks this.
+- **Run everything in the container,** with `./dev.sh`. Lean may not be installed on the machine.
+- **Write the test first** and watch it fail. Tests are in `Tests/`, and `lake test` runs them.
+- **Names of flows, nodes and edges ignore case,** because Chthonios names do.
+- **Lean reserves** `structure`, `open`, `case`, `from`, `in`, `end` and `at`. Don't use them as names.
+- **Change a definition before a theorem's statement.** If a proof is hard, the definition is usually what is wrong.
+  If a statement must change, record the new one in the README.
+- **Add a dependency only when a proof needs it,** and say why in the README.
+- **Ask Craig before pushing.** This repository has no remote yet.
