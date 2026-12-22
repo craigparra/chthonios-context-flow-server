@@ -139,6 +139,14 @@ unsafe def goalCommand (file flow id : String) : IO UInt32 := do
     IO.println (← Prove.showStatement env goal)
     return 0
 
+/-- The modules of the library that proofs are checked against, one to a line. The image's build copies their files. -/
+unsafe def libraryCommand : IO UInt32 := do
+  match ← library with
+  | .error e => fail e
+  | .ok env =>
+    for m in env.header.moduleNames do IO.println m
+    return 0
+
 unsafe def proveCommand (file flow id tacticsFile : String) : IO UInt32 := do
   let tactics : Except String String ←
     try pure (Except.ok (← IO.FS.readFile tacticsFile)) catch e => pure (Except.error s!"{tacticsFile}: {e}")
@@ -158,6 +166,7 @@ unsafe def main (args : List String) : IO UInt32 := do
   | "check" :: rest => checkCommand rest
   | ["goal", file, flow, id] => goalCommand file flow id
   | ["prove", file, flow, id, tactics] => proveCommand file flow id tactics
+  | ["library"] => libraryCommand
   | ["run", file, flow, input] => runCommand file flow input none
   | ["run", file, flow, input, "--answers", answers] => runCommand file flow input (some answers)
   | ["step", file, flow, node, input] => stepCommand file flow node input
