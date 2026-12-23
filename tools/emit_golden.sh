@@ -7,4 +7,5 @@ cd "$(dirname "$0")/.."
   lake build flow >/dev/null &&
   lake env .lake/build/bin/flow emit examples/fading-echo.json echo-text --proofs examples/fading-echo.proofs.json --out examples/emitted/fading-echo &&
   lake env .lake/build/bin/flow emit examples/emitted/shapes.json json --out examples/emitted/shapes &&
-  lake env .lake/build/bin/flow emit examples/corpus-check.json corpus-check --out examples/emitted/corpus-check'
+  lake env .lake/build/bin/flow emit examples/corpus-check.json corpus-check --out examples/emitted/corpus-check &&
+  lake env .lake/build/bin/flow emit examples/emitted/ops.json ops --out examples/emitted/ops'

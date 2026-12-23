@@ -208,4 +208,43 @@ def runMidReview : IO Unit := do
   expectEq "a flow called bodies has a module of another name"
     ((loaded bodies).toOption.map (fun fs => fs.map Emit.flowModuleName)) (some ["bodies_flow"])
 
+def runScalars : IO Unit := do
+  let ops ← flowsOf "examples/emitted/ops.json"
+  let text := (moduleOf ops "ops").toOption.getD ""
+  check "a scalar literal is its type's of, on the text JSON holds"
+    (has text "same=Decimal.of(\"1.0\") == Decimal.of(\"1.00\")" && has text "day=Date.of(\"2024-02-29\")")
+  check "a sized literal is its number, and bytes are bytes"
+    (has text "s=18446744073709551615" && has text "raw=b\"\\x00\\x01\\x02\\xff\"")
+  check "a float literal is what JSON holds for it"
+    (has text "nan=Float64.of(\"NaN\")" && has text "zero=Float64.of(\"-0.0\")" && has text "far=Float64.of(\"100000000000000000000000\")")
+  check "operators on scalars are the classes' own"
+    (has text "sum=input.a + input.b" && has text "times=(input.a + Duration.of(\"PT0.000000001S\")) * input.n"
+      && has text "less=input.a < input.b")
+  let files := (Emit.package (← readFile "examples/emitted/ops.json") ops "ops" { package := "ops" } "sound").toOption.getD []
+  let fileOf := fun (p : String) => ((files.find? (·.path == p)).map (·.content)).getD ""
+  check "a sized integer field is an int under its own name" (has (fileOf "src/ops/types.py") "    quantity: UInt16\n")
+  let runtime := fileOf "src/ops/_runtime.py"
+  check "the runtime holds each scalar class the package uses"
+    (["class Decimal:", "class Float32(_Float):", "class Float64(_Float):", "class Date(_Whole):", "class Time(_Whole):",
+      "class Instant(_Whole):", "class Duration(_Whole):", "UInt16 = typing.Annotated[int, Held("].all (has runtime))
+  let echo ← flowsOf "examples/fading-echo.json"
+  let echoFiles := (Emit.package (← readFile "examples/fading-echo.json") echo "echo-text" { package := "fading_echo" } "sound").toOption.getD []
+  check "and none it doesn't"
+    (echoFiles.any (fun f => f.path == "src/fading_echo/_runtime.py" && !has f.content "class Decimal" && !has f.content "class _Whole"))
+  let manifest := (Lean.Json.parse (fileOf "flow-manifest.json")).toOption.getD .null
+  expectEq "ops has nothing missing" (valOf manifest "missing").compress "[]"
+  expectEq "and nothing cut" (valOf manifest "cut").compress "[]"
+  check "a type a flow names as a scalar is named apart" (
+    ((Tests.Emit.classNames (Tests.Emit.flowWith "type Date = { day: Int }" (fnNode "a" "Date" "| Done" "Done"))).map
+      (fun (ns : List String) => ns.contains "Date2" && !ns.contains "Date")).toOption == some true)
+  let scalars := (Lean.Json.parse (fileOf "tests/fixtures/scalars.json")).toOption.getD .null
+  let verdict := fun (type : String) (json : Lean.Json) =>
+    ((casesOf scalars).find? (fun c => strOf c "type" == type && valOf c "json" == json)).map (fun c => valOf c "refused")
+  check "each scalar type's JSON is tried against Lean, what it refuses too"
+    (verdict "Decimal" (.str "-0") == some (.bool true) && verdict "Decimal" (.str "1.50") == some (.bool false)
+      && verdict "Time" (.str "24:00:00") == some (.bool true) && verdict "Bytes" (.str "AB==") == some (.bool true)
+      && verdict "UInt8" (.num 256) == some (.bool true) && verdict "Uuid" (.str "123E4567-E89B-12D3-A456-426614174000") == some (.bool false))
+  check "and a package's tests read them" (has (fileOf "tests/test_scalars.py") "with self.assertRaises(ValueError):")
+  Tests.Emit.golden "ops" files
+
 end Tests.EmitRest

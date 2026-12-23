@@ -1,0 +1,413 @@
+{
+ "flows": [
+  {
+   "name": "ops",
+   "start": "literals",
+   "nodes": [
+    {
+     "name": "literals",
+     "kind": "function",
+     "in": "{ }",
+     "out": "| Literals { d: Decimal, f: Float64, g: Float32, nan: Float64, zero: Float64, far: Float64, raw: Bytes, id: Uuid, link: Uri, day: Date, at: Time, when: Instant, long: Duration, a: Int8, b: Int16, c: Int32, e: Int64, p: UInt8, q: UInt16, r: UInt32, s: UInt64, same: Bool }",
+     "ends": [
+      "Literals"
+     ],
+     "transform": "Literals({ d: Decimal \"12.50\", f: Float64 \"1.5\", g: Float32 \"0.1\", nan: Float64 \"NaN\", zero: Float64 \"-0.0\", far: Float64 \"1e23\", raw: Bytes \"AAEC/w==\", id: Uuid \"123e4567-e89b-12d3-a456-426614174000\", link: Uri \"https://example.org/a\", day: Date \"2024-02-29\", at: Time \"13:05:00.5\", when: Instant \"2026-12-23T13:05:00+01:00\", long: Duration \"PT1H30M\", a: Int8 \"-128\", b: Int16 \"32767\", c: Int32 \"-2147483648\", e: Int64 \"9223372036854775807\", p: UInt8 \"255\", q: UInt16 \"65535\", r: UInt32 \"4294967295\", s: UInt64 \"18446744073709551615\", same: Decimal \"1.0\" == Decimal \"1.00\" })"
+    },
+    {
+     "name": "decimals",
+     "kind": "function",
+     "in": "{ a: Decimal, b: Decimal }",
+     "out": "| Decimals { sum: Decimal, difference: Decimal, product: Decimal, scaled: Decimal, less: Bool, most: Bool, same: Bool }",
+     "ends": [
+      "Decimals"
+     ],
+     "transform": "Decimals({ sum: in.a + in.b, difference: in.a - in.b, product: in.a * in.b, scaled: in.a * Decimal \"2.50\" - Decimal \"0.125\" * in.b, less: in.a < in.b, most: in.a <= in.b, same: in.a == in.b })",
+     "examples": [
+      {
+       "in": {
+        "a": "12.50",
+        "b": "-0.125"
+       },
+       "out": {
+        "value": {
+         "sum": "12.375",
+         "scaled": "31.265625",
+         "same": false,
+         "product": "-1.56250",
+         "most": false,
+         "less": false,
+         "difference": "12.625"
+        },
+        "tag": "Decimals"
+       }
+      },
+      {
+       "in": {
+        "a": "-7",
+        "b": "0.003"
+       },
+       "out": {
+        "value": {
+         "sum": "-6.997",
+         "scaled": "-17.500375",
+         "same": false,
+         "product": "-0.021",
+         "most": true,
+         "less": true,
+         "difference": "-7.003"
+        },
+        "tag": "Decimals"
+       }
+      },
+      {
+       "in": {
+        "a": "1.0",
+        "b": "1.00"
+       },
+       "out": {
+        "value": {
+         "sum": "2.00",
+         "scaled": "2.37500",
+         "same": false,
+         "product": "1.000",
+         "most": true,
+         "less": false,
+         "difference": "0.00"
+        },
+        "tag": "Decimals"
+       }
+      },
+      {
+       "in": {
+        "a": "99999999999999999999.99",
+        "b": "0.01"
+       },
+       "out": {
+        "value": {
+         "sum": "100000000000000000000.00",
+         "scaled": "249999999999999999999.97375",
+         "same": false,
+         "product": "999999999999999999.9999",
+         "most": false,
+         "less": false,
+         "difference": "99999999999999999999.98"
+        },
+        "tag": "Decimals"
+       }
+      }
+     ]
+    },
+    {
+     "name": "durations",
+     "kind": "function",
+     "in": "{ a: Duration, b: Duration, n: Int }",
+     "out": "| Durations { sum: Duration, difference: Duration, times: Duration, less: Bool, most: Bool }",
+     "ends": [
+      "Durations"
+     ],
+     "transform": "Durations({ sum: in.a + in.b, difference: in.a - in.b, times: (in.a + Duration \"PT0.000000001S\") * in.n, less: in.a < in.b, most: in.a <= in.b })",
+     "examples": [
+      {
+       "in": {
+        "a": "PT1H30M",
+        "b": "-PT0.5S",
+        "n": -3
+       },
+       "out": {
+        "value": {
+         "times": "-PT16200.000000003S",
+         "sum": "PT5399.5S",
+         "most": false,
+         "less": false,
+         "difference": "PT5400.5S"
+        },
+        "tag": "Durations"
+       }
+      },
+      {
+       "in": {
+        "a": "PT0.000000001S",
+        "b": "PT1M",
+        "n": 1000000007
+       },
+       "out": {
+        "value": {
+         "times": "PT2.000000014S",
+         "sum": "PT60.000000001S",
+         "most": true,
+         "less": true,
+         "difference": "-PT59.999999999S"
+        },
+        "tag": "Durations"
+       }
+      }
+     ]
+    },
+    {
+     "name": "instants",
+     "kind": "function",
+     "in": "{ a: Instant, b: Instant }",
+     "out": "| Instants { between: Duration, since: Duration, less: Bool, most: Bool }",
+     "ends": [
+      "Instants"
+     ],
+     "transform": "Instants({ between: in.a - in.b, since: in.a - Instant \"2000-01-01T00:00:00Z\", less: in.a < in.b, most: in.a <= in.b })",
+     "examples": [
+      {
+       "in": {
+        "a": "2026-12-23T13:05:00Z",
+        "b": "1969-07-20T20:17:40.123456789Z"
+       },
+       "out": {
+        "value": {
+         "since": "PT851346300S",
+         "most": false,
+         "less": false,
+         "between": "PT1812214039.876543211S"
+        },
+        "tag": "Instants"
+       }
+      }
+     ]
+    },
+    {
+     "name": "floats",
+     "kind": "function",
+     "in": "{ a: Float64, b: Float64 }",
+     "out": "| Floats { less: Bool, most: Bool, same: Bool, a: Float64 }",
+     "ends": [
+      "Floats"
+     ],
+     "transform": "Floats({ less: in.a < in.b, most: in.a <= in.b, same: in.a == in.b, a: in.a })",
+     "examples": [
+      {
+       "in": {
+        "a": -2.5,
+        "b": 0.30000000000000004
+       },
+       "out": {
+        "value": {
+         "same": false,
+         "most": true,
+         "less": true,
+         "a": -2.5
+        },
+        "tag": "Floats"
+       }
+      },
+      {
+       "in": {
+        "a": "NaN",
+        "b": "Infinity"
+       },
+       "out": {
+        "value": {
+         "same": false,
+         "most": false,
+         "less": false,
+         "a": "NaN"
+        },
+        "tag": "Floats"
+       }
+      },
+      {
+       "in": {
+        "a": 1e+23,
+        "b": 5e-324
+       },
+       "out": {
+        "value": {
+         "same": false,
+         "most": false,
+         "less": false,
+         "a": 100000000000000000000000
+        },
+        "tag": "Floats"
+       }
+      },
+      {
+       "in": {
+        "a": 9007199254740993,
+        "b": 1.7976931348623157e+308
+       },
+       "out": {
+        "value": {
+         "same": false,
+         "most": true,
+         "less": true,
+         "a": 9007199254740992
+        },
+        "tag": "Floats"
+       }
+      }
+     ]
+    },
+    {
+     "name": "small-floats",
+     "kind": "function",
+     "in": "{ a: Float32, b: Float32 }",
+     "out": "| SmallFloats { less: Bool, most: Bool, same: Bool, a: Float32 }",
+     "ends": [
+      "SmallFloats"
+     ],
+     "transform": "SmallFloats({ less: in.a < in.b, most: in.a <= in.b, same: in.a == in.b, a: in.a })",
+     "examples": [
+      {
+       "in": {
+        "a": 0.1,
+        "b": 16777217
+       },
+       "out": {
+        "value": {
+         "same": false,
+         "most": true,
+         "less": true,
+         "a": 0.1
+        },
+        "tag": "SmallFloats"
+       }
+      },
+      {
+       "in": {
+        "a": 3.4028235e+38,
+        "b": 1e-45
+       },
+       "out": {
+        "value": {
+         "same": false,
+         "most": false,
+         "less": false,
+         "a": 340282350000000000000000000000000000000
+        },
+        "tag": "SmallFloats"
+       }
+      },
+      {
+       "in": {
+        "a": "NaN",
+        "b": "-Infinity"
+       },
+       "out": {
+        "value": {
+         "same": false,
+         "most": false,
+         "less": false,
+         "a": "NaN"
+        },
+        "tag": "SmallFloats"
+       }
+      }
+     ]
+    },
+    {
+     "name": "days",
+     "kind": "function",
+     "in": "{ a: Date, b: Date, s: Time, t: Time }",
+     "out": "| Days { before: Bool, upto: Bool, earlier: Bool, by: Bool, a: Date, s: Time }",
+     "ends": [
+      "Days"
+     ],
+     "transform": "Days({ before: in.a < in.b, upto: in.a <= in.b, earlier: in.s < in.t, by: in.s <= in.t, a: in.a, s: in.s })",
+     "examples": [
+      {
+       "in": {
+        "a": "2024-02-29",
+        "b": "1900-03-01",
+        "s": "23:59:59.999999999",
+        "t": "00:00:00"
+       },
+       "out": {
+        "value": {
+         "upto": false,
+         "s": "23:59:59.999999999",
+         "earlier": false,
+         "by": false,
+         "before": false,
+         "a": "2024-02-29"
+        },
+        "tag": "Days"
+       }
+      }
+     ]
+    },
+    {
+     "name": "sized",
+     "kind": "function",
+     "in": "{ quantity: UInt16, small: Int8, big: UInt64, wide: Int64? }",
+     "out": "| Sized { quantity: UInt16, big: UInt64, wide: Int64?, same: Bool }",
+     "ends": [
+      "Sized"
+     ],
+     "transform": "Sized({ quantity: in.quantity, big: in.big, wide: in.wide, same: in.quantity == UInt16 \"1\" })",
+     "examples": [
+      {
+       "in": {
+        "quantity": 65535,
+        "small": -128,
+        "big": "18446744073709551615",
+        "wide": "-9223372036854775808"
+       },
+       "out": {
+        "value": {
+         "wide": "-9223372036854775808",
+         "same": false,
+         "quantity": 65535,
+         "big": "18446744073709551615"
+        },
+        "tag": "Sized"
+       }
+      },
+      {
+       "in": {
+        "quantity": 1,
+        "small": 0,
+        "big": 9007199254740992,
+        "wide": 9007199254740992
+       },
+       "out": {
+        "value": {
+         "wide": 9007199254740992,
+         "same": true,
+         "quantity": 1,
+         "big": 9007199254740992
+        },
+        "tag": "Sized"
+       }
+      }
+     ]
+    },
+    {
+     "name": "carried",
+     "kind": "function",
+     "in": "{ data: Bytes, id: Uuid, link: Uri }",
+     "out": "| Carried { data: Bytes, id: Uuid, link: Uri, empty: Bool, nil: Bool }",
+     "ends": [
+      "Carried"
+     ],
+     "transform": "Carried({ data: in.data, id: in.id, link: in.link, empty: in.data == Bytes \"\", nil: in.id == Uuid \"00000000-0000-0000-0000-000000000000\" })",
+     "examples": [
+      {
+       "in": {
+        "data": "AAEC/w==",
+        "id": "123E4567-E89B-12D3-A456-426614174000",
+        "link": "urn:x:1"
+       },
+       "out": {
+        "value": {
+         "nil": false,
+         "link": "urn:x:1",
+         "id": "123e4567-e89b-12d3-a456-426614174000",
+         "empty": false,
+         "data": "AAEC/w=="
+        },
+        "tag": "Carried"
+       }
+      }
+     ]
+    }
+   ],
+   "edges": []
+  }
+ ]
+}

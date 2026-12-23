@@ -9,7 +9,11 @@ open Flow
 /-- What `codec.py` always holds. -/
 def codecHelpers : List String := [
   "def _wrong(path: str, expected: str, found: Any) -> ValueError:",
-  "    return ValueError(f\"{path}: expected {expected}, got {json.dumps(found)[:60]}\")",
+  "    try:",
+  "        shown = dumps(found)",
+  "    except (TypeError, ValueError):",
+  "        shown = repr(found)",
+  "    return ValueError(f\"{path}: expected {expected}, got {shown[:60]}\")",
   "",
   "",
   "def _same(v: Any) -> Any:",
@@ -29,6 +33,8 @@ def codecHelpers : List String := [
   "    if isinstance(j, int):",
   "        return j",
   "    if isinstance(j, float) and j.is_integer():",
+  "        return int(j)",
+  "    if isinstance(j, decimal.Decimal) and j.is_finite() and j == j.to_integral_value():",
   "        return int(j)",
   "    if isinstance(j, str) and re.fullmatch(r\"-?(0|[1-9][0-9]*)\", j) and j != \"-0\" and abs(int(j)) > _EXACT:",
   "        return int(j)",
@@ -90,6 +96,75 @@ def codecHelpers : List String := [
   "        raise ValueError(f\"{path}: unknown case {j['tag']}: expected one of {list(cases)}\")",
   "    return j"]
 
+/-- What `codec.py` holds for the scalar types, each when the package has one that needs it. -/
+def codecScalarHelpers : List (String × String) := [
+  ("_of", r#"
+def _of(kind: Any) -> Callable[[Any, str], Any]:
+    """Reads a scalar class from what its `from_json` takes."""
+
+    def read(j: Any, path: str = "$") -> Any:
+        try:
+            return kind.from_json(j)
+        except ValueError as error:
+            raise ValueError(f"{path}: {error}") from None
+
+    return read
+"#),
+  ("_to_json", r#"
+def _to_json(v: Any) -> Any:
+    return v.to_json()
+"#),
+  ("_sized", r#"
+def _sized(name: str, least: int, greatest: int) -> Callable[[Any, str], int]:
+    def read(j: Any, path: str = "$") -> int:
+        number = _int(j, path)
+        if not least <= number <= greatest:
+            raise ValueError(f"{path}: expected {name}, from {least} to {greatest}, got {number}, which is outside it")
+        return number
+
+    return read
+"#),
+  ("_uuid", r#"
+def _uuid(j: Any, path: str = "$") -> str:
+    """A UUID in either case, as the lower case the flow language holds."""
+    if isinstance(j, str):
+        lowered = "".join(chr(ord(c) + 32) if "A" <= c <= "Z" else c for c in j)
+        if is_uuid(lowered):
+            return lowered
+    raise _wrong(path, 'a Uuid, as "123e4567-e89b-12d3-a456-426614174000"', j)
+"#),
+  ("_uri", r#"
+def _uri(j: Any, path: str = "$") -> str:
+    if isinstance(j, str) and is_uri(j):
+        return j
+    raise _wrong(path, "a Uri: a scheme, a colon, and no space or control character", j)
+"#),
+  ("_bytes", r#"
+def _bytes(j: Any, path: str = "$") -> bytes:
+    """Bytes from Base64 with its padding. Only the one text for each run of bytes is read."""
+    if isinstance(j, str):
+        try:
+            found = base64.b64decode(j, validate=True)
+        except ValueError:
+            found = None
+        if found is not None and base64.b64encode(found).decode("ascii") == j:
+            return found
+    raise _wrong(path, "Bytes, as Base64 with its padding", j)
+"#),
+  ("_bytes_json", r#"
+def _bytes_json(v: bytes) -> str:
+    return base64.b64encode(v).decode("ascii")
+"#)]
+
+/-- The function of `codec.py` that reads a scalar from JSON, or writes it when `write`. -/
+def scalarCodec (s : Scalar) (write : Bool) : String :=
+  match s.range?, s with
+  | some (lo, hi), _ => if write then "_int_json" else s!"_sized({pyString s.name}, {lo}, {hi})"
+  | none, .uuid => if write then "_same" else "_uuid"
+  | none, .uri => if write then "_same" else "_uri"
+  | none, .bytes => if write then "_bytes_json" else "_bytes"
+  | none, _ => if write then "_to_json" else s!"_of({s.name})"
+
 /-- The codec functions' names, by class or alias: `fade_input` for `FadeInput`. Two that would share one are
 numbered. -/
 def codecStems (nm : Named) : List (String × String) :=
@@ -121,6 +196,7 @@ partial def codecFor (nm : Named) (write : Bool) (t : Ty) : Except String String
   | .bool => pure (if write then "_same" else "_bool")
   | .int => pure (if write then "_int_json" else "_int")
   | .text => pure (if write then "_same" else "_text")
+  | .scalar s => pure (scalarCodec s write)
   | .list et => do
     let inner ← codecFor nm write et
     pure (if write then (if inner == "_same" then "_same" else s!"_list_json({inner})") else s!"_list_of({inner})")
@@ -207,7 +283,12 @@ def codecModule (nm : Named) (flows : List Flow) : Except String String := do
     table "INPUT_TO_JSON" "A node's input to JSON, by flow and node." inTo,
     table "OUTPUT_FROM_JSON" "A node's output from JSON, by flow and node." outFrom,
     table "OUTPUT_TO_JSON" "A node's output to JSON, by flow and node." outTo,
-    table "_ENDED_TO_JSON" "What an ending carries, to JSON, by flow, node and case." ended,
+    table "_ENDED_TO_JSON" "What an ending carries, to JSON, by flow, node and case." ended]
+    ++ (if nm.scalars.isEmpty then [] else [
+      ["# Each scalar type the package holds, from JSON, by its name in the flow language.", "SCALAR_FROM_JSON: dict[str, Callable] = {"]
+        ++ indent (nm.scalars.map (fun s => s!"{pyString s.name}: {scalarCodec s false},")) ++ ["}"],
+      ["# Each scalar type the package holds, to JSON.", "SCALAR_TO_JSON: dict[str, Callable] = {"]
+        ++ indent (nm.scalars.map (fun s => s!"{pyString s.name}: {scalarCodec s true},")) ++ ["}"]]) ++ [
     ["def rest_to_json(rest: Rest) -> Any:",
      "    \"\"\"How a run rested, as `flow run` prints it.\"\"\"",
      "    match rest:",
@@ -226,11 +307,20 @@ def codecModule (nm : Named) (flows : List Flow) : Except String String := do
      "        case Unanswered(flow, node, input):",
      "            return {\"unanswered\": node, \"input\": INPUT_TO_JSON[(flow, node)](input)}",
      "    raise TypeError(f\"not a rest: {rest!r}\")"]]
-  let names := sortedNames (nm.records.map (·.2) ++ nm.cases.map (·.2) ++ nm.unions.map (·.2))
-  let head := ["from __future__ import annotations", "", "import json", "import re", "from typing import Any, Callable", "",
-    "from ._runtime import Ended, HandedOff, NoEdge, Rest, Unanswered, Waiting"]
+  let body := "\n\n\n".intercalate (blocks.map (fun b => "\n".intercalate b))
+  let scalarHelpers := codecScalarHelpers.filter (fun (name, _) => (wordsIn body).contains name)
+  let helpers := "\n".intercalate codecHelpers ++ String.join (scalarHelpers.map (fun (_, src) => "\n\n\n" ++ trimmed src))
+  let words := wordsIn (helpers ++ body)
+  let names := sortedNames (nm.typeNames.filter words.contains)
+  let runtime := sortedNames (["Ended", "HandedOff", "NoEdge", "Rest", "Unanswered", "Waiting", "dumps", "loads"]
+    ++ ["is_uri", "is_uuid"].filter words.contains)
+  let head := ["from __future__ import annotations", ""]
+    ++ (if words.contains "base64" then ["import base64"] else [])
+    ++ ["import decimal", "import re", "from typing import Any, Callable", "",
+    s!"from ._runtime import {", ".intercalate runtime}"]
     ++ (if names.isEmpty then [] else [s!"from .types import {", ".intercalate names}"])
-    ++ ["", "_EXACT = 2**53", "", ""] ++ codecHelpers
-  pure ("\n".intercalate head ++ "\n\n\n" ++ "\n\n\n".intercalate (blocks.map (fun b => "\n".intercalate b)) ++ "\n")
+    ++ ["", "__all__ = [\"INPUT_FROM_JSON\", \"INPUT_TO_JSON\", \"OUTPUT_FROM_JSON\", \"OUTPUT_TO_JSON\", \"dumps\", \"loads\", \"rest_to_json\"]",
+        "", "_EXACT = 2**53", "", ""]
+  pure ("\n".intercalate head ++ helpers ++ "\n\n\n" ++ body ++ "\n")
 
 end Emit

@@ -35,6 +35,61 @@ def nextOf (f : Flow) (input out : Value) (edge : Option String) : Json :=
     | _, _, _ => .null
   | _, _ => .null
 
+/-- JSON to try each scalar type's reading on: what it reads, what it nearly reads, and what it must refuse. -/
+def scalarCandidates (s : Scalar) : List Json :=
+  let strs := fun (ts : List String) => ts.map Json.str
+  let num := fun (m : Int) (e : Nat) => Json.num ⟨m, e⟩
+  match s.range? with
+  | some (lo, hi) =>
+    [intToJson lo, intToJson hi, intToJson (lo - 1), intToJson (hi + 1), num lo 0, num hi 0, num 15 1, num 0 0,
+     .str "1", .str (toString hi), .str "9007199254740993", .str "9007199254740992", .bool true, .null]
+  | none =>
+    match s with
+    | .decimal => strs ["0", "-0", "-0.0", "0.0", "0.00", "00.1", "01", "1.", ".5", "1.50", "-12.50", "+1", "1e2", " 1", "1 ",
+        "١", "1,5", "", "-", "99999999999999999999999999.000000000000000000001"] ++ [num 15 1, .null]
+    | .float32 | .float64 =>
+      [num 0 0, num 15 1, num (-15) 1, num 1 1, num 16777217 0, num 9007199254740993 0, num 1 46, num 1 324, num 25 325,
+       num 5 324, num 34028235 0, num ((10 : Int) ^ 38 * 35) 1, num ((10 : Int) ^ 39) 0, num ((10 : Int) ^ 308 * 18) 1,
+       num ((10 : Int) ^ 309) 0, num (-(10 : Int) ^ 400) 0, num 340282356779733661637539395458142568447 0,
+       num 340282356779733661637539395458142568448 0, num 1401298464324817 60, num 7006492321624085 61,
+       num 7006492321624086 61, num 24703282292062327 340, num 24703282292062328 340]
+      ++ strs ["NaN", "Infinity", "-Infinity", "-0.0", "nan", "inf", "+Infinity", "1.5", "0.0", "-0"] ++ [.bool false, .null]
+    | .bytes => strs ["", "AA==", "AAA=", "AAAA", "AB==", "AAB=", "A", "AA", "AAA", "AA=A", "=AAA", "AA==AA==", "aGk-", "aGk_",
+        "aGk/", "aGk+", "aGk=\n", " aGk=", "////", "/w=="] ++ [num 5 0, .null]
+    | .uuid => strs ["123e4567-e89b-12d3-a456-426614174000", "123E4567-E89B-12D3-A456-426614174000",
+        "123e4567-E89B-12d3-A456-426614174000", "123e4567-e89b-12d3-a456-42661417400", "123e4567-e89b-12d3-a456-4266141740000",
+        "{123e4567-e89b-12d3-a456-426614174000}", "123e4567e89b12d3a456426614174000", "123g4567-e89b-12d3-a456-426614174000",
+        "123e4567-e89b-12d3-a456_426614174000", "123e4567-e89b-12d3-a456-42661417400K", "", "123e4567-e89b-12d3-a456-426614174000\n"]
+        ++ [.null]
+    | .uri => strs ["a:", ":a", "1a:b", "a1:b", "a b:c", "http://x y", "a+b-c.d:rest", "a_b:c", "http://example.org/\x7f",
+        "http://example.org/\t", "", "é:x", "a:é", "urn:x:1", "a", "A:"] ++ [.null]
+    | .date => strs ["2024-02-29", "2023-02-29", "1900-02-29", "2000-02-29", "0000-01-01", "0001-01-01", "9999-12-31",
+        "10000-01-01", "2024-2-29", "2024-13-01", "2024-00-10", "2024-01-00", "2024-04-31", "2024-12-31", "2024-01-01T00:00:00Z",
+        "20240101", "-001-01-01", "٢٠٢٤-01-01", ""] ++ [num 0 0, .null]
+    | .time => strs ["00:00:00", "23:59:59.999999999", "24:00:00", "23:59:60", "12:60:00", "12:00", "12:00:00.",
+        "12:00:00.1234567891", "1:00:00", "12:00:00.5", "12:00:00.500", "12:00:00,5", "12:00:00Z", " 12:00:00"] ++ [.null]
+    | .instant => strs ["2026-12-23T13:05:00Z", "2026-12-23T13:05:00+01:00", "2026-12-23T13:05:00-23:59",
+        "2026-12-23T13:05:00+24:00", "2026-12-23T13:05:00+01:60", "2026-12-23T13:05:00z", "2026-12-23t13:05:00Z",
+        "2026-12-23 13:05:00Z", "2026-12-23T13:05:00", "2026-12-23T13:05:00.5+05:30", "2026-12-23T13:05Z",
+        "0001-01-01T00:00:00Z", "0001-01-01T00:00:00+00:01", "9999-12-31T23:59:59.999999999Z",
+        "9999-12-31T23:59:59.999999999-00:01", "2026-12-23T24:00:00Z", "2026-12-23T13:05:00+0100", "2026-12-23T13:05:00Z ",
+        "2026-02-30T00:00:00Z", "T00:00:00Z"] ++ [.null]
+    | .duration => strs ["PT0S", "-PT0S", "PT1H", "PT1M", "PT1H2M3.5S", "PT90S", "PT0.000000001S", "-PT0.5S", "P1D", "PT",
+        "P", "PT1S1M", "PT1M1H", "PT1.S", "PT.5S", "PT1.0000000001S", "pt1s", "PT1H1H", "+PT1S", "PT-1S", "PT1H30",
+        "PT99999999999999999999H", "PT1.5H", "PT 1S", ""] ++ [num 90 0, .null]
+    | _ => []
+
+/-- For each scalar type of a package, JSON with what Lean makes of it: the value as Lean writes it again, or that
+Lean refuses it. Lean judges the text the file holds, as the Python does. -/
+def scalarFixtures (scalars : List Scalar) : Json :=
+  let cases := scalars.flatMap (fun s => (scalarCandidates s).eraseDups.mapIdx (fun i j =>
+    let asRead := (Json.parse j.compress).toOption.getD j
+    let more := match s.fromJson asRead with
+      | .ok v => [("refused", Json.bool false), ("value", s.toJson v)]
+      | .error _ => [("refused", Json.bool true)]
+    Json.mkObj ([("name", .str s!"{s.name}-{i}"), ("type", .str s.name), ("json", asRead)] ++ more)))
+  Json.mkObj [("cases", .arr cases.toArray)]
+
 /-- A node's fixtures: the JSON, the inputs it holds, whether the cap cut them short, and what is missing. -/
 structure NodeFixtures where
   json : Json

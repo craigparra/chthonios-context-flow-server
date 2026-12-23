@@ -10,7 +10,8 @@ def pyKeywords : List String :=
 /-- Names the generated code uses for itself, which a name from a flow may not take over. -/
 def pyBuiltins : List String :=
   ["len", "list", "str", "int", "bool", "all", "any", "sum", "sorted", "range", "isinstance", "dict", "set", "tuple",
-   "reversed", "input", "output", "out", "edges", "rest", "self", "dataclass", "annotations", "Any"]
+   "reversed", "input", "output", "out", "edges", "rest", "self", "dataclass", "annotations", "Any", "bytes", "float",
+   "Callable", "typing"]
 
 /-- Every function `_runtime.py` may hold, so that no name from a flow takes one's place. -/
 def runtimeNames : List String := ["default", "split"]

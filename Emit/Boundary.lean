@@ -1,4 +1,5 @@
 import Flow.Graph
+import Flow.Scalar
 /-!
 The values at the edges of a type, for fixtures: the empty, the one, the many, and the text where languages'
 strings differ. The order is fixed, so the same type gives the same list every time.
@@ -66,6 +67,8 @@ partial def boundary (literals : List String) (t : Ty) (ints : List Int := []) :
     | none =>
       let per := cs.toList.map (fun (c, ct) => (boundary literals ct ints).map (Value.tag c))
       (per.filterMap (·.head?) ++ (per.headD []).drop 1 ++ ((per.drop 1).map (·.drop 1)).flatten).eraseDups
+  -- The edges of a scalar type, and none of the small values beside them: two fields of one would be cut.
+  | .scalar s => s.samples 0
   | _ => []
 
 end Emit

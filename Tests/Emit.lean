@@ -65,8 +65,11 @@ def runNames : IO Unit := do
     (some ["AInput", "AInput2X", "AInput2"])
   expectError "an optional of Json is refused"
     (classNames (flowWith "" (handoff "a" "{ x: Json? }"))) ["can't yet emit", "optional"]
-  expectError "a scalar type is refused by name"
-    (classNames (flowWith "" (handoff "a" "{ x: Decimal }"))) ["can't yet emit", "Decimal"]
+  expectEq "a scalar type is a name of the runtime, which the package then holds"
+    ((do
+      let nm ← Emit.Named.build (← loaded (flowWith "" (handoff "a" "{ x: Decimal, y: Bytes, z: UInt8? }")))
+      pure (nm.classes, nm.scalarNames)).toOption)
+    (some ([["@dataclass(frozen=True)", "class AInput:", "    x: Decimal", "    y: bytes", "    z: UInt8 | None"]], ["Decimal", "UInt8"]))
   expectError "two nodes with one Python name are refused"
     (classNames (flowWith "" (handoff "a-b" "Int" ++ "," ++ handoff "a_b" "Int"))) ["a-b", "a_b"]
   expectEq "a Python literal holds the text exactly" (Emit.pyString "a\"b\\c\né☃😀")
@@ -181,8 +184,9 @@ def runExpr : IO Unit := do
     ["can't yet emit", "match"]
   expectError "a provided call is refused"
     (pyOf "{ t: Text }" "| Done { b: Bool }" "Done({ b: regex.matches(\"a\", in.t) })") ["can't yet emit", "regex.matches"]
-  expectError "a scalar literal is refused"
-    (pyOf "{ }" "| Done { b: Bool }" "Done({ b: Date \"2026-12-23\" == Date \"2026-12-23\" })") ["can't yet emit", "Date"]
+  check "a scalar literal is its type's of"
+    (((pyOf "{ }" "| Done { b: Bool }" "Done({ b: Date \"2026-12-23\" == Date \"2026-12-23\" })").map
+      (fun (py : String) => has py "return Done(DoneValue(b=Date.of(\"2026-12-23\") == Date.of(\"2026-12-23\")))")).toOption == some true)
 
 /-- A flow's module, or the refusal. -/
 def moduleOf (flows : List Flow) (flow : String) : Except String String := do
@@ -502,7 +506,7 @@ def runReview : IO Unit := do
     (do moduleOf (← loaded (flowOf [fnNode "a" "{ t: Text }" "| Done { t: Text }" "Done({ t: trim(in.t) })"])) "f")
     ["the operation trim", "flow f, node a"]
   expectError "a refused type names its node"
-    (classNames (flowWith "" (handoff "a" "{ x: Decimal }"))) ["Decimal", "flow f, node a"]
+    (classNames (flowWith "" (handoff "a" "{ x: Json? }"))) ["optional", "flow f, node a"]
   expectError "a refused guard names its edge"
     (do moduleOf (← loaded (graph [fnNode "a" "{ t: Text }" "| Done | Go" "if size(in.t) == 0 then Done else Go", handoff "h" "Int"]
       [edgeJson "g" "a" "Go" "h" "0" [("guard", .str "trim(in.t) == in.t")]])) "f")

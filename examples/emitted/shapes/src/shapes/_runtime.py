@@ -2,11 +2,15 @@
 from __future__ import annotations
 
 import dataclasses
+import decimal
 import functools
+import json
+import math
 import types
 import typing
 from dataclasses import dataclass
-from typing import Any
+from fractions import Fraction
+from typing import Any, Callable, Self
 
 
 @dataclass(frozen=True)
@@ -99,7 +103,12 @@ class Goto:
 
 @functools.lru_cache(maxsize=None)
 def _fields_of(kind: Any) -> dict:
-    return typing.get_type_hints(kind)
+    return typing.get_type_hints(kind, include_extras=True)
+
+
+def _whole(value: Any) -> bool:
+    """Whether a value is a whole number. Python counts True and False as two, and this doesn't."""
+    return isinstance(value, int) and not isinstance(value, bool)
 
 
 def is_a(value: Any, kind: Any) -> bool:
@@ -107,6 +116,9 @@ def is_a(value: Any, kind: Any) -> bool:
     origin = typing.get_origin(kind)
     if origin is typing.Union or origin is types.UnionType:
         return any(is_a(value, one) for one in typing.get_args(kind))
+    if origin is typing.Annotated:
+        of, *held = typing.get_args(kind)
+        return is_a(value, of) and all(check.holds(value) for check in held)
     if origin is list:
         return isinstance(value, list) and all(is_a(item, typing.get_args(kind)[0]) for item in value)
     if kind is type(None):
@@ -114,10 +126,103 @@ def is_a(value: Any, kind: Any) -> bool:
     if kind is typing.Any:
         return True
     if kind is int:
-        return isinstance(value, int) and not isinstance(value, bool)
+        return _whole(value)
     if dataclasses.is_dataclass(kind):
         return type(value) is kind and all(is_a(getattr(value, name), of) for name, of in _fields_of(kind).items())
     return isinstance(value, kind)
+
+
+def _number_text(mantissa: int, exponent: int) -> str:
+    """The number `mantissa / 10 ** exponent` as Lean writes a JSON number."""
+    if mantissa == 0:
+        return "0"
+    if exponent == 0:
+        return str(mantissa)
+    sign, size = ("-" if mantissa < 0 else ""), abs(mantissa)
+    shift = min(9 + len(str(size)) - exponent, 0)
+    unit = 10 ** (exponent + shift)
+    left, low = divmod(size, unit)
+    if low == 0 and shift == 0:
+        return f"{sign}{left}"
+    return f"{sign}{left}." + str(unit + low)[1:].rstrip("0") + (f"e{shift}" if shift else "")
+
+
+def _nearest_bits(number: Fraction, exponent_bits: int, fraction_bits: int) -> int:
+    """The bits of the float nearest a number above zero, ties to even. Past the greatest float, infinity's."""
+    bias = (1 << (exponent_bits - 1)) - 1
+    exponent = number.numerator.bit_length() - number.denominator.bit_length()
+    if number < Fraction(2) ** exponent:
+        exponent -= 1
+    exponent = max(exponent, 1 - bias)
+    mantissa = round(number / Fraction(2) ** (exponent - fraction_bits))
+    if mantissa >> (fraction_bits + 1):
+        mantissa >>= 1
+        exponent += 1
+    if exponent > bias:
+        return ((1 << exponent_bits) - 1) << fraction_bits
+    if mantissa >> fraction_bits == 0:
+        return mantissa
+    return ((exponent + bias) << fraction_bits) | (mantissa - (1 << fraction_bits))
+
+
+def _shortest(value: float, most: int, reads_back: Callable[[int, int], bool]) -> tuple[int, int]:
+    """The fewest digits `d`, and the `k`, with `d * 10 ** k` reading back to a float above zero. Each count of digits
+    is tried with the float rounded to it, up to `most`, which always reads back."""
+    for count in range(1, most + 1):
+        digits, _, exponent = format(value, f".{count - 1}e").partition("e")
+        d, k = int(digits.replace(".", "")), int(exponent) - (count - 1)
+        if count == most or reads_back(d, k):
+            return d, k
+    raise ValueError("no digits")
+
+
+def _no_constant(name: str) -> Any:
+    raise ValueError(f"{name} isn't JSON")
+
+
+def loads(text: str) -> Any:
+    """JSON from text. A number with a point or an exponent is kept as written, as a `decimal.Decimal`."""
+    return json.loads(text, parse_float=decimal.Decimal, parse_constant=_no_constant)
+
+
+_ESCAPES = {'"': '\\"', "\\": "\\\\", "\n": "\\n", "\r": "\\r"}
+
+
+def _text_json(text: str) -> str:
+    return '"' + "".join(_ESCAPES.get(c) or (f"\\u{ord(c):04x}" if c < " " else c) for c in text) + '"'
+
+
+def dumps(j: Any) -> str:
+    """JSON as compact text, as Lean writes it: an object's names in order, and each number in one form."""
+    if j is None:
+        return "null"
+    if j is True:
+        return "true"
+    if j is False:
+        return "false"
+    if isinstance(j, int):
+        return str(j)
+    if isinstance(j, float):
+        if not math.isfinite(j):
+            raise ValueError(f"{j!r} isn't JSON")
+        if j == 0:
+            return "0"
+        d, k = _shortest(abs(j), 17, lambda d, k: float(f"{d}e{k}") == abs(j))
+        d = -d if j < 0 else d
+        return str(d * 10**k) if k >= 0 else _number_text(d, -k)
+    if isinstance(j, decimal.Decimal):
+        if not j.is_finite():
+            raise ValueError(f"{j!r} isn't JSON")
+        sign, digits, exponent = j.as_tuple()
+        mantissa = int("".join(str(digit) for digit in digits)) * (-1 if sign else 1)
+        return str(mantissa * 10**exponent) if exponent >= 0 else _number_text(mantissa, -exponent)
+    if isinstance(j, str):
+        return _text_json(j)
+    if isinstance(j, (list, tuple)):
+        return "[" + ",".join(dumps(item) for item in j) + "]"
+    if isinstance(j, dict):
+        return "{" + ",".join(_text_json(name) + ":" + dumps(j[name]) for name in sorted(j)) + "}"
+    raise TypeError(f"not JSON: {j!r}")
 
 
 def split(text: str, delimiter: str) -> list[str]:

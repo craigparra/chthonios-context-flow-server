@@ -11,7 +11,7 @@ open Flow
 /-- The module a flow is written to. -/
 def flowModuleName (f : Flow) : String :=
   let s := snake f.name
-  if ["types", "codec", "json", "sys", "re", "unittest", "pathlib", "bodies", "provided"].contains s || pyKeywords.contains s then s ++ "_flow" else s
+  if ["types", "codec", "json", "sys", "re", "unittest", "pathlib", "bodies", "provided", "scalars"].contains s || pyKeywords.contains s then s ++ "_flow" else s
 
 def edgesFn (n : Node) : String := s!"_edges_of_{nodeFn n}"
 def bindFn (e : Edge) : String := s!"_bind_{snake e.name}"
@@ -351,7 +351,7 @@ def flowModule (flows : List Flow) (f : Flow) : M (String × List String) := do
   let body := "\n\n\n".intercalate ((blocks ++ [run] ++ binds).map (fun b => "\n".intercalate b))
   let words := wordsIn body
   let nm ← get
-  let typeNames := sortedNames ((nm.records.map (·.2) ++ nm.cases.map (·.2) ++ nm.unions.map (·.2)).filter words.contains)
+  let typeNames := sortedNames (nm.typeNames.filter words.contains)
   let runtime := sortedNames ((["ContractBroken", "is_a", "Ended", "Goto", "HandedOff", "NoEdge", "Rest", "Unanswered", "UnansweredCall", "Waiting"] ++ needs).filter words.contains)
   let subs := ((f.nodes.filterMap (·.sub) ++ f.edges.filterMap (·.via)).filterMap (findFlow flows)).foldl
     (fun acc g => if acc.any (·.name == g.name) then acc else acc ++ [g]) []

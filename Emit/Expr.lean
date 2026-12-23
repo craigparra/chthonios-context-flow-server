@@ -59,6 +59,21 @@ def exprsList : Exprs → List Expr
 def binary (l : Code) (op : String) (r : Code) (prec left right : Nat) : Code :=
   { stmts := l.stmts ++ r.stmts, expr := s!"{l.at left} {op} {r.at right}", prec }
 
+/-- A literal of a scalar type. A sized integer is its number, an identifier its text, and bytes are bytes. Any
+other is the type's `of`, on the text JSON holds for it. -/
+def scalarLiteral (s : Scalar) (v : Value) : Code :=
+  match v with
+  | .bytes bs => { expr := "b\"" ++ String.join (bs.map (fun b => "\\x" ++ Bytes.toHex [b])) ++ "\"" }
+  | .int i => if s.sized then { expr := toString i, prec := if i < 0 then 11 else 15 } else lettered
+  | .text t => { expr := pyString t }
+  | _ => lettered
+where
+  lettered : Code :=
+    let text := match s.toJson v with
+      | .str t => t
+      | j => j.compress
+    { expr := s!"{s.name}.of({pyString text})" }
+
 mutual
 /-- `e`, whose type is `t`, as Python. -/
 partial def compile (ctx : Ctx) (t : Ty) (e : Expr) : C Code := do
@@ -67,7 +82,9 @@ partial def compile (ctx : Ctx) (t : Ty) (e : Expr) : C Code := do
   | .lit (.int i) => pure { expr := toString i, prec := if i < 0 then 11 else 15 }
   | .lit (.text s) => pure { expr := pyString s }
   | .lit _ => unsupported "this literal"
-  | .scalar s _ => unsupported s!"a literal of the type {s.name}"
+  | .scalar s v => do
+    let _ ← (tyName "" (.scalar s) : M String)
+    pure (scalarLiteral s v)
   | .var x =>
     match (← get).names.lookup x with
     | some px => do
@@ -121,17 +138,20 @@ partial def compile (ctx : Ctx) (t : Ty) (e : Expr) : C Code := do
       let cb ← compile ((x, tv) :: ctx) t body
       pure { cb with stmts := cv.stmts ++ [s!"{px} = {cv.expr}"] ++ cb.stmts })
   | .bin op l r => do
-    let arith := match op with
-      | .add | .sub | .mul | .lt | .le => true
-      | _ => false
-    if arith then
-      if let .ok (.scalar s) := typeOf ctx none l then unsupported s!"{op.show} on {s.name}"
+    -- An operator whose left operand is a scalar is the scalar's own, as `BinOp.scalar?` types it. The classes of
+    -- `_runtime.py` give each the operators Lean gives it, so the Python is written the same either way.
+    let (lt, rt) := match typeOf ctx none l with
+      | .ok (.scalar s) =>
+        match op.scalar? s with
+        | some (rt, _) => (Ty.scalar s, rt)
+        | none => (Ty.int, Ty.int)
+      | _ => (Ty.int, Ty.int)
     match op with
     | .add | .sub => do
-      pure (binary (← compile ctx .int l) (if op == .add then "+" else "-") (← compile ctx .int r) 9 9 10)
-    | .mul => do pure (binary (← compile ctx .int l) "*" (← compile ctx .int r) 10 10 11)
+      pure (binary (← compile ctx lt l) (if op == .add then "+" else "-") (← compile ctx rt r) 9 9 10)
+    | .mul => do pure (binary (← compile ctx lt l) "*" (← compile ctx rt r) 10 10 11)
     | .lt | .le => do
-      pure (binary (← compile ctx .int l) (if op == .lt then "<" else "<=") (← compile ctx .int r) 5 6 6)
+      pure (binary (← compile ctx lt l) (if op == .lt then "<" else "<=") (← compile ctx rt r) 5 6 6)
     | .and => do pure (binary (← compile ctx .bool l) "and" (← compile ctx .bool r) 3 3 4)
     | .or => do pure (binary (← compile ctx .bool l) "or" (← compile ctx .bool r) 2 2 3)
     | .eq | .ne => do

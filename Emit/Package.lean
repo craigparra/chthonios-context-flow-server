@@ -67,7 +67,7 @@ def File.once (f : File) : Bool :=
 /-- The type names a text uses, for its import. -/
 def typeImport (nm : Named) (text : String) (from_ : String) : List String :=
   let words := wordsIn text
-  let names := sortedNames ((nm.records.map (·.2) ++ nm.cases.map (·.2) ++ nm.unions.map (·.2)).filter words.contains)
+  let names := sortedNames (nm.typeNames.filter words.contains)
   if names.isEmpty then [] else [s!"from {from_} import {", ".intercalate names}"]
 
 def bodyPath (b : Binding) (f : Flow) (n : Node) : String := s!"src/{b.package}/bodies/{flowModuleName f}/{nodeFn n}.py"
@@ -97,8 +97,6 @@ def flowsFor (flows : List Flow) (f : Flow) : List Flow :=
   flows.filter (fun g => names.contains g.name)
 
 def runtimeHead : List String := [
-  "from __future__ import annotations", "", "import dataclasses", "import functools", "import types", "import typing",
-  "from dataclasses import dataclass", "from typing import Any", "", "",
   "@dataclass(frozen=True)", "class Ended:", "    \"\"\"A node gave a case that ends the run.\"\"\"", "",
   "    flow: str", "    node: str", "    case: str", "    value: Any", "", "",
   "@dataclass(frozen=True)", "class HandedOff:", "    \"\"\"The run reached a handoff node.\"\"\"", "",
@@ -127,27 +125,148 @@ def runtimeHead : List String := [
   "        self.interface = interface", "        self.arguments = arguments", "", "",
   "@dataclass(frozen=True)", "class Goto:", "    \"\"\"Where a run goes next: a node of the same flow, and that node's input.\"\"\"", "",
   "    at: Any", "    input: Any", "", "",
-  "@functools.lru_cache(maxsize=None)", "def _fields_of(kind: Any) -> dict:", "    return typing.get_type_hints(kind)", "", "",
+  "@functools.lru_cache(maxsize=None)", "def _fields_of(kind: Any) -> dict:",
+  "    return typing.get_type_hints(kind, include_extras=True)", "", "",
+  "def _whole(value: Any) -> bool:", "    \"\"\"Whether a value is a whole number. Python counts True and False as two, and this doesn't.\"\"\"",
+  "    return isinstance(value, int) and not isinstance(value, bool)", "", "",
   "def is_a(value: Any, kind: Any) -> bool:",
   "    \"\"\"Whether a value is of a type of this package, all the way down.\"\"\"",
   "    origin = typing.get_origin(kind)",
   "    if origin is typing.Union or origin is types.UnionType:",
   "        return any(is_a(value, one) for one in typing.get_args(kind))",
+  "    if origin is typing.Annotated:",
+  "        of, *held = typing.get_args(kind)",
+  "        return is_a(value, of) and all(check.holds(value) for check in held)",
   "    if origin is list:",
   "        return isinstance(value, list) and all(is_a(item, typing.get_args(kind)[0]) for item in value)",
   "    if kind is type(None):", "        return value is None",
   "    if kind is typing.Any:", "        return True",
-  "    if kind is int:", "        return isinstance(value, int) and not isinstance(value, bool)",
+  "    if kind is int:", "        return _whole(value)",
   "    if dataclasses.is_dataclass(kind):",
   "        return type(value) is kind and all(is_a(getattr(value, name), of) for name, of in _fields_of(kind).items())",
   "    return isinstance(value, kind)"]
 
-/-- The source of each function `_runtime.py` may hold. -/
-def runtimeSources : List (String × List String) := [("default", pyDefault), ("split", pySplit)]
+/-- JSON as Lean reads and writes it, which every package holds: the codec and the tests go through it. -/
+def runtimeJson : String := r#"
+def _number_text(mantissa: int, exponent: int) -> str:
+    """The number `mantissa / 10 ** exponent` as Lean writes a JSON number."""
+    if mantissa == 0:
+        return "0"
+    if exponent == 0:
+        return str(mantissa)
+    sign, size = ("-" if mantissa < 0 else ""), abs(mantissa)
+    shift = min(9 + len(str(size)) - exponent, 0)
+    unit = 10 ** (exponent + shift)
+    left, low = divmod(size, unit)
+    if low == 0 and shift == 0:
+        return f"{sign}{left}"
+    return f"{sign}{left}." + str(unit + low)[1:].rstrip("0") + (f"e{shift}" if shift else "")
+
+
+def _nearest_bits(number: Fraction, exponent_bits: int, fraction_bits: int) -> int:
+    """The bits of the float nearest a number above zero, ties to even. Past the greatest float, infinity's."""
+    bias = (1 << (exponent_bits - 1)) - 1
+    exponent = number.numerator.bit_length() - number.denominator.bit_length()
+    if number < Fraction(2) ** exponent:
+        exponent -= 1
+    exponent = max(exponent, 1 - bias)
+    mantissa = round(number / Fraction(2) ** (exponent - fraction_bits))
+    if mantissa >> (fraction_bits + 1):
+        mantissa >>= 1
+        exponent += 1
+    if exponent > bias:
+        return ((1 << exponent_bits) - 1) << fraction_bits
+    if mantissa >> fraction_bits == 0:
+        return mantissa
+    return ((exponent + bias) << fraction_bits) | (mantissa - (1 << fraction_bits))
+
+
+def _shortest(value: float, most: int, reads_back: Callable[[int, int], bool]) -> tuple[int, int]:
+    """The fewest digits `d`, and the `k`, with `d * 10 ** k` reading back to a float above zero. Each count of digits
+    is tried with the float rounded to it, up to `most`, which always reads back."""
+    for count in range(1, most + 1):
+        digits, _, exponent = format(value, f".{count - 1}e").partition("e")
+        d, k = int(digits.replace(".", "")), int(exponent) - (count - 1)
+        if count == most or reads_back(d, k):
+            return d, k
+    raise ValueError("no digits")
+
+
+def _no_constant(name: str) -> Any:
+    raise ValueError(f"{name} isn't JSON")
+
+
+def loads(text: str) -> Any:
+    """JSON from text. A number with a point or an exponent is kept as written, as a `decimal.Decimal`."""
+    return json.loads(text, parse_float=decimal.Decimal, parse_constant=_no_constant)
+
+
+_ESCAPES = {'"': '\\"', "\\": "\\\\", "\n": "\\n", "\r": "\\r"}
+
+
+def _text_json(text: str) -> str:
+    return '"' + "".join(_ESCAPES.get(c) or (f"\\u{ord(c):04x}" if c < " " else c) for c in text) + '"'
+
+
+def dumps(j: Any) -> str:
+    """JSON as compact text, as Lean writes it: an object's names in order, and each number in one form."""
+    if j is None:
+        return "null"
+    if j is True:
+        return "true"
+    if j is False:
+        return "false"
+    if isinstance(j, int):
+        return str(j)
+    if isinstance(j, float):
+        if not math.isfinite(j):
+            raise ValueError(f"{j!r} isn't JSON")
+        if j == 0:
+            return "0"
+        d, k = _shortest(abs(j), 17, lambda d, k: float(f"{d}e{k}") == abs(j))
+        d = -d if j < 0 else d
+        return str(d * 10**k) if k >= 0 else _number_text(d, -k)
+    if isinstance(j, decimal.Decimal):
+        if not j.is_finite():
+            raise ValueError(f"{j!r} isn't JSON")
+        sign, digits, exponent = j.as_tuple()
+        mantissa = int("".join(str(digit) for digit in digits)) * (-1 if sign else 1)
+        return str(mantissa * 10**exponent) if exponent >= 0 else _number_text(mantissa, -exponent)
+    if isinstance(j, str):
+        return _text_json(j)
+    if isinstance(j, (list, tuple)):
+        return "[" + ",".join(dumps(item) for item in j) + "]"
+    if isinstance(j, dict):
+        return "{" + ",".join(_text_json(name) + ":" + dumps(j[name]) for name in sorted(j)) + "}"
+    raise TypeError(f"not JSON: {j!r}")
+"#
+
+/-- The functions `_runtime.py` holds for the operations, each when some code calls it. -/
+def opBlocks : List Block := [
+  { name := "default", source := "\n".intercalate pyDefault },
+  { name := "split", source := "\n".intercalate pySplit }]
+
+/-- Every piece of `_runtime.py` that is there on need, each after what it uses. -/
+def runtimeBlocks : List Block := scalarBlocks ++ opBlocks
+
+/-- `_runtime.py`, without its header, for a package that needs the blocks named. -/
+def runtimeModule (needs : List String) : String :=
+  let names := withDeps runtimeBlocks needs
+  let blocks := runtimeBlocks.filter (fun b => names.contains b.name)
+  let imports := sortedNames (["import dataclasses", "import decimal", "import functools", "import json", "import math",
+    "import types", "import typing"] ++ blocks.flatMap (·.imports))
+  let head := ["from __future__ import annotations", ""] ++ imports
+    ++ ["from dataclasses import dataclass", "from fractions import Fraction", "from typing import Any, Callable, Self", "", ""]
+    ++ runtimeHead
+  "\n".intercalate head ++ "\n\n\n" ++ trimmed runtimeJson ++ "\n"
+    ++ String.join (blocks.map (fun b => "\n\n" ++ "\n".intercalate b.lines ++ "\n"))
 
 def testClass (cls doc : String) (body : List String) (cases : List String) : List String :=
-  let methods := distinct (cases.map (fun c => s!"test_{snake c}")) ["check", "cases"]
-  [s!"class {cls}(unittest.TestCase):", s!"    \"\"\"{doc}\"\"\"", ""] ++ indent body
+  let methods := distinct (cases.map (fun c => s!"test_{snake c}")) ["check", "cases", "same"]
+  [s!"class {cls}(unittest.TestCase):", s!"    \"\"\"{doc}\"\"\"", ""] ++ indent (body ++ ["",
+      "def same(self, got: object, want: object) -> None:",
+      "    \"\"\"Two JSON values are the same when the codec writes them as the same text.\"\"\"",
+      "    self.assertEqual(codec.dumps(got), codec.dumps(want))"])
     ++ ((methods.zip cases).flatMap (fun (m, c) => ["", s!"    def {m}(self) -> None:", s!"        self.check({pyString c})"]))
 
 def caseNames (fixtures : Json) : List String :=
@@ -158,14 +277,14 @@ def testModule (flows : List Flow) (b : Binding) (f : Flow) (nodes : List (Node 
   let fn := flowNeeds flows f
   let key := fun (n : String) => s!"({pyString f.name}, {pyString n})"
   let m := flowModuleName f
-  let head := ["import json", "import sys", "import unittest", "from pathlib import Path", "",
+  let head := ["import sys", "import unittest", "from pathlib import Path", "",
     "sys.path.insert(0, str(Path(__file__).resolve().parents[1] / \"src\"))", "",
     s!"from {b.package} import codec, {m}  # noqa: E402"]
     ++ (if fn.supplied then [s!"from {b.package} import ContractBroken  # noqa: E402", "", "import _given  # noqa: E402", ""] else [""]) ++ [
     s!"FIXTURES = Path(__file__).parent / \"fixtures\" / {pyString f.name}", "", "",
     "def _cases(path: str) -> dict:",
     "    text = (FIXTURES / path).read_text(encoding=\"utf-8\")",
-    "    return {case[\"name\"]: case for case in json.loads(text)[\"cases\"]}"]
+    "    return {case[\"name\"]: case for case in codec.loads(text)[\"cases\"]}"]
   let classNames := distinct (nodes.map (fun (n, _) => camel n.name ++ "Test")) ["RunTest"]
   let nodeClasses := (classNames.zip nodes).map (fun (cls, n, fx) =>
     if isSupplied n then
@@ -175,7 +294,7 @@ def testModule (flows : List Flow) (b : Binding) (f : Flow) (nodes : List (Node 
          "    case = self.cases[name]",
          s!"    input = codec.INPUT_FROM_JSON[{key n.name}](case[\"in\"])",
          s!"    output = codec.OUTPUT_FROM_JSON[{key n.name}](case[\"out\"])",
-         s!"    self.assertEqual(codec.OUTPUT_TO_JSON[{key n.name}](output), case[\"out\"])",
+         s!"    self.same(codec.OUTPUT_TO_JSON[{key n.name}](output), case[\"out\"])",
          s!"    self.assertEqual({m}.{ensuresFn n}(input, output), case[\"holds\"])",
          "    if not case[\"holds\"]:",
          "        return",
@@ -186,7 +305,7 @@ def testModule (flows : List Flow) (b : Binding) (f : Flow) (nodes : List (Node 
          "        self.assertEqual(edges, [case[\"edge\"]])",
          "    if case[\"next\"] is not None:",
          s!"        bound = {m}._BINDS[case[\"edge\"]](input, output)",
-         s!"        self.assertEqual(codec.INPUT_TO_JSON[({pyString f.name}, case[\"next\"][\"node\"])](bound), case[\"next\"][\"input\"])"]
+         s!"        self.same(codec.INPUT_TO_JSON[({pyString f.name}, case[\"next\"][\"node\"])](bound), case[\"next\"][\"input\"])"]
         (caseNames fx)
     else
     testClass cls s!"The node {n.name}, held to what Lean's evaluator gives."
@@ -194,9 +313,9 @@ def testModule (flows : List Flow) (b : Binding) (f : Flow) (nodes : List (Node 
        "def check(self, name: str) -> None:",
        "    case = self.cases[name]",
        s!"    input = codec.INPUT_FROM_JSON[{key n.name}](case[\"in\"])",
-       s!"    self.assertEqual(codec.INPUT_TO_JSON[{key n.name}](input), case[\"in\"])",
+       s!"    self.same(codec.INPUT_TO_JSON[{key n.name}](input), case[\"in\"])",
        s!"    output = {m}.{nodeFn n}(input)",
-       s!"    self.assertEqual(codec.OUTPUT_TO_JSON[{key n.name}](output), case[\"out\"])",
+       s!"    self.same(codec.OUTPUT_TO_JSON[{key n.name}](output), case[\"out\"])",
        s!"    self.assertEqual(codec.OUTPUT_FROM_JSON[{key n.name}](case[\"out\"]), output)",
        s!"    edges = {m}.{edgesFn n}(input, output)",
        "    if case[\"edge\"] is None:",
@@ -205,7 +324,7 @@ def testModule (flows : List Flow) (b : Binding) (f : Flow) (nodes : List (Node 
        "        self.assertEqual(edges, [case[\"edge\"]])",
        "    if case[\"next\"] is not None:",
        s!"        bound = {m}._BINDS[case[\"edge\"]](input, output)",
-       s!"        self.assertEqual(codec.INPUT_TO_JSON[({pyString f.name}, case[\"next\"][\"node\"])](bound), case[\"next\"][\"input\"])"]
+       s!"        self.same(codec.INPUT_TO_JSON[({pyString f.name}, case[\"next\"][\"node\"])](bound), case[\"next\"][\"input\"])"]
       (caseNames fx))
   let runClass := testClass "RunTest" s!"Whole runs of {f.name}, held to how Lean's evaluator says each rests."
     (["cases = _cases(\"run.json\")", "",
@@ -218,7 +337,7 @@ def testModule (flows : List Flow) (b : Binding) (f : Flow) (nodes : List (Node 
         "        self.assertEqual((raised.exception.flow, raised.exception.node), (case[\"broken\"][\"flow\"], case[\"broken\"][\"node\"]))",
         "        return"] else []) ++ [
      s!"    rest = {m}.run(codec.INPUT_FROM_JSON[{key f.start}](case[\"in\"]){if fn.supplied then s!", _given.supplied({pyString f.name}, case[\"answers\"])" else ""})",
-     "    self.assertEqual(codec.rest_to_json(rest), case[\"rest\"])"])
+     "    self.same(codec.rest_to_json(rest), case[\"rest\"])"])
     (caseNames runs)
   "\n".intercalate head ++ "\n\n\n" ++ "\n\n\n".intercalate ((nodeClasses ++ [runClass]).map (fun c => "\n".intercalate c))
     ++ "\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
@@ -260,13 +379,13 @@ def givenModule (flows : List Flow) (b : Binding) (emitted : List Flow) : String
 
 /-- `tests/test_bodies.py`: each body, held to its node's types and `ensures` on the node's fixture inputs. -/
 def bodiesTestModule (b : Binding) (emitted : List Flow) (fixtures : List (Flow × Node × Json)) : String :=
-  let head := ["import json", "import sys", "import unittest", "from pathlib import Path", "",
+  let head := ["import sys", "import unittest", "from pathlib import Path", "",
     "sys.path.insert(0, str(Path(__file__).resolve().parents[1] / \"src\"))", "",
     s!"from {b.package} import bodies, codec, {", ".intercalate (sortedNames ((fixtures.map (·.1)).map flowModuleName))}  # noqa: E402", "",
     "FIXTURES = Path(__file__).parent / \"fixtures\"", "", "",
     "def _cases(path: str) -> dict:",
     "    text = (FIXTURES / path).read_text(encoding=\"utf-8\")",
-    "    return {case[\"name\"]: case for case in json.loads(text)[\"cases\"]}"]
+    "    return {case[\"name\"]: case for case in codec.loads(text)[\"cases\"]}"]
   let _ := emitted
   let classNames := distinct (fixtures.map (fun (f, n, _) => camel f.name ++ camel n.name ++ "BodyTest"))
   let classes := (classNames.zip fixtures).map (fun (cls, f, n, fx) =>
@@ -286,6 +405,31 @@ def bodiesTestModule (b : Binding) (emitted : List Flow) (fixtures : List (Flow 
       (caseNames fx))
   "\n".intercalate head ++ "\n\n\n" ++ "\n\n\n".intercalate (classes.map (fun c => "\n".intercalate c))
     ++ "\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+
+/-- `tests/test_scalars.py`: each scalar type's JSON, read and refused as Lean reads and refuses it. -/
+def scalarsTestModule (b : Binding) (fixtures : Json) : String :=
+  let head := ["import sys", "import unittest", "from pathlib import Path", "",
+    "sys.path.insert(0, str(Path(__file__).resolve().parents[1] / \"src\"))", "",
+    s!"from {b.package} import codec  # noqa: E402", "",
+    "FIXTURES = Path(__file__).parent / \"fixtures\"", "", "",
+    "def _cases(path: str) -> dict:",
+    "    text = (FIXTURES / path).read_text(encoding=\"utf-8\")",
+    "    return {case[\"name\"]: case for case in codec.loads(text)[\"cases\"]}"]
+  let cls := testClass "ScalarTest" "Each scalar type's JSON: what Lean reads is read to the same value, and what Lean refuses is refused."
+    ["cases = _cases(\"scalars.json\")", "",
+     "def check(self, name: str) -> None:",
+     "    case = self.cases[name]",
+     "    read = codec.SCALAR_FROM_JSON[case[\"type\"]]",
+     "    if case[\"refused\"]:",
+     "        with self.assertRaises(ValueError):",
+     "            read(case[\"json\"])",
+     "        return",
+     "    value = read(case[\"json\"])",
+     "    self.same(codec.SCALAR_TO_JSON[case[\"type\"]](value), case[\"value\"])",
+     "    if hasattr(value, \"parse\"):",
+     "        self.assertEqual(type(value).parse(str(value)), value)"]
+    (caseNames fixtures)
+  "\n".intercalate head ++ "\n\n\n" ++ "\n".intercalate cls ++ "\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
 
 def jsonFile (digest : String) (j : Json) : String := (j.setObjVal! "generated" (generatedJson digest)).pretty ++ "\n"
 
@@ -316,9 +460,8 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   let needs := sortedNames (modules.flatMap (·.2.2))
   let py := fun (text : String) => headerLine digest ++ "\n" ++ text
   let src := s!"src/{b.package}"
-  let runtime := "\n".intercalate runtimeHead ++ "\n"
-    ++ String.join (needs.filterMap (fun n => (runtimeSources.lookup n).map (fun s => "\n\n" ++ "\n".intercalate s ++ "\n")))
-  let typeNames := sortedNames (nm.records.map (·.2) ++ nm.cases.map (·.2) ++ nm.unions.map (·.2))
+  let runtime := runtimeModule (needs ++ nm.scalars.map scalarName)
+  let typeNames := sortedNames nm.typeNames
   let moduleNames := sortedNames (["codec"] ++ emitted.map flowModuleName)
   let rests := ["ContractBroken", "Ended", "HandedOff", "NoAnswer", "NoEdge", "Rest", "Unanswered", "UnansweredCall", "Waiting"]
   let exported := sortedNames (rests ++ typeNames ++ moduleNames)
@@ -367,6 +510,9 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     missing := missing ++ ms
     if isCut then cut := cut ++ [path]
     files := files ++ [⟨s!"tests/test_{flowModuleName f}.py", py (testModule flows b f nodes runs)⟩]
+  if !nm.scalars.isEmpty then
+    let fx := scalarFixtures nm.scalars
+    files := files ++ [⟨"tests/fixtures/scalars.json", jsonFile digest fx⟩, ⟨"tests/test_scalars.py", py (scalarsTestModule b fx)⟩]
   if !bodyFixtures.isEmpty then
     files := files ++ [⟨"tests/_given.py", py (givenModule flows b emitted)⟩,
       ⟨"tests/test_bodies.py", py (bodiesTestModule b emitted bodyFixtures)⟩]

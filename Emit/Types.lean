@@ -1,6 +1,7 @@
 import Flow.Graph
 import Flow.Typing
 import Emit.Py
+import Emit.PyScalars
 /-!
 The names of a package's types.
 
@@ -14,7 +15,9 @@ open Flow
 structure Named where
   /-- Every name taken at the top of a module. -/
   used : List String := ["Rest", "Ended", "HandedOff", "NoEdge", "Waiting", "Unanswered", "UnansweredCall", "Goto", "Supplied", "Provided",
-    "ContractBroken", "NoAnswer", "Some", "Json", "run", "bodies"]
+    "ContractBroken", "NoAnswer", "Some", "Json", "run", "bodies", "Held"] ++ scalarNames
+  /-- The scalar types the package holds, in the order they were met. -/
+  scalars : List Scalar := []
   records : List (Fields × String) := []
   /-- A case and what it carries, to its class. -/
   cases : List ((String × Ty) × String) := []
@@ -90,6 +93,9 @@ partial def tyName (hint : String) (t : Ty) : M String := do
           modify (fun nm => { nm with unions := nm.unions ++ [(cs, name)],
                                       aliases := nm.aliases ++ [s!"{name} = {" | ".intercalate names}"] })
           pure name
+  | .scalar s => do
+    modify (fun nm => if nm.scalars.contains s then nm else { nm with scalars := nm.scalars ++ [s] })
+    pure (scalarName s)
   | other => refuse s!"the type {other.show}"
 /-- The class of a case that carries `ct`. -/
 partial def caseClass (c : String) (ct : Ty) : M String := do
@@ -129,10 +135,21 @@ def nameAll (flows : List Flow) : M Unit := do
 
 def Named.build (flows : List Flow) : Except String Named := (·.2) <$> (nameAll flows).run {}
 
+/-- The scalar types that are names of `_runtime.py`, in order of name. `bytes` is Python's own. -/
+def Named.scalarNames (nm : Named) : List String :=
+  (((nm.scalars.filter (· != .bytes)).map scalarName).toArray.qsort (· < ·)).toList
+
+/-- Every name `types.py` gives: the classes, the aliases, and the scalar types it passes on from `_runtime.py`. -/
+def Named.typeNames (nm : Named) : List String :=
+  nm.records.map (·.2) ++ nm.cases.map (·.2) ++ nm.unions.map (·.2) ++ nm.scalarNames
+
 /-- The text of `types.py`, without its header. -/
 def Named.typesModule (nm : Named) : String :=
   let classes := nm.classes.map (fun c => "\n".intercalate c)
   let aliases := if nm.aliases.isEmpty then [] else ["\n".intercalate nm.aliases]
-  "\n\n\n".intercalate (["from __future__ import annotations\n\nfrom dataclasses import dataclass"] ++ classes ++ aliases) ++ "\n"
+  let scalars := if nm.scalarNames.isEmpty then "" else s!"\n\nfrom ._runtime import {", ".intercalate nm.scalarNames}"
+  let all := if nm.scalarNames.isEmpty then [] else
+    [s!"__all__ = [{", ".intercalate (((nm.typeNames.toArray.qsort (· < ·)).toList).map pyString)}]"]
+  "\n\n\n".intercalate (["from __future__ import annotations\n\nfrom dataclasses import dataclass" ++ scalars] ++ classes ++ aliases ++ all) ++ "\n"
 
 end Emit

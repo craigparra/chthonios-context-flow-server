@@ -50,4 +50,5 @@ unsafe def main : IO UInt32 := do
   Tests.EmitRest.runAnswers
   Tests.EmitRest.runEach
   Tests.EmitRest.runMidReview
+  Tests.EmitRest.runScalars
   finish

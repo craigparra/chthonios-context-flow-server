@@ -1,0 +1,185 @@
+{"node": "carried",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "91bbf7453239064af44910fa44f62a744f0e89c8360a38e42a2cc2044e03f0f1",
+  "generator": "0.2.0",
+  "by": "flow emit"},
+ "flow": "ops",
+ "cut": false,
+ "cases":
+ [{"why": "example",
+   "out":
+   {"value":
+    {"nil": false,
+     "link": "urn:x:1",
+     "id": "123e4567-e89b-12d3-a456-426614174000",
+     "empty": false,
+     "data": "AAEC/w=="},
+    "tag": "Carried"},
+   "next": null,
+   "name": "example-0",
+   "in":
+   {"link": "urn:x:1",
+    "id": "123e4567-e89b-12d3-a456-426614174000",
+    "data": "AAEC/w=="},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"nil": true,
+     "link": "about:blank",
+     "id": "00000000-0000-0000-0000-000000000000",
+     "empty": true,
+     "data": ""},
+    "tag": "Carried"},
+   "next": null,
+   "name": "boundary-0",
+   "in":
+   {"link": "about:blank",
+    "id": "00000000-0000-0000-0000-000000000000",
+    "data": ""},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"nil": true,
+     "link": "about:blank",
+     "id": "00000000-0000-0000-0000-000000000000",
+     "empty": false,
+     "data": "AA=="},
+    "tag": "Carried"},
+   "next": null,
+   "name": "boundary-1",
+   "in":
+   {"link": "about:blank",
+    "id": "00000000-0000-0000-0000-000000000000",
+    "data": "AA=="},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"nil": true,
+     "link": "about:blank",
+     "id": "00000000-0000-0000-0000-000000000000",
+     "empty": false,
+     "data": "/w=="},
+    "tag": "Carried"},
+   "next": null,
+   "name": "boundary-2",
+   "in":
+   {"link": "about:blank",
+    "id": "00000000-0000-0000-0000-000000000000",
+    "data": "/w=="},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"nil": true,
+     "link": "about:blank",
+     "id": "00000000-0000-0000-0000-000000000000",
+     "empty": false,
+     "data": "AAEC"},
+    "tag": "Carried"},
+   "next": null,
+   "name": "boundary-3",
+   "in":
+   {"link": "about:blank",
+    "id": "00000000-0000-0000-0000-000000000000",
+    "data": "AAEC"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"nil": true,
+     "link": "about:blank",
+     "id": "00000000-0000-0000-0000-000000000000",
+     "empty": false,
+     "data": "//8="},
+    "tag": "Carried"},
+   "next": null,
+   "name": "boundary-4",
+   "in":
+   {"link": "about:blank",
+    "id": "00000000-0000-0000-0000-000000000000",
+    "data": "//8="},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"nil": false,
+     "link": "about:blank",
+     "id": "123e4567-e89b-12d3-a456-426614174000",
+     "empty": true,
+     "data": ""},
+    "tag": "Carried"},
+   "next": null,
+   "name": "boundary-5",
+   "in":
+   {"link": "about:blank",
+    "id": "123e4567-e89b-12d3-a456-426614174000",
+    "data": ""},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"nil": false,
+     "link": "about:blank",
+     "id": "ffffffff-ffff-ffff-ffff-ffffffffffff",
+     "empty": true,
+     "data": ""},
+    "tag": "Carried"},
+   "next": null,
+   "name": "boundary-6",
+   "in":
+   {"link": "about:blank",
+    "id": "ffffffff-ffff-ffff-ffff-ffffffffffff",
+    "data": ""},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"nil": true,
+     "link": "https://example.org/a",
+     "id": "00000000-0000-0000-0000-000000000000",
+     "empty": true,
+     "data": ""},
+    "tag": "Carried"},
+   "next": null,
+   "name": "boundary-7",
+   "in":
+   {"link": "https://example.org/a",
+    "id": "00000000-0000-0000-0000-000000000000",
+    "data": ""},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"nil": true,
+     "link": "urn:x:1",
+     "id": "00000000-0000-0000-0000-000000000000",
+     "empty": true,
+     "data": ""},
+    "tag": "Carried"},
+   "next": null,
+   "name": "boundary-8",
+   "in":
+   {"link": "urn:x:1",
+    "id": "00000000-0000-0000-0000-000000000000",
+    "data": ""},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"nil": false,
+     "link": "urn:x:1",
+     "id": "ffffffff-ffff-ffff-ffff-ffffffffffff",
+     "empty": false,
+     "data": "//8="},
+    "tag": "Carried"},
+   "next": null,
+   "name": "boundary-9",
+   "in":
+   {"link": "urn:x:1",
+    "id": "ffffffff-ffff-ffff-ffff-ffffffffffff",
+    "data": "//8="},
+   "edge": null}]}
