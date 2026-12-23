@@ -774,11 +774,12 @@ python3.12 -m venv service/.venv && service/.venv/bin/pip install -e 'service[te
 
 Some of them use answers recorded from the program, in `service/tests/data/checks.json`. The image's build fails when
 the program no longer gives them. After a change to what `flow check` prints, record them again with
-`service/tests/record.py`:
+`service/tests/record.py`, from an image that has the new program and hasn't run the tests:
 
 ```bash
+docker build --target service -t chthonios/context-flow-server:untested .
 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo/service --entrypoint python \
-  chthonios/context-flow-server:local tests/record.py
+  chthonios/context-flow-server:untested tests/record.py
 ```
 
 That needs an image with the changed program. Build one that skips the service's tests with
