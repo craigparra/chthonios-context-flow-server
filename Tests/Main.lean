@@ -36,4 +36,5 @@ unsafe def main : IO UInt32 := do
   Tests.Answers.run
   Tests.Emit.runDigest
   Tests.Emit.runNames
+  Tests.Emit.runExpr
   finish

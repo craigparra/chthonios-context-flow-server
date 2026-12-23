@@ -1,0 +1,237 @@
+import Flow.Structure
+import Emit.Types
+import Emit.PyOps
+/-!
+An expression of the flow language as Python.
+
+The walk carries the type of each expression, as the type checker passes it down, because Python needs a class for
+every record and every case. A `let` becomes an assignment and a `fold` a loop, so the walk gives statements to run
+first and then an expression. Every name bound in a function is given a Python name nothing else in the function
+has, which is what makes it safe to move those statements up.
+-/
+namespace Emit
+open Flow
+
+structure Scope where
+  /-- A name of the flow language, to its Python name. The innermost binding is first. -/
+  names : List (String × String)
+  /-- Every Python name taken in this function. -/
+  used : List String
+  /-- The functions of `_runtime.py` this code calls. -/
+  needs : List String := []
+  /-- What a record that has no name yet is named after. -/
+  hint : String
+
+abbrev C := StateT Scope M
+
+def unsupported (what : String) : C α := throw s!"flow emit can't yet emit {what}"
+
+/-- A Python name nothing in the function has. -/
+def freshName (wanted : String) : C String := do
+  let sc ← get
+  let pick := (([wanted] ++ (List.range 1000).map (fun i => s!"{wanted}_{i + 2}")).find? (fun c => !sc.used.contains c)).getD wanted
+  set { sc with used := pick :: sc.used }
+  pure pick
+
+/-- Runs `k` with `x` bound to a fresh Python name, which it is given. -/
+def withVar (x : String) (k : String → C α) : C α := do
+  let px ← freshName (snake x)
+  let before := (← get).names
+  modify (fun sc => { sc with names := (x, px) :: sc.names })
+  let a ← k px
+  modify (fun sc => { sc with names := before })
+  pure a
+
+def typed (ctx : Ctx) (e : Expr) : C Ty :=
+  match typeOf ctx none e with
+  | .ok t => pure t
+  | .error err => throw s!"the generator can't type part of an expression: {err}"
+
+def need (name : String) : C Unit :=
+  modify (fun sc => if sc.needs.contains name then sc else { sc with needs := sc.needs ++ [name] })
+
+def exprsList : Exprs → List Expr
+  | .nil => []
+  | .cons e rest => e :: exprsList rest
+
+def binary (l : Code) (op : String) (r : Code) (prec left right : Nat) : Code :=
+  { stmts := l.stmts ++ r.stmts, expr := s!"{l.at left} {op} {r.at right}", prec }
+
+mutual
+/-- `e`, whose type is `t`, as Python. -/
+partial def compile (ctx : Ctx) (t : Ty) (e : Expr) : C Code := do
+  match e with
+  | .lit (.bool b) => pure { expr := if b then "True" else "False" }
+  | .lit (.int i) => pure { expr := toString i, prec := if i < 0 then 11 else 15 }
+  | .lit (.text s) => pure { expr := pyString s }
+  | .lit _ => unsupported "this literal"
+  | .scalar s _ => unsupported s!"a literal of the type {s.name}"
+  | .var x =>
+    match (← get).names.lookup x with
+    | some px => pure { expr := px }
+    | none => throw s!"the name {x} isn't bound here"
+  | .field r f => do
+    let c ← compile ctx (← typed ctx r) r
+    pure { c with expr := s!"{c.at 15}.{fieldName f}", prec := 15 }
+  | .record efs =>
+    match t with
+    | .record fs => do
+      let cls ← classOf (← get).hint fs
+      let parts ← compileFields ctx fs efs
+      pure { stmts := parts.flatMap (·.2.stmts),
+             expr := s!"{cls}({", ".intercalate (parts.map (fun (n, c) => s!"{fieldName n}={c.expr}"))})" }
+    | _ => throw s!"a record where {t.show} is expected"
+  | .tag n p =>
+    match t.optOf?, t with
+    | some inner, _ => if n == "none" then pure { expr := "None" } else compile ctx inner p
+    | none, .union cs =>
+      match cs.find? n with
+      | some ct => do
+        let cls ← caseClass n ct
+        if ct == Ty.unit then pure { expr := s!"{cls}()" }
+        else do
+          let c ← compile ctx ct p
+          pure { c with expr := s!"{cls}({c.expr})", prec := 15 }
+      | none => throw s!"{t.show} has no case {n}"
+    | none, _ => throw s!"the case {n} where {t.show} is expected"
+  | .ite c a b => do
+    let cc ← compile ctx .bool c
+    let ca ← compile ctx t a
+    let cb ← compile ctx t b
+    if ca.stmts.isEmpty && cb.stmts.isEmpty then
+      pure { stmts := cc.stmts, expr := s!"{ca.at 2} if {cc.at 2} else {cb.at 1}", prec := 1 }
+    else do
+      let r ← freshName "chosen"
+      pure { stmts := cc.stmts ++ [s!"if {cc.expr}:"] ++ indent (ca.stmts ++ [s!"{r} = {ca.expr}"])
+               ++ ["else:"] ++ indent (cb.stmts ++ [s!"{r} = {cb.expr}"]),
+             expr := r }
+  | .matchOn _ _ => unsupported "match"
+  | .letIn x v body => do
+    let tv ← typed ctx v
+    let cv ← compile ctx tv v
+    withVar x (fun px => do
+      let cb ← compile ((x, tv) :: ctx) t body
+      pure { cb with stmts := cv.stmts ++ [s!"{px} = {cv.expr}"] ++ cb.stmts })
+  | .bin op l r => do
+    let arith := match op with
+      | .add | .sub | .mul | .lt | .le => true
+      | _ => false
+    if arith then
+      if let .ok (.scalar s) := typeOf ctx none l then unsupported s!"{op.show} on {s.name}"
+    match op with
+    | .add | .sub => do
+      pure (binary (← compile ctx .int l) (if op == .add then "+" else "-") (← compile ctx .int r) 9 9 10)
+    | .mul => do pure (binary (← compile ctx .int l) "*" (← compile ctx .int r) 10 10 11)
+    | .lt | .le => do
+      pure (binary (← compile ctx .int l) (if op == .lt then "<" else "<=") (← compile ctx .int r) 5 6 6)
+    | .and => do pure (binary (← compile ctx .bool l) "and" (← compile ctx .bool r) 3 3 4)
+    | .or => do pure (binary (← compile ctx .bool l) "or" (← compile ctx .bool r) 2 2 3)
+    | .eq | .ne => do
+      let tl ← typed ctx l
+      pure (binary (← compile ctx tl l) (if op == .eq then "==" else "!=") (← compile ctx tl r) 5 6 6)
+    | .concat =>
+      match t with
+      | .text | .list _ => do pure (binary (← compile ctx t l) "+" (← compile ctx t r) 9 9 10)
+      | _ => unsupported s!"++ on {t.show}"
+  | .not b => do
+    let c ← compile ctx .bool b
+    pure { c with expr := s!"not {c.at 4}", prec := 4 }
+  | .listOp op xs x body => do
+    let et ← match ← typed ctx xs with
+      | .list et => pure et
+      | other => throw s!"a list operation on {other.show}"
+    let cxs ← compile ctx (.list et) xs
+    withVar x (fun px => do
+      let inner := (x, et) :: ctx
+      match op with
+      | .map => do
+        let bt ← match t with
+          | .list bt => pure bt
+          | _ => throw s!"map where {t.show} is expected"
+        let cb ← compile inner bt body
+        if cb.stmts.isEmpty then pure { stmts := cxs.stmts, expr := s!"[{cb.expr} for {px} in {cxs.at 2}]" }
+        else do
+          let r ← freshName "mapped"
+          pure { stmts := cxs.stmts ++ [s!"{r} = []", s!"for {px} in {cxs.expr}:"]
+                   ++ indent (cb.stmts ++ [s!"{r}.append({cb.expr})"]), expr := r }
+      | .filter => do
+        let cb ← compile inner .bool body
+        if cb.stmts.isEmpty then
+          pure { stmts := cxs.stmts, expr := s!"[{px} for {px} in {cxs.at 2} if {cb.at 2}]" }
+        else do
+          let r ← freshName "kept"
+          pure { stmts := cxs.stmts ++ [s!"{r} = []", s!"for {px} in {cxs.expr}:"]
+                   ++ indent (cb.stmts ++ [s!"if {cb.expr}:"] ++ indent [s!"{r}.append({px})"]), expr := r }
+      | .all | .any => do
+        let cb ← compile inner .bool body
+        let fn := if op == .all then "all" else "any"
+        if cb.stmts.isEmpty then pure { stmts := cxs.stmts, expr := s!"{fn}({cb.expr} for {px} in {cxs.at 2})" }
+        else do
+          let r ← freshName fn
+          let joined := if op == .all then s!"{r} = {r} and {cb.at 4}" else s!"{r} = {r} or {cb.at 3}"
+          pure { stmts := cxs.stmts ++ [s!"{r} = {if op == .all then "True" else "False"}", s!"for {px} in {cxs.expr}:"]
+                   ++ indent (cb.stmts ++ [joined]), expr := r }
+      | .sortBy => unsupported "sort_by")
+  | .length xs => do
+    let c ← compile ctx (← typed ctx xs) xs
+    pure { c with expr := s!"len({c.expr})", prec := 15 }
+  | .fold xs init acc x body => do
+    let et ← match ← typed ctx xs with
+      | .list et => pure et
+      | other => throw s!"fold on {other.show}"
+    let cxs ← compile ctx (.list et) xs
+    let ci ← compile ctx t init
+    withVar acc (fun pacc => withVar x (fun px => do
+      let cb ← compile ((x, et) :: (acc, t) :: ctx) t body
+      pure { stmts := cxs.stmts ++ ci.stmts ++ [s!"{pacc} = {ci.expr}", s!"for {px} in {cxs.expr}:"]
+               ++ indent (cb.stmts ++ [s!"{pacc} = {cb.expr}"]),
+             expr := pacc }))
+  | .listLit es =>
+    match t with
+    | .list et => do
+      let cs ← compileAll ctx ((exprsList es).map (fun e => (et, e)))
+      pure { stmts := cs.flatMap (·.stmts), expr := s!"[{", ".intercalate (cs.map (·.expr))}]" }
+    | _ => throw s!"a list where {t.show} is expected"
+  | .call op args => do
+    let ts ← match typeArgs ctx op (some t) [] args with
+      | .ok ts => pure ts
+      | .error err => throw s!"the generator can't type the arguments of {op.name}: {err}"
+    let cs ← compileAll ctx (ts.zip (exprsList args))
+    match Op.python op ts cs with
+    | some (.inline render) => pure { render cs with stmts := cs.flatMap (·.stmts) }
+    | some (.runtime name _) => do
+      need name
+      pure { stmts := cs.flatMap (·.stmts), expr := s!"{name}({", ".intercalate (cs.map (·.expr))})" }
+    | none => unsupported s!"the operation {op.name} on ({", ".intercalate (ts.map Ty.show)})"
+  | .provided name _ _ _ => unsupported s!"a call of the provided interface {name}"
+partial def compileAll (ctx : Ctx) : List (Ty × Expr) → C (List Code)
+  | [] => pure []
+  | (t, e) :: rest => do
+    let c ← compile ctx t e
+    pure (c :: (← compileAll ctx rest))
+partial def compileFields (ctx : Ctx) (fs : Fields) : EFields → C (List (String × Code))
+  | .nil => pure []
+  | .cons n e rest =>
+    match fs.find? n with
+    | some ft => do
+      let c ← compile ctx ft e
+      pure ((n, c) :: (← compileFields ctx fs rest))
+    | none => throw s!"a record has no field {n}"
+end
+
+/-- The scope a function starts with: the flow's names, and every Python name the module already has. -/
+def Scope.start (nm : Named) (f : Flow) (n : Node) (names : List (String × String)) : Scope :=
+  { names, hint := camel n.name ++ "Record",
+    used := pyKeywords ++ pyBuiltins ++ runtimeNames ++ nm.used ++ f.nodes.map nodeFn ++ names.map (·.2) }
+
+/-- A function node as a Python function: its lines, and the runtime functions it calls. -/
+def nodeFunction (f : Flow) (n : Node) : M (List String × List String) := do
+  let tr ← match n.kind, n.transform with
+    | .function, some tr => pure tr
+    | _, _ => throw s!"the node {n.name} isn't a function"
+  let inT ← tyName (inputHint n) n.inTy
+  let outT ← tyName (outputHint n) (.union n.out)
+  let (c, sc) ← (compile (nodeCtx n) (.union n.out) tr).run (Scope.start (← get) f n [("in", "input")])
+  pure ([s!"def {nodeFn n}(input: {inT}) -> {outT}:"] ++ indent (c.stmts ++ [s!"return {c.expr}"]), sc.needs)
+
+end Emit

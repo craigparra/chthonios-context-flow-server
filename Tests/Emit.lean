@@ -74,4 +74,114 @@ def runNames : IO Unit := do
   expectEq "snake" (Emit.snake "split-text", Emit.snake "startsWith", Emit.snake "9lives") ("split_text", "starts_with", "n9lives")
   expectEq "camel" (Emit.camel "split-text", Emit.camel "echo_words") ("SplitText", "EchoWords")
 
+def fnNode (name inTy outTy transform : String) : String :=
+  (Lean.Json.mkObj [("name", .str name), ("kind", .str "function"), ("in", .str inTy), ("out", .str outTy),
+    ("ends", .arr #[.str "Done"]), ("transform", .str transform)]).compress
+
+/-- One flow, `f`, of the given nodes, the first its start. -/
+def flowOf (nodes : List String) (types : String := "") : String :=
+  "{\"flows\":[{\"name\":\"f\",\"start\":\"a\",\"types\":" ++ (Lean.Json.str types).compress ++ ",\"nodes\":["
+    ++ ",".intercalate nodes ++ "]}]}"
+
+/-- The Python of one node of a file's flows. -/
+def pyNode (flows : List Flow) (flow node : String) : Except String String := do
+  let f ← (findFlow flows flow).elim (.error s!"no flow {flow}") .ok
+  let n ← (f.node? node).elim (.error s!"no node {node}") .ok
+  let ((lines, _), _) ← (do Emit.nameAll flows; Emit.nodeFunction f n : Emit.M _).run {}
+  pure ("\n".intercalate lines)
+
+def pyOf (inTy outTy transform : String) (types : String := "") : Except String String := do
+  pyNode (← loaded (flowOf [fnNode "a" inTy outTy transform] types)) "f" "a"
+
+/-- Passes when the Python is `want`. A failure prints both as text, so they can be read. -/
+def expectPy (name : String) (got : Except String String) (want : String) : IO Unit := do
+  match got with
+  | .ok text =>
+    if text == want then check name true
+    else do
+      check name false
+      IO.println s!"--- got\n{text}\n--- want\n{want}\n---"
+  | .error e => do
+    check name false
+    IO.println s!"  refused: {e}"
+
+def runExpr : IO Unit := do
+  let echo ← flowsOf "examples/fading-echo.json"
+  expectPy "fade is a loop over the words" (pyNode echo "echo-words" "fade") (
+    "def fade(input: FadeInput) -> Echoed:\n" ++
+    "    acc = EchoedValue(full=\"\", seen=0, lines=[])\n" ++
+    "    for w in input.words:\n" ++
+    "        full = w if acc.seen == 0 else acc.full + input.joiner + w\n" ++
+    "        acc = EchoedValue(full=full, seen=acc.seen + 1, lines=acc.lines if len(w) == 0 else [full] + acc.lines)\n" ++
+    "    return Echoed(acc)")
+  expectPy "join is a loop over the lines" (pyNode echo "echo-words" "join") (
+    "def join(input: JoinInput) -> Spoken:\n" ++
+    "    acc = SpokenValue(text=\"\", lines=0)\n" ++
+    "    for l in input.lines:\n" ++
+    "        acc = SpokenValue(text=l if acc.lines == 0 else acc.text + input.separator + l, lines=acc.lines + 1)\n" ++
+    "    return Spoken(acc)")
+  expectPy "split-text takes its defaults and splits" (pyNode echo "echo-text" "split-text") (
+    "def split_text(input: SplitTextInput) -> Pieces:\n" ++
+    "    joiner = input.delimiter if input.delimiter is not None else \" \"\n" ++
+    "    return Pieces(FadeInput(joiner=joiner, separator=input.separator if input.separator is not None else \"\\n\", words=split(input.text, joiner)))")
+  expectPy "a name bound twice gets a second Python name"
+    (pyOf "{ xs: List Int }" "| Done { n: Int }"
+      "Done({ n: fold(in.xs, 0, acc, x => acc + x) * fold(in.xs, 1, acc, x => let acc = acc + x in acc) })")
+    ("def a(input: AInput) -> Done:\n" ++
+      "    acc = 0\n" ++
+      "    for x in input.xs:\n" ++
+      "        acc = acc + x\n" ++
+      "    acc_2 = 1\n" ++
+      "    for x_2 in input.xs:\n" ++
+      "        acc_3 = acc_2 + x_2\n" ++
+      "        acc_2 = acc_3\n" ++
+      "    return Done(DoneValue(n=acc * acc_2))")
+  expectPy "a let inside a filter makes it a loop, and inside a map too"
+    (pyOf "{ xs: List Int }" "| Done { ys: List Int }"
+      "Done({ ys: map(filter(in.xs, x => let y = x * 2 in y < 10), x => let z = x - 1 in z) })")
+    ("def a(input: AInput) -> Done:\n" ++
+      "    kept = []\n" ++
+      "    for x in input.xs:\n" ++
+      "        y = x * 2\n" ++
+      "        if y < 10:\n" ++
+      "            kept.append(x)\n" ++
+      "    mapped = []\n" ++
+      "    for x_2 in kept:\n" ++
+      "        z = x_2 - 1\n" ++
+      "        mapped.append(z)\n" ++
+      "    return Done(DoneValue(ys=mapped))")
+  expectPy "an if whose branch needs a statement is an if statement"
+    (pyOf "{ xs: List Int }" "| Done { n: Int }" "Done({ n: if length(in.xs) == 0 then 0 else let y = 2 in y })")
+    ("def a(input: AInput) -> Done:\n" ++
+      "    if len(input.xs) == 0:\n" ++
+      "        chosen = 0\n" ++
+      "    else:\n" ++
+      "        y = 2\n" ++
+      "        chosen = y\n" ++
+      "    return Done(DoneValue(n=chosen))")
+  expectPy "parentheses only where Python needs them"
+    (pyOf "{ a: Int, b: Bool }" "| Done { n: Int, ok: Bool }"
+      "Done({ n: (in.a + 1) * (in.a - (2 - 3)) + -1, ok: (not (in.b and (in.a < 1 or in.b))) == (in.a <= 2) })")
+    ("def a(input: AInput) -> Done:\n" ++
+      "    return Done(DoneValue(n=(input.a + 1) * (input.a - (2 - 3)) + -1, ok=(not (input.b and (input.a < 1 or input.b))) == (input.a <= 2)))")
+  expectPy "comprehensions, all, any, a list and a case that carries nothing"
+    (pyOf "{ xs: List Int }" "| Done | More { ys: List Bool, every: Bool, one: Text? }"
+      "if any(in.xs, x => x == 0) then Done else More({ ys: map(in.xs, x => 0 < x) ++ [true], every: all(in.xs, x => 0 < x), one: none })")
+    ("def a(input: AInput) -> AOutput:\n" ++
+      "    return Done() if any(x == 0 for x in input.xs) else More(MoreValue(ys=[0 < x_2 for x_2 in input.xs] + [True], every=all(0 < x_3 for x_3 in input.xs), one=None))")
+  expectPy "a text literal survives"
+    (pyOf "{ }" "| Done { t: Text }" "Done({ t: \"a\\\"b\\nc\\\\dé\" })")
+    ("def a(input: AInput) -> Done:\n    return Done(DoneValue(t=\"a\\\"b\\nc\\\\d\\u00e9\"))")
+  expectPy "a name Python keeps for itself is changed, and a field too"
+    (pyOf "{ from: Int }" "| Done { len: Int }" "let len = in.from in let class = len in Done({ len: class })")
+    ("def a(input: AInput) -> Done:\n    len_2 = input.from_\n    class_2 = len_2\n    return Done(DoneValue(len=class_2))")
+  expectError "an operation with no Python yet is refused by name"
+    (pyOf "{ t: Text }" "| Done { t: Text }" "Done({ t: trim(in.t) })") ["can't yet emit", "the operation trim"]
+  expectError "match is refused" (pyOf "{ t: Text? }" "| Done { t: Text }" "Done({ t: match in.t { none n => \"\" some s => s } })")
+    ["can't yet emit", "match"]
+  expectError "a provided call is refused"
+    (pyOf "{ t: Text }" "| Done { b: Bool }" "Done({ b: regex.matches(\"a\", in.t) })") ["can't yet emit", "regex.matches"]
+  expectError "a scalar literal is refused"
+    (pyOf "{ }" "| Done { b: Bool }" "Done({ b: Date \"2026-12-23\" == Date \"2026-12-23\" })") ["can't yet emit", "Date"]
+
 end Tests.Emit
