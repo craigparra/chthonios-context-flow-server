@@ -1,0 +1,71 @@
+import Flow.Graph
+/-!
+The values at the edges of a type, for fixtures: the empty, the one, the many, and the text where languages'
+strings differ. The order is fixed, so the same type gives the same list every time.
+-/
+namespace Emit
+open Flow
+
+mutual
+/-- Every text literal in an expression, in the order written. -/
+partial def textLits : Expr → List String
+  | .lit (.text s) => [s]
+  | .lit _ | .scalar _ _ | .var _ => []
+  | .field e _ | .tag _ e | .not e | .length e => textLits e
+  | .record fs => fieldLits fs
+  | .ite c a b => textLits c ++ textLits a ++ textLits b
+  | .matchOn e arms => textLits e ++ armLits arms
+  | .letIn _ v b => textLits v ++ textLits b
+  | .bin _ l r => textLits l ++ textLits r
+  | .listOp _ xs _ b => textLits xs ++ textLits b
+  | .fold xs i _ _ b => textLits xs ++ textLits i ++ textLits b
+  | .listLit es | .call _ es | .provided _ _ _ es => exprsLits es
+partial def exprsLits : Exprs → List String
+  | .nil => []
+  | .cons e rest => textLits e ++ exprsLits rest
+partial def fieldLits : EFields → List String
+  | .nil => []
+  | .cons _ e rest => textLits e ++ fieldLits rest
+partial def armLits : Arms → List String
+  | .nil => []
+  | .cons _ _ b rest => textLits b ++ armLits rest
+end
+
+/-- The text literals of a node's transform and of the edges that leave it, each once, the empty one left out. -/
+def literalsOf (f : Flow) (n : Node) : List String :=
+  let es := f.edges.filter (·.src == n.name)
+  ((n.transform.map textLits).getD [] ++ es.flatMap (fun e => ((e.guard.map textLits).getD []) ++ textLits e.bind)).eraseDups.filter (· != "")
+
+/-- A record with the field at `i` replaced. -/
+def withField (base : List (String × Value)) (i : Nat) (v : Value) : Value :=
+  Value.recordOf (base.mapIdx (fun j (n, b) => if i == j then (n, v) else (n, b)))
+
+/-- The values at the edges of `t`. `literals` are texts the code treats specially: for each, a text that has it
+twice running. -/
+partial def boundary (literals : List String) (t : Ty) : List Value :=
+  match t with
+  | .bool => [.bool true, .bool false]
+  | .int => [.int 0, .int 1, .int (-1)]
+  | .text => [.text "", .text "a", .text "é ☃"] ++ literals.map (fun l => .text s!"one{l}{l}two{l}three")
+  | .list et =>
+    let es := boundary literals et
+    ([Value.listOf []] ++ (es.take 1).map (fun e => Value.listOf [e])
+      ++ (if es.length > 1 then [Value.listOf (es.take 3)] else [])
+      ++ (if es.length > 3 then [Value.listOf (es.drop 3)] else []))
+  | .record fs =>
+    let bs := fs.toList.map (fun (n, ft) => (n, boundary literals ft))
+    if bs.any (·.2.isEmpty) then []
+    else
+      let base := bs.map (fun (n, vs) => (n, vs.headD Value.unit))
+      let varied := (bs.mapIdx (fun i (_, vs) => (vs.drop 1).map (withField base i))).flatten
+      let last := Value.recordOf (bs.map (fun (n, vs) => (n, vs.getLastD Value.unit)))
+      ([Value.recordOf base] ++ varied ++ [last]).eraseDups
+  | .union cs =>
+    match t.optOf? with
+    | some inner => [Value.none] ++ (boundary literals inner).map Value.some
+    | none =>
+      let per := cs.toList.map (fun (c, ct) => (boundary literals ct).map (Value.tag c))
+      (per.filterMap (·.head?) ++ (per.headD []).drop 1 ++ ((per.drop 1).map (·.drop 1)).flatten).eraseDups
+  | _ => []
+
+end Emit

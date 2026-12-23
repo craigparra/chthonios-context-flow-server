@@ -301,4 +301,64 @@ def runCodec : IO Unit := do
   check "and writes each" (has many "\"xs\": _list_json(_optional_json(_int_json))(v.xs)")
   check "a case that carries nothing is its tag alone" (has many "    return {\"tag\": \"Done\"}\n")
 
+def casesOf (j : Lean.Json) : List Lean.Json := ((j.getObjValAs? (Array Lean.Json) "cases").toOption.getD #[]).toList
+def strOf (j : Lean.Json) (k : String) : String := (j.getObjValAs? String k).toOption.getD ""
+def valOf (j : Lean.Json) (k : String) : Lean.Json := (j.getObjVal? k).toOption.getD .null
+
+def noNode : Node :=
+  { name := "", kind := NodeKind.handoff, inTy := Ty.unit, out := Fields.nil, ends := [], transform := Option.none,
+    ensures := Option.none, examples := [], badExamples := [], gathers := Option.none, sub := Option.none }
+def noFlow : Flow := { name := "", start := "", nodes := [], edges := [] }
+def flowIn (flows : List Flow) (name : String) : Flow := (findFlow flows name).getD noFlow
+def nodeIn (f : Flow) (name : String) : Node := (f.node? name).getD noNode
+
+def runFixtureTests : IO Unit := do
+  let echo ← flowsOf "examples/fading-echo.json"
+  let words := flowIn echo "echo-words"
+  let text := flowIn echo "echo-text"
+  let (fade, _, fadeMissing) := Emit.nodeFixtures words (nodeIn words "fade")
+  let edges := (casesOf fade).map (fun c => strOf c "edge")
+  check "fade has a case for each edge" (edges.contains "speak" && edges.contains "nothing-to-say")
+  expectEq "and nothing is missing" fadeMissing []
+  let (split, _, _) := Emit.nodeFixtures text (nodeIn text "split-text")
+  let twice := (casesOf split).filter (fun c => strOf (valOf c "in") "text" == "one  two three")
+  expectEq "split-text has the text with the delimiter twice running, and the empty word it leaves"
+    (twice.map (fun c => (valOf (valOf (valOf c "out") "value") "words").compress))
+    ["[\"one\",\"\",\"two\",\"three\"]"]
+  check "and a text outside ASCII" ((casesOf split).any (fun c => strOf (valOf c "in") "text" == "é ☃"))
+  -- Every expected value is what the commands give.
+  for (f, n, fx) in [(words, "fade", fade), (text, "split-text", split)] do
+    for c in casesOf fx do
+      let step := (stepRequest echo f.name n (valOf c "in")).toOption.getD .null
+      expectEq s!"{n} {strOf c "name"}: the output and the edge are flow step's"
+        ((valOf c "out").compress, (valOf c "edge").compress) ((valOf step "output").compress, (valOf step "edge").compress)
+  for f in [words, text] do
+    let (runs, _, missing) := Emit.runFixtures echo f
+    expectEq s!"{f.name}: no run is missing" missing []
+    check s!"{f.name}: there are runs" (!(casesOf runs).isEmpty)
+    for c in casesOf runs do
+      let run := (runRequest echo f.name (valOf c "in") none).toOption.getD .null
+      expectEq s!"{f.name} {strOf c "name"}: the rest is flow run's" (valOf c "rest").compress (valOf run "rest").compress
+  let rests := (casesOf (Emit.runFixtures echo text).1).map (fun c => (valOf c "rest").compress)
+  check "the runs of echo-text end and hand off"
+    (rests.any (fun r => has r "\"ended\":\"echo\"") && rests.any (fun r => has r "\"handedOff\":\"silent\""))
+  expectEq "the same call gives the same text" (Emit.nodeFixtures words (nodeIn words "fade")).1.pretty fade.pretty
+  -- An edge nothing takes is missing, and said to be.
+  let never := (loaded (graph [fnNode "a" "Int" "| Done | Go" "if in == in then Done else Go", handoff "h" "Int"]
+    [edgeJson "never" "a" "Go" "h" "in"])).toOption.getD []
+  let f := flowIn never "f"
+  expectEq "an edge no input takes is listed as missing"
+    ((Emit.nodeFixtures f (nodeIn f "a")).2.2.map (fun m => (m.node, m.what))) [("a", "edge never")]
+  -- An edge only a larger input takes is found past the boundaries.
+  let far := (loaded (graph [fnNode "a" "Int" "| Done | Go" "if in == 3 then Go else Done", handoff "h" "Int"]
+    [edgeJson "three" "a" "Go" "h" "in"])).toOption.getD []
+  let g := flowIn far "f"
+  let (fx, _, miss) := Emit.nodeFixtures g (nodeIn g "a")
+  expectEq "an edge past the boundaries gets a case of its own"
+    ((casesOf fx).filter (fun c => strOf c "edge" == "three") |>.map (fun c => (strOf c "name", (valOf c "in").compress)), miss)
+    ([("edge-three", "3")], [])
+  expectEq "a record varies one field at a time, then all"
+    ((Emit.boundary [] (Ty.recordOf [("a", .bool), ("b", .int)])).map (fun v => (v.toJson (Ty.recordOf [("a", .bool), ("b", .int)])).compress))
+    ["{\"a\":true,\"b\":0}", "{\"a\":false,\"b\":0}", "{\"a\":true,\"b\":1}", "{\"a\":true,\"b\":-1}", "{\"a\":false,\"b\":-1}"]
+
 end Tests.Emit
