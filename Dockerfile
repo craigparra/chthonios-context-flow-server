@@ -12,9 +12,10 @@ RUN lean --version
 
 FROM toolchain AS build
 # Only what Lean reads, so that a change to the service doesn't build the theorems again.
-COPY lakefile.toml lake-manifest.json audit.sh Flow.lean Prove.lean Main.lean ./
+COPY lakefile.toml lake-manifest.json audit.sh Flow.lean Prove.lean Emit.lean Main.lean ./
 COPY Flow Flow
 COPY Prove Prove
+COPY Emit Emit
 COPY Tests Tests
 COPY examples examples
 RUN lake build flow tests

@@ -10,6 +10,9 @@ name = "Flow"
 name = "Prove"
 
 [[lean_lib]]
+name = "Emit"
+
+[[lean_lib]]
 name = "Tests"
 
 [[lean_exe]]

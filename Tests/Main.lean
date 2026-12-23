@@ -14,6 +14,7 @@ import Tests.Ops
 import Tests.Types
 import Tests.Provided
 import Tests.Answers
+import Tests.Emit
 open Tests
 
 unsafe def main : IO UInt32 := do
@@ -33,4 +34,5 @@ unsafe def main : IO UInt32 := do
   Tests.Provided.runParse
   Tests.Provided.runProve
   Tests.Answers.run
+  Tests.Emit.runDigest
   finish

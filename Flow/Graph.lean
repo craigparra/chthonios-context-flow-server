@@ -63,6 +63,8 @@ structure Flow where
   edges : List Edge
   /-- The provided interfaces the flow may call: the standard set, then its own. -/
   provided : List Provided := []
+  /-- The types the flow declares, by name, each with its names replaced. The generator names its output by them. -/
+  types : List (String × Ty) := []
   deriving Repr
 
 def Flow.node? (f : Flow) (name : String) : Option Node := f.nodes.find? (fun n => n.name == name)
@@ -191,7 +193,7 @@ def loadFlow (j : Json) : Except String Flow := do
       | none => pure ([], standardProvided)
     let nodes ← (← optArr j "nodes").mapM (loadNode types provided)
     let edges ← (← optArr j "edges").mapM (loadEdge provided)
-    pure { name, start, nodes, edges, provided : Flow }
+    pure { name, start, nodes, edges, provided, types : Flow }
   ).mapError (fun e => s!"flow {name}, {e}")
 
 /-- Reads every flow in a file, and parses every text field. -/
