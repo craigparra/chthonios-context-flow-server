@@ -3,6 +3,8 @@ import Flow.Syntax
 import Flow.Scalar
 import Flow.Text
 import Flow.Decimal
+import Flow.Float
+import Flow.Bytes
 /-!
 Values to and from JSON, directed by a type.
 
@@ -26,6 +28,19 @@ def intToJson (i : Int) : Json := if i.natAbs ≤ exactInt then .num ⟨i, 0⟩ 
 def Scalar.toJson (s : Scalar) (v : Value) : Json :=
   match s, v with
   | .decimal, .decimal u scale => .str (Decimal.toText (u, scale))
+  | .bytes, .bytes bs => .str (Bytes.toBase64 bs)
+  | _, .float double bits =>
+    let sign := FloatBits.signBit double
+    let neg := sign ≤ bits
+    let mag := if neg then bits - sign else bits
+    match FloatBits.decode double mag with
+    | none => .str (if mag = FloatBits.infinity double then (if neg then "-Infinity" else "Infinity") else "NaN")
+    | some (m, e) =>
+      if m = 0 then (if neg then .str "-0.0" else .num ⟨0, 0⟩)
+      else
+        let (d, k) := FloatBits.shortest double mag m e
+        let d : Int := if neg then -(d : Int) else (d : Int)
+        if k < 0 then .num ⟨d, k.natAbs⟩ else .num ⟨d * 10 ^ k.natAbs, 0⟩
   | _, .int i => intToJson i
   | _, _ => .null
 
@@ -94,6 +109,21 @@ def intFromJson (what : String) (j : Json) : Except String Int :=
     | none => throw s!"expected {what}, got {describe j}"
   | _ => throw s!"expected {what}, got {describe j}"
 
+/-- A float from JSON: a number, which is rounded to the nearest float, or `"NaN"`, `"Infinity"`, `"-Infinity"` or
+`"-0.0"`. A JSON number has no negative zero, so that one is text. -/
+def floatFromJson (double : Bool) (what : String) (j : Json) : Except String Value :=
+  let sign := FloatBits.signBit double
+  match j with
+  | .num n =>
+    let bits := FloatBits.nearest double n.mantissa.natAbs (-(n.exponent : Int))
+    if bits = FloatBits.infinity double then throw s!"the number {Flow.describe j} is too large for {what}"
+    else pure (.float double (if n.mantissa < 0 then bits + sign else bits))
+  | .str "NaN" => pure (.float double (FloatBits.nan double))
+  | .str "Infinity" => pure (.float double (FloatBits.infinity double))
+  | .str "-Infinity" => pure (.float double (FloatBits.infinity double + sign))
+  | .str "-0.0" => pure (.float double sign)
+  | _ => throw s!"expected {what}: a number, \"NaN\", \"Infinity\", \"-Infinity\" or \"-0.0\", got {Flow.describe j}"
+
 /-- What the type holds, for a message. -/
 def Scalar.describe (s : Scalar) : String :=
   match s.range? with
@@ -111,13 +141,28 @@ def Scalar.fromJson (s : Scalar) (j : Json) : Except String Value := do
         | some (u, scale) => pure (Value.decimal u scale)
         | none => throw s!"expected Decimal, as digits with a point, like \"12.50\", got {Flow.describe j}"
       | _ => throw s!"expected Decimal as text, like \"12.50\", got {Flow.describe j}"
+    | none, .bytes =>
+      match j with
+      | .str t =>
+        match Bytes.fromBase64 t with
+        | some bs => pure (Value.bytes bs)
+        | none => throw s!"expected Bytes, as Base64 with its padding, got {Flow.describe j}"
+      | _ => throw s!"expected Bytes, as Base64 text, got {Flow.describe j}"
+    | none, .float32 => floatFromJson false "Float32" j
+    | none, .float64 => floatFromJson true "Float64" j
     | none, _ => throw s!"{s.name} can't be read yet")
   if s.holds v then pure v else throw s!"expected {s.describe}, got {Flow.describe j}"
 
 /-- The value of a literal, `Decimal "12.50"`: the text between the quotes is what JSON would hold. A type whose
 JSON is a number is written as that number. -/
 def Scalar.ofLiteral (s : Scalar) (text : String) : Except String Value :=
-  if s.sized then
+  if s == .float32 || s == .float64 then
+    if text == "NaN" || text == "Infinity" || text == "-Infinity" || text == "-0.0" then s.fromJson (.str text)
+    else
+      match Json.parse text with
+      | .ok (.num n) => s.fromJson (.num n)
+      | _ => throw s!"expected {s.name} as a number, got \"{text}\""
+  else if s.sized then
     match Json.parse text with
     | .ok j => s.fromJson j
     | .error _ => throw s!"expected {s.describe}, got \"{text}\""

@@ -2,6 +2,7 @@ import Flow.Syntax
 import Flow.Text
 import Flow.Scalar
 import Flow.Decimal
+import Flow.Bytes
 /-!
 The built-in operations. Each is a row here: its name, what it takes and gives, and what it computes.
 
@@ -132,6 +133,10 @@ def Op.name : Op → String
   | .sum => "sum"
   | .flatten => "flatten"
   | .distinct => "distinct"
+  | .toHex => "to_hex"
+  | .fromHex => "from_hex"
+  | .toBase64 => "to_base64"
+  | .fromBase64 => "from_base64"
   | .round => "round"
   | .divide => "divide"
   | .toDecimal => "to_decimal"
@@ -153,6 +158,7 @@ def Op.name : Op → String
   | .toUInt64 => "to_uint64"
 
 def Op.all : List Op := [.default, .size, .split, .join, .trim, .contains, .startsWith, .endsWith, .replace, .slice, .indexOf, .chars, .upper, .lower, .toText, .parseInt, .get, .first, .last, .take, .drop, .reverse, .sort, .range, .sum, .flatten, .distinct,
+  .toHex, .fromHex, .toBase64, .fromBase64,
   .round, .divide, .toDecimal, .parseDecimal, .scale,
   .div, .mod, .abs, .min, .max, .toInt, .toInt8, .toInt16, .toInt32, .toInt64, .toUInt8, .toUInt16, .toUInt32, .toUInt64]
 
@@ -160,20 +166,22 @@ def Op.ofName? (name : String) : Option Op := Op.all.find? (fun op => op.name ==
 
 /-- The operation as a function of plain types, when it is one. -/
 def Op.mono? : Op → Option Mono
-  | .size => some ⟨[.text], .int, Text.size⟩
   | .split => some ⟨[.text, .text], .list .text, Text.split⟩
   | .join => some ⟨[.list .text, .text], .text, Text.join⟩
   | .trim => some ⟨[.text], .text, Text.trim⟩
   | .startsWith => some ⟨[.text, .text], .bool, Text.startsWith⟩
   | .endsWith => some ⟨[.text, .text], .bool, Text.endsWith⟩
   | .replace => some ⟨[.text, .text, .text], .text, Text.replace⟩
-  | .slice => some ⟨[.text, .int, .int], .text, Text.slice⟩
   | .chars => some ⟨[.text], .list .text, Text.chars⟩
   | .upper => some ⟨[.text], .text, Text.upper⟩
   | .lower => some ⟨[.text], .text, Text.lower⟩
   | .parseInt => some ⟨[.text], .opt .int, Text.parseInt⟩
   | .range => some ⟨[.int, .int], .list .int, fun a b => (List.range (b - a).toNat).map (fun (k : Nat) => a + (k : Int))⟩
   | .sum => some ⟨[.list .int], .int, fun l => l.foldl (· + ·) 0⟩
+  | .toHex => some ⟨[.scalar .bytes], .text, Bytes.toHex⟩
+  | .fromHex => some ⟨[.text], .opt (.scalar .bytes), Bytes.fromHex⟩
+  | .toBase64 => some ⟨[.scalar .bytes], .text, Bytes.toBase64⟩
+  | .fromBase64 => some ⟨[.text], .opt (.scalar .bytes), Bytes.fromBase64⟩
   | .round => some ⟨[.scalar .decimal, .int, .rounding], .scalar .decimal, Decimal.round⟩
   | .divide => some ⟨[.scalar .decimal, .scalar .decimal, .int, .rounding], .opt (.scalar .decimal), Decimal.divide⟩
   | .toDecimal => some ⟨[.int], .scalar .decimal, fun i => (i, 0)⟩
@@ -293,6 +301,8 @@ def Op.takes (op : Op) : String :=
   | none, none =>
     match op with
     | .default => "(T?, T)"
+    | .size => "(Text) or (Bytes)"
+    | .slice => "(Text, Int, Int) or (Bytes, Int, Int)"
     | .toText => "(Int), (Bool), (a sized integer), (Decimal), (Uuid) or (Uri)"
     | .contains | .indexOf => "(Text, Text) or (List T, T)"
     | .flatten => "(List List T)"
@@ -332,6 +342,9 @@ def Op.sig (op : Op) (args : List Ty) : Except String Ty :=
         match x.optOf? with
         | some t => if d = t then .ok t else .error (op.wrong args)
         | none => .error (op.wrong args)
+      | .size, [.text] | .size, [.scalar .bytes] => .ok .int
+      | .slice, [.text, .int, .int] => .ok .text
+      | .slice, [.scalar .bytes, .int, .int] => .ok (.scalar .bytes)
       | .toText, [.int] | .toText, [.bool] => .ok .text
       | .toText, [.scalar s] => if s.texted then .ok .text else .error (op.wrong args)
       | .contains, [.text, .text] => .ok .bool
@@ -354,6 +367,7 @@ def Op.expects (op : Op) (expect : Option Ty) (before : List Ty) : Option Ty :=
     | some g => g.expects expect before
     | none =>
       match op, before with
+      | .slice, [_] | .slice, [_, _] => some .int
       | .default, [] => expect.map Ty.opt
       | .default, [x] => x.optOf?
       | .contains, [.list t] | .indexOf, [.list t] => some t
@@ -371,6 +385,11 @@ def Op.run (op : Op) (args : List Value) : Option Value :=
     | none =>
       match op, args with
       | .default, [.tag n p, d] => if n = "none" then some d else some p
+      | .size, [.text s] => some (.int (Text.size s))
+      | .size, [.bytes bs] => some (.int bs.length)
+      | .slice, [.text s, .int a, .int b] => some (.text (Text.slice s a b))
+      | .slice, [.bytes bs, .int a, .int b] =>
+        some (.bytes ((bs.take (Text.clamp b bs.length)).drop (Text.clamp a bs.length)))
       | .toText, [.int i] => some (.text (toString i))
       | .toText, [.bool b] => some (.text (if b then "true" else "false"))
       | .toText, [.decimal u s] => some (.text (Decimal.toText (u, s)))

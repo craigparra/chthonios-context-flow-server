@@ -173,6 +173,9 @@ def typeOf (ctx : Ctx) (expect : Option Ty) (e : Expr) : Except String Ty :=
       | .list et => do
         let _ ← typeOf ctx (some (.list et)) r
         pure (.list et)
+      | .scalar .bytes => do
+        let _ ← typeOf ctx (some (.scalar .bytes)) r
+        pure (.scalar .bytes)
       | t => throw s!"++ joins two texts or two lists, found {t.show}"
   | .not e => do
     let _ ← typeOf ctx (some .bool) e

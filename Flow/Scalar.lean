@@ -147,6 +147,14 @@ def Scalar.samples (s : Scalar) (size : Nat) : List Value :=
       match s with
       | .decimal => [.decimal 0 0, .decimal 1 0, .decimal (-1) 0, .decimal 5 1, .decimal (-5) 1, .decimal 250 2,
           .decimal 1 2, .decimal 0 2]
+      | .float64 => [.float true 0, .float true 9223372036854775808, .float true 4607182418800017408,
+          .float true 13830554455654793216, .float true 9218868437227405312, .float true 18442240474082181120,
+          .float true 9221120237041090560, .float true 1, .float true 9218868437227405311,
+          .float true 4609434218613702656]
+      | .float32 => [.float false 0, .float false 2147483648, .float false 1065353216, .float false 3212836864,
+          .float false 2139095040, .float false 4286578688, .float false 2143289344, .float false 1,
+          .float false 2139095039, .float false 1069547520]
+      | .bytes => [.bytes [], .bytes [0], .bytes [255], .bytes [0, 1, 2], .bytes [255, 255]]
       | _ => []
   let small : List Value :=
     match s.bounds? with
@@ -155,6 +163,7 @@ def Scalar.samples (s : Scalar) (size : Nat) : List Value :=
       match s with
       | .decimal => (List.range size).flatMap (fun (i : Nat) =>
           [Value.decimal ((i : Int) + 2) 0, Value.decimal (-((i : Int) + 2)) 1, Value.decimal ((i : Int) * 25 + 15) 2])
+      | .bytes => (List.range size).map (fun (i : Nat) => Value.bytes (List.range (i + 2)))
       | _ => []
   ((edges ++ small).filter s.holds).eraseDups
 

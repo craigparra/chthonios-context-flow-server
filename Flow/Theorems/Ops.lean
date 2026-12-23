@@ -101,6 +101,13 @@ theorem Scalar.texted_shape {s : Scalar} {v : Value} (hs : s.texted = true) (h :
   cases s <;> cases v <;> simp [Scalar.texted, Scalar.sized, Scalar.holds, Scalar.bounds?, Scalar.range?] at hs h <;>
     simp
 
+theorem Scalar.bytes_inv {v : Value} (h : Scalar.holds .bytes v = true) : ∃ bs, v = .bytes bs ∧ ∀ b ∈ bs, b < 256 := by
+  cases v <;> simp [Scalar.holds, Scalar.bounds?, Scalar.range?] at h
+  exact ⟨_, rfl, h⟩
+
+theorem Scalar.bytes_of {bs : List Nat} (h : ∀ b ∈ bs, b < 256) : Scalar.holds .bytes (.bytes bs) = true := by
+  simpa [Scalar.holds] using h
+
 /-- A sized integer is a number. -/
 theorem Scalar.sized_int {s : Scalar} {v : Value} (hs : s.sized = true) (h : s.holds v = true) : ∃ i, v = .int i := by
   cases s <;> cases v <;> simp [Scalar.sized, Scalar.holds, Scalar.bounds?, Scalar.range?] at hs h <;> exact ⟨_, rfl⟩
@@ -383,6 +390,42 @@ theorem Op.sound {op : Op} {tys : List Ty} {t : Ty} {vs : List Value}
             · exact ⟨_, by simp [hn], hp⟩
           · simp at hs
         · simp at hs
+      · simp at hs
+    case size =>
+      rcases tys with _ | ⟨x, _ | ⟨_, _⟩⟩
+      · simp at hs
+      · obtain ⟨a, rfl, ha⟩ := hv.one
+        cases x with
+        | text => simp at hs; subst hs; cases ha; exact ⟨.int _, rfl, .int⟩
+        | scalar sc =>
+          cases sc <;> simp at hs
+          subst hs
+          cases ha with
+          | scalar hh =>
+            obtain ⟨bs, rfl, _⟩ := Scalar.bytes_inv hh
+            exact ⟨.int _, rfl, .int⟩
+        | _ => simp at hs
+      · simp at hs
+    case slice =>
+      rcases tys with _ | ⟨x, _ | ⟨y, _ | ⟨z, _ | ⟨_, _⟩⟩⟩⟩
+      · simp at hs
+      · simp at hs
+      · simp at hs
+      · obtain ⟨a, b, c, rfl, ha, hb, hc⟩ := hv.three
+        cases x with
+        | text =>
+          cases y <;> cases z <;> simp at hs
+          subst hs; cases ha; cases hb; cases hc
+          exact ⟨.text _, rfl, .text⟩
+        | scalar sc =>
+          cases sc <;> cases y <;> cases z <;> simp at hs
+          subst hs; cases hb; cases hc
+          cases ha with
+          | scalar hh =>
+            obtain ⟨bs, rfl, hall⟩ := Scalar.bytes_inv hh
+            exact ⟨.bytes _, rfl, .scalar (Scalar.bytes_of
+              (fun b hb => hall b (List.mem_of_mem_take (List.mem_of_mem_drop hb))))⟩
+        | _ => simp at hs
       · simp at hs
     case toText =>
       rcases tys with _ | ⟨x, _ | ⟨_, _⟩⟩

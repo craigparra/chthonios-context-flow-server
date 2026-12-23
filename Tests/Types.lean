@@ -80,11 +80,67 @@ def decimal : IO Unit := do
   check "and only decimals" (vs.all (fun v => hasType v (.scalar .decimal)))
   expectEq "Rounding is a type the language defines" ((tyE "Rounding").map Ty.show).toOption
     (some "(| HalfEven | HalfUp | Down | Up | Floor | Ceiling)")
-  for n in ["Float64", "Bytes", "Date", "Uuid"] do
+
+/-- The value read from JSON text as the type. -/
+def read (t json : String) : Option Value :=
+  ((tyE t).bind (fun t => (Lean.Json.parse json).bind (Value.fromJson t))).toOption
+
+def floats : IO Unit := do
+  for n in ["Float32", "Float64"] do
+    expectEq s!"{n} is a type" ((tyE n).map Ty.show).toOption (some n)
+  expectEq "1.5 as a double" (read "Float64" "1.5") (some (.float true 4609434218613702656))
+  expectEq "1.5 as a single" (read "Float32" "1.5") (some (.float false 1069547520))
+  expectEq "0.1 as a double" (read "Float64" "0.1") (some (.float true 4591870180066957722))
+  expectEq "0.1 as a single has its own bits" (read "Float32" "0.1") (some (.float false 1036831949))
+  for j in ["1.5", "-1.5", "0", "0.1", "3", "-3", "1000000", "0.000001", "123456.75", "0.00000025"] do
+    same s!"the double {j}" "Float64" j
+    same s!"the single {j}" "Float32" j
+  same "a double keeps seventeen digits when it needs them" "Float64" "0.30000000000000004"
+  same "the greatest double" "Float64" ("17976931348623157" ++ String.ofList (List.replicate 292 '0'))
+  expectEq "the least double above zero" (read "Float64" "5e-324") (some (.float true 1))
+  expectEq "and it is written as a number that reads back to it"
+    ((round "Float64" "5e-324").toOption.bind (read "Float64")) (some (.float true 1))
+  expectEq "the least single above zero" ((round "Float32" "1e-45").toOption.bind (read "Float32")) (some (.float false 1))
+  same "the greatest single" "Float32" ("34028235" ++ String.ofList (List.replicate 31 '0'))
+  for j in ["\"NaN\"", "\"Infinity\"", "\"-Infinity\"", "\"-0.0\""] do
+    same s!"the double {j}" "Float64" j
+    same s!"the single {j}" "Float32" j
+  expectEq "negative zero has its sign bit" (read "Float64" "\"-0.0\"") (some (.float true 9223372036854775808))
+  expectEq "infinity" (read "Float32" "\"Infinity\"") (some (.float false 2139095040))
+  expectEq "a number is rounded to the nearest float" (round "Float32" "0.1000000000000000055").toOption (some "0.1")
+  expectError "a number too large for a double is refused" (round "Float64" "1e999") ["Float64", "too large"]
+  expectError "a number too large for a single is refused" (round "Float32" "1e39") ["Float32", "too large"]
+  expectError "a float isn't other text" (round "Float64" "\"1.5\"") ["Float64"]
+  expectError "nor a Bool" (round "Float64" "true") ["Float64"]
+  check "a double isn't a single" (!hasType (.float true 0) (.scalar .float32) && !hasType (.float false 0) (.scalar .float64))
+  check "a single has 32 bits" (!hasType (.float false 4294967296) (.scalar .float32))
+  let (vs, _) := enumerate (.scalar .float64) 3 10000
+  check "the search tries both zeros, both infinities and NaN" ([0, 9223372036854775808, 9218868437227405312,
+    18442240474082181120, 9221120237041090560].all (fun b => vs.contains (.float true b)))
+  check "and only doubles" (vs.all (fun v => hasType v (.scalar .float64)))
+  let (ws, _) := enumerate (.scalar .float32) 3 10000
+  check "the search's singles are singles" (ws.all (fun v => hasType v (.scalar .float32)) && ws.length > 5)
+
+def bytes : IO Unit := do
+  expectEq "Bytes is a type" ((tyE "Bytes").map Ty.show).toOption (some "Bytes")
+  for j in ["\"\"", "\"AA==\"", "\"AAE=\"", "\"AAEC\"", "\"/+8=\"", "\"SGVsbG8sIHdvcmxkIQ==\""] do
+    same s!"the bytes {j}" "Bytes" j
+  expectEq "three bytes" (read "Bytes" "\"AAEC\"") (some (.bytes [0, 1, 2]))
+  expectEq "one byte" (read "Bytes" "\"/w==\"") (some (.bytes [255]))
+  for bad in ["A", "AA", "AAA", "AA=A", "A===", "AAE", "AA==AAEC", "AB==", "AAF=", "A-_=", "AA E", "AAEC="] do
+    expectError s!"the Base64 text '{bad}' is refused" (round "Bytes" s!"\"{bad}\"") ["Bytes", "Base64"]
+  expectError "bytes aren't a list of numbers" (round "Bytes" "[0, 1]") ["Bytes"]
+  check "a byte is below 256" (!hasType (.bytes [256]) (.scalar .bytes) && hasType (.bytes [255, 0]) (.scalar .bytes))
+  let (vs, _) := enumerate (.scalar .bytes) 3 10000
+  check "the search tries no bytes, a zero and a 255" (vs.contains (.bytes []) && vs.contains (.bytes [0]) && vs.contains (.bytes [255]))
+  check "and only bytes" (vs.all (fun v => hasType v (.scalar .bytes)))
+  for n in ["Date", "Uuid"] do
     expectError s!"{n} isn't built yet" (tyE n) [n]
 
 def run : IO Unit := do
   sized
   decimal
+  floats
+  bytes
 
 end Tests.Types

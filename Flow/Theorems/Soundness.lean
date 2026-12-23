@@ -279,6 +279,24 @@ theorem bin_sound {ctx : Ctx} {expect : Option Ty} {l r : Expr} {op : BinOp} {t 
       obtain ⟨x, rfl, hx⟩ := list_inv hat
       obtain ⟨y, rfl, hy⟩ := list_inv hbt
       exact ⟨.list (x.append y), by simp [eval, ha, hb, evalBin], .list (append_sound x y hx hy)⟩
+    · obtain ⟨tr, hr', h⟩ := bind_ok h
+      bad h
+      subst h
+      refine ⟨(hl _ _ hl').1, fun env henv => ?_⟩
+      obtain ⟨a, ha, hat⟩ := (hl _ _ hl').2 env henv
+      obtain ⟨b, hb, hbt⟩ := (hr _ _ hr').2 env henv
+      have := (hr _ _ hr').1 _ rfl
+      subst this
+      cases hat with
+      | scalar hx =>
+        cases hbt with
+        | scalar hy =>
+          obtain ⟨x, rfl, hx'⟩ := Scalar.bytes_inv hx
+          obtain ⟨y, rfl, hy'⟩ := Scalar.bytes_inv hy
+          exact ⟨.bytes (x ++ y), by simp [eval, ha, hb, evalBin], .scalar (Scalar.bytes_of (fun b hb => by
+            rcases List.mem_append.mp hb with h | h
+            · exact hx' b h
+            · exact hy' b h))⟩
     · bad h
   case eq =>
     obtain ⟨tl, hl', h⟩ := bind_ok h

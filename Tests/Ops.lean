@@ -119,7 +119,7 @@ def textOps : IO Unit := do
     (some (Value.some (.int 123456789012345678901234567890)))
   for bad in ["", "+1", "1 ", " 1", "-", "1.0", "１"] do
     expectEq s!"parse_int of {repr bad} is absent" (value "Int?" s!"parse_int({repr bad})") (some Value.none)
-  expectError "a text operation given a number" (Tests.Eval.tyOf [] none "size(3)") ["size(Text)", "expected Text, found Int"]
+  expectError "a text operation given a number" (Tests.Eval.tyOf [] none "upper(3)") ["upper(Text)", "expected Text, found Int"]
 
 def some' (v : Value) : Option Value := some (Value.some v)
 def absent : Option Value := some Value.none
@@ -260,6 +260,45 @@ def decimalOps : IO Unit := do
   expectEq "to_text of a sized integer" (evalOf [("x", ty "Int8")] [("x", .int (-5))] (some .text) "to_text(x)") (t "-5")
   expectEq "sum of decimals by fold" (value "Decimal" "fold([Decimal \"1.5\", Decimal \"2.25\"], Decimal \"0\", a, d => a + d)") (dec 375 2)
 
+def floatOps : IO Unit := do
+  expectEq "a float literal" (value "Float64" "Float64 \"1.5\"") (some (.float true 4609434218613702656))
+  expectEq "a single literal" (value "Float32" "Float32 \"1.5\"") (some (.float false 1069547520))
+  expectError "a float literal that isn't a number" (parseExpr "Float64 \"abc\"") ["Float64"]
+  expectEq "zero isn't negative zero" (value "Bool" "Float64 \"0\" == Float64 \"-0.0\"") (b false)
+  expectEq "negative zero is below zero" (value "Bool" "Float64 \"-0.0\" < Float64 \"0\"") (b true)
+  expectEq "a NaN equals itself" (value "Bool" "Float64 \"NaN\" == Float64 \"NaN\"") (b true)
+  expectEq "NaN is above infinity" (value "Bool" "Float64 \"Infinity\" < Float64 \"NaN\"") (b true)
+  expectEq "negative infinity is below every number" (value "Bool" "Float32 \"-Infinity\" < Float32 \"-340282350000000000000000000000000000000\"") (b true)
+  expectEq "negative numbers are in order" (value "Bool" "Float64 \"-2.5\" < Float64 \"-1.5\" and Float64 \"-1.5\" <= Float64 \"1.5\"") (b true)
+  expectEq "<= of a float and itself" (value "Bool" "Float32 \"0.1\" <= Float32 \"0.1\"") (b true)
+  expectError "floats don't add" (tyOf [] none "Float64 \"1\" + Float64 \"1\"") ["+", "Float64"]
+  expectError "a single and a double don't compare" (tyOf [] none "Float32 \"1\" < Float64 \"1\"") ["Float32", "Float64"]
+
+def bytesOps : IO Unit := do
+  let bs (l : List Nat) : Option Value := some (.bytes l)
+  expectEq "a bytes literal" (value "Bytes" "Bytes \"AAEC\"") (bs [0, 1, 2])
+  expectError "a bytes literal that isn't Base64" (parseExpr "Bytes \"A\"") ["Bytes", "Base64"]
+  expectEq "size of bytes" (int "size(Bytes \"AAEC\") + size(Bytes \"\")") (i 3)
+  expectEq "size of text still counts code points" (int "size(\"héllo\")") (i 5)
+  expectEq "++ joins bytes" (value "Bytes" "Bytes \"AAEC\" ++ Bytes \"/w==\"") (bs [0, 1, 2, 255])
+  expectError "++ of bytes and text" (tyOf [] none "Bytes \"AAEC\" ++ \"x\"") ["Bytes", "Text"]
+  expectEq "slice of bytes" (value "Bytes" "slice(Bytes \"AAEC\", 1, 3)") (bs [1, 2])
+  expectEq "slice outside the bytes" (value "Bytes" "slice(Bytes \"AAEC\", 0 - 5, 99)") (bs [0, 1, 2])
+  expectEq "slice with its ends crossed is empty" (value "Bytes" "slice(Bytes \"AAEC\", 2, 1)") (bs [])
+  expectEq "slice of text still works" (text "slice(\"hello\", 1, 3)") (t "el")
+  expectEq "to_hex is lower case" (text "to_hex(Bytes \"/+8A\")") (t "ffef00")
+  expectEq "to_hex of no bytes" (text "to_hex(Bytes \"\")") (t "")
+  expectEq "from_hex takes either case" (value "Bytes?" "from_hex(\"FfeF00\")") (some' (.bytes [255, 239, 0]))
+  expectEq "from_hex of nothing" (value "Bytes?" "from_hex(\"\")") (some' (.bytes []))
+  expectEq "from_hex of a letter past f is absent" (value "Bytes?" "from_hex(\"0g\")") absent
+  expectEq "from_hex of an odd length is absent" (value "Bytes?" "from_hex(\"abc\")") absent
+  expectEq "to_base64" (text "to_base64(Bytes \"AAE=\")") (t "AAE=")
+  expectEq "from_base64" (value "Bytes?" "from_base64(\"SGk=\")") (some' (.bytes [72, 105]))
+  expectEq "from_base64 of one character is absent" (value "Bytes?" "from_base64(\"a\")") absent
+  expectEq "from_base64 without its padding is absent" (value "Bytes?" "from_base64(\"SGk\")") absent
+  expectEq "hex there and back" (value "Bytes?" "from_hex(to_hex(Bytes \"SGVsbG8=\"))") (some' (.bytes [72, 101, 108, 108, 111]))
+  expectError "size of a number" (tyOf [] none "size(3)") ["size", "Text", "Bytes"]
+
 /-- Every operation is in the README's table, so that a writer of flows can find it. -/
 def documented : IO Unit := do
   let readme ← IO.FS.readFile "README.md"
@@ -276,6 +315,8 @@ def run : IO Unit := do
   listOps
   intOps
   decimalOps
+  floatOps
+  bytesOps
   documented
 
 end Tests.Ops

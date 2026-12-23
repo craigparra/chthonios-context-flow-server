@@ -113,7 +113,7 @@ Text is a sequence of Unicode code points, and every count and index is in code 
 | Operation | Gives | At the edges |
 |---|---|---|
 | `default(x: T?, d: T)` | `T`: what `x` holds, or `d` | |
-| `size(t: Text)` | `Int`: the number of code points | |
+| `size(t: Text)`, `size(b: Bytes)` | `Int`: the number of code points, or of bytes | |
 | `split(t: Text, d: Text)` | `List Text`: the pieces between each `d`, left to right | Two `d` together, or one at either end, give an empty piece. Never an empty list: `split("", d)` is `[""]`. An empty `d` gives `[t]` |
 | `join(l: List Text, d: Text)` | `Text`: the pieces with `d` between them | `join(split(t, d), d) == t`, for every `t` and `d` |
 | `trim(t: Text)` | `Text` without spaces, tabs, carriage returns and newlines at either end | No other white space is removed |
@@ -122,7 +122,7 @@ Text is a sequence of Unicode code points, and every count and index is in code 
 | `starts_with(t: Text, part: Text)` | `Bool` | |
 | `ends_with(t: Text, part: Text)` | `Bool` | |
 | `replace(t: Text, from: Text, to: Text)` | `Text` with every `from` replaced, left to right, without overlap | An empty `from` changes nothing |
-| `slice(t: Text, from: Int, to: Int)` | `Text`: code points `from` up to, not including, `to` | Each index is brought into the text. Empty when `to <= from` |
+| `slice(t: Text, from: Int, to: Int)`, `slice(b: Bytes, from: Int, to: Int)` | `Text` or `Bytes`: code points, or bytes, `from` up to, not including, `to` | Each index is brought into the text. Empty when `to <= from` |
 | `index_of(t: Text, part: Text)` | `Int?`: where `part` first starts | `none` when it isn't there |
 | `index_of(l: List T, x: T)` | `Int?`: where `x` first is | `none` when it isn't there |
 | `chars(t: Text)` | `List Text`: one text for each code point | |
@@ -145,6 +145,10 @@ Text is a sequence of Unicode code points, and every count and index is in code 
 | `min(a: Int, b: Int)`, `max(a: Int, b: Int)` | `Int` | |
 | `to_int8(i: Int)`, `to_int16(`, `to_int32(`, `to_int64(`, `to_uint8(`, `to_uint16(`, `to_uint32(`, `to_uint64(` | The sized integer, optional | `none` when `i` is outside the type's range |
 | `to_int(x)` | `Int`, from any sized integer | |
+| `to_hex(b: Bytes)` | `Text`: two lower-case hex digits a byte | |
+| `from_hex(t: Text)` | `Bytes?` | Either case is read. `none` for an odd length or a character that isn't a hex digit |
+| `to_base64(b: Bytes)` | `Text`: the standard alphabet, with padding | |
+| `from_base64(t: Text)` | `Bytes?` | Reads only what `to_base64` writes: `none` without the padding, or with bits left over |
 | `round(d: Decimal, scale: Int, mode: Rounding)` | `Decimal` at `scale` places | A larger scale adds zeros. A negative `scale` is 0 |
 | `divide(d: Decimal, e: Decimal, scale: Int, mode: Rounding)` | `Decimal?`: `d / e` at `scale` places | `none` when `e` is zero |
 | `to_decimal(i: Int)` | `Decimal` at scale 0 | |

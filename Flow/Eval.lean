@@ -74,6 +74,7 @@ def evalBin (op : BinOp) (a b : Value) : Option Value :=
   | .or, .bool x, .bool y => some (.bool (x || y))
   | .concat, .text x, .text y => some (.text (x ++ y))
   | .concat, .list x, .list y => some (.list (x.append y))
+  | .concat, .bytes x, .bytes y => some (.bytes (x ++ y))
   | _, _, _ => none
 
 mutual
