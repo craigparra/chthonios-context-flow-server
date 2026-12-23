@@ -121,7 +121,7 @@ theorem noGap_of_guards {flows : List Flow} {answers : Answers} (hke : KeepsEnsu
 
 /-- Theorem 5. In a checked file where every guards obligation holds, a flow run from its start, with answers of
 the right types that keep each node's `ensures`, never stops where no single edge accepts an output. -/
-theorem exec_no_gap {flows : List Flow} {answers : Answers} {f : Flow} {s : Node} {input : Value}
+theorem exec_no_gap [wd.Fits] {flows : List Flow} {answers : Answers} {f : Flow} {s : Node} {input : Value}
     (hc : Checked flows) (hw : WellTyped flows answers) (hke : KeepsEnsures wd flows answers) (hg : GuardsProved wd flows)
     (hf : f ∈ flows) (hs : f.node? f.start = some s) (hi : HasType input s.inTy) :
     ∀ node out matching, (exec wd flows f answers input (fuel flows f)).rest ≠ .noEdge node out matching := by

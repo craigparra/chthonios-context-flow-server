@@ -138,6 +138,10 @@ def eval (wd : World) (env : Env) (e : Expr) : Option Value :=
     match evalList wd env args with
     | some vs => op.run vs.toList
     | none => none
+  | .provided name params res args =>
+    match evalList wd env args with
+    | some vs => wd name params res vs.toList
+    | none => none
 def evalFields (wd : World) (env : Env) (efs : EFields) : Option VFields :=
   match efs with
   | .nil => some .nil

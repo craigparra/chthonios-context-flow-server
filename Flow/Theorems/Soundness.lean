@@ -1,5 +1,6 @@
 import Flow.Typing
 import Flow.Eval
+import Flow.Fits
 import Flow.Theorems.Ops
 /-! Theorem 1: an expression that passes the type checker evaluates to a value of its type. -/
 namespace Flow
@@ -437,7 +438,7 @@ theorem listOp_sound {ctx : Ctx} {expect : Option Ty} {xs body : Expr} {x : Stri
   · bad h
 
 mutual
-theorem sound_expr : ∀ (e : Expr) (ctx : Ctx) (expect : Option Ty) (t : Ty),
+theorem sound_expr [wd.Fits] : ∀ (e : Expr) (ctx : Ctx) (expect : Option Ty) (t : Ty),
     typeOf ctx expect e = .ok t → Sound wd ctx expect e t
   | .lit v, ctx, expect, t, h => by
     cases v <;> simp only [typeOf] at h
@@ -646,7 +647,35 @@ theorem sound_expr : ∀ (e : Expr) (ctx : Ctx) (expect : Option Ty) (t : Ty),
     obtain ⟨vs, hvs, hvst⟩ := sound_args args ctx op expect [] ts (mapError_ok hts) env henv
     obtain ⟨v, hv, hvt⟩ := Op.sound hsig hvst
     exact ⟨v, by simp [eval, hvs, hv], hvt⟩
-theorem sound_args : ∀ (es : Exprs) (ctx : Ctx) (op : Op) (expect : Option Ty) (before ts : List Ty),
+  | .provided name params res args, ctx, expect, t, h => by
+    simp only [typeOf] at h
+    split at h
+    · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
+    · obtain ⟨_, hps, h⟩ := bind_ok h
+      split at h
+      · obtain ⟨rfl, hw⟩ := agree_ok h
+        rename_i hres
+        refine ⟨hw, fun env henv => ?_⟩
+        obtain ⟨vs, hvs, hvst⟩ := sound_params args ctx params (mapError_ok hps) env henv
+        obtain ⟨v, hv, hvt⟩ := World.Fits.answers (w := wd) name params t vs.toList hvst hres
+        exact ⟨v, by simp [eval, hvs, hv], hvt⟩
+      · bad h
+theorem sound_params [wd.Fits] : ∀ (es : Exprs) (ctx : Ctx) (params : Fields),
+    typeParams ctx params es = .ok () →
+    ∀ env, EnvHasType env ctx → ∃ vs, evalList wd env es = some vs ∧ ParamsHave vs.toList params
+  | .nil, ctx, .nil, _ => fun _ _ => ⟨.nil, rfl, .nil⟩
+  | .nil, ctx, .cons _ _ _, h => by simp only [typeParams] at h; bad h
+  | .cons e rest, ctx, .nil, h => by simp only [typeParams] at h; bad h
+  | .cons e rest, ctx, .cons n t ps, h => by
+    simp only [typeParams] at h
+    obtain ⟨t', ht, hrest⟩ := bind_ok h
+    have htt : t' = t := (sound_expr e ctx _ _ ht).1 _ rfl
+    subst htt
+    intro env henv
+    obtain ⟨v, hv, hvt⟩ := (sound_expr e ctx _ _ ht).2 env henv
+    obtain ⟨vs, hvs, hvst⟩ := sound_params rest ctx ps hrest env henv
+    exact ⟨.cons v vs, by simp [evalList, hv, hvs], by simpa [Values.toList] using .cons hvt hvst⟩
+theorem sound_args [wd.Fits] : ∀ (es : Exprs) (ctx : Ctx) (op : Op) (expect : Option Ty) (before ts : List Ty),
     typeArgs ctx op expect before es = .ok ts →
     ∀ env, EnvHasType env ctx → ∃ vs, evalList wd env es = some vs ∧ ArgsHave vs.toList ts
   | .nil, ctx, op, expect, before, ts, h => by
@@ -664,7 +693,7 @@ theorem sound_args : ∀ (es : Exprs) (ctx : Ctx) (op : Op) (expect : Option Ty)
     obtain ⟨v, hv, hvt⟩ := (sound_expr e ctx _ _ ht).2 env henv
     obtain ⟨vs, hvs, hvst⟩ := sound_args rest ctx op expect _ ts' hts env henv
     exact ⟨.cons v vs, by simp [evalList, hv, hvs], .cons hvt hvst⟩
-theorem sound_fields : ∀ (efs : EFields) (ctx : Ctx) (hint : Fields) (fs : Fields),
+theorem sound_fields [wd.Fits] : ∀ (efs : EFields) (ctx : Ctx) (hint : Fields) (fs : Fields),
     typeFields ctx hint efs = .ok fs →
     ∀ env, EnvHasType env ctx → ∃ vs, evalFields wd env efs = some vs ∧ FieldsHave vs fs
   | .nil, ctx, hint, fs, h => by
@@ -682,7 +711,7 @@ theorem sound_fields : ∀ (efs : EFields) (ctx : Ctx) (hint : Fields) (fs : Fie
     obtain ⟨v, hv, hvt⟩ := (sound_expr e ctx _ _ ht).2 env henv
     obtain ⟨vs, hvs, hvst⟩ := sound_fields rest ctx hint ts hts env henv
     exact ⟨.cons n v vs, by simp [evalFields, hv, hvs], .cons hvt hvst⟩
-theorem sound_elems : ∀ (es : Exprs) (ctx : Ctx) (et : Ty),
+theorem sound_elems [wd.Fits] : ∀ (es : Exprs) (ctx : Ctx) (et : Ty),
     typeElems ctx et es = .ok () →
     ∀ env, EnvHasType env ctx → ∃ vs, evalList wd env es = some vs ∧ AllHave vs et
   | .nil, ctx, et, h => fun _ _ => ⟨.nil, rfl, .nil⟩
@@ -695,7 +724,7 @@ theorem sound_elems : ∀ (es : Exprs) (ctx : Ctx) (et : Ty),
     obtain ⟨v, hv, hvt⟩ := (sound_expr e ctx _ _ ht).2 env henv
     obtain ⟨vs, hvs, hvst⟩ := sound_elems rest ctx t h env henv
     exact ⟨.cons v vs, by simp [evalList, hv, hvs], .cons hvt hvst⟩
-theorem sound_arms : ∀ (arms : Arms) (ctx : Ctx) (cs : Fields) (expect : Option Ty) (ot : Option Ty),
+theorem sound_arms [wd.Fits] : ∀ (arms : Arms) (ctx : Ctx) (cs : Fields) (expect : Option Ty) (ot : Option Ty),
     typeArms ctx cs expect arms = .ok ot →
     (∀ w, expect = some w → ∀ t, ot = some t → t = w) ∧
     ∀ env n ct p, EnvHasType env ctx → cs.find? n = some ct → HasType p ct → n ∈ arms.tags →
@@ -738,7 +767,9 @@ theorem sound_arms : ∀ (arms : Arms) (ctx : Ctx) (cs : Fields) (expect : Optio
           exact ⟨t2, v, rfl, by simp [htn, hv], hvt⟩
 end
 
-theorem eval_sound {ctx : Ctx} {env : Env} {e : Expr} {expect : Option Ty} {t : Ty} :
+/-- Theorem 1. A well-typed expression is never stuck, and its value has its type, in every world that answers
+within each provided interface's signature. -/
+theorem eval_sound [wd.Fits] {ctx : Ctx} {env : Env} {e : Expr} {expect : Option Ty} {t : Ty} :
     typeOf ctx expect e = .ok t → EnvHasType env ctx → ∃ v, eval wd env e = some v ∧ HasType v t :=
   fun h henv => (sound_expr e ctx expect t h).2 env henv
 

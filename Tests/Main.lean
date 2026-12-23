@@ -12,6 +12,7 @@ import Tests.Proofs
 import Tests.Prove
 import Tests.Ops
 import Tests.Types
+import Tests.Provided
 open Tests
 
 unsafe def main : IO UInt32 := do
@@ -27,4 +28,5 @@ unsafe def main : IO UInt32 := do
   Tests.Prove.run
   Tests.Ops.run
   Tests.Types.run
+  Tests.Provided.run
   finish

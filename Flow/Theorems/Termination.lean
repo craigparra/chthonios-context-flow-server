@@ -120,7 +120,7 @@ theorem spend_lt (b : Budget) : ∀ (es : List Edge) (e : Edge), e ∈ es → b 
       have h1 : spend b e.name x.name ≤ b x.name := by unfold spend; split <;> omega
       omega
 
-theorem guard_holds {ctx : Ctx} {env : Env} {e : Edge} (h : guardOk ctx e.guard = true) (henv : EnvHasType env ctx) :
+theorem guard_holds [wd.Fits] {ctx : Ctx} {env : Env} {e : Edge} (h : guardOk ctx e.guard = true) (henv : EnvHasType env ctx) :
     ∃ b, guardHolds wd env e = some b := by
   unfold guardHolds
   unfold guardOk at h
@@ -208,7 +208,7 @@ abbrev SubFine (gaps : Bool) (flows : List Flow) (f : Flow) (sub : Flow → Valu
   ∀ g s v, g ∈ flows → flowRankOf flows g.name < flowRankOf flows f.name → g.node? g.start = some s →
     HasType v s.inTy → Fine gaps g (sub g v).rest
 
-theorem produce_fine {gaps : Bool} {flows : List Flow} {answers : Answers} {sub : Flow → Value → Run} {f : Flow}
+theorem produce_fine [wd.Fits] {gaps : Bool} {flows : List Flow} {answers : Answers} {sub : Flow → Value → Run} {f : Flow}
     {n : Node} {name : String} {input : Value} (hc : Checked flows) (hw : WellTyped flows answers) (hf : f ∈ flows)
     (hn : f.node? name = some n) (hi : HasType input n.inTy) (hsub : SubFine gaps flows f sub) :
     match produce wd flows answers sub f n name input with
@@ -268,7 +268,7 @@ theorem places_cases {gaps : Bool} {run : Value → Option Run} {et : Ty} {g : F
   · intro r hr; simp only [hr] at this; exact this
   · intro ps vs hr; simp only [hr] at this; exact this
 
-theorem follow_fine {gaps : Bool} {flows : List Flow} {sub : Flow → Value → Run}
+theorem follow_fine [wd.Fits] {gaps : Bool} {flows : List Flow} {sub : Flow → Value → Run}
     {cont : String → Value → Budget → Run}
     {f : Flow} {n : Node} {name : String} {input : Value} {budget : Budget} {v : Value} {inner : List Visit}
     (hc : Checked flows) (hf : f ∈ flows) (hn : f.node? name = some n) (hi : HasType input n.inTy)
@@ -381,7 +381,7 @@ abbrev NoGap (wd : World) (flows : List Flow) (answers : Answers) : Prop :=
       ≠ .notOne matching
 
 /-- A run from any node of a checked flow, given enough fuel, rests well. -/
-theorem runNode_fine {gaps : Bool} {flows : List Flow} {answers : Answers} (hc : Checked flows)
+theorem runNode_fine [wd.Fits] {gaps : Bool} {flows : List Flow} {answers : Answers} (hc : Checked flows)
     (hw : WellTyped flows answers) (hgap : gaps = false → NoGap wd flows answers) :
     ∀ (fuel : Nat) (f : Flow) (name : String) (n : Node) (input : Value) (budget : Budget),
       f ∈ flows → f.node? name = some n → HasType input n.inTy →
@@ -417,7 +417,7 @@ theorem runNode_fine {gaps : Bool} {flows : List Flow} {answers : Answers} (hc :
             runNode_fine hc hw hgap k f dst d w b' hf hd hwt (by omega))
 
 /-- A checked flow, run from its start with the fuel the checker works out, rests well. -/
-theorem exec_fine {gaps : Bool} {flows : List Flow} {answers : Answers} {f : Flow} {s : Node} {input : Value}
+theorem exec_fine [wd.Fits] {gaps : Bool} {flows : List Flow} {answers : Answers} {f : Flow} {s : Node} {input : Value}
     (hc : Checked flows) (hw : WellTyped flows answers) (hgap : gaps = false → NoGap wd flows answers) (hf : f ∈ flows)
     (hs : f.node? f.start = some s) (hi : HasType input s.inTy) :
     Fine gaps f (exec wd flows f answers input (fuel flows f)).rest := by
@@ -429,7 +429,7 @@ theorem exec_fine {gaps : Bool} {flows : List Flow} {answers : Answers} {f : Flo
 
 /-- Theorem 3. A flow that passes the checker, run from its start with the fuel the checker works out, on an
 input of its type and with answers of the right types, comes to rest: it never runs out of fuel and never breaks. -/
-theorem exec_rests {flows : List Flow} {answers : Answers} {f : Flow} {s : Node} {input : Value}
+theorem exec_rests [wd.Fits] {flows : List Flow} {answers : Answers} {f : Flow} {s : Node} {input : Value}
     (hc : Checked flows) (hw : WellTyped flows answers) (hf : f ∈ flows) (hs : f.node? f.start = some s)
     (hi : HasType input s.inTy) :
     (exec wd flows f answers input (fuel flows f)).rest ≠ .outOfFuel ∧

@@ -249,6 +249,21 @@ def typeOf (ctx : Ctx) (expect : Option Ty) (e : Expr) : Except String Ty :=
     let ts ← (typeArgs ctx op expect [] args).mapError (fun e => s!"in {op.name}{op.takes}: {e}")
     let t ← op.sig ts
     agree expect t
+  | .provided name params res args => do
+    let shown := s!"{name}({params.showFields})"
+    if args.size ≠ params.size then
+      throw s!"{shown} takes {params.size} argument{if params.size = 1 then "" else "s"}, found {args.size}"
+    (typeParams ctx params args).mapError (fun e => s!"in {shown}: {e}")
+    if res.inhabited then agree expect res
+    else throw s!"{shown}: no value has its result type, {res.show}"
+/-- Checks a provided call's arguments, each against its parameter's type. -/
+def typeParams (ctx : Ctx) (params : Fields) (es : Exprs) : Except String Unit :=
+  match es, params with
+  | .nil, .nil => pure ()
+  | .cons e rest, .cons _ t ps => do
+    let _ ← typeOf ctx (some t) e
+    typeParams ctx ps rest
+  | _, _ => throw "the wrong number of arguments"
 /-- The types of a call's arguments. Each is checked against what the operation expects next, given those before. -/
 def typeArgs (ctx : Ctx) (op : Op) (expect : Option Ty) (before : List Ty) (es : Exprs) : Except String (List Ty) :=
   match es with

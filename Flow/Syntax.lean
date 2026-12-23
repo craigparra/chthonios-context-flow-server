@@ -195,6 +195,9 @@ inductive Expr where
   | fold (xs init : Expr) (acc x : String) (body : Expr)
   | listLit (es : Exprs)
   | call (op : Op) (args : Exprs)
+  /-- A call of a provided interface: a function the flow uses and doesn't define. It carries the interface's name,
+  its parameters and its result type, which its declaration gave. -/
+  | provided (name : String) (params : Fields) (res : Ty) (args : Exprs)
   deriving DecidableEq, Repr, Lean.ToExpr
 inductive EFields where
   | nil
@@ -209,6 +212,31 @@ inductive Arms where
   | nil
   | cons (tag : String) (x : String) (body : Expr) (rest : Arms)
   deriving DecidableEq, Repr, Lean.ToExpr
+end
+
+def Exprs.size : Exprs → Nat
+  | .nil => 0
+  | .cons _ rest => rest.size + 1
+
+def Fields.size : Fields → Nat
+  | .nil => 0
+  | .cons _ _ rest => rest.size + 1
+
+mutual
+/-- Whether the type has a value. Every type has one but a union with no case that has. A provided interface may
+not promise a result of a type with no value, because nothing could keep the promise. -/
+def Ty.inhabited : Ty → Bool
+  | .record fs => fs.allInhabited
+  | .union cs => cs.anyInhabited []
+  | _ => true
+def Fields.allInhabited : Fields → Bool
+  | .nil => true
+  | .cons _ t rest => t.inhabited && rest.allInhabited
+/-- Whether some case has a value. A case named as an earlier one is passed over, because a value of that name is
+of the earlier case. -/
+def Fields.anyInhabited (seen : List String) : Fields → Bool
+  | .nil => false
+  | .cons n t rest => (!seen.contains n && t.inhabited) || rest.anyInhabited (n :: seen)
 end
 
 /-- An entry of a map. -/

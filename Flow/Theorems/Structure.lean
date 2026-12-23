@@ -207,7 +207,7 @@ theorem edge_env {n : Node} {ct : Ty} {payload input : Value} (hp : HasType payl
   env_extend (env_extend (fun _ _ h => by simp at h) hi) hp
 
 /-- Theorem 2, second part: on a plain edge, `bind` gives a value that the next node takes. -/
-theorem checked_bind {flows : List Flow} (hc : Checked flows) {f : Flow} (hf : f ∈ flows) {e : Edge}
+theorem checked_bind [wd.Fits] {flows : List Flow} (hc : Checked flows) {f : Flow} (hf : f ∈ flows) {e : Edge}
     (he : e ∈ f.edges) (hnone : e.each = none) {n : Node} {ct : Ty} (hn : f.node? e.src = some n)
     (hct : n.out.find? e.onCase = some ct) {payload input : Value} (hp : HasType payload ct)
     (hi : HasType input n.inTy) :
