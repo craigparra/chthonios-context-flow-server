@@ -15,4 +15,16 @@ abbrev World := String → Fields → Ty → List Value → Option Value
 /-- The world that answers nothing. -/
 def World.none : World := fun _ _ _ _ => Option.none
 
+/-- A provided interface as a flow declares it: its name, its signature and, where one is stated, its contract, an
+expression over the parameters by name and the result as `out`. `exact` marks one that gives the same bytes in every
+language. -/
+structure Provided where
+  name : String
+  params : Fields
+  res : Ty
+  ensures : Option Expr := Option.none
+  ensuresText : String := ""
+  exact : Bool := false
+  deriving Repr, DecidableEq
+
 end Flow

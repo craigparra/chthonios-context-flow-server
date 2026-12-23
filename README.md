@@ -264,6 +264,61 @@ as it does in `filter`.
 An operation is a row in [Flow/Ops.lean](Flow/Ops.lean). The text operations are defined in
 [Flow/Text.lean](Flow/Text.lean) on lists of code points.
 
+## Provided interfaces
+
+A **provided interface** is a function a flow uses and doesn't define: a pattern match, a hash, a conversion between
+time zones. A flow calls one inside an expression, as `group.name(arguments)`:
+
+```text
+Labelled { key: to_hex(hash.sha256(in.data)), image: regex.matches("\\.(png|jpg)$", in.name) }
+```
+
+It is **pure**: the same arguments always give the same answer. Something with an effect, such as a clock, a random
+identifier or a network call, is a node of kind `effect` or `relation`, as before.
+
+Lean doesn't know what a provided interface answers. It knows its signature and, where one is stated, its contract.
+So `flow check` types every call, and [a proof](#prove-an-obligation) may use a contract and nothing else about the
+answer.
+
+A flow declares its own among its types, one to a declaration:
+
+```text
+provided [exact] group.name(param: Type, …): Type
+  ensures expr
+```
+
+- The name is two words with a dot. Nothing else in the language is written `a.b(`, so a field is still a field.
+- `ensures` is optional. It is the **contract**: a `Bool` over the parameters by name and the result as `out`. It
+  may not call a provided interface.
+- `exact` says that every language gives the same bytes, so a binding can be held to known answers.
+- A name is declared once, and a flow may not declare a name of the standard set.
+
+Every flow may call the **standard set** without declaring it:
+
+| Interface | Gives | Exact |
+|---|---|---|
+| `regex.matches(pattern: Text, text: Text)` | `Bool` | |
+| `regex.replace(pattern: Text, text: Text, replacement: Text)` | `Text` | |
+| `float.add(a: Float64, b: Float64)` | `Float64` | Yes |
+| `float.sub(a: Float64, b: Float64)` | `Float64` | Yes |
+| `float.mul(a: Float64, b: Float64)` | `Float64` | Yes |
+| `float.div(a: Float64, b: Float64)` | `Float64` | Yes |
+| `float.sqrt(x: Float64)` | `Float64` | Yes |
+| `float.of_decimal(d: Decimal)` | `Float64` | Yes |
+| `float.to_decimal(x: Float64, scale: Int, mode: Rounding)` | `Decimal?` | Yes |
+| `hash.sha256(data: Bytes)` | `Bytes`. Its contract is `size(out) == 32` | Yes |
+| `zone.to_local(at: Instant, zone: Text)` | `{ date: Date, time: Time }?` | |
+| `zone.to_instant(date: Date, time: Time, zone: Text)` | `Instant?` | |
+| `locale.upper(text: Text, locale: Text)` | `Text` | |
+| `locale.lower(text: Text, locale: Text)` | `Text` | |
+| `locale.compare(a: Text, b: Text, locale: Text)` | `Int` | |
+| `compress.deflate(data: Bytes)` | `Bytes` | |
+| `compress.inflate(data: Bytes)` | `Bytes?` | Yes |
+
+IEEE 754 fixes the float operations and conversions bit for bit, so they are exact. They are provided and not built
+in because Lean has no proved model of them here. The standard set is the text in
+[Flow/Provided.lean](Flow/Provided.lean).
+
 ## Prove an obligation
 
 The search can't try every list or every number, so it leaves most obligations `open`. Lean then settles them, in

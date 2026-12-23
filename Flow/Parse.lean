@@ -1,6 +1,8 @@
 import Flow.Syntax
 import Flow.Json
 import Flow.Ops
+import Flow.World
+import Flow.Typing
 /-!
 Text to types and expressions. A hand-written lexer and recursive-descent parser, with no library.
 
@@ -85,15 +87,25 @@ partial def lex (src : String) : Except String (Array Token) :=
     else pure (acc.push ⟨.eof, line, col⟩)
   go 0 1 1 #[]
 
-/-- The parser: the tokens, and the place reached. -/
-abbrev P := ReaderT (Array Token) (StateT Nat (Except String))
+/-- What the parser reads: the tokens, the text they came from, and the provided interfaces that may be called.
+`contract` is set while a contract is read, where no provided interface may be called. -/
+structure PCtx where
+  toks : Array Token
+  src : String := ""
+  provided : List Provided := []
+  contract : Bool := false
 
-def peek : P Token := do return (← read)[← get]!
+/-- The parser: what it reads, and the place reached. -/
+abbrev P := ReaderT PCtx (StateT Nat (Except String))
+
+def peek : P Token := do return (← read).toks[← get]!
 def advance : P Unit := modify (· + 1)
-/-- The token after the next. The last token is the end of the text, and the one after it is too. -/
-def peekNext : P Token := do
-  let toks ← read
-  return toks[min ((← get) + 1) (toks.size - 1)]!
+/-- The token `k` after the next. The last token is the end of the text, and those after it are too. -/
+def peekAt (k : Nat) : P Token := do
+  let toks := (← read).toks
+  return toks[min ((← get) + k) (toks.size - 1)]!
+/-- The token after the next. -/
+def peekNext : P Token := peekAt 1
 
 def failAt (tk : Token) (expected : String) : P α :=
   throw s!"line {tk.line}, column {tk.col}: expected {expected}, found {tk.tok.show}"
@@ -122,6 +134,32 @@ def name (what : String) : P String := do
   match tk.tok with
   | .ident s => if s == "in" || !keywords.contains s then advance; return s else failAt tk what
   | _ => failAt tk what
+
+def Tok.isWord : Tok → Bool
+  | .ident _ => true
+  | _ => false
+
+/-- How many single changes turn one text into the other. -/
+def editDistance (a b : String) : Nat :=
+  let step (row : List Nat) (ca : Char) : List Nat :=
+    let first := row.headD 0 + 1
+    let rec go (bs : List Char) (above : List Nat) (left : Nat) (acc : List Nat) : List Nat :=
+      match bs, above with
+      | cb :: bs', diag :: up :: above' =>
+        let v := min (min (left + 1) (up + 1)) (diag + (if ca == cb then 0 else 1))
+        go bs' (up :: above') v (v :: acc)
+      | _, _ => acc.reverse
+    first :: go b.toList row first []
+  ((a.toList.foldl step (List.range (b.length + 1))).getLast?).getD 0
+
+/-- The name closest to `name`, when one is close enough to be what was meant. -/
+def nearest (name : String) (names : List String) : Option String :=
+  let scored := names.map (fun n => (editDistance name n, n))
+  match scored.foldl (fun best x => match best with
+      | none => some x
+      | some b => if x.1 < b.1 then some x else some b) (none : Option (Nat × String)) with
+  | some (d, n) => if d * 2 ≤ name.length then some n else none
+  | none => none
 
 /-- A type as written, before names are replaced. -/
 inductive RawTy where
@@ -254,9 +292,9 @@ partial def resolve (lookup : String → Nat → Nat → Except String Ty) : Raw
       | none => pure (n, Ty.unit))
     pure (Ty.cases cs)
 
-def runP (p : P α) (src : String) : Except String α := do
+def runP (p : P α) (src : String) (provided : List Provided := []) : Except String α := do
   let toks ← lex src
-  let (a, i) ← (p.run toks).run 0
+  let (a, i) ← (p.run { toks, src, provided }).run 0
   let tk := toks[i]!
   if tk.tok == .eof then pure a
   else throw s!"line {tk.line}, column {tk.col}: unexpected {tk.tok.show}"
@@ -292,38 +330,6 @@ def languageDecl : P Unit := do
       throw s!"line {tk.line}, column {tk.col}: language {major}.{minor} isn't a version of the flow language. {reads}"
     if major > ours || (major == ours && minor > oursMinor) then
       throw s!"line {tk.line}, column {tk.col}: language {major}.{minor} is newer than this program. {reads}"
-
-def typeDefs : P (List (String × RawTy × Nat × Nat)) := do
-  languageDecl
-  let mut defs := []
-  repeat
-    let tk ← peek
-    if tk.tok == .eof then break
-    expectWord "type"
-    let nt ← peek
-    match nt.tok with
-    | .upper n =>
-      advance
-      expectSym "="
-      defs := defs ++ [(n, ← rawTy, nt.line, nt.col)]
-    | _ => failAt nt "the name of a type, starting with a capital letter"
-  return defs
-
-/-- A flow's type definitions, each with its names replaced. A type may not refer to itself. -/
-def parseTypes (src : String) : Except String TyEnv := do
-  let defs ← runP typeDefs src
-  if let some n := firstRepeat (defs.map (·.1)) then
-    throw s!"the type {n} is defined twice"
-  let rec expand (path : List String) (fuel : Nat) (n : String) (line col : Nat) : Except String Ty :=
-    match fuel with
-    | 0 => throw s!"the type {n} refers to itself"
-    | fuel + 1 =>
-      if path.contains n then throw s!"line {line}, column {col}: the type {n} refers to itself"
-      else match defs.find? (·.1 == n) with
-        | some (_, raw, _, _) => resolve (expand (n :: path) fuel) raw
-        | none => throw s!"line {line}, column {col}: no type is called {n}"
-  let types ← defs.mapM (fun (n, _, line, col) => do pure (n, ← expand [] (defs.length + 1) n line col))
-  pure types
 
 def unitExpr : Expr := .record .nil
 
@@ -522,6 +528,27 @@ partial def primary : P Expr := do
         let body ← expr
         expectSym ")"
         return .listOp .sortBy xs x body
+      else if (← peekNext).tok == .sym "." && (← peekAt 3).tok == .sym "(" && (← peekAt 2).tok.isWord then
+        -- `group.name(` calls a provided interface. Nothing else is written so: a field isn't followed by a bracket.
+        let full := w ++ "." ++ (← peekAt 2).tok.show
+        let ctx ← read
+        if ctx.contract then
+          throw s!"line {tk.line}, column {tk.col}: a contract may not call a provided interface, and this calls {full}"
+        match ctx.provided.find? (·.name == full) with
+        | none =>
+          let near := match nearest full (ctx.provided.map (·.name)) with
+            | some n => s!". The nearest is {n}"
+            | none => ""
+          throw s!"line {tk.line}, column {tk.col}: no provided interface is called {full}{near}"
+        | some d =>
+          advance; advance; advance; advance
+          let mut args : List Expr := []
+          if !(← isSym ")") then
+            repeat
+              args := args ++ [← expr]
+              if !(← trySym ",") then break
+          expectSym ")"
+          return .provided d.name d.params d.res (args.foldr .cons .nil)
       else if (← peekNext).tok == .sym "(" then
         match Op.ofName? w with
         | none => throw s!"line {tk.line}, column {tk.col}: no operation is called {w}"
@@ -539,6 +566,126 @@ partial def primary : P Expr := do
   | _ => failAt tk "an expression"
 end
 
-def parseExpr (src : String) : Except String Expr := runP expr src
+/-- An expression. It may call the provided interfaces given, and no other. -/
+def parseExpr (src : String) (provided : List Provided := []) : Except String Expr := runP expr src provided
+
+/-- A provided interface as written, before the names of its types are replaced. -/
+structure RawProvided where
+  name : String
+  line : Nat
+  col : Nat
+  exact : Bool
+  params : List (String × RawTy)
+  res : RawTy
+  /-- The contract's place among the tokens: where it starts and where it stops. -/
+  ensures : Option (Nat × Nat)
+
+/-- The text from one token up to another. -/
+def textBetween (src : String) (toks : Array Token) (i j : Nat) : String :=
+  let lines := src.splitOn "\n"
+  let a := toks[i]!
+  let b := toks[j]!
+  let piece (line : Nat) : String :=
+    let text := lines.getD (line - 1) ""
+    let start := if line == a.line then a.col - 1 else 0
+    let stop := if line == b.line then b.col - 1 else text.length
+    String.ofList ((text.toList.drop start).take (stop - start))
+  (" ".intercalate (((List.range (b.line + 1 - a.line)).map (fun k => (piece (a.line + k)).trimAscii.toString)).filter (· != "")))
+
+/-- The declarations among a flow's types: `type Name = T`, and
+`provided [exact] group.name(param: T, …): T`, with `ensures expr` after it when it has a contract. -/
+def decls : P (List (String × RawTy × Nat × Nat) × List RawProvided) := do
+  languageDecl
+  let mut defs := []
+  let mut provided : List RawProvided := []
+  repeat
+    let tk ← peek
+    if tk.tok == .eof then break
+    if tk.tok == .ident "provided" then
+      advance
+      let exact ← if (← peek).tok == .ident "exact" && (← peekNext).tok.isWord then (do advance; pure true) else pure false
+      let nt ← peek
+      let group ← match nt.tok with
+        | .ident g => advance; pure g
+        | _ => failAt nt "the name of a provided interface, as group.name"
+      expectSym "."
+      let lt ← peek
+      let last ← match lt.tok with
+        | .ident n => advance; pure n
+        | _ => failAt lt "the name of a provided interface, as group.name"
+      expectSym "("
+      let mut params : List (String × RawTy) := []
+      if !(← isSym ")") then
+        repeat
+          let p ← name "the name of a parameter"
+          expectSym ":"
+          params := params ++ [(p, ← rawTy)]
+          if !(← trySym ",") then break
+      expectSym ")"
+      expectSym ":"
+      let res ← rawTy
+      let ensures ← if (← peek).tok == .ident "ensures" then (do
+          advance
+          let i ← get
+          let _ ← withReader (fun c => { c with contract := true }) expr
+          pure (some (i, ← get))) else pure none
+      provided := provided ++ [{ name := group ++ "." ++ last, line := nt.line, col := nt.col, exact, params, res, ensures }]
+    else
+      if tk.tok != .ident "type" then failAt tk "type or provided"
+      advance
+      let nt ← peek
+      match nt.tok with
+      | .upper n =>
+        advance
+        expectSym "="
+        defs := defs ++ [(n, ← rawTy, nt.line, nt.col)]
+      | _ => failAt nt "the name of a type, starting with a capital letter"
+  return (defs, provided)
+
+/-- A flow's declarations: its types, each with its names replaced, and the provided interfaces it may call, which
+are those in `before` and then its own. A type may not refer to itself. -/
+def parseDecls (src : String) (before : List Provided := []) : Except String (TyEnv × List Provided) := do
+  let toks ← lex src
+  let (defs, raws) ← runP decls src
+  if let some n := firstRepeat (defs.map (·.1)) then
+    throw s!"the type {n} is defined twice"
+  let rec expand (path : List String) (fuel : Nat) (n : String) (line col : Nat) : Except String Ty :=
+    match fuel with
+    | 0 => throw s!"the type {n} refers to itself"
+    | fuel + 1 =>
+      if path.contains n then throw s!"line {line}, column {col}: the type {n} refers to itself"
+      else match defs.find? (·.1 == n) with
+        | some (_, raw, _, _) => resolve (expand (n :: path) fuel) raw
+        | none => throw s!"line {line}, column {col}: no type is called {n}"
+  let types ← defs.mapM (fun (n, _, line, col) => do pure (n, ← expand [] (defs.length + 1) n line col))
+  let lookup := fun (n : String) (line col : Nat) =>
+    match types.lookup n with
+    | some t => pure t
+    | none => throw s!"line {line}, column {col}: no type is called {n}"
+  let mut all := before
+  for r in raws do
+    let at_ := s!"line {r.line}, column {r.col}: the provided interface {r.name}"
+    if before.any (·.name == r.name) then throw s!"{at_} is in the standard set, and can't be declared again"
+    if all.any (·.name == r.name) then throw s!"{at_} is declared twice"
+    if let some p := firstRepeat (r.params.map (·.1)) then throw s!"{at_} has the parameter {p} twice"
+    if r.params.any (·.1 == "out") then throw s!"{at_} has a parameter called out, which is the name of its result"
+    let params ← r.params.mapM (fun (n, t) => do pure (n, ← resolve lookup t))
+    let res ← resolve lookup r.res
+    if !res.inhabited then throw s!"{at_}: no value has its result type, {res.show}"
+    let (ensures, ensuresText) ← match r.ensures with
+      | none => pure (none, "")
+      | some (i, j) =>
+        let text := textBetween src toks i j
+        let e ← (parseExpr text).mapError (fun e => s!"{at_}, ensures: {e}")
+        match typeOf (("out", res) :: params) (some .bool) e with
+        | .ok _ => pure (some e, text)
+        | .error e => throw s!"{at_}, ensures: it must be a Bool over the parameters and out: {e}"
+    all := all ++ [{ name := r.name, params := Fields.ofList params, res, ensures, ensuresText, exact := r.exact }]
+  pure (types, all)
+
+/-- A flow's type definitions alone. -/
+def parseTypes (src : String) : Except String TyEnv := (·.1) <$> parseDecls src
+
+
 
 end Flow

@@ -29,4 +29,5 @@ unsafe def main : IO UInt32 := do
   Tests.Ops.run
   Tests.Types.run
   Tests.Provided.run
+  Tests.Provided.runParse
   finish

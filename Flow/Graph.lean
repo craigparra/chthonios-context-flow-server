@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import Flow.Parse
+import Flow.Provided
 import Flow.Json
 /-!
 A flow as data: nodes, edges, and how they are read from JSON.
@@ -60,6 +61,8 @@ structure Flow where
   start : String
   nodes : List Node
   edges : List Edge
+  /-- The provided interfaces the flow may call: the standard set, then its own. -/
+  provided : List Provided := []
   deriving Repr
 
 def Flow.node? (f : Flow) (name : String) : Option Node := f.nodes.find? (fun n => n.name == name)
@@ -116,7 +119,7 @@ def kindOf (s : String) : Except String NodeKind :=
   | "flow" => pure .flow
   | other => throw s!"field kind: {other} isn't function, relation, effect, handoff or flow"
 
-def loadNode (types : TyEnv) (j : Json) : Except String Node := do
+def loadNode (types : TyEnv) (provided : List Provided) (j : Json) : Except String Node := do
   let name := (← reqStr j "name").toLower
   (do
     onlyFields j "a node" ["name", "kind", "in", "out", "ends", "transform", "ensures", "examples", "gathers", "flow"]
@@ -131,8 +134,8 @@ def loadNode (types : TyEnv) (j : Json) : Except String Node := do
     let ends ← (← optArr j "ends").mapM (fun (e : Json) => match e with
       | Json.str s => (pure s : Except String String)
       | _ => throw "field ends: expected a list of case names")
-    let transform ← optParse j "transform" parseExpr
-    let ensures ← optParse j "ensures" parseExpr
+    let transform ← optParse j "transform" (parseExpr · provided)
+    let ensures ← optParse j "ensures" (parseExpr · provided)
     let gathers := (← optStr j "gathers").map String.toLower
     let sub := (← optStr j "flow").map String.toLower
     let mut examples : List (Value × Value) := []
@@ -154,18 +157,18 @@ def loadNode (types : TyEnv) (j : Json) : Except String Node := do
            ensuresText := (← optStr j "ensures").getD "" : Node }
   ).mapError (fun e => s!"node {name}, {e}")
 
-def loadEdge (j : Json) : Except String Edge := do
+def loadEdge (provided : List Provided) (j : Json) : Except String Edge := do
   let name := (← reqStr j "name").toLower
   (do
     onlyFields j "an edge" ["name", "from", "to", "case", "guard", "bind", "each", "via", "bound", "otherwise"]
     let src := (← reqStr j "from").toLower
     let dst := (← reqStr j "to").toLower
     let onCase ← reqStr j "case"
-    let guard ← optParse j "guard" parseExpr
-    let bind ← match ← optParse j "bind" parseExpr with
+    let guard ← optParse j "guard" (parseExpr · provided)
+    let bind ← match ← optParse j "bind" (parseExpr · provided) with
       | some e => pure e
       | none => throw "field bind: is missing"
-    let each ← optParse j "each" parseExpr
+    let each ← optParse j "each" (parseExpr · provided)
     let via := (← optStr j "via").map String.toLower
     let bound ← match j.getObjVal? "bound" with
       | .error _ => pure none
@@ -183,12 +186,12 @@ def loadFlow (j : Json) : Except String Flow := do
   (do
     onlyFields j "a flow" ["name", "start", "types", "nodes", "edges"]
     let start := (← reqStr j "start").toLower
-    let types ← match ← optStr j "types" with
-      | some src => (parseTypes src).mapError (fun e => s!"field types: {e}")
-      | none => pure []
-    let nodes ← (← optArr j "nodes").mapM (loadNode types)
-    let edges ← (← optArr j "edges").mapM loadEdge
-    pure { name, start, nodes, edges : Flow }
+    let (types, provided) ← match ← optStr j "types" with
+      | some src => (parseDecls src standardProvided).mapError (fun e => s!"field types: {e}")
+      | none => pure ([], standardProvided)
+    let nodes ← (← optArr j "nodes").mapM (loadNode types provided)
+    let edges ← (← optArr j "edges").mapM (loadEdge provided)
+    pure { name, start, nodes, edges, provided : Flow }
   ).mapError (fun e => s!"flow {name}, {e}")
 
 /-- Reads every flow in a file, and parses every text field. -/
