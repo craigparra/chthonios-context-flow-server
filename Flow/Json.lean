@@ -2,6 +2,7 @@ import Lean.Data.Json
 import Flow.Syntax
 import Flow.Scalar
 import Flow.Text
+import Flow.Decimal
 /-!
 Values to and from JSON, directed by a type.
 
@@ -24,6 +25,7 @@ def intToJson (i : Int) : Json := if i.natAbs ≤ exactInt then .num ⟨i, 0⟩ 
 /-- A scalar as JSON. -/
 def Scalar.toJson (s : Scalar) (v : Value) : Json :=
   match s, v with
+  | .decimal, .decimal u scale => .str (Decimal.toText (u, scale))
   | _, .int i => intToJson i
   | _, _ => .null
 
@@ -100,10 +102,26 @@ def Scalar.describe (s : Scalar) : String :=
 
 /-- A scalar from JSON. The value it gives is one the type holds. -/
 def Scalar.fromJson (s : Scalar) (j : Json) : Except String Value := do
-  let v ← (match s.range? with
-    | some _ => do pure (Value.int (← intFromJson s.describe j))
-    | none => throw s!"{s.name} can't be read yet")
+  let v ← (match s.range?, s with
+    | some _, _ => do pure (Value.int (← intFromJson s.describe j))
+    | none, .decimal =>
+      match j with
+      | .str t =>
+        match Decimal.parse t with
+        | some (u, scale) => pure (Value.decimal u scale)
+        | none => throw s!"expected Decimal, as digits with a point, like \"12.50\", got {Flow.describe j}"
+      | _ => throw s!"expected Decimal as text, like \"12.50\", got {Flow.describe j}"
+    | none, _ => throw s!"{s.name} can't be read yet")
   if s.holds v then pure v else throw s!"expected {s.describe}, got {Flow.describe j}"
+
+/-- The value of a literal, `Decimal "12.50"`: the text between the quotes is what JSON would hold. A type whose
+JSON is a number is written as that number. -/
+def Scalar.ofLiteral (s : Scalar) (text : String) : Except String Value :=
+  if s.sized then
+    match Json.parse text with
+    | .ok j => s.fromJson j
+    | .error _ => throw s!"expected {s.describe}, got \"{text}\""
+  else s.fromJson (.str text)
 
 mutual
 def Value.fromJson (t : Ty) (j : Json) : Except String Value :=

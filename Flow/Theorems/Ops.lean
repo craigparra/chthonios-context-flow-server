@@ -52,7 +52,7 @@ theorem opt_inv : ∀ {v : Value} {t : Ty}, HasType v (Ty.opt t) →
         · simp at hf; subst hf; exact hp
         · simp at hf
   | .bool _, _, h | .int _, _, h | .text _, _, h | .opaque _, _, h | .list _, _, h | .record _, _, h
-  | .decimal _ _, _, h | .float _, _, h | .bytes _, _, h => by cases h
+  | .decimal _ _, _, h | .float _ _, _, h | .bytes _, _, h => by cases h
 
 /-- Each argument has its type. -/
 inductive ArgsHave : List Value → List Ty → Prop where
@@ -95,9 +95,35 @@ theorem Scalar.put_holds (s : Scalar) (x : s.Rep) : s.holds (s.put x) = true := 
   · assumption
   · exact s.fallback_holds
 
+/-- A type `to_text` takes is a number, a decimal or text. -/
+theorem Scalar.texted_shape {s : Scalar} {v : Value} (hs : s.texted = true) (h : s.holds v = true) :
+    (∃ i, v = .int i) ∨ (∃ u n, v = .decimal u n) ∨ (∃ t, v = .text t) := by
+  cases s <;> cases v <;> simp [Scalar.texted, Scalar.sized, Scalar.holds, Scalar.bounds?, Scalar.range?] at hs h <;>
+    simp
+
 /-- A sized integer is a number. -/
 theorem Scalar.sized_int {s : Scalar} {v : Value} (hs : s.sized = true) (h : s.holds v = true) : ∃ i, v = .int i := by
   cases s <;> cases v <;> simp [Scalar.sized, Scalar.holds, Scalar.bounds?, Scalar.range?] at hs h <;> exact ⟨_, rfl⟩
+
+theorem Rounding.ofName_name (m : Rounding) : Rounding.ofName? m.name = some m := by
+  cases m <;> rfl
+
+/-- A case of `Rounding` is one of the six. -/
+theorem Rounding.get_of : ∀ {v : Value}, HasType v Ty.rounding → ∃ n p m, v = .tag n p ∧ Rounding.ofName? n = some m
+  | .tag n p, h => by
+    refine ⟨n, p, ?_⟩
+    cases h with
+    | tag hf hp =>
+      simp only [Ty.rounding, Fields.find?] at hf
+      repeat' split at hf
+      all_goals first
+        | (rename_i hn; subst hn; exact ⟨_, rfl, rfl⟩)
+        | (simp at hf)
+  | .bool _, h | .int _, h | .text _, h | .opaque _, h | .list _, h | .record _, h
+  | .decimal _ _, h | .float _ _, h | .bytes _, h => by cases h
+
+theorem Rounding.put_has (m : Rounding) : HasType (.tag m.name Value.unit) Ty.rounding := by
+  cases m <;> exact .tag (ct := Ty.unit) (by simp [Ty.rounding, Fields.find?, Rounding.name]) (.record .nil)
 
 theorem getAll_of {α : Type} {get : Value → Option α} {t : Ty} (hg : ∀ v, HasType v t → ∃ x, get v = some x) :
     ∀ {vs : Values}, AllHave vs t → ∃ l, getAll get vs = some l
@@ -119,6 +145,9 @@ theorem Base.get_of : ∀ {b : Base} {v : Value}, HasType v b.ty → ∃ x, b.ge
   | .text, _, h => by cases h; exact ⟨_, rfl⟩
   | .bool, _, h => by cases h; exact ⟨_, rfl⟩
   | .json, _, h => by cases h; exact ⟨_, rfl⟩
+  | .rounding, _, h => by
+    obtain ⟨n, p, m, rfl, hm⟩ := Rounding.get_of h
+    exact ⟨m, by simp [Base.get, hm]⟩
   | .scalar s, v, h => by
     cases h with
     | scalar hh =>
@@ -140,6 +169,7 @@ theorem Base.put_has : ∀ (b : Base) (x : b.T), HasType (b.put x) b.ty
   | .text, _ => .text
   | .bool, _ => .bool
   | .json, _ => .opaque
+  | .rounding, m => Rounding.put_has m
   | .scalar s, x => .scalar (s.put_holds x)
   | .list b, l => .list (putAll_have (Base.put_has b) l)
   | .opt _, none => none_has _
@@ -358,7 +388,18 @@ theorem Op.sound {op : Op} {tys : List Ty} {t : Ty} {vs : List Value}
       rcases tys with _ | ⟨x, _ | ⟨_, _⟩⟩
       · simp at hs
       · obtain ⟨a, rfl, ha⟩ := hv.one
-        cases x <;> simp at hs <;> subst hs <;> cases ha <;> exact ⟨.text _, rfl, .text⟩
+        cases x with
+        | int => simp at hs; subst hs; cases ha; exact ⟨.text _, rfl, .text⟩
+        | bool => simp at hs; subst hs; cases ha; exact ⟨.text _, rfl, .text⟩
+        | scalar sc =>
+          by_cases hx : sc.texted = true
+          · simp [hx] at hs
+            subst hs
+            cases ha with
+            | scalar hh =>
+              rcases Scalar.texted_shape hx hh with ⟨i, rfl⟩ | ⟨u, n, rfl⟩ | ⟨tx, rfl⟩ <;> exact ⟨.text _, rfl, .text⟩
+          · simp [hx] at hs
+        | _ => simp at hs
       · simp at hs
     case contains =>
       rcases tys with _ | ⟨x, _ | ⟨y, _ | ⟨_, _⟩⟩⟩

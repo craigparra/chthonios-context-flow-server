@@ -1,6 +1,7 @@
 import Flow.Syntax
 import Flow.Text
 import Flow.Scalar
+import Flow.Decimal
 /-!
 The built-in operations. Each is a row here: its name, what it takes and gives, and what it computes.
 
@@ -19,6 +20,8 @@ inductive Base where
   | int | text | bool
   /-- Any JSON, as compact text. -/
   | json
+  /-- How to round: the union `Rounding`. -/
+  | rounding
   | scalar (s : Scalar)
   | list (b : Base)
   | opt (b : Base)
@@ -26,6 +29,7 @@ inductive Base where
 
 def Base.ty : Base → Ty
   | .int => .int | .text => .text | .bool => .bool | .json => .opaque
+  | .rounding => Ty.rounding
   | .scalar s => .scalar s
   | .list b => .list b.ty
   | .opt b => Ty.opt b.ty
@@ -33,6 +37,7 @@ def Base.ty : Base → Ty
 /-- What a value of the type is in Lean. -/
 @[reducible] def Base.T : Base → Type
   | .int => Int | .text => String | .bool => Bool | .json => String
+  | .rounding => Rounding
   | .scalar s => s.Rep
   | .list b => List b.T
   | .opt b => Option b.T
@@ -64,6 +69,7 @@ def Base.put : (b : Base) → b.T → Value
   | .text, s => .text s
   | .bool, x => .bool x
   | .json, j => .opaque j
+  | .rounding, m => .tag m.name Value.unit
   | .scalar s, x => s.put x
   | .list b, l => .list (putAll (Base.put b) l)
   | .opt _, none => Value.none
@@ -74,6 +80,7 @@ def Base.get : (b : Base) → Value → Option b.T
   | .text, .text s => some s
   | .bool, .bool x => some x
   | .json, .opaque j => some j
+  | .rounding, .tag n _ => Rounding.ofName? n
   | .scalar s, v => if s.holds v then s.read v else none
   | .list b, .list vs => getAll (Base.get b) vs
   | .opt b, .tag n p => if n = "none" then some none else (Base.get b p).map some
@@ -125,6 +132,11 @@ def Op.name : Op → String
   | .sum => "sum"
   | .flatten => "flatten"
   | .distinct => "distinct"
+  | .round => "round"
+  | .divide => "divide"
+  | .toDecimal => "to_decimal"
+  | .parseDecimal => "parse_decimal"
+  | .scale => "scale"
   | .div => "div"
   | .mod => "mod"
   | .abs => "abs"
@@ -141,6 +153,7 @@ def Op.name : Op → String
   | .toUInt64 => "to_uint64"
 
 def Op.all : List Op := [.default, .size, .split, .join, .trim, .contains, .startsWith, .endsWith, .replace, .slice, .indexOf, .chars, .upper, .lower, .toText, .parseInt, .get, .first, .last, .take, .drop, .reverse, .sort, .range, .sum, .flatten, .distinct,
+  .round, .divide, .toDecimal, .parseDecimal, .scale,
   .div, .mod, .abs, .min, .max, .toInt, .toInt8, .toInt16, .toInt32, .toInt64, .toUInt8, .toUInt16, .toUInt32, .toUInt64]
 
 def Op.ofName? (name : String) : Option Op := Op.all.find? (fun op => op.name == name)
@@ -161,6 +174,11 @@ def Op.mono? : Op → Option Mono
   | .parseInt => some ⟨[.text], .opt .int, Text.parseInt⟩
   | .range => some ⟨[.int, .int], .list .int, fun a b => (List.range (b - a).toNat).map (fun (k : Nat) => a + (k : Int))⟩
   | .sum => some ⟨[.list .int], .int, fun l => l.foldl (· + ·) 0⟩
+  | .round => some ⟨[.scalar .decimal, .int, .rounding], .scalar .decimal, Decimal.round⟩
+  | .divide => some ⟨[.scalar .decimal, .scalar .decimal, .int, .rounding], .opt (.scalar .decimal), Decimal.divide⟩
+  | .toDecimal => some ⟨[.int], .scalar .decimal, fun i => (i, 0)⟩
+  | .parseDecimal => some ⟨[.text], .opt (.scalar .decimal), Decimal.parse⟩
+  | .scale => some ⟨[.scalar .decimal], .int, fun d => (d.2 : Int)⟩
   | .div => some ⟨[.int, .int], .opt .int, fun a b => if b = 0 then none else some (Int.fdiv a b)⟩
   | .mod => some ⟨[.int, .int], .opt .int, fun a b => if b = 0 then none else some (Int.fmod a b)⟩
   | .abs => some ⟨[.int], .int, fun a => (a.natAbs : Int)⟩
@@ -275,12 +293,25 @@ def Op.takes (op : Op) : String :=
   | none, none =>
     match op with
     | .default => "(T?, T)"
-    | .toText => "(Int) or (Bool)"
+    | .toText => "(Int), (Bool), (a sized integer), (Decimal), (Uuid) or (Uri)"
     | .contains | .indexOf => "(Text, Text) or (List T, T)"
     | .flatten => "(List List T)"
     | .sort => "(List Int) or (List Text)"
     | .toInt => "(a sized integer)"
     | _ => ""
+
+/-- Whether `to_text` takes the type. A date, a time, an instant and a duration have operations of their own, because
+their values are numbers and `to_text` of a number is its digits. -/
+def Scalar.texted (s : Scalar) : Bool := s.sized || s == .decimal || s == .uuid || s == .uri
+
+/-- What an operator takes on its right and gives, when its left operand is of the scalar type. -/
+def BinOp.scalar? : BinOp → Scalar → Option (Ty × Ty)
+  | .add, .decimal | .sub, .decimal | .mul, .decimal => some (.scalar .decimal, .scalar .decimal)
+  | .add, .duration | .sub, .duration => some (.scalar .duration, .scalar .duration)
+  | .mul, .duration => some (.int, .scalar .duration)
+  | .sub, .instant => some (.scalar .instant, .scalar .duration)
+  | .lt, s | .le, s => if s.ordered then some (.scalar s, .bool) else none
+  | _, _ => none
 
 def Op.wrong (op : Op) (found : List Ty) : String :=
   s!"{op.name} takes {op.takes}, found ({", ".intercalate (found.map Ty.show)})"
@@ -302,6 +333,7 @@ def Op.sig (op : Op) (args : List Ty) : Except String Ty :=
         | some t => if d = t then .ok t else .error (op.wrong args)
         | none => .error (op.wrong args)
       | .toText, [.int] | .toText, [.bool] => .ok .text
+      | .toText, [.scalar s] => if s.texted then .ok .text else .error (op.wrong args)
       | .contains, [.text, .text] => .ok .bool
       | .contains, [.list t, x] => if x = t then .ok .bool else .error (op.wrong args)
       | .indexOf, [.text, .text] => .ok (Ty.opt .int)
@@ -341,6 +373,8 @@ def Op.run (op : Op) (args : List Value) : Option Value :=
       | .default, [.tag n p, d] => if n = "none" then some d else some p
       | .toText, [.int i] => some (.text (toString i))
       | .toText, [.bool b] => some (.text (if b then "true" else "false"))
+      | .toText, [.decimal u s] => some (.text (Decimal.toText (u, s)))
+      | .toText, [.text t] => some (.text t)
       | .contains, [.text a, .text b] => some (.bool (Text.contains a b))
       | .contains, [.list vs, x] => some (.bool (vs.toList.contains x))
       | .indexOf, [.text a, .text b] => some (Base.put (.opt .int) (Text.indexOf a b))

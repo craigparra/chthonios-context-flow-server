@@ -63,6 +63,13 @@ def evalBin (op : BinOp) (a b : Value) : Option Value :=
   | .mul, .int x, .int y => some (.int (x * y))
   | .lt, .int x, .int y => some (.bool (decide (x < y)))
   | .le, .int x, .int y => some (.bool (decide (x ≤ y)))
+  | .add, .decimal x s, .decimal y t => let r := Decimal.add (x, s) (y, t); some (.decimal r.1 r.2)
+  | .sub, .decimal x s, .decimal y t => let r := Decimal.sub (x, s) (y, t); some (.decimal r.1 r.2)
+  | .mul, .decimal x s, .decimal y t => let r := Decimal.mul (x, s) (y, t); some (.decimal r.1 r.2)
+  | .lt, .decimal x s, .decimal y t => some (.bool (Decimal.lt (x, s) (y, t)))
+  | .le, .decimal x s, .decimal y t => some (.bool (Decimal.le (x, s) (y, t)))
+  | .lt, .float d x, .float _ y => some (.bool (decide (floatKey d x < floatKey d y)))
+  | .le, .float d x, .float _ y => some (.bool (decide (floatKey d x ≤ floatKey d y)))
   | .and, .bool x, .bool y => some (.bool (x && y))
   | .or, .bool x, .bool y => some (.bool (x || y))
   | .concat, .text x, .text y => some (.text (x ++ y))
@@ -74,6 +81,7 @@ mutual
 def eval (env : Env) (e : Expr) : Option Value :=
   match e with
   | .lit v => some v
+  | .scalar _ v => some v
   | .var x => env.lookup x
   | .field e f =>
     match eval env e with

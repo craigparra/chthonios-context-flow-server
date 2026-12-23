@@ -43,8 +43,8 @@ def Scalar.bounds? : Scalar → Option (Int × Int)
 /-- Whether the value is one of the type. -/
 def Scalar.holds : Scalar → Value → Bool
   | .decimal, .decimal _ _ => true
-  | .float32, .float b => decide (b < 4294967296)
-  | .float64, .float b => decide (b < 18446744073709551616)
+  | .float32, .float d b => !d && decide (b < 4294967296)
+  | .float64, .float d b => d && decide (b < 18446744073709551616)
   | .bytes, .bytes bs => bs.all (fun b => decide (b < 256))
   | .uuid, .text t => isUuid t
   | .uri, .text t => isUri t
@@ -77,7 +77,7 @@ def Scalar.holds : Scalar → Value → Bool
 /-- The value, whether or not the type holds it. -/
 def Scalar.raw : (s : Scalar) → s.Rep → Value
   | .decimal, (u, scale) => .decimal u scale
-  | .float32, b => .float b | .float64, b => .float b
+  | .float32, b => .float false b | .float64, b => .float true b
   | .bytes, bs => .bytes bs
   | .uuid, t => .text t | .uri, t => .text t
   | .int8, i => .int i
@@ -95,7 +95,7 @@ def Scalar.raw : (s : Scalar) → s.Rep → Value
 
 def Scalar.read : (s : Scalar) → Value → Option s.Rep
   | .decimal, .decimal u scale => some (u, scale)
-  | .float32, .float b => some b | .float64, .float b => some b
+  | .float32, .float _ b => some b | .float64, .float _ b => some b
   | .bytes, .bytes bs => some bs
   | .uuid, .text t => some t | .uri, .text t => some t
   | .int8, .int i => some i
@@ -115,7 +115,7 @@ def Scalar.read : (s : Scalar) → Value → Option s.Rep
 /-- A value every type has, for the one place that must give a value: see `Scalar.put`. -/
 def Scalar.fallback : Scalar → Value
   | .decimal => .decimal 0 0
-  | .float32 => .float 0 | .float64 => .float 0
+  | .float32 => .float false 0 | .float64 => .float true 0
   | .bytes => .bytes []
   | .uuid => .text "00000000-0000-0000-0000-000000000000"
   | .uri => .text "about:blank"
@@ -127,16 +127,35 @@ by construction and needs no proof of its own. The tests hold each operation to 
 def Scalar.put (s : Scalar) (x : s.Rep) : Value :=
   if s.holds (s.raw x) then s.raw x else s.fallback
 
+/-- Whether `<` and `<=` compare two values of the type. A sized integer is compared as an `Int`, with `to_int`. -/
+def Scalar.ordered : Scalar → Bool
+  | .decimal | .float32 | .float64 | .date | .time | .instant | .duration => true
+  | _ => false
+
+/-- A float's place in the total order of IEEE 754: negative NaN, negative infinity, the negative numbers, -0, +0,
+the positive numbers, infinity, NaN. -/
+def floatKey (double : Bool) (bits : Nat) : Int :=
+  let sign : Nat := if double then 9223372036854775808 else 2147483648
+  if bits < sign then (bits : Int) else -((bits - sign : Nat) : Int) - 1
+
 /-- The values the search tries: the edges first, then small ones out to `size`. Each is a value of the type. -/
 def Scalar.samples (s : Scalar) (size : Nat) : List Value :=
   let edges : List Value :=
     match s.bounds? with
     | some (lo, hi) => [.int 0, .int 1, .int (-1), .int lo, .int hi]
-    | none => []
+    | none =>
+      match s with
+      | .decimal => [.decimal 0 0, .decimal 1 0, .decimal (-1) 0, .decimal 5 1, .decimal (-5) 1, .decimal 250 2,
+          .decimal 1 2, .decimal 0 2]
+      | _ => []
   let small : List Value :=
     match s.bounds? with
     | some _ => (List.range size).flatMap (fun (i : Nat) => [Value.int ((i : Int) + 2), Value.int (-((i : Int) + 2))])
-    | none => []
+    | none =>
+      match s with
+      | .decimal => (List.range size).flatMap (fun (i : Nat) =>
+          [Value.decimal ((i : Int) + 2) 0, Value.decimal (-((i : Int) + 2)) 1, Value.decimal ((i : Int) * 25 + 15) 2])
+      | _ => []
   ((edges ++ small).filter s.holds).eraseDups
 
 end Flow

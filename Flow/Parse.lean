@@ -1,4 +1,5 @@
 import Flow.Syntax
+import Flow.Json
 import Flow.Ops
 /-!
 Text to types and expressions. A hand-written lexer and recursive-descent parser, with no library.
@@ -209,7 +210,7 @@ partial def resolve (lookup : String → Nat → Nat → Except String Ty) : Raw
     match lookup n line col, Scalar.ofName? n with
     | .ok t, _ => pure t
     | .error _, some s => pure (.scalar s)
-    | .error e, none => throw e
+    | .error e, none => if n == "Rounding" then pure Ty.rounding else throw e
   | .list t => do pure (.list (← resolve lookup t))
   | .opt t line col => do
     let inner ← resolve lookup t
@@ -405,7 +406,20 @@ partial def primary : P Expr := do
   | .ident "false" => advance; return .lit (.bool false)
   | .ident "none" => advance; return .tag "none" unitExpr
   | .ident "some" => advance; return .tag "some" (← tagPayload)
-  | .upper t => advance; return .tag t (← tagPayload)
+  | .upper t =>
+    advance
+    let nt ← peek
+    match nt.tok with
+    | .str text =>
+      -- A literal of a scalar type: the type and its JSON text.
+      advance
+      match Scalar.ofName? t with
+      | none => throw s!"line {tk.line}, column {tk.col}: {t} isn't a type whose values are written as text"
+      | some s =>
+        match Scalar.ofLiteral s text with
+        | .ok v => return .scalar s v
+        | .error e => throw s!"line {tk.line}, column {tk.col}: {e}"
+    | _ => return .tag t (← tagPayload)
   | .sym "(" =>
     advance
     let e ← expr

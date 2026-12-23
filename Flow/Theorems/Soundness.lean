@@ -15,7 +15,7 @@ theorem hasType_sound : ∀ (v : Value) (t : Ty), hasType v t = true → HasType
   | .text _, t, h => by cases t <;> simp [hasType] at h <;> first | exact .text | exact .scalar h
   | .opaque _, t, h => by cases t <;> simp [hasType] at h <;> first | exact .opaque | exact .scalar h
   | .decimal _ _, t, h => by cases t <;> simp [hasType] at h; exact .scalar h
-  | .float _, t, h => by cases t <;> simp [hasType] at h; exact .scalar h
+  | .float _ _, t, h => by cases t <;> simp [hasType] at h; exact .scalar h
   | .bytes _, t, h => by cases t <;> simp [hasType] at h; exact .scalar h
   | .list vs, t, h => by
     cases t <;> simp [hasType] at h
@@ -52,7 +52,7 @@ theorem hasType_complete : ∀ (v : Value) (t : Ty), HasType v t → hasType v t
   | .text _, _, h => by cases h <;> simp [hasType, *]
   | .opaque _, _, h => by cases h <;> simp [hasType, *]
   | .decimal _ _, _, h => by cases h; simp [hasType, *]
-  | .float _, _, h => by cases h; simp [hasType, *]
+  | .float _ _, _, h => by cases h; simp [hasType, *]
   | .bytes _, _, h => by cases h; simp [hasType, *]
   | .list vs, _, h => by
     cases h with
@@ -215,10 +215,44 @@ theorem find_names : ∀ (cs : Fields) (n : String) (ct : Ty), cs.find? n = some
     · rename_i hm; exact .inl hm.symm
     · exact .inr (find_names rest n ct h)
 
+/-- An operator on a scalar gives a value of the type `BinOp.scalar?` says. -/
+theorem BinOp.scalar_sound {op : BinOp} {s : Scalar} {rt t : Ty} {a b : Value}
+    (hsig : op.scalar? s = some (rt, t)) (ha : s.holds a = true) (hb : HasType b rt) :
+    ∃ v, evalBin op a b = some v ∧ HasType v t := by
+  have hb' := hasType_complete _ _ hb
+  cases op <;> cases s <;> simp [BinOp.scalar?, Scalar.ordered] at hsig <;> obtain ⟨rfl, rfl⟩ := hsig <;>
+    cases a <;> simp [Scalar.holds, Scalar.bounds?, Scalar.range?] at ha <;>
+    cases b <;> simp [hasType, Scalar.holds, Scalar.bounds?, Scalar.range?] at hb' <;>
+    first
+      | exact ⟨_, rfl, .bool⟩
+      | exact ⟨_, rfl, .scalar (by simp [Scalar.holds, Scalar.bounds?, Scalar.range?])⟩
+
 theorem bin_sound {ctx : Ctx} {expect : Option Ty} {l r : Expr} {op : BinOp} {t : Ty}
     (hl : ∀ ex t, typeOf ctx ex l = .ok t → Sound ctx ex l t)
     (hr : ∀ ex t, typeOf ctx ex r = .ok t → Sound ctx ex r t)
     (h : typeOf ctx expect (.bin op l r) = .ok t) : Sound ctx expect (.bin op l r) t := by
+  -- The left operand is a scalar: the operator is typed by `BinOp.scalar?`.
+  have scalar : ∀ {s : Scalar}, typeOf ctx none l = .ok (.scalar s) →
+      (match op.scalar? s with
+        | some (rt, t) => do
+          let _ ← typeOf ctx (some rt) r
+          agree expect t
+        | none => throw s!"{op.show} isn't for {s.name}") = .ok t → Sound ctx expect (.bin op l r) t := by
+    intro s hl' h
+    split at h
+    · rename_i rt t' hsig
+      obtain ⟨tr, hr', h⟩ := bind_ok h
+      obtain ⟨rfl, hw⟩ := agree_ok h
+      have htr := (hr _ _ hr').1 _ rfl
+      subst htr
+      refine ⟨hw, fun env henv => ?_⟩
+      obtain ⟨a, ha, hat⟩ := (hl _ _ hl').2 env henv
+      obtain ⟨b, hb, hbt⟩ := (hr _ _ hr').2 env henv
+      cases hat with
+      | scalar hh =>
+        obtain ⟨v, hv, hvt⟩ := BinOp.scalar_sound hsig hh hbt
+        exact ⟨v, by simp [eval, ha, hb, hv], hvt⟩
+    · bad h
   cases op <;> simp only [typeOf] at h
   case concat =>
     obtain ⟨tl, hl', h⟩ := bind_ok h
@@ -263,6 +297,7 @@ theorem bin_sound {ctx : Ctx} {expect : Option Ty} {l r : Expr} {op : BinOp} {t 
     obtain ⟨b, hb, hbt⟩ := (hr _ _ hr').2 env henv
     exact ⟨.bool (decide (a ≠ b)), by simp [eval, ha, hb, evalBin], .bool⟩
   all_goals
+    try (split at h <;> first | (rename_i s heq; exact scalar heq h) | skip)
     obtain ⟨tl, hl', h⟩ := bind_ok h
     obtain ⟨tr, hr', h⟩ := bind_ok h
     obtain ⟨rfl, hw⟩ := agree_ok h
@@ -360,11 +395,21 @@ theorem sound_expr : ∀ (e : Expr) (ctx : Ctx) (expect : Option Ty) (t : Ty),
         · rename_i hh
           simp [pure, Except.pure] at h
           subst h
-          exact ⟨fun w hw => by simp at hw; exact hw, fun _ _ => ⟨_, rfl, .scalar hh⟩⟩
-        · bad h
+          simp at hh
+          exact ⟨fun w hw => by simp at hw; exact hw, fun _ _ => ⟨_, rfl, .scalar hh.2⟩⟩
+        · split at h
+          · bad h
+          · obtain ⟨rfl, hw⟩ := agree_ok h; exact ⟨hw, fun _ _ => ⟨_, rfl, .int⟩⟩
       · obtain ⟨rfl, hw⟩ := agree_ok h; exact ⟨hw, fun _ _ => ⟨_, rfl, .int⟩⟩
     · obtain ⟨rfl, hw⟩ := agree_ok h; exact ⟨hw, fun _ _ => ⟨_, rfl, .text⟩⟩
     all_goals bad h
+  | .scalar s v, ctx, expect, t, h => by
+    simp only [typeOf] at h
+    split at h
+    · rename_i hh
+      obtain ⟨rfl, hw⟩ := agree_ok h
+      exact ⟨hw, fun _ _ => ⟨_, rfl, .scalar hh⟩⟩
+    · bad h
   | .var x, ctx, expect, t, h => by
     simp only [typeOf] at h
     split at h

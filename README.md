@@ -127,7 +127,7 @@ Text is a sequence of Unicode code points, and every count and index is in code 
 | `index_of(l: List T, x: T)` | `Int?`: where `x` first is | `none` when it isn't there |
 | `chars(t: Text)` | `List Text`: one text for each code point | |
 | `upper(t: Text)`, `lower(t: Text)` | `Text` | Only the letters `a` to `z` and `A` to `Z` change, so every language gives the same answer |
-| `to_text(x: Int)`, `to_text(x: Bool)` | `Text`: `-42`, `true` | |
+| `to_text(x)` | `Text`, from an `Int`, a `Bool`, a sized integer, a `Decimal`, a `Uuid` or a `Uri`: `-42`, `true`, `12.50` | A decimal keeps its scale. A date, a time, an instant and a duration have `date_to_text` and its kin |
 | `parse_int(t: Text)` | `Int?` | Digits `0` to `9` with an optional `-` before them, of any length. Anything else, a `+`, a space or no digits, is `none` |
 | `get(l: List T, i: Int)` | `T?` | `none` outside the list |
 | `first(l: List T)`, `last(l: List T)` | `T?` | `none` for an empty list |
@@ -145,6 +145,11 @@ Text is a sequence of Unicode code points, and every count and index is in code 
 | `min(a: Int, b: Int)`, `max(a: Int, b: Int)` | `Int` | |
 | `to_int8(i: Int)`, `to_int16(`, `to_int32(`, `to_int64(`, `to_uint8(`, `to_uint16(`, `to_uint32(`, `to_uint64(` | The sized integer, optional | `none` when `i` is outside the type's range |
 | `to_int(x)` | `Int`, from any sized integer | |
+| `round(d: Decimal, scale: Int, mode: Rounding)` | `Decimal` at `scale` places | A larger scale adds zeros. A negative `scale` is 0 |
+| `divide(d: Decimal, e: Decimal, scale: Int, mode: Rounding)` | `Decimal?`: `d / e` at `scale` places | `none` when `e` is zero |
+| `to_decimal(i: Int)` | `Decimal` at scale 0 | |
+| `parse_decimal(t: Text)` | `Decimal?` | Reads only what `to_text` writes: no `+`, no exponent, no leading zero, a digit each side of the point, no negative zero |
+| `scale(d: Decimal)` | `Int`: the number of places | |
 
 `map`, `filter`, `all`, `any`, `fold` and `length` are as before. A name is a call only when a bracket follows it, so
 `size` or `first` is still a name you can bind. An empty list written as `[]` needs a type from its surroundings,

@@ -209,6 +209,57 @@ def intOps : IO Unit := do
   expectEq "sized integers compare for equality" (evalOf ctx env (some .bool) "x == 5") (b true)
   expectEq "an optional sized integer has a default" (evalOf ctx env (some (ty "Int8")) "default(to_int8(200), x)") (i 5)
 
+def dec (u : Int) (scale : Nat) : Option Value := some (.decimal u scale)
+
+def decimalOps : IO Unit := do
+  expectEq "a decimal literal" (value "Decimal" "Decimal \"12.50\"") (dec 1250 2)
+  expectError "a literal that doesn't read is a fault where it is written"
+    (parseExpr "if true then Decimal \"1e3\" else Decimal \"1\"") ["line 1", "Decimal", "1e3"]
+  expectError "a literal of a type with none" (parseExpr "Frob \"x\"") ["Frob"]
+  expectEq "+ gives the larger scale" (value "Decimal" "Decimal \"1.10\" + Decimal \"2.2\"") (dec 330 2)
+  expectEq "- gives the larger scale" (value "Decimal" "Decimal \"1.10\" - Decimal \"2.2\"") (dec (-110) 2)
+  expectEq "* gives the sum of the scales" (value "Decimal" "Decimal \"1.10\" * Decimal \"2.2\"") (dec 2420 3)
+  expectEq "== is the same value, scale and all" (value "Bool" "Decimal \"1.0\" == Decimal \"1.00\"") (b false)
+  expectEq "<= compares the numbers" (value "Bool" "Decimal \"1.0\" <= Decimal \"1.00\" and Decimal \"1.00\" <= Decimal \"1.0\"") (b true)
+  expectEq "< compares the numbers" (value "Bool" "Decimal \"1.0\" < Decimal \"1.00\"") (b false)
+  expectEq "< across scales" (value "Bool" "Decimal \"-0.5\" < Decimal \"0.25\"") (b true)
+  expectError "a Decimal and an Int don't add" (tyOf [] none "Decimal \"1.5\" + 1") ["Decimal", "Int"]
+  expectError "nor an Int and a Decimal" (tyOf [] none "1 + Decimal \"1.5\"") ["Decimal", "Int"]
+  expectError "and isn't for decimals" (tyOf [] none "Decimal \"1\" and Decimal \"1\"") ["Bool"]
+  expectError "a bare number isn't a duration or a date, only a sized integer"
+    (tyOf [("d", .scalar .duration)] none "d + 5") ["Duration", "Int"]
+  -- Rounding to scale 0, on a tie and either side of it, in each mode.
+  let modes := ["HalfEven", "HalfUp", "Down", "Up", "Floor", "Ceiling"]
+  let table : List (String × List Int) := [
+    ("2.5", [2, 3, 2, 3, 2, 3]), ("3.5", [4, 4, 3, 4, 3, 4]), ("-2.5", [-2, -3, -2, -3, -3, -2]),
+    ("-3.5", [-4, -4, -3, -4, -4, -3]), ("2.4999", [2, 2, 2, 3, 2, 3]), ("2.5001", [3, 3, 2, 3, 2, 3]),
+    ("-2.4999", [-2, -2, -2, -3, -3, -2]), ("-2.5001", [-3, -3, -2, -3, -3, -2]), ("2.0", [2, 2, 2, 2, 2, 2]),
+    ("-2.0", [-2, -2, -2, -2, -2, -2]), ("0.5", [0, 1, 0, 1, 0, 1]), ("-0.5", [0, -1, 0, -1, -1, 0])]
+  for (x, wants) in table do
+    for (m, want) in modes.zip wants do
+      expectEq s!"round({x}, 0, {m})" (value "Decimal" s!"round(Decimal \"{x}\", 0, {m})") (dec want 0)
+  expectEq "round to two places" (value "Decimal" "round(Decimal \"2.345\", 2, HalfEven)") (dec 234 2)
+  expectEq "round to two places, half up" (value "Decimal" "round(Decimal \"2.345\", 2, HalfUp)") (dec 235 2)
+  expectEq "round to a larger scale adds zeros" (value "Decimal" "round(Decimal \"1.5\", 3, HalfEven)") (dec 1500 3)
+  expectEq "a negative scale is scale 0" (value "Decimal" "round(Decimal \"15.5\", 0 - 1, HalfUp)") (dec 16 0)
+  expectError "a mode that isn't one" (tyOf [] none "round(Decimal \"1\", 0, Sideways)") ["Sideways"]
+  expectEq "divide" (value "Decimal?" "divide(Decimal \"1\", Decimal \"3\", 4, HalfEven)") (some' (.decimal 3333 4))
+  expectEq "divide rounds the last place" (value "Decimal?" "divide(Decimal \"2\", Decimal \"3\", 4, HalfEven)") (some' (.decimal 6667 4))
+  expectEq "divide of a negative, to the floor" (value "Decimal?" "divide(Decimal \"-1\", Decimal \"3\", 2, Floor)") (some' (.decimal (-34) 2))
+  expectEq "divide by a negative, toward zero" (value "Decimal?" "divide(Decimal \"1\", Decimal \"-3\", 2, Down)") (some' (.decimal (-33) 2))
+  expectEq "divide with scales" (value "Decimal?" "divide(Decimal \"1.50\", Decimal \"0.5\", 1, HalfEven)") (some' (.decimal 30 1))
+  expectEq "divide on a tie" (value "Decimal?" "divide(Decimal \"1\", Decimal \"8\", 2, HalfEven)") (some' (.decimal 12 2))
+  expectEq "divide by zero is absent" (value "Decimal?" "divide(Decimal \"1\", Decimal \"0\", 2, HalfEven)") absent
+  expectEq "divide by zero with a scale is absent" (value "Decimal?" "divide(Decimal \"1\", Decimal \"0.00\", 2, HalfEven)") absent
+  expectEq "to_decimal" (value "Decimal" "to_decimal(0 - 5)") (dec (-5) 0)
+  expectEq "scale" (int "scale(Decimal \"12.50\") + scale(Decimal \"7\")") (i 2)
+  expectEq "to_text of a decimal" (text "to_text(Decimal \"12.50\") ++ \" \" ++ to_text(Decimal \"-0.05\") ++ \" \" ++ to_text(to_decimal(0))") (t "12.50 -0.05 0")
+  expectEq "parse_decimal" (value "Decimal?" "parse_decimal(\"12.50\")") (some' (.decimal 1250 2))
+  for bad in ["-0.0", "+1", "1e3", ".5", "5.", "", "01"] do
+    expectEq s!"parse_decimal of '{bad}' is absent" (value "Decimal?" s!"parse_decimal(\"{bad}\")") absent
+  expectEq "to_text of a sized integer" (evalOf [("x", ty "Int8")] [("x", .int (-5))] (some .text) "to_text(x)") (t "-5")
+  expectEq "sum of decimals by fold" (value "Decimal" "fold([Decimal \"1.5\", Decimal \"2.25\"], Decimal \"0\", a, d => a + d)") (dec 375 2)
+
 /-- Every operation is in the README's table, so that a writer of flows can find it. -/
 def documented : IO Unit := do
   let readme ← IO.FS.readFile "README.md"
@@ -224,6 +275,7 @@ def run : IO Unit := do
   textOps
   listOps
   intOps
+  decimalOps
   documented
 
 end Tests.Ops

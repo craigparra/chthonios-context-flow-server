@@ -209,6 +209,10 @@ theorem Scalar.holds_bounds {s : Scalar} {v : Value} {lo hi : Int} (hb : s.bound
   cases s <;> simp [Scalar.bounds?, Scalar.range?] at hb hd <;> obtain ⟨rfl, rfl⟩ := hb <;>
     cases v <;> simp [Scalar.holds, Scalar.bounds?, Scalar.range?]
 
+/-- A decimal is a whole number and a scale. -/
+theorem Scalar.holds_decimal {v : Value} : Scalar.holds .decimal v = true ↔ ∃ u scale, v = .decimal u scale := by
+  cases v <;> simp [Scalar.holds, Scalar.bounds?, Scalar.range?]
+
 @[simp] theorem Base.get_text (s : String) : Base.get .text (.text s) = some s := rfl
 @[simp] theorem Base.get_int (i : Int) : Base.get .int (.int i) = some i := rfl
 @[simp] theorem Base.get_bool (b : Bool) : Base.get .bool (.bool b) = some b := rfl

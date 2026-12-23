@@ -90,3 +90,9 @@ example {v : Value} (h : HasType v (.scalar .int8)) : ∃ i, v = .int i ∧ -128
   (Scalar.holds_bounds rfl).mp (hasType_scalar.mp h)
 example {v : Value} (h : HasType v (.scalar .uint16)) : ∃ i, v = .int i ∧ 0 ≤ i ∧ i ≤ 65535 :=
   (Scalar.holds_bounds rfl).mp (hasType_scalar.mp h)
+example {v : Value} (h : HasType v (.scalar .decimal)) : ∃ u scale, v = .decimal u scale :=
+  Scalar.holds_decimal.mp (hasType_scalar.mp h)
+/-- Adding a decimal to itself is doubling it, at the same scale. -/
+example (u : Int) (scale : Nat) :
+    evalBin .add (.decimal u scale) (.decimal u scale) = some (.decimal (u + u) scale) := by
+  simp [evalBin, Decimal.add, Decimal.align, Decimal.pow10]

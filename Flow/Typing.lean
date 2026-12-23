@@ -79,10 +79,13 @@ def typeOf (ctx : Ctx) (expect : Option Ty) (e : Expr) : Except String Ty :=
     -- A whole number is a sized integer where one is expected, when it fits.
     match expect with
     | some (.scalar s) =>
-      if s.holds (.int i) then pure (.scalar s) else throw s!"{i} isn't {(Ty.scalar s).show}"
+      if s.sized && s.holds (.int i) then pure (.scalar s)
+      else if s.sized then throw s!"{i} isn't {(Ty.scalar s).show}"
+      else agree expect .int
     | _ => agree expect .int
   | .lit (.text _) => agree expect .text
   | .lit _ => throw "only true, false, whole numbers and text can be written as literals"
+  | .scalar s v => if s.holds v then agree expect (.scalar s) else throw s!"the literal isn't {s.name}"
   | .var x =>
     match ctx.lookup x with
     | some t => agree expect t
@@ -134,6 +137,17 @@ def typeOf (ctx : Ctx) (expect : Option Ty) (e : Expr) : Except String Ty :=
     let t ← typeOf ctx none e
     typeOf ((x, t) :: ctx) expect body
   | .bin op l r =>
+    -- An operator whose left operand is a scalar is typed by `BinOp.scalar?`. Any other is typed as it always was.
+    match (match op with
+      | .add | .sub | .mul | .lt | .le => typeOf ctx none l
+      | _ => .error "") with
+    | .ok (.scalar s) =>
+      match op.scalar? s with
+      | some (rt, t) => do
+        let _ ← typeOf ctx (some rt) r
+        agree expect t
+      | none => throw s!"{op.show} isn't for {s.name}"
+    | _ =>
     match op with
     | .add | .sub | .mul => do
       let _ ← typeOf ctx (some .int) l

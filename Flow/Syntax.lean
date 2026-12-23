@@ -40,7 +40,7 @@ def Scalar.range? : Scalar → Option (Int × Int)
   | _ => none
 
 /-- The scalars the language has so far. The others are named, and no flow can use them yet. -/
-def Scalar.built (s : Scalar) : Bool := s.range?.isSome
+def Scalar.built (s : Scalar) : Bool := s.range?.isSome || s == .decimal
 
 /-- Whether the type is an integer of a fixed size. -/
 def Scalar.sized (s : Scalar) : Bool := s.range?.isSome
@@ -71,8 +71,8 @@ inductive Value where
   | opaque (json : String)
   /-- An exact decimal: `unscaled` divided by ten to the `scale`. `12.50` is 1250 at scale 2. -/
   | decimal (unscaled : Int) (scale : Nat)
-  /-- A float, as the bits of its IEEE 754 form. -/
-  | float (bits : Nat)
+  /-- A float, as the bits of its IEEE 754 form: 64 of them when `double`, or 32. -/
+  | float (double : Bool) (bits : Nat)
   | bytes (bs : List Nat)
   | list (vs : Values)
   | record (fields : VFields)
@@ -155,6 +155,7 @@ inductive Op where
   | size | split | join | trim | contains | startsWith | endsWith | replace | slice | indexOf | chars | upper | lower | toText | parseInt
   | get | first | last | take | drop | reverse | sort | range | sum | flatten | distinct
   | div | mod | abs | min | max | toInt
+  | round | divide | toDecimal | parseDecimal | scale
   | toInt8 | toInt16 | toInt32 | toInt64 | toUInt8 | toUInt16 | toUInt32 | toUInt64
   deriving DecidableEq, Repr, Lean.ToExpr
 
@@ -166,6 +167,8 @@ mutual
 /-- An expression of the flow language. It has no recursion and no loop, so it always terminates. -/
 inductive Expr where
   | lit (v : Value)
+  /-- A literal of a scalar type, `Date "2026-12-23"`: the type and its value, read when the flow is loaded. -/
+  | scalar (s : Scalar) (v : Value)
   | var (x : String)
   | field (e : Expr) (f : String)
   | record (fields : EFields)
@@ -198,6 +201,16 @@ inductive Arms where
   | cons (tag : String) (x : String) (body : Expr) (rest : Arms)
   deriving DecidableEq, Repr, Lean.ToExpr
 end
+
+/-- The union the language defines for `round` and `divide`. -/
+def Ty.rounding : Ty :=
+  .union (.cons "HalfEven" Ty.unit (.cons "HalfUp" Ty.unit (.cons "Down" Ty.unit (.cons "Up" Ty.unit
+    (.cons "Floor" Ty.unit (.cons "Ceiling" Ty.unit .nil))))))
+
+/-- The operator as it is written. -/
+def BinOp.show : BinOp → String
+  | .add => "+" | .sub => "-" | .mul => "*" | .eq => "==" | .ne => "!=" | .lt => "<" | .le => "<="
+  | .and => "&&" | .or => "||" | .concat => "++"
 
 mutual
 /-- A type as it is written in the flow language. -/
