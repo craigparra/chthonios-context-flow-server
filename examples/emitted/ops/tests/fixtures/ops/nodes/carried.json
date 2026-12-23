@@ -1,7 +1,7 @@
 {"node": "carried",
  "generated":
  {"note": "Change the flow or the binding, and emit again.",
-  "graph": "c3b8d4db92947c5e794fef0f1b96b54b44697c9bc64e4514b7558812b457ae3d",
+  "graph": "b889f58a80cebc2b42c403eafdc64f2d14faf6a02fba86656da7522d2d6768a7",
   "generator": "0.2.0",
   "by": "flow emit"},
  "flow": "ops",

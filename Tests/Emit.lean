@@ -179,8 +179,6 @@ def runExpr : IO Unit := do
   expectPy "a name Python keeps for itself is changed, and a field too"
     (pyOf "{ from: Int }" "| Done { len: Int }" "let len = in.from in let class = len in Done({ len: class })")
     ("def a(input: AInput) -> Done:\n    len_2 = input.from_\n    class_2 = len_2\n    return Done(DoneValue(len=class_2))")
-  expectError "an operation with no Python yet is refused by name"
-    (pyOf "{ t: Text }" "| Done { t: Text }" "Done({ t: date_to_text(Date \"2026-12-23\") })") ["can't yet emit", "the operation date_to_text"]
   expectEq "a match on an optional asks whether it is None, and a name nothing reads isn't bound"
     (pyOf "{ t: Text? }" "| Done { t: Text }" "Done({ t: match in.t { none n => \"\" some s => s } })").toOption
     (some "def a(input: AInput) -> Done:\n    if input.t is None:\n        matched = \"\"\n    else:\n        s = input.t\n        matched = s\n    return Done(DoneValue(t=matched))")
@@ -405,8 +403,9 @@ def runPackage : IO Unit := do
   let order ← flowsOf "examples/order.json"
   let orderFile ← readFile "examples/order.json"
   let orderName := (order.head?.map (·.name)).getD ""
-  expectError "the order isn't emitted yet, and says why"
-    (Emit.package orderFile order orderName { package := "order" } "sound") ["can't yet emit"]
+  check "the order is emitted, now that every operation has Python"
+    (((Emit.package orderFile order orderName { package := "order" } "sound").map (fun (fs : List Emit.File) =>
+      fs.any (fun f => f.path == "src/order/order_total.py" && has f.content "round_decimal("))).toOption == some true)
   let label ← flowsOf "examples/label.json"
   expectError "nor the label" (Emit.package (← readFile "examples/label.json") label "label-file" { package := "label" } "sound")
     ["can't yet emit"]
@@ -508,13 +507,13 @@ def runReview : IO Unit := do
     (["A1Test", "A1Test_2", "RunTest_2"], ["test_x_y", "test_x_y_2"])
   expectError "a package named as a module of Python's library is refused" (Emit.Binding.read "time.json" none) ["time", "Python's own library"]
   -- Refusals say where.
-  expectError "a refused operation names its node"
-    (do moduleOf (← loaded (flowOf [fnNode "a" "{ t: Text }" "| Done { t: Text }" "Done({ t: date_to_text(Date \"2026-12-23\") })"])) "f")
-    ["the operation date_to_text", "flow f, node a"]
+  expectError "a refused call names its node"
+    (do moduleOf (← loaded (flowOf [fnNode "a" "{ t: Text }" "| Done { t: Text }" "Done({ t: if regex.matches(\"a\", in.t) then in.t else \"\" })"])) "f")
+    ["regex.matches", "flow f, node a"]
   expectError "a refused guard names its edge"
     (do moduleOf (← loaded (graph [fnNode "a" "{ t: Text }" "| Done | Go" "if size(in.t) == 0 then Done else Go", handoff "h" "Int"]
-      [edgeJson "g" "a" "Go" "h" "0" [("guard", .str "date_to_text(Date \"2026-12-23\") == in.t")]])) "f")
-    ["the operation date_to_text", "flow f, edge g"]
+      [edgeJson "g" "a" "Go" "h" "0" [("guard", .str "regex.matches(\"a\", in.t)")]])) "f")
+    ["regex.matches", "flow f, edge g"]
 
 /-- A golden package is exactly what `flow emit` gives. -/
 def golden (name : String) (files : List Emit.File) : IO Unit := do

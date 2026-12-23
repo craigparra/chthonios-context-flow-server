@@ -1,0 +1,210 @@
+{"node": "mapped-more",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "b889f58a80cebc2b42c403eafdc64f2d14faf6a02fba86656da7522d2d6768a7",
+  "generator": "0.2.0",
+  "by": "flow emit"},
+ "flow": "ops",
+ "cut": false,
+ "cases":
+ [{"why": "example",
+   "out":
+   {"value":
+    {"vs": [null, "nine", "ten"],
+     "made":
+     [{"value": "c", "key": -7},
+      {"value": null, "key": 1},
+      {"value": "b", "key": 3}],
+     "ks": [-7, 1, 3],
+     "got": null},
+    "tag": "MappedMore"},
+   "next": null,
+   "name": "example-0",
+   "in":
+   {"m":
+    [{"value": null, "key": -2},
+     {"value": "nine", "key": 9},
+     {"value": "ten", "key": 10}],
+    "k": -2,
+    "es":
+    [{"value": "a", "key": 3},
+     {"value": null, "key": 1},
+     {"value": "b", "key": 3},
+     {"value": "c", "key": -7}]},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"vs": [null, "nine", "ten"],
+     "made":
+     [{"value": "c", "key": -7},
+      {"value": null, "key": 1},
+      {"value": "b", "key": 3}],
+     "ks": [-7, 1, 3],
+     "got": "ten"},
+    "tag": "MappedMore"},
+   "next": null,
+   "name": "example-1",
+   "in":
+   {"m":
+    [{"value": null, "key": -2},
+     {"value": "nine", "key": 9},
+     {"value": "ten", "key": 10}],
+    "k": 10,
+    "es":
+    [{"value": "a", "key": 3},
+     {"value": null, "key": 1},
+     {"value": "b", "key": 3},
+     {"value": "c", "key": -7}]},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"vs": [null, "nine", "ten"],
+     "made":
+     [{"value": "c", "key": -7},
+      {"value": null, "key": 1},
+      {"value": "b", "key": 3}],
+     "ks": [-7, 1, 3],
+     "got": "none there"},
+    "tag": "MappedMore"},
+   "next": null,
+   "name": "example-2",
+   "in":
+   {"m":
+    [{"value": null, "key": -2},
+     {"value": "nine", "key": 9},
+     {"value": "ten", "key": 10}],
+    "k": 5,
+    "es":
+    [{"value": "a", "key": 3},
+     {"value": null, "key": 1},
+     {"value": "b", "key": 3},
+     {"value": "c", "key": -7}]},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value": {"vs": [], "made": [], "ks": [], "got": "none there"},
+    "tag": "MappedMore"},
+   "next": null,
+   "name": "boundary-0",
+   "in": {"m": [], "k": 0, "es": []},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value": {"vs": [null], "made": [], "ks": [], "got": null},
+    "tag": "MappedMore"},
+   "next": null,
+   "name": "boundary-1",
+   "in": {"m": [{"value": null, "key": 0}], "k": 0, "es": []},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value": {"vs": ["a", null, ""], "made": [], "ks": [], "got": null},
+    "tag": "MappedMore"},
+   "next": null,
+   "name": "boundary-2",
+   "in":
+   {"m":
+    [{"value": "a", "key": -1},
+     {"value": null, "key": 0},
+     {"value": "", "key": 1}],
+    "k": 0,
+    "es": []},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value": {"vs": [], "made": [], "ks": [], "got": "none there"},
+    "tag": "MappedMore"},
+   "next": null,
+   "name": "boundary-3",
+   "in": {"m": [], "k": 1, "es": []},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value": {"vs": [], "made": [], "ks": [], "got": "none there"},
+    "tag": "MappedMore"},
+   "next": null,
+   "name": "boundary-4",
+   "in": {"m": [], "k": -1, "es": []},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"vs": [],
+     "made": [{"value": null, "key": 0}],
+     "ks": [0],
+     "got": "none there"},
+    "tag": "MappedMore"},
+   "next": null,
+   "name": "boundary-5",
+   "in": {"m": [], "k": 0, "es": [{"value": null, "key": 0}]},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"vs": [],
+     "made":
+     [{"value": null, "key": -1},
+      {"value": null, "key": 0},
+      {"value": null, "key": 1}],
+     "ks": [-1, 0, 1],
+     "got": "none there"},
+    "tag": "MappedMore"},
+   "next": null,
+   "name": "boundary-6",
+   "in":
+   {"m": [],
+    "k": 0,
+    "es":
+    [{"value": null, "key": 0},
+     {"value": null, "key": 1},
+     {"value": null, "key": -1}]},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"vs": [],
+     "made":
+     [{"value": "onenone therenone theretwonone therethree", "key": -1},
+      {"value": "onenone therenone theretwonone therethree", "key": 0}],
+     "ks": [-1, 0],
+     "got": "none there"},
+    "tag": "MappedMore"},
+   "next": null,
+   "name": "boundary-7",
+   "in":
+   {"m": [],
+    "k": 0,
+    "es":
+    [{"value": "", "key": 0},
+     {"value": "a", "key": 0},
+     {"value": "é ☃", "key": 0},
+     {"value": "onenone therenone theretwonone therethree", "key": 0},
+     {"value": "onenone therenone theretwonone therethree", "key": -1}]},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"vs": ["a", null, ""],
+     "made":
+     [{"value": "onenone therenone theretwonone therethree", "key": -1},
+      {"value": "onenone therenone theretwonone therethree", "key": 0}],
+     "ks": [-1, 0],
+     "got": "a"},
+    "tag": "MappedMore"},
+   "next": null,
+   "name": "boundary-8",
+   "in":
+   {"m":
+    [{"value": "a", "key": -1},
+     {"value": null, "key": 0},
+     {"value": "", "key": 1}],
+    "k": -1,
+    "es":
+    [{"value": "", "key": 0},
+     {"value": "a", "key": 0},
+     {"value": "é ☃", "key": 0},
+     {"value": "onenone therenone theretwonone therethree", "key": 0},
+     {"value": "onenone therenone theretwonone therethree", "key": -1}]},
+   "edge": null}]}

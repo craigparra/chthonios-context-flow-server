@@ -1,0 +1,50 @@
+{"node": "times",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "b889f58a80cebc2b42c403eafdc64f2d14faf6a02fba86656da7522d2d6768a7",
+  "generator": "0.2.0",
+  "by": "flow emit"},
+ "flow": "ops",
+ "cut": false,
+ "cases":
+ [{"why": "example",
+   "out":
+   {"value": {"text": "13:05:09.000000001", "s": 9, "ns": 1, "m": 5, "h": 13},
+    "tag": "Times"},
+   "next": null,
+   "name": "example-0",
+   "in": {"t": "13:05:09.000000001"},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"text": "23:59:59.999999999", "s": 59, "ns": 999999999, "m": 59, "h": 23},
+    "tag": "Times"},
+   "next": null,
+   "name": "example-1",
+   "in": {"t": "23:59:59.999999999"},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value": {"text": "01:02:03.5", "s": 3, "ns": 500000000, "m": 2, "h": 1},
+    "tag": "Times"},
+   "next": null,
+   "name": "example-2",
+   "in": {"t": "01:02:03.5"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value": {"text": "00:00:00", "s": 0, "ns": 0, "m": 0, "h": 0},
+    "tag": "Times"},
+   "next": null,
+   "name": "boundary-0",
+   "in": {"t": "00:00:00"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value": {"text": "00:00:00.000000001", "s": 0, "ns": 1, "m": 0, "h": 0},
+    "tag": "Times"},
+   "next": null,
+   "name": "boundary-1",
+   "in": {"t": "00:00:00.000000001"},
+   "edge": null}]}

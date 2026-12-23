@@ -1,0 +1,223 @@
+{"node": "parsed-ids",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "b889f58a80cebc2b42c403eafdc64f2d14faf6a02fba86656da7522d2d6768a7",
+  "generator": "0.2.0",
+  "by": "flow emit"},
+ "flow": "ops",
+ "cut": false,
+ "cases":
+ [{"why": "example",
+   "out":
+   {"value":
+    {"number": null,
+     "link": null,
+     "id": "123e4567-e89b-12d3-a456-426614174000",
+     "hex": null,
+     "b64": null},
+    "tag": "ParsedIds"},
+   "next": null,
+   "name": "example-0",
+   "in": {"t": "123E4567-E89B-12D3-A456-426614174000"},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"number": null,
+     "link": null,
+     "id": null,
+     "hex": "Ej5FZ+ibEtOkVkJmFBdAAA==",
+     "b64": "123e4567e89b12d3a456426614174000"},
+    "tag": "ParsedIds"},
+   "next": null,
+   "name": "example-1",
+   "in": {"t": "123e4567e89b12d3a456426614174000"},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"number": null, "link": null, "id": null, "hex": null, "b64": null},
+    "tag": "ParsedIds"},
+   "next": null,
+   "name": "example-2",
+   "in": {"t": "https://example.org/a b"},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"number": null, "link": "mailto:x", "id": null, "hex": null, "b64": null},
+    "tag": "ParsedIds"},
+   "next": null,
+   "name": "example-3",
+   "in": {"t": "mailto:x"},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"number": null, "link": null, "id": null, "hex": null, "b64": null},
+    "tag": "ParsedIds"},
+   "next": null,
+   "name": "example-4",
+   "in": {"t": "1a:b"},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"number": "12.50", "link": null, "id": null, "hex": null, "b64": null},
+    "tag": "ParsedIds"},
+   "next": null,
+   "name": "example-5",
+   "in": {"t": "12.50"},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"number": null, "link": null, "id": null, "hex": null, "b64": null},
+    "tag": "ParsedIds"},
+   "next": null,
+   "name": "example-6",
+   "in": {"t": "-0"},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"number": null, "link": null, "id": null, "hex": "ABI=", "b64": "0012"},
+    "tag": "ParsedIds"},
+   "next": null,
+   "name": "example-7",
+   "in": {"t": "0012"},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"number": null, "link": null, "id": null, "hex": null, "b64": null},
+    "tag": "ParsedIds"},
+   "next": null,
+   "name": "example-8",
+   "in": {"t": "1e5"},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"number": null, "link": null, "id": null, "hex": "AP8=", "b64": "00ff"},
+    "tag": "ParsedIds"},
+   "next": null,
+   "name": "example-9",
+   "in": {"t": "00ff"},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"number": null, "link": null, "id": null, "hex": "AP8=", "b64": "00FF"},
+    "tag": "ParsedIds"},
+   "next": null,
+   "name": "example-10",
+   "in": {"t": "00FF"},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"number": null, "link": null, "id": null, "hex": null, "b64": null},
+    "tag": "ParsedIds"},
+   "next": null,
+   "name": "example-11",
+   "in": {"t": "0g"},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"number": null, "link": null, "id": null, "hex": null, "b64": null},
+    "tag": "ParsedIds"},
+   "next": null,
+   "name": "example-12",
+   "in": {"t": "abc"},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"number": null, "link": null, "id": null, "hex": null, "b64": null},
+    "tag": "ParsedIds"},
+   "next": null,
+   "name": "example-13",
+   "in": {"t": "0 0"},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"number": null, "link": null, "id": null, "hex": null, "b64": "AAEC/w=="},
+    "tag": "ParsedIds"},
+   "next": null,
+   "name": "example-14",
+   "in": {"t": "AAEC/w=="},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"number": null, "link": null, "id": null, "hex": null, "b64": null},
+    "tag": "ParsedIds"},
+   "next": null,
+   "name": "example-15",
+   "in": {"t": "AAEC/w"},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"number": null, "link": null, "id": null, "hex": null, "b64": null},
+    "tag": "ParsedIds"},
+   "next": null,
+   "name": "example-16",
+   "in": {"t": "AB=="},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"number": null, "link": null, "id": null, "hex": null, "b64": null},
+    "tag": "ParsedIds"},
+   "next": null,
+   "name": "example-17",
+   "in": {"t": "é"},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"number": null, "link": null, "id": null, "hex": null, "b64": null},
+    "tag": "ParsedIds"},
+   "next": null,
+   "name": "example-18",
+   "in": {"t": "AA==\n"},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"number": null, "link": null, "id": null, "hex": null, "b64": null},
+    "tag": "ParsedIds"},
+   "next": null,
+   "name": "example-19",
+   "in": {"t": "１２"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value": {"number": null, "link": null, "id": null, "hex": "", "b64": ""},
+    "tag": "ParsedIds"},
+   "next": null,
+   "name": "boundary-0",
+   "in": {"t": ""},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"number": null, "link": null, "id": null, "hex": null, "b64": null},
+    "tag": "ParsedIds"},
+   "next": null,
+   "name": "boundary-1",
+   "in": {"t": "a"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"number": null, "link": null, "id": null, "hex": null, "b64": null},
+    "tag": "ParsedIds"},
+   "next": null,
+   "name": "boundary-2",
+   "in": {"t": "é ☃"},
+   "edge": null}]}

@@ -338,14 +338,9 @@ def runOps : IO Unit := do
     let lacking := all.filter (fun ts => !hasPython op ts)
     if lacking.isEmpty then [] else if lacking.length == all.length then [op.name]
     else lacking.map (fun ts => s!"{op.name} ({", ".intercalate (ts.map Flow.Ty.show)})"))
-  expectEq "every operation has Python, but those of task 8" without
-    ["get (Json, Text)", "add_days", "days_between", "year", "month", "day", "weekday", "hour", "minute", "second", "nanosecond",
-     "date_of", "time_of", "instant", "add_duration", "seconds", "nanoseconds", "to_seconds", "to_nanoseconds", "parse_date",
-     "parse_time", "parse_instant", "parse_duration", "date_to_text", "time_to_text", "instant_to_text", "duration_to_text",
-     "lookup", "has_key", "put", "remove", "keys", "values", "entries", "to_map", "has", "add", "union", "intersect", "to_list",
-     "to_set", "at", "as_text", "as_int", "as_bool", "as_list", "to_json", "parse_uuid", "parse_uri", "to_hex", "from_hex",
-     "to_base64", "from_base64", "round", "divide", "to_decimal", "parse_decimal", "scale", "to_int", "to_int8", "to_int16",
-     "to_int32", "to_int64", "to_uint8", "to_uint16", "to_uint32", "to_uint64"]
+  expectEq "every operation has Python" without []
+  check "no name of a flow takes the place of a function of the runtime"
+    (Emit.opFunctions.all (fun f => f.name.startsWith "_" || Emit.runtimeNames.contains f.name))
   let ops ← flowsOf "examples/emitted/ops.json"
   let called := (ops.flatMap (fun f =>
     f.nodes.flatMap (fun n => ((n.transform.map Emit.opsCalled).getD []) ++ ((n.ensures.map Emit.opsCalled).getD []))

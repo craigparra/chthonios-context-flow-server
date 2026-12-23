@@ -2614,6 +2614,3466 @@
        }
       }
      ]
+    },
+    {
+     "name": "dates",
+     "kind": "function",
+     "in": "{ d: Date, n: Int, e: Date }",
+     "out": "| Dates { later: Date?, between: Int, y: Int, m: Int, dd: Int, wd: Int, text: Text }",
+     "ends": [
+      "Dates"
+     ],
+     "transform": "Dates({ later: add_days(in.d, in.n), between: days_between(in.d, in.e), y: year(in.d), m: month(in.d), dd: day(in.d), wd: weekday(in.d), text: date_to_text(in.d) })",
+     "examples": [
+      {
+       "in": {
+        "d": "2024-02-29",
+        "n": 1,
+        "e": "1999-12-31"
+       },
+       "out": {
+        "value": {
+         "y": 2024,
+         "wd": 4,
+         "text": "2024-02-29",
+         "m": 2,
+         "later": "2024-03-01",
+         "dd": 29,
+         "between": -8826
+        },
+        "tag": "Dates"
+       }
+      },
+      {
+       "in": {
+        "d": "9999-12-31",
+        "n": 1,
+        "e": "0001-01-01"
+       },
+       "out": {
+        "value": {
+         "y": 9999,
+         "wd": 5,
+         "text": "9999-12-31",
+         "m": 12,
+         "later": null,
+         "dd": 31,
+         "between": -3652058
+        },
+        "tag": "Dates"
+       }
+      },
+      {
+       "in": {
+        "d": "0001-01-01",
+        "n": -1,
+        "e": "9999-12-31"
+       },
+       "out": {
+        "value": {
+         "y": 1,
+         "wd": 1,
+         "text": "0001-01-01",
+         "m": 1,
+         "later": null,
+         "dd": 1,
+         "between": 3652058
+        },
+        "tag": "Dates"
+       }
+      },
+      {
+       "in": {
+        "d": "1970-01-01",
+        "n": -719162,
+        "e": "2000-03-01"
+       },
+       "out": {
+        "value": {
+         "y": 1970,
+         "wd": 4,
+         "text": "1970-01-01",
+         "m": 1,
+         "later": "0001-01-01",
+         "dd": 1,
+         "between": 11017
+        },
+        "tag": "Dates"
+       }
+      },
+      {
+       "in": {
+        "d": "1900-03-01",
+        "n": 36524,
+        "e": "2100-02-28"
+       },
+       "out": {
+        "value": {
+         "y": 1900,
+         "wd": 4,
+         "text": "1900-03-01",
+         "m": 3,
+         "later": "2000-02-29",
+         "dd": 1,
+         "between": 73048
+        },
+        "tag": "Dates"
+       }
+      },
+      {
+       "in": {
+        "d": "1969-12-28",
+        "n": 7,
+        "e": "1969-12-29"
+       },
+       "out": {
+        "value": {
+         "y": 1969,
+         "wd": 7,
+         "text": "1969-12-28",
+         "m": 12,
+         "later": "1970-01-04",
+         "dd": 28,
+         "between": 1
+        },
+        "tag": "Dates"
+       }
+      }
+     ]
+    },
+    {
+     "name": "times",
+     "kind": "function",
+     "in": "{ t: Time }",
+     "out": "| Times { h: Int, m: Int, s: Int, ns: Int, text: Text }",
+     "ends": [
+      "Times"
+     ],
+     "transform": "Times({ h: hour(in.t), m: minute(in.t), s: second(in.t), ns: nanosecond(in.t), text: time_to_text(in.t) })",
+     "examples": [
+      {
+       "in": {
+        "t": "13:05:09.000000001"
+       },
+       "out": {
+        "value": {
+         "text": "13:05:09.000000001",
+         "s": 9,
+         "ns": 1,
+         "m": 5,
+         "h": 13
+        },
+        "tag": "Times"
+       }
+      },
+      {
+       "in": {
+        "t": "23:59:59.999999999"
+       },
+       "out": {
+        "value": {
+         "text": "23:59:59.999999999",
+         "s": 59,
+         "ns": 999999999,
+         "m": 59,
+         "h": 23
+        },
+        "tag": "Times"
+       }
+      },
+      {
+       "in": {
+        "t": "01:02:03.5"
+       },
+       "out": {
+        "value": {
+         "text": "01:02:03.5",
+         "s": 3,
+         "ns": 500000000,
+         "m": 2,
+         "h": 1
+        },
+        "tag": "Times"
+       }
+      }
+     ]
+    },
+    {
+     "name": "moments",
+     "kind": "function",
+     "in": "{ i: Instant, d: Duration }",
+     "out": "| Moments { day: Date, time: Time, back: Instant, later: Instant?, text: Text, long: Text, secs: Int, nanos: Int }",
+     "ends": [
+      "Moments"
+     ],
+     "transform": "Moments({ day: date_of(in.i), time: time_of(in.i), back: instant(date_of(in.i), time_of(in.i)), later: add_duration(in.i, in.d), text: instant_to_text(in.i), long: duration_to_text(in.d), secs: to_seconds(in.d), nanos: to_nanoseconds(in.d) })",
+     "examples": [
+      {
+       "in": {
+        "i": "1969-12-31T23:59:59.999999999Z",
+        "d": "-PT0.5S"
+       },
+       "out": {
+        "value": {
+         "time": "23:59:59.999999999",
+         "text": "1969-12-31T23:59:59.999999999Z",
+         "secs": -1,
+         "nanos": -500000000,
+         "long": "-PT0.5S",
+         "later": "1969-12-31T23:59:59.499999999Z",
+         "day": "1969-12-31",
+         "back": "1969-12-31T23:59:59.999999999Z"
+        },
+        "tag": "Moments"
+       }
+      },
+      {
+       "in": {
+        "i": "9999-12-31T23:59:59.999999999Z",
+        "d": "PT0.000000001S"
+       },
+       "out": {
+        "value": {
+         "time": "23:59:59.999999999",
+         "text": "9999-12-31T23:59:59.999999999Z",
+         "secs": 0,
+         "nanos": 1,
+         "long": "PT0.000000001S",
+         "later": null,
+         "day": "9999-12-31",
+         "back": "9999-12-31T23:59:59.999999999Z"
+        },
+        "tag": "Moments"
+       }
+      },
+      {
+       "in": {
+        "i": "0001-01-01T00:00:00Z",
+        "d": "-PT0.000000001S"
+       },
+       "out": {
+        "value": {
+         "time": "00:00:00",
+         "text": "0001-01-01T00:00:00Z",
+         "secs": -1,
+         "nanos": -1,
+         "long": "-PT0.000000001S",
+         "later": null,
+         "day": "0001-01-01",
+         "back": "0001-01-01T00:00:00Z"
+        },
+        "tag": "Moments"
+       }
+      },
+      {
+       "in": {
+        "i": "2026-12-23T13:05:00+01:00",
+        "d": "PT36H"
+       },
+       "out": {
+        "value": {
+         "time": "12:05:00",
+         "text": "2026-12-23T12:05:00Z",
+         "secs": 129600,
+         "nanos": 129600000000000,
+         "long": "PT129600S",
+         "later": "2026-12-25T00:05:00Z",
+         "day": "2026-12-23",
+         "back": "2026-12-23T12:05:00Z"
+        },
+        "tag": "Moments"
+       }
+      },
+      {
+       "in": {
+        "i": "1600-02-29T12:00:00Z",
+        "d": "-PT1.5S"
+       },
+       "out": {
+        "value": {
+         "time": "12:00:00",
+         "text": "1600-02-29T12:00:00Z",
+         "secs": -2,
+         "nanos": -1500000000,
+         "long": "-PT1.5S",
+         "later": "1600-02-29T11:59:58.5Z",
+         "day": "1600-02-29",
+         "back": "1600-02-29T12:00:00Z"
+        },
+        "tag": "Moments"
+       }
+      }
+     ]
+    },
+    {
+     "name": "spans",
+     "kind": "function",
+     "in": "{ n: Int }",
+     "out": "| Spans { secs: Duration, nanos: Duration }",
+     "ends": [
+      "Spans"
+     ],
+     "transform": "Spans({ secs: seconds(in.n), nanos: nanoseconds(in.n) })",
+     "examples": [
+      {
+       "in": {
+        "n": 90
+       },
+       "out": {
+        "value": {
+         "secs": "PT90S",
+         "nanos": "PT0.00000009S"
+        },
+        "tag": "Spans"
+       }
+      },
+      {
+       "in": {
+        "n": -3601
+       },
+       "out": {
+        "value": {
+         "secs": "-PT3601S",
+         "nanos": "-PT0.000003601S"
+        },
+        "tag": "Spans"
+       }
+      }
+     ]
+    },
+    {
+     "name": "parsed-calendar",
+     "kind": "function",
+     "in": "{ t: Text }",
+     "out": "| ParsedCalendar { d: Date?, t: Time?, i: Instant?, span: Duration? }",
+     "ends": [
+      "ParsedCalendar"
+     ],
+     "transform": "ParsedCalendar({ d: parse_date(in.t), t: parse_time(in.t), i: parse_instant(in.t), span: parse_duration(in.t) })",
+     "examples": [
+      {
+       "in": {
+        "t": "2024-02-29"
+       },
+       "out": {
+        "value": {
+         "t": null,
+         "span": null,
+         "i": null,
+         "d": "2024-02-29"
+        },
+        "tag": "ParsedCalendar"
+       }
+      },
+      {
+       "in": {
+        "t": "2023-02-29"
+       },
+       "out": {
+        "value": {
+         "t": null,
+         "span": null,
+         "i": null,
+         "d": null
+        },
+        "tag": "ParsedCalendar"
+       }
+      },
+      {
+       "in": {
+        "t": "13:05:00.5"
+       },
+       "out": {
+        "value": {
+         "t": "13:05:00.5",
+         "span": null,
+         "i": null,
+         "d": null
+        },
+        "tag": "ParsedCalendar"
+       }
+      },
+      {
+       "in": {
+        "t": "24:00:00"
+       },
+       "out": {
+        "value": {
+         "t": null,
+         "span": null,
+         "i": null,
+         "d": null
+        },
+        "tag": "ParsedCalendar"
+       }
+      },
+      {
+       "in": {
+        "t": "2026-12-23T13:05:00+01:00"
+       },
+       "out": {
+        "value": {
+         "t": null,
+         "span": null,
+         "i": "2026-12-23T12:05:00Z",
+         "d": null
+        },
+        "tag": "ParsedCalendar"
+       }
+      },
+      {
+       "in": {
+        "t": "10000-01-01T00:00:00Z"
+       },
+       "out": {
+        "value": {
+         "t": null,
+         "span": null,
+         "i": null,
+         "d": null
+        },
+        "tag": "ParsedCalendar"
+       }
+      },
+      {
+       "in": {
+        "t": "0001-01-01T00:00:00+00:01"
+       },
+       "out": {
+        "value": {
+         "t": null,
+         "span": null,
+         "i": null,
+         "d": null
+        },
+        "tag": "ParsedCalendar"
+       }
+      },
+      {
+       "in": {
+        "t": "9999-12-31T23:59:59-00:01"
+       },
+       "out": {
+        "value": {
+         "t": null,
+         "span": null,
+         "i": null,
+         "d": null
+        },
+        "tag": "ParsedCalendar"
+       }
+      },
+      {
+       "in": {
+        "t": "PT1H30M"
+       },
+       "out": {
+        "value": {
+         "t": null,
+         "span": "PT5400S",
+         "i": null,
+         "d": null
+        },
+        "tag": "ParsedCalendar"
+       }
+      },
+      {
+       "in": {
+        "t": "pt1s"
+       },
+       "out": {
+        "value": {
+         "t": null,
+         "span": null,
+         "i": null,
+         "d": null
+        },
+        "tag": "ParsedCalendar"
+       }
+      },
+      {
+       "in": {
+        "t": "-PT0.5S"
+       },
+       "out": {
+        "value": {
+         "t": null,
+         "span": "-PT0.5S",
+         "i": null,
+         "d": null
+        },
+        "tag": "ParsedCalendar"
+       }
+      },
+      {
+       "in": {
+        "t": " 2024-02-29"
+       },
+       "out": {
+        "value": {
+         "t": null,
+         "span": null,
+         "i": null,
+         "d": null
+        },
+        "tag": "ParsedCalendar"
+       }
+      },
+      {
+       "in": {
+        "t": "2024-2-29"
+       },
+       "out": {
+        "value": {
+         "t": null,
+         "span": null,
+         "i": null,
+         "d": null
+        },
+        "tag": "ParsedCalendar"
+       }
+      },
+      {
+       "in": {
+        "t": "0000-01-01"
+       },
+       "out": {
+        "value": {
+         "t": null,
+         "span": null,
+         "i": null,
+         "d": null
+        },
+        "tag": "ParsedCalendar"
+       }
+      },
+      {
+       "in": {
+        "t": "١٩٩٩-12-31"
+       },
+       "out": {
+        "value": {
+         "t": null,
+         "span": null,
+         "i": null,
+         "d": null
+        },
+        "tag": "ParsedCalendar"
+       }
+      },
+      {
+       "in": {
+        "t": "12:00:00\n"
+       },
+       "out": {
+        "value": {
+         "t": null,
+         "span": null,
+         "i": null,
+         "d": null
+        },
+        "tag": "ParsedCalendar"
+       }
+      }
+     ]
+    },
+    {
+     "name": "parsed-ids",
+     "kind": "function",
+     "in": "{ t: Text }",
+     "out": "| ParsedIds { id: Uuid?, link: Uri?, number: Decimal?, hex: Bytes?, b64: Bytes? }",
+     "ends": [
+      "ParsedIds"
+     ],
+     "transform": "ParsedIds({ id: parse_uuid(in.t), link: parse_uri(in.t), number: parse_decimal(in.t), hex: from_hex(in.t), b64: from_base64(in.t) })",
+     "examples": [
+      {
+       "in": {
+        "t": "123E4567-E89B-12D3-A456-426614174000"
+       },
+       "out": {
+        "value": {
+         "number": null,
+         "link": null,
+         "id": "123e4567-e89b-12d3-a456-426614174000",
+         "hex": null,
+         "b64": null
+        },
+        "tag": "ParsedIds"
+       }
+      },
+      {
+       "in": {
+        "t": "123e4567e89b12d3a456426614174000"
+       },
+       "out": {
+        "value": {
+         "number": null,
+         "link": null,
+         "id": null,
+         "hex": "Ej5FZ+ibEtOkVkJmFBdAAA==",
+         "b64": "123e4567e89b12d3a456426614174000"
+        },
+        "tag": "ParsedIds"
+       }
+      },
+      {
+       "in": {
+        "t": "https://example.org/a b"
+       },
+       "out": {
+        "value": {
+         "number": null,
+         "link": null,
+         "id": null,
+         "hex": null,
+         "b64": null
+        },
+        "tag": "ParsedIds"
+       }
+      },
+      {
+       "in": {
+        "t": "mailto:x"
+       },
+       "out": {
+        "value": {
+         "number": null,
+         "link": "mailto:x",
+         "id": null,
+         "hex": null,
+         "b64": null
+        },
+        "tag": "ParsedIds"
+       }
+      },
+      {
+       "in": {
+        "t": "1a:b"
+       },
+       "out": {
+        "value": {
+         "number": null,
+         "link": null,
+         "id": null,
+         "hex": null,
+         "b64": null
+        },
+        "tag": "ParsedIds"
+       }
+      },
+      {
+       "in": {
+        "t": "12.50"
+       },
+       "out": {
+        "value": {
+         "number": "12.50",
+         "link": null,
+         "id": null,
+         "hex": null,
+         "b64": null
+        },
+        "tag": "ParsedIds"
+       }
+      },
+      {
+       "in": {
+        "t": "-0"
+       },
+       "out": {
+        "value": {
+         "number": null,
+         "link": null,
+         "id": null,
+         "hex": null,
+         "b64": null
+        },
+        "tag": "ParsedIds"
+       }
+      },
+      {
+       "in": {
+        "t": "0012"
+       },
+       "out": {
+        "value": {
+         "number": null,
+         "link": null,
+         "id": null,
+         "hex": "ABI=",
+         "b64": "0012"
+        },
+        "tag": "ParsedIds"
+       }
+      },
+      {
+       "in": {
+        "t": "1e5"
+       },
+       "out": {
+        "value": {
+         "number": null,
+         "link": null,
+         "id": null,
+         "hex": null,
+         "b64": null
+        },
+        "tag": "ParsedIds"
+       }
+      },
+      {
+       "in": {
+        "t": "00ff"
+       },
+       "out": {
+        "value": {
+         "number": null,
+         "link": null,
+         "id": null,
+         "hex": "AP8=",
+         "b64": "00ff"
+        },
+        "tag": "ParsedIds"
+       }
+      },
+      {
+       "in": {
+        "t": "00FF"
+       },
+       "out": {
+        "value": {
+         "number": null,
+         "link": null,
+         "id": null,
+         "hex": "AP8=",
+         "b64": "00FF"
+        },
+        "tag": "ParsedIds"
+       }
+      },
+      {
+       "in": {
+        "t": "0g"
+       },
+       "out": {
+        "value": {
+         "number": null,
+         "link": null,
+         "id": null,
+         "hex": null,
+         "b64": null
+        },
+        "tag": "ParsedIds"
+       }
+      },
+      {
+       "in": {
+        "t": "abc"
+       },
+       "out": {
+        "value": {
+         "number": null,
+         "link": null,
+         "id": null,
+         "hex": null,
+         "b64": null
+        },
+        "tag": "ParsedIds"
+       }
+      },
+      {
+       "in": {
+        "t": "0 0"
+       },
+       "out": {
+        "value": {
+         "number": null,
+         "link": null,
+         "id": null,
+         "hex": null,
+         "b64": null
+        },
+        "tag": "ParsedIds"
+       }
+      },
+      {
+       "in": {
+        "t": "AAEC/w=="
+       },
+       "out": {
+        "value": {
+         "number": null,
+         "link": null,
+         "id": null,
+         "hex": null,
+         "b64": "AAEC/w=="
+        },
+        "tag": "ParsedIds"
+       }
+      },
+      {
+       "in": {
+        "t": "AAEC/w"
+       },
+       "out": {
+        "value": {
+         "number": null,
+         "link": null,
+         "id": null,
+         "hex": null,
+         "b64": null
+        },
+        "tag": "ParsedIds"
+       }
+      },
+      {
+       "in": {
+        "t": "AB=="
+       },
+       "out": {
+        "value": {
+         "number": null,
+         "link": null,
+         "id": null,
+         "hex": null,
+         "b64": null
+        },
+        "tag": "ParsedIds"
+       }
+      },
+      {
+       "in": {
+        "t": "é"
+       },
+       "out": {
+        "value": {
+         "number": null,
+         "link": null,
+         "id": null,
+         "hex": null,
+         "b64": null
+        },
+        "tag": "ParsedIds"
+       }
+      },
+      {
+       "in": {
+        "t": "AA==\n"
+       },
+       "out": {
+        "value": {
+         "number": null,
+         "link": null,
+         "id": null,
+         "hex": null,
+         "b64": null
+        },
+        "tag": "ParsedIds"
+       }
+      },
+      {
+       "in": {
+        "t": "１２"
+       },
+       "out": {
+        "value": {
+         "number": null,
+         "link": null,
+         "id": null,
+         "hex": null,
+         "b64": null
+        },
+        "tag": "ParsedIds"
+       }
+      }
+     ]
+    },
+    {
+     "name": "parsed-json",
+     "kind": "function",
+     "in": "{ t: Text }",
+     "out": "| ParsedJson { j: Json?, text: Text }",
+     "ends": [
+      "ParsedJson"
+     ],
+     "transform": "ParsedJson({ j: to_json(in.t), text: match to_json(in.t) { none => \"not JSON\" some j => to_text(j) } })",
+     "examples": [
+      {
+       "in": {
+        "t": "{\"b\":1, \"a\":[1.50,1e2,true,null]}"
+       },
+       "out": {
+        "value": {
+         "text": "{\"a\":[1.5,100,true,null],\"b\":1}",
+         "j": {
+          "b": 1,
+          "a": [
+           1.5,
+           100,
+           true,
+           null
+          ]
+         }
+        },
+        "tag": "ParsedJson"
+       }
+      },
+      {
+       "in": {
+        "t": " [1,2] "
+       },
+       "out": {
+        "value": {
+         "text": "[1,2]",
+         "j": [
+          1,
+          2
+         ]
+        },
+        "tag": "ParsedJson"
+       }
+      },
+      {
+       "in": {
+        "t": "NaN"
+       },
+       "out": {
+        "value": {
+         "text": "not JSON",
+         "j": null
+        },
+        "tag": "ParsedJson"
+       }
+      },
+      {
+       "in": {
+        "t": "Infinity"
+       },
+       "out": {
+        "value": {
+         "text": "not JSON",
+         "j": null
+        },
+        "tag": "ParsedJson"
+       }
+      },
+      {
+       "in": {
+        "t": "01"
+       },
+       "out": {
+        "value": {
+         "text": "not JSON",
+         "j": null
+        },
+        "tag": "ParsedJson"
+       }
+      },
+      {
+       "in": {
+        "t": "1."
+       },
+       "out": {
+        "value": {
+         "text": "not JSON",
+         "j": null
+        },
+        "tag": "ParsedJson"
+       }
+      },
+      {
+       "in": {
+        "t": ".5"
+       },
+       "out": {
+        "value": {
+         "text": "not JSON",
+         "j": null
+        },
+        "tag": "ParsedJson"
+       }
+      },
+      {
+       "in": {
+        "t": "\"\\ud83d\\ude00\""
+       },
+       "out": {
+        "value": {
+         "text": "\"😀\"",
+         "j": "😀"
+        },
+        "tag": "ParsedJson"
+       }
+      },
+      {
+       "in": {
+        "t": "\"\\ud800\""
+       },
+       "out": {
+        "value": {
+         "text": "\"�\"",
+         "j": "�"
+        },
+        "tag": "ParsedJson"
+       }
+      },
+      {
+       "in": {
+        "t": "\"a\nb\""
+       },
+       "out": {
+        "value": {
+         "text": "not JSON",
+         "j": null
+        },
+        "tag": "ParsedJson"
+       }
+      },
+      {
+       "in": {
+        "t": "[1,]"
+       },
+       "out": {
+        "value": {
+         "text": "not JSON",
+         "j": null
+        },
+        "tag": "ParsedJson"
+       }
+      },
+      {
+       "in": {
+        "t": "{\"a\":1,\"a\":2}"
+       },
+       "out": {
+        "value": {
+         "text": "not JSON",
+         "j": null
+        },
+        "tag": "ParsedJson"
+       }
+      },
+      {
+       "in": {
+        "t": "'a'"
+       },
+       "out": {
+        "value": {
+         "text": "not JSON",
+         "j": null
+        },
+        "tag": "ParsedJson"
+       }
+      },
+      {
+       "in": {
+        "t": "\"\\u00e9\\t\""
+       },
+       "out": {
+        "value": {
+         "text": "\"é\\u0009\"",
+         "j": "é\t"
+        },
+        "tag": "ParsedJson"
+       }
+      },
+      {
+       "in": {
+        "t": "1E+2"
+       },
+       "out": {
+        "value": {
+         "text": "100",
+         "j": 100
+        },
+        "tag": "ParsedJson"
+       }
+      },
+      {
+       "in": {
+        "t": "-0.0"
+       },
+       "out": {
+        "value": {
+         "text": "0",
+         "j": 0
+        },
+        "tag": "ParsedJson"
+       }
+      },
+      {
+       "in": {
+        "t": "1e-2"
+       },
+       "out": {
+        "value": {
+         "text": "0.01",
+         "j": 0.01
+        },
+        "tag": "ParsedJson"
+       }
+      },
+      {
+       "in": {
+        "t": "123456789012345678901234567890.5"
+       },
+       "out": {
+        "value": {
+         "text": "123456789012345678901234567890.5",
+         "j": 1.2345678901234568e+29
+        },
+        "tag": "ParsedJson"
+       }
+      },
+      {
+       "in": {
+        "t": "tru"
+       },
+       "out": {
+        "value": {
+         "text": "not JSON",
+         "j": null
+        },
+        "tag": "ParsedJson"
+       }
+      },
+      {
+       "in": {
+        "t": "﻿1"
+       },
+       "out": {
+        "value": {
+         "text": "not JSON",
+         "j": null
+        },
+        "tag": "ParsedJson"
+       }
+      }
+     ]
+    },
+    {
+     "name": "parsed-json-more",
+     "kind": "function",
+     "in": "{ t: Text }",
+     "out": "| ParsedJsonMore { j: Json? }",
+     "ends": [
+      "ParsedJsonMore"
+     ],
+     "transform": "ParsedJsonMore({ j: to_json(in.t) })",
+     "examples": [
+      {
+       "in": {
+        "t": "[1] x"
+       },
+       "out": {
+        "value": {
+         "j": null
+        },
+        "tag": "ParsedJsonMore"
+       }
+      },
+      {
+       "in": {
+        "t": "\"\\x41\""
+       },
+       "out": {
+        "value": {
+         "j": null
+        },
+        "tag": "ParsedJsonMore"
+       }
+      },
+      {
+       "in": {
+        "t": "\"\t\""
+       },
+       "out": {
+        "value": {
+         "j": null
+        },
+        "tag": "ParsedJsonMore"
+       }
+      },
+      {
+       "in": {
+        "t": "-"
+       },
+       "out": {
+        "value": {
+         "j": null
+        },
+        "tag": "ParsedJsonMore"
+       }
+      },
+      {
+       "in": {
+        "t": "-0"
+       },
+       "out": {
+        "value": {
+         "j": 0
+        },
+        "tag": "ParsedJsonMore"
+       }
+      },
+      {
+       "in": {
+        "t": "1e400"
+       },
+       "out": {
+        "value": {
+         "j": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+        },
+        "tag": "ParsedJsonMore"
+       }
+      },
+      {
+       "in": {
+        "t": "0.000"
+       },
+       "out": {
+        "value": {
+         "j": 0
+        },
+        "tag": "ParsedJsonMore"
+       }
+      },
+      {
+       "in": {
+        "t": "[[[]]]"
+       },
+       "out": {
+        "value": {
+         "j": [
+          [
+           []
+          ]
+         ]
+        },
+        "tag": "ParsedJsonMore"
+       }
+      },
+      {
+       "in": {
+        "t": "{\"é\":\"\\u2603\"}"
+       },
+       "out": {
+        "value": {
+         "j": {
+          "é": "☃"
+         }
+        },
+        "tag": "ParsedJsonMore"
+       }
+      },
+      {
+       "in": {
+        "t": "\"\\/\""
+       },
+       "out": {
+        "value": {
+         "j": "/"
+        },
+        "tag": "ParsedJsonMore"
+       }
+      },
+      {
+       "in": {
+        "t": "1 2"
+       },
+       "out": {
+        "value": {
+         "j": null
+        },
+        "tag": "ParsedJsonMore"
+       }
+      },
+      {
+       "in": {
+        "t": " 1"
+       },
+       "out": {
+        "value": {
+         "j": null
+        },
+        "tag": "ParsedJsonMore"
+       }
+      },
+      {
+       "in": {
+        "t": "{\"a\" :\r\n\t1 }"
+       },
+       "out": {
+        "value": {
+         "j": {
+          "a": 1
+         }
+        },
+        "tag": "ParsedJsonMore"
+       }
+      },
+      {
+       "in": {
+        "t": "+1"
+       },
+       "out": {
+        "value": {
+         "j": null
+        },
+        "tag": "ParsedJsonMore"
+       }
+      },
+      {
+       "in": {
+        "t": "0e0"
+       },
+       "out": {
+        "value": {
+         "j": 0
+        },
+        "tag": "ParsedJsonMore"
+       }
+      },
+      {
+       "in": {
+        "t": "1.0e+00"
+       },
+       "out": {
+        "value": {
+         "j": 1
+        },
+        "tag": "ParsedJsonMore"
+       }
+      },
+      {
+       "in": {
+        "t": "\"\\uD83D\\uDE00x\""
+       },
+       "out": {
+        "value": {
+         "j": "😀x"
+        },
+        "tag": "ParsedJsonMore"
+       }
+      },
+      {
+       "in": {
+        "t": "{'a':1}"
+       },
+       "out": {
+        "value": {
+         "j": null
+        },
+        "tag": "ParsedJsonMore"
+       }
+      },
+      {
+       "in": {
+        "t": "\"\""
+       },
+       "out": {
+        "value": {
+         "j": ""
+        },
+        "tag": "ParsedJsonMore"
+       }
+      },
+      {
+       "in": {
+        "t": "nul"
+       },
+       "out": {
+        "value": {
+         "j": null
+        },
+        "tag": "ParsedJsonMore"
+       }
+      }
+     ]
+    },
+    {
+     "name": "jsons-in",
+     "kind": "function",
+     "in": "{ j: Json, name: Text, i: Int }",
+     "out": "| JsonsIn { field: Json?, item: Json?, text: Text?, number: Int?, flag: Bool?, items: (List Json)?, inner: Text? }",
+     "ends": [
+      "JsonsIn"
+     ],
+     "transform": "JsonsIn({ field: get(in.j, in.name), item: at(in.j, in.i), text: as_text(in.j), number: as_int(in.j), flag: as_bool(in.j), items: as_list(in.j), inner: match get(in.j, in.name) { none => none some v => as_text(v) } })",
+     "examples": [
+      {
+       "in": {
+        "j": {
+         "a": "x",
+         "b": [
+          1,
+          2
+         ]
+        },
+        "name": "a",
+        "i": 0
+       },
+       "out": {
+        "value": {
+         "text": null,
+         "number": null,
+         "items": null,
+         "item": null,
+         "inner": "x",
+         "flag": null,
+         "field": "x"
+        },
+        "tag": "JsonsIn"
+       }
+      },
+      {
+       "in": {
+        "j": [
+         10,
+         "é",
+         null,
+         [
+          1
+         ],
+         {
+          "k": 1.5
+         }
+        ],
+        "name": "k",
+        "i": 4
+       },
+       "out": {
+        "value": {
+         "text": null,
+         "number": null,
+         "items": [
+          10,
+          "é",
+          null,
+          [
+           1
+          ],
+          {
+           "k": 1.5
+          }
+         ],
+         "item": {
+          "k": 1.5
+         },
+         "inner": null,
+         "flag": null,
+         "field": null
+        },
+        "tag": "JsonsIn"
+       }
+      },
+      {
+       "in": {
+        "j": [
+         1,
+         2
+        ],
+        "name": "",
+        "i": -1
+       },
+       "out": {
+        "value": {
+         "text": null,
+         "number": null,
+         "items": [
+          1,
+          2
+         ],
+         "item": null,
+         "inner": null,
+         "flag": null,
+         "field": null
+        },
+        "tag": "JsonsIn"
+       }
+      },
+      {
+       "in": {
+        "j": [
+         1,
+         2
+        ],
+        "name": "",
+        "i": 2
+       },
+       "out": {
+        "value": {
+         "text": null,
+         "number": null,
+         "items": [
+          1,
+          2
+         ],
+         "item": null,
+         "inner": null,
+         "flag": null,
+         "field": null
+        },
+        "tag": "JsonsIn"
+       }
+      },
+      {
+       "in": {
+        "j": 1.0,
+        "name": "",
+        "i": 0
+       },
+       "out": {
+        "value": {
+         "text": null,
+         "number": 1,
+         "items": null,
+         "item": null,
+         "inner": null,
+         "flag": null,
+         "field": null
+        },
+        "tag": "JsonsIn"
+       }
+      },
+      {
+       "in": {
+        "j": 1e+30,
+        "name": "",
+        "i": 0
+       },
+       "out": {
+        "value": {
+         "text": null,
+         "number": "1000000000000000000000000000000",
+         "items": null,
+         "item": null,
+         "inner": null,
+         "flag": null,
+         "field": null
+        },
+        "tag": "JsonsIn"
+       }
+      },
+      {
+       "in": {
+        "j": -2.5,
+        "name": "",
+        "i": 0
+       },
+       "out": {
+        "value": {
+         "text": null,
+         "number": null,
+         "items": null,
+         "item": null,
+         "inner": null,
+         "flag": null,
+         "field": null
+        },
+        "tag": "JsonsIn"
+       }
+      },
+      {
+       "in": {
+        "j": "true",
+        "name": "",
+        "i": 0
+       },
+       "out": {
+        "value": {
+         "text": "true",
+         "number": null,
+         "items": null,
+         "item": null,
+         "inner": null,
+         "flag": null,
+         "field": null
+        },
+        "tag": "JsonsIn"
+       }
+      }
+     ]
+    },
+    {
+     "name": "mapped",
+     "kind": "function",
+     "in": "{ m: Map Text Int, k: Text, v: Int }",
+     "out": "| Mapped { found: Int?, has: Bool, more: Map Text Int, less: Map Text Int, ks: List Text, vs: List Int, es: List { key: Text, value: Int }, back: Map Text Int, n: Int }",
+     "ends": [
+      "Mapped"
+     ],
+     "transform": "Mapped({ found: lookup(in.m, in.k), has: has_key(in.m, in.k), more: put(in.m, in.k, in.v), less: remove(in.m, in.k), ks: keys(in.m), vs: values(in.m), es: entries(in.m), back: to_map(entries(put(in.m, in.k, in.v))), n: size(put(in.m, in.k, in.v)) })",
+     "examples": [
+      {
+       "in": {
+        "m": {
+         "b": 2,
+         "a": 1,
+         "é": 3,
+         "B": 4
+        },
+        "k": "a",
+        "v": 9
+       },
+       "out": {
+        "value": {
+         "vs": [
+          4,
+          1,
+          2,
+          3
+         ],
+         "n": 4,
+         "more": {
+          "é": 3,
+          "b": 2,
+          "a": 9,
+          "B": 4
+         },
+         "less": {
+          "é": 3,
+          "b": 2,
+          "B": 4
+         },
+         "ks": [
+          "B",
+          "a",
+          "b",
+          "é"
+         ],
+         "has": true,
+         "found": 1,
+         "es": [
+          {
+           "value": 4,
+           "key": "B"
+          },
+          {
+           "value": 1,
+           "key": "a"
+          },
+          {
+           "value": 2,
+           "key": "b"
+          },
+          {
+           "value": 3,
+           "key": "é"
+          }
+         ],
+         "back": {
+          "é": 3,
+          "b": 2,
+          "a": 9,
+          "B": 4
+         }
+        },
+        "tag": "Mapped"
+       }
+      },
+      {
+       "in": {
+        "m": {
+         "b": 2,
+         "a": 1,
+         "é": 3,
+         "B": 4
+        },
+        "k": "zz",
+        "v": 0
+       },
+       "out": {
+        "value": {
+         "vs": [
+          4,
+          1,
+          2,
+          3
+         ],
+         "n": 5,
+         "more": {
+          "é": 3,
+          "zz": 0,
+          "b": 2,
+          "a": 1,
+          "B": 4
+         },
+         "less": {
+          "é": 3,
+          "b": 2,
+          "a": 1,
+          "B": 4
+         },
+         "ks": [
+          "B",
+          "a",
+          "b",
+          "é"
+         ],
+         "has": false,
+         "found": null,
+         "es": [
+          {
+           "value": 4,
+           "key": "B"
+          },
+          {
+           "value": 1,
+           "key": "a"
+          },
+          {
+           "value": 2,
+           "key": "b"
+          },
+          {
+           "value": 3,
+           "key": "é"
+          }
+         ],
+         "back": {
+          "é": 3,
+          "zz": 0,
+          "b": 2,
+          "a": 1,
+          "B": 4
+         }
+        },
+        "tag": "Mapped"
+       }
+      },
+      {
+       "in": {
+        "m": {},
+        "k": "",
+        "v": 1
+       },
+       "out": {
+        "value": {
+         "vs": [],
+         "n": 1,
+         "more": {
+          "": 1
+         },
+         "less": {},
+         "ks": [],
+         "has": false,
+         "found": null,
+         "es": [],
+         "back": {
+          "": 1
+         }
+        },
+        "tag": "Mapped"
+       }
+      }
+     ]
+    },
+    {
+     "name": "mapped-more",
+     "kind": "function",
+     "in": "{ m: Map Int (Text?), k: Int, es: List { key: Int, value: Text? } }",
+     "out": "| MappedMore { got: Text?, made: Map Int (Text?), ks: List Int, vs: List (Text?) }",
+     "ends": [
+      "MappedMore"
+     ],
+     "transform": "MappedMore({ got: default(lookup(in.m, in.k), some(\"none there\")), made: to_map(in.es), ks: keys(to_map(in.es)), vs: values(in.m) })",
+     "examples": [
+      {
+       "in": {
+        "m": [
+         {
+          "key": 10,
+          "value": "ten"
+         },
+         {
+          "key": -2,
+          "value": null
+         },
+         {
+          "key": 9,
+          "value": "nine"
+         }
+        ],
+        "k": -2,
+        "es": [
+         {
+          "key": 3,
+          "value": "a"
+         },
+         {
+          "key": 1,
+          "value": null
+         },
+         {
+          "key": 3,
+          "value": "b"
+         },
+         {
+          "key": -7,
+          "value": "c"
+         }
+        ]
+       },
+       "out": {
+        "value": {
+         "vs": [
+          null,
+          "nine",
+          "ten"
+         ],
+         "made": [
+          {
+           "value": "c",
+           "key": -7
+          },
+          {
+           "value": null,
+           "key": 1
+          },
+          {
+           "value": "b",
+           "key": 3
+          }
+         ],
+         "ks": [
+          -7,
+          1,
+          3
+         ],
+         "got": null
+        },
+        "tag": "MappedMore"
+       }
+      },
+      {
+       "in": {
+        "m": [
+         {
+          "key": 10,
+          "value": "ten"
+         },
+         {
+          "key": -2,
+          "value": null
+         },
+         {
+          "key": 9,
+          "value": "nine"
+         }
+        ],
+        "k": 10,
+        "es": [
+         {
+          "key": 3,
+          "value": "a"
+         },
+         {
+          "key": 1,
+          "value": null
+         },
+         {
+          "key": 3,
+          "value": "b"
+         },
+         {
+          "key": -7,
+          "value": "c"
+         }
+        ]
+       },
+       "out": {
+        "value": {
+         "vs": [
+          null,
+          "nine",
+          "ten"
+         ],
+         "made": [
+          {
+           "value": "c",
+           "key": -7
+          },
+          {
+           "value": null,
+           "key": 1
+          },
+          {
+           "value": "b",
+           "key": 3
+          }
+         ],
+         "ks": [
+          -7,
+          1,
+          3
+         ],
+         "got": "ten"
+        },
+        "tag": "MappedMore"
+       }
+      },
+      {
+       "in": {
+        "m": [
+         {
+          "key": 10,
+          "value": "ten"
+         },
+         {
+          "key": -2,
+          "value": null
+         },
+         {
+          "key": 9,
+          "value": "nine"
+         }
+        ],
+        "k": 5,
+        "es": [
+         {
+          "key": 3,
+          "value": "a"
+         },
+         {
+          "key": 1,
+          "value": null
+         },
+         {
+          "key": 3,
+          "value": "b"
+         },
+         {
+          "key": -7,
+          "value": "c"
+         }
+        ]
+       },
+       "out": {
+        "value": {
+         "vs": [
+          null,
+          "nine",
+          "ten"
+         ],
+         "made": [
+          {
+           "value": "c",
+           "key": -7
+          },
+          {
+           "value": null,
+           "key": 1
+          },
+          {
+           "value": "b",
+           "key": 3
+          }
+         ],
+         "ks": [
+          -7,
+          1,
+          3
+         ],
+         "got": "none there"
+        },
+        "tag": "MappedMore"
+       }
+      }
+     ]
+    },
+    {
+     "name": "setted",
+     "kind": "function",
+     "in": "{ s: Set Int, t: Set Int, x: Int }",
+     "out": "| Setted { has: Bool, more: Set Int, less: Set Int, both: Set Int, shared: Set Int, listed: List Int, made: Set Int, n: Int }",
+     "ends": [
+      "Setted"
+     ],
+     "transform": "Setted({ has: has(in.s, in.x), more: add(in.s, in.x), less: remove(in.s, in.x), both: union(in.s, in.t), shared: intersect(in.s, in.t), listed: to_list(in.s), made: to_set([in.x, in.x, 3, 1]), n: size(add(in.s, in.x)) })",
+     "examples": [
+      {
+       "in": {
+        "s": [
+         3,
+         1,
+         2,
+         -10
+        ],
+        "t": [
+         2,
+         3,
+         4
+        ],
+        "x": 1
+       },
+       "out": {
+        "value": {
+         "shared": [
+          2,
+          3
+         ],
+         "n": 4,
+         "more": [
+          -10,
+          1,
+          2,
+          3
+         ],
+         "made": [
+          1,
+          3
+         ],
+         "listed": [
+          -10,
+          1,
+          2,
+          3
+         ],
+         "less": [
+          -10,
+          2,
+          3
+         ],
+         "has": true,
+         "both": [
+          -10,
+          1,
+          2,
+          3,
+          4
+         ]
+        },
+        "tag": "Setted"
+       }
+      },
+      {
+       "in": {
+        "s": [
+         3,
+         1,
+         2,
+         -10
+        ],
+        "t": [],
+        "x": 7
+       },
+       "out": {
+        "value": {
+         "shared": [],
+         "n": 5,
+         "more": [
+          -10,
+          1,
+          2,
+          3,
+          7
+         ],
+         "made": [
+          1,
+          3,
+          7
+         ],
+         "listed": [
+          -10,
+          1,
+          2,
+          3
+         ],
+         "less": [
+          -10,
+          1,
+          2,
+          3
+         ],
+         "has": false,
+         "both": [
+          -10,
+          1,
+          2,
+          3
+         ]
+        },
+        "tag": "Setted"
+       }
+      },
+      {
+       "in": {
+        "s": [],
+        "t": [
+         5
+        ],
+        "x": 5
+       },
+       "out": {
+        "value": {
+         "shared": [],
+         "n": 1,
+         "more": [
+          5
+         ],
+         "made": [
+          1,
+          3,
+          5
+         ],
+         "listed": [],
+         "less": [],
+         "has": false,
+         "both": [
+          5
+         ]
+        },
+        "tag": "Setted"
+       }
+      },
+      {
+       "in": {
+        "s": [
+         100,
+         20,
+         3
+        ],
+        "t": [
+         3,
+         20,
+         100
+        ],
+        "x": -1
+       },
+       "out": {
+        "value": {
+         "shared": [
+          3,
+          20,
+          100
+         ],
+         "n": 4,
+         "more": [
+          -1,
+          3,
+          20,
+          100
+         ],
+         "made": [
+          -1,
+          1,
+          3
+         ],
+         "listed": [
+          3,
+          20,
+          100
+         ],
+         "less": [
+          3,
+          20,
+          100
+         ],
+         "has": false,
+         "both": [
+          3,
+          20,
+          100
+         ]
+        },
+        "tag": "Setted"
+       }
+      }
+     ]
+    },
+    {
+     "name": "setted-days",
+     "kind": "function",
+     "in": "{ s: Set Date, ids: Set Uuid }",
+     "out": "| SettedDays { listed: List Date, ids: List Uuid }",
+     "ends": [
+      "SettedDays"
+     ],
+     "transform": "SettedDays({ listed: to_list(in.s), ids: to_list(in.ids) })",
+     "examples": [
+      {
+       "in": {
+        "s": [
+         "2024-02-29",
+         "1999-12-31",
+         "2000-01-01",
+         "0001-01-01"
+        ],
+        "ids": [
+         "ffffffff-ffff-ffff-ffff-ffffffffffff",
+         "123e4567-e89b-12d3-a456-426614174000"
+        ]
+       },
+       "out": {
+        "value": {
+         "listed": [
+          "0001-01-01",
+          "1999-12-31",
+          "2000-01-01",
+          "2024-02-29"
+         ],
+         "ids": [
+          "123e4567-e89b-12d3-a456-426614174000",
+          "ffffffff-ffff-ffff-ffff-ffffffffffff"
+         ]
+        },
+        "tag": "SettedDays"
+       }
+      }
+     ]
+    },
+    {
+     "name": "bytes-ops",
+     "kind": "function",
+     "in": "{ data: Bytes }",
+     "out": "| BytesOps { hex: Text, b64: Text, back: Bytes?, again: Bytes? }",
+     "ends": [
+      "BytesOps"
+     ],
+     "transform": "BytesOps({ hex: to_hex(in.data), b64: to_base64(in.data), back: from_hex(to_hex(in.data)), again: from_base64(to_base64(in.data)) })",
+     "examples": [
+      {
+       "in": {
+        "data": "AAEC/w=="
+       },
+       "out": {
+        "value": {
+         "hex": "000102ff",
+         "back": "AAEC/w==",
+         "b64": "AAEC/w==",
+         "again": "AAEC/w=="
+        },
+        "tag": "BytesOps"
+       }
+      },
+      {
+       "in": {
+        "data": "/+8="
+       },
+       "out": {
+        "value": {
+         "hex": "ffef",
+         "back": "/+8=",
+         "b64": "/+8=",
+         "again": "/+8="
+        },
+        "tag": "BytesOps"
+       }
+      },
+      {
+       "in": {
+        "data": "AQ=="
+       },
+       "out": {
+        "value": {
+         "hex": "01",
+         "back": "AQ==",
+         "b64": "AQ==",
+         "again": "AQ=="
+        },
+        "tag": "BytesOps"
+       }
+      },
+      {
+       "in": {
+        "data": "q83v"
+       },
+       "out": {
+        "value": {
+         "hex": "abcdef",
+         "back": "q83v",
+         "b64": "q83v",
+         "again": "q83v"
+        },
+        "tag": "BytesOps"
+       }
+      }
+     ]
+    },
+    {
+     "name": "rounded",
+     "kind": "function",
+     "in": "{ d: Decimal, scale: Int }",
+     "out": "| Rounded { m0: Decimal, m1: Decimal, m2: Decimal, m3: Decimal, m4: Decimal, m5: Decimal }",
+     "ends": [
+      "Rounded"
+     ],
+     "transform": "Rounded({ m0: round(in.d, in.scale, HalfEven), m1: round(in.d, in.scale, HalfUp), m2: round(in.d, in.scale, Down), m3: round(in.d, in.scale, Up), m4: round(in.d, in.scale, Floor), m5: round(in.d, in.scale, Ceiling) })",
+     "examples": [
+      {
+       "in": {
+        "d": "2.5",
+        "scale": 0
+       },
+       "out": {
+        "value": {
+         "m5": "3",
+         "m4": "2",
+         "m3": "3",
+         "m2": "2",
+         "m1": "3",
+         "m0": "2"
+        },
+        "tag": "Rounded"
+       }
+      },
+      {
+       "in": {
+        "d": "-2.5",
+        "scale": 0
+       },
+       "out": {
+        "value": {
+         "m5": "-2",
+         "m4": "-3",
+         "m3": "-3",
+         "m2": "-2",
+         "m1": "-3",
+         "m0": "-2"
+        },
+        "tag": "Rounded"
+       }
+      },
+      {
+       "in": {
+        "d": "3.5",
+        "scale": 0
+       },
+       "out": {
+        "value": {
+         "m5": "4",
+         "m4": "3",
+         "m3": "4",
+         "m2": "3",
+         "m1": "4",
+         "m0": "4"
+        },
+        "tag": "Rounded"
+       }
+      },
+      {
+       "in": {
+        "d": "-3.5",
+        "scale": 0
+       },
+       "out": {
+        "value": {
+         "m5": "-3",
+         "m4": "-4",
+         "m3": "-4",
+         "m2": "-3",
+         "m1": "-4",
+         "m0": "-4"
+        },
+        "tag": "Rounded"
+       }
+      },
+      {
+       "in": {
+        "d": "2.51",
+        "scale": 0
+       },
+       "out": {
+        "value": {
+         "m5": "3",
+         "m4": "2",
+         "m3": "3",
+         "m2": "2",
+         "m1": "3",
+         "m0": "3"
+        },
+        "tag": "Rounded"
+       }
+      },
+      {
+       "in": {
+        "d": "-2.51",
+        "scale": 0
+       },
+       "out": {
+        "value": {
+         "m5": "-2",
+         "m4": "-3",
+         "m3": "-3",
+         "m2": "-2",
+         "m1": "-3",
+         "m0": "-3"
+        },
+        "tag": "Rounded"
+       }
+      },
+      {
+       "in": {
+        "d": "2.49",
+        "scale": 0
+       },
+       "out": {
+        "value": {
+         "m5": "3",
+         "m4": "2",
+         "m3": "3",
+         "m2": "2",
+         "m1": "2",
+         "m0": "2"
+        },
+        "tag": "Rounded"
+       }
+      },
+      {
+       "in": {
+        "d": "-2.49",
+        "scale": 0
+       },
+       "out": {
+        "value": {
+         "m5": "-2",
+         "m4": "-3",
+         "m3": "-3",
+         "m2": "-2",
+         "m1": "-2",
+         "m0": "-2"
+        },
+        "tag": "Rounded"
+       }
+      },
+      {
+       "in": {
+        "d": "0.5",
+        "scale": 0
+       },
+       "out": {
+        "value": {
+         "m5": "1",
+         "m4": "0",
+         "m3": "1",
+         "m2": "0",
+         "m1": "1",
+         "m0": "0"
+        },
+        "tag": "Rounded"
+       }
+      },
+      {
+       "in": {
+        "d": "-0.5",
+        "scale": 0
+       },
+       "out": {
+        "value": {
+         "m5": "0",
+         "m4": "-1",
+         "m3": "-1",
+         "m2": "0",
+         "m1": "-1",
+         "m0": "0"
+        },
+        "tag": "Rounded"
+       }
+      },
+      {
+       "in": {
+        "d": "1.005",
+        "scale": 2
+       },
+       "out": {
+        "value": {
+         "m5": "1.01",
+         "m4": "1.00",
+         "m3": "1.01",
+         "m2": "1.00",
+         "m1": "1.01",
+         "m0": "1.00"
+        },
+        "tag": "Rounded"
+       }
+      },
+      {
+       "in": {
+        "d": "7",
+        "scale": 3
+       },
+       "out": {
+        "value": {
+         "m5": "7.000",
+         "m4": "7.000",
+         "m3": "7.000",
+         "m2": "7.000",
+         "m1": "7.000",
+         "m0": "7.000"
+        },
+        "tag": "Rounded"
+       }
+      },
+      {
+       "in": {
+        "d": "12.345",
+        "scale": -1
+       },
+       "out": {
+        "value": {
+         "m5": "13",
+         "m4": "12",
+         "m3": "13",
+         "m2": "12",
+         "m1": "12",
+         "m0": "12"
+        },
+        "tag": "Rounded"
+       }
+      },
+      {
+       "in": {
+        "d": "0.00",
+        "scale": 0
+       },
+       "out": {
+        "value": {
+         "m5": "0",
+         "m4": "0",
+         "m3": "0",
+         "m2": "0",
+         "m1": "0",
+         "m0": "0"
+        },
+        "tag": "Rounded"
+       }
+      },
+      {
+       "in": {
+        "d": "-0.001",
+        "scale": 2
+       },
+       "out": {
+        "value": {
+         "m5": "0.00",
+         "m4": "-0.01",
+         "m3": "-0.01",
+         "m2": "0.00",
+         "m1": "0.00",
+         "m0": "0.00"
+        },
+        "tag": "Rounded"
+       }
+      }
+     ]
+    },
+    {
+     "name": "divided",
+     "kind": "function",
+     "in": "{ a: Decimal, b: Decimal, scale: Int }",
+     "out": "| Divided { m0: Decimal?, m1: Decimal?, m2: Decimal?, m3: Decimal?, m4: Decimal?, m5: Decimal? }",
+     "ends": [
+      "Divided"
+     ],
+     "transform": "Divided({ m0: divide(in.a, in.b, in.scale, HalfEven), m1: divide(in.a, in.b, in.scale, HalfUp), m2: divide(in.a, in.b, in.scale, Down), m3: divide(in.a, in.b, in.scale, Up), m4: divide(in.a, in.b, in.scale, Floor), m5: divide(in.a, in.b, in.scale, Ceiling) })",
+     "examples": [
+      {
+       "in": {
+        "a": "1",
+        "b": "3",
+        "scale": 2
+       },
+       "out": {
+        "value": {
+         "m5": "0.34",
+         "m4": "0.33",
+         "m3": "0.34",
+         "m2": "0.33",
+         "m1": "0.33",
+         "m0": "0.33"
+        },
+        "tag": "Divided"
+       }
+      },
+      {
+       "in": {
+        "a": "5",
+        "b": "2",
+        "scale": 0
+       },
+       "out": {
+        "value": {
+         "m5": "3",
+         "m4": "2",
+         "m3": "3",
+         "m2": "2",
+         "m1": "3",
+         "m0": "2"
+        },
+        "tag": "Divided"
+       }
+      },
+      {
+       "in": {
+        "a": "-5",
+        "b": "2",
+        "scale": 0
+       },
+       "out": {
+        "value": {
+         "m5": "-2",
+         "m4": "-3",
+         "m3": "-3",
+         "m2": "-2",
+         "m1": "-3",
+         "m0": "-2"
+        },
+        "tag": "Divided"
+       }
+      },
+      {
+       "in": {
+        "a": "7",
+        "b": "-2",
+        "scale": 0
+       },
+       "out": {
+        "value": {
+         "m5": "-3",
+         "m4": "-4",
+         "m3": "-4",
+         "m2": "-3",
+         "m1": "-4",
+         "m0": "-4"
+        },
+        "tag": "Divided"
+       }
+      },
+      {
+       "in": {
+        "a": "-1.00",
+        "b": "-0.3",
+        "scale": -1
+       },
+       "out": {
+        "value": {
+         "m5": "4",
+         "m4": "3",
+         "m3": "4",
+         "m2": "3",
+         "m1": "3",
+         "m0": "3"
+        },
+        "tag": "Divided"
+       }
+      }
+     ]
+    },
+    {
+     "name": "divided-more",
+     "kind": "function",
+     "in": "{ a: Decimal, b: Decimal }",
+     "out": "| DividedMore { m0: Decimal?, m1: Decimal?, m2: Decimal?, m3: Decimal?, m4: Decimal?, m5: Decimal? }",
+     "ends": [
+      "DividedMore"
+     ],
+     "transform": "DividedMore({ m0: divide(in.a, in.b, 2, HalfEven), m1: divide(in.a, in.b, 2, HalfUp), m2: divide(in.a, in.b, 2, Down), m3: divide(in.a, in.b, 2, Up), m4: divide(in.a, in.b, 2, Floor), m5: divide(in.a, in.b, 2, Ceiling) })",
+     "examples": [
+      {
+       "in": {
+        "a": "-1",
+        "b": "3"
+       },
+       "out": {
+        "value": {
+         "m5": "-0.33",
+         "m4": "-0.34",
+         "m3": "-0.34",
+         "m2": "-0.33",
+         "m1": "-0.33",
+         "m0": "-0.33"
+        },
+        "tag": "DividedMore"
+       }
+      },
+      {
+       "in": {
+        "a": "1",
+        "b": "-3"
+       },
+       "out": {
+        "value": {
+         "m5": "-0.33",
+         "m4": "-0.34",
+         "m3": "-0.34",
+         "m2": "-0.33",
+         "m1": "-0.33",
+         "m0": "-0.33"
+        },
+        "tag": "DividedMore"
+       }
+      },
+      {
+       "in": {
+        "a": "-1",
+        "b": "-3"
+       },
+       "out": {
+        "value": {
+         "m5": "0.34",
+         "m4": "0.33",
+         "m3": "0.34",
+         "m2": "0.33",
+         "m1": "0.33",
+         "m0": "0.33"
+        },
+        "tag": "DividedMore"
+       }
+      },
+      {
+       "in": {
+        "a": "1",
+        "b": "0"
+       },
+       "out": {
+        "value": {
+         "m5": null,
+         "m4": null,
+         "m3": null,
+         "m2": null,
+         "m1": null,
+         "m0": null
+        },
+        "tag": "DividedMore"
+       }
+      },
+      {
+       "in": {
+        "a": "1",
+        "b": "8"
+       },
+       "out": {
+        "value": {
+         "m5": "0.13",
+         "m4": "0.12",
+         "m3": "0.13",
+         "m2": "0.12",
+         "m1": "0.13",
+         "m0": "0.12"
+        },
+        "tag": "DividedMore"
+       }
+      },
+      {
+       "in": {
+        "a": "-1",
+        "b": "8"
+       },
+       "out": {
+        "value": {
+         "m5": "-0.12",
+         "m4": "-0.13",
+         "m3": "-0.13",
+         "m2": "-0.12",
+         "m1": "-0.13",
+         "m0": "-0.12"
+        },
+        "tag": "DividedMore"
+       }
+      },
+      {
+       "in": {
+        "a": "0.125",
+        "b": "0.5"
+       },
+       "out": {
+        "value": {
+         "m5": "0.25",
+         "m4": "0.25",
+         "m3": "0.25",
+         "m2": "0.25",
+         "m1": "0.25",
+         "m0": "0.25"
+        },
+        "tag": "DividedMore"
+       }
+      },
+      {
+       "in": {
+        "a": "3",
+        "b": "8"
+       },
+       "out": {
+        "value": {
+         "m5": "0.38",
+         "m4": "0.37",
+         "m3": "0.38",
+         "m2": "0.37",
+         "m1": "0.38",
+         "m0": "0.38"
+        },
+        "tag": "DividedMore"
+       }
+      }
+     ]
+    },
+    {
+     "name": "decimal-more",
+     "kind": "function",
+     "in": "{ n: Int, d: Decimal }",
+     "out": "| DecimalMore { whole: Decimal, places: Int, text: Text, parsed: Decimal? }",
+     "ends": [
+      "DecimalMore"
+     ],
+     "transform": "DecimalMore({ whole: to_decimal(in.n), places: scale(in.d), text: to_text(in.d), parsed: parse_decimal(to_text(in.d)) })",
+     "examples": [
+      {
+       "in": {
+        "n": -12,
+        "d": "-0.050"
+       },
+       "out": {
+        "value": {
+         "whole": "-12",
+         "text": "-0.050",
+         "places": 3,
+         "parsed": "-0.050"
+        },
+        "tag": "DecimalMore"
+       }
+      },
+      {
+       "in": {
+        "n": 123456789012345678901234567890,
+        "d": "7"
+       },
+       "out": {
+        "value": {
+         "whole": "123456789012345678901234567890",
+         "text": "7",
+         "places": 0,
+         "parsed": "7"
+        },
+        "tag": "DecimalMore"
+       }
+      }
+     ]
+    },
+    {
+     "name": "sized-ops",
+     "kind": "function",
+     "in": "{ n: Int }",
+     "out": "| SizedOps { a: Int8?, b: Int16?, c: Int32?, e: Int64?, p: UInt8?, q: UInt16?, r: UInt32?, s: UInt64?, back: Int }",
+     "ends": [
+      "SizedOps"
+     ],
+     "transform": "SizedOps({ a: to_int8(in.n), b: to_int16(in.n), c: to_int32(in.n), e: to_int64(in.n), p: to_uint8(in.n), q: to_uint16(in.n), r: to_uint32(in.n), s: to_uint64(in.n), back: to_int(default(to_uint8(in.n), UInt8 \"7\")) })",
+     "examples": [
+      {
+       "in": {
+        "n": -129
+       },
+       "out": {
+        "value": {
+         "s": null,
+         "r": null,
+         "q": null,
+         "p": null,
+         "e": -129,
+         "c": -129,
+         "back": 7,
+         "b": -129,
+         "a": null
+        },
+        "tag": "SizedOps"
+       }
+      },
+      {
+       "in": {
+        "n": -128
+       },
+       "out": {
+        "value": {
+         "s": null,
+         "r": null,
+         "q": null,
+         "p": null,
+         "e": -128,
+         "c": -128,
+         "back": 7,
+         "b": -128,
+         "a": -128
+        },
+        "tag": "SizedOps"
+       }
+      },
+      {
+       "in": {
+        "n": 127
+       },
+       "out": {
+        "value": {
+         "s": 127,
+         "r": 127,
+         "q": 127,
+         "p": 127,
+         "e": 127,
+         "c": 127,
+         "back": 127,
+         "b": 127,
+         "a": 127
+        },
+        "tag": "SizedOps"
+       }
+      },
+      {
+       "in": {
+        "n": 128
+       },
+       "out": {
+        "value": {
+         "s": 128,
+         "r": 128,
+         "q": 128,
+         "p": 128,
+         "e": 128,
+         "c": 128,
+         "back": 128,
+         "b": 128,
+         "a": null
+        },
+        "tag": "SizedOps"
+       }
+      },
+      {
+       "in": {
+        "n": 255
+       },
+       "out": {
+        "value": {
+         "s": 255,
+         "r": 255,
+         "q": 255,
+         "p": 255,
+         "e": 255,
+         "c": 255,
+         "back": 255,
+         "b": 255,
+         "a": null
+        },
+        "tag": "SizedOps"
+       }
+      },
+      {
+       "in": {
+        "n": 256
+       },
+       "out": {
+        "value": {
+         "s": 256,
+         "r": 256,
+         "q": 256,
+         "p": null,
+         "e": 256,
+         "c": 256,
+         "back": 7,
+         "b": 256,
+         "a": null
+        },
+        "tag": "SizedOps"
+       }
+      },
+      {
+       "in": {
+        "n": 32767
+       },
+       "out": {
+        "value": {
+         "s": 32767,
+         "r": 32767,
+         "q": 32767,
+         "p": null,
+         "e": 32767,
+         "c": 32767,
+         "back": 7,
+         "b": 32767,
+         "a": null
+        },
+        "tag": "SizedOps"
+       }
+      },
+      {
+       "in": {
+        "n": 32768
+       },
+       "out": {
+        "value": {
+         "s": 32768,
+         "r": 32768,
+         "q": 32768,
+         "p": null,
+         "e": 32768,
+         "c": 32768,
+         "back": 7,
+         "b": null,
+         "a": null
+        },
+        "tag": "SizedOps"
+       }
+      },
+      {
+       "in": {
+        "n": -32769
+       },
+       "out": {
+        "value": {
+         "s": null,
+         "r": null,
+         "q": null,
+         "p": null,
+         "e": -32769,
+         "c": -32769,
+         "back": 7,
+         "b": null,
+         "a": null
+        },
+        "tag": "SizedOps"
+       }
+      },
+      {
+       "in": {
+        "n": 65535
+       },
+       "out": {
+        "value": {
+         "s": 65535,
+         "r": 65535,
+         "q": 65535,
+         "p": null,
+         "e": 65535,
+         "c": 65535,
+         "back": 7,
+         "b": null,
+         "a": null
+        },
+        "tag": "SizedOps"
+       }
+      },
+      {
+       "in": {
+        "n": 65536
+       },
+       "out": {
+        "value": {
+         "s": 65536,
+         "r": 65536,
+         "q": null,
+         "p": null,
+         "e": 65536,
+         "c": 65536,
+         "back": 7,
+         "b": null,
+         "a": null
+        },
+        "tag": "SizedOps"
+       }
+      },
+      {
+       "in": {
+        "n": 2147483647
+       },
+       "out": {
+        "value": {
+         "s": 2147483647,
+         "r": 2147483647,
+         "q": null,
+         "p": null,
+         "e": 2147483647,
+         "c": 2147483647,
+         "back": 7,
+         "b": null,
+         "a": null
+        },
+        "tag": "SizedOps"
+       }
+      },
+      {
+       "in": {
+        "n": 2147483648
+       },
+       "out": {
+        "value": {
+         "s": 2147483648,
+         "r": 2147483648,
+         "q": null,
+         "p": null,
+         "e": 2147483648,
+         "c": null,
+         "back": 7,
+         "b": null,
+         "a": null
+        },
+        "tag": "SizedOps"
+       }
+      },
+      {
+       "in": {
+        "n": -2147483649
+       },
+       "out": {
+        "value": {
+         "s": null,
+         "r": null,
+         "q": null,
+         "p": null,
+         "e": -2147483649,
+         "c": null,
+         "back": 7,
+         "b": null,
+         "a": null
+        },
+        "tag": "SizedOps"
+       }
+      },
+      {
+       "in": {
+        "n": 4294967295
+       },
+       "out": {
+        "value": {
+         "s": 4294967295,
+         "r": 4294967295,
+         "q": null,
+         "p": null,
+         "e": 4294967295,
+         "c": null,
+         "back": 7,
+         "b": null,
+         "a": null
+        },
+        "tag": "SizedOps"
+       }
+      },
+      {
+       "in": {
+        "n": 4294967296
+       },
+       "out": {
+        "value": {
+         "s": 4294967296,
+         "r": null,
+         "q": null,
+         "p": null,
+         "e": 4294967296,
+         "c": null,
+         "back": 7,
+         "b": null,
+         "a": null
+        },
+        "tag": "SizedOps"
+       }
+      },
+      {
+       "in": {
+        "n": 9223372036854775807
+       },
+       "out": {
+        "value": {
+         "s": "9223372036854775807",
+         "r": null,
+         "q": null,
+         "p": null,
+         "e": "9223372036854775807",
+         "c": null,
+         "back": 7,
+         "b": null,
+         "a": null
+        },
+        "tag": "SizedOps"
+       }
+      },
+      {
+       "in": {
+        "n": 9223372036854775808
+       },
+       "out": {
+        "value": {
+         "s": "9223372036854775808",
+         "r": null,
+         "q": null,
+         "p": null,
+         "e": null,
+         "c": null,
+         "back": 7,
+         "b": null,
+         "a": null
+        },
+        "tag": "SizedOps"
+       }
+      },
+      {
+       "in": {
+        "n": -9223372036854775809
+       },
+       "out": {
+        "value": {
+         "s": null,
+         "r": null,
+         "q": null,
+         "p": null,
+         "e": null,
+         "c": null,
+         "back": 7,
+         "b": null,
+         "a": null
+        },
+        "tag": "SizedOps"
+       }
+      },
+      {
+       "in": {
+        "n": 18446744073709551615
+       },
+       "out": {
+        "value": {
+         "s": "18446744073709551615",
+         "r": null,
+         "q": null,
+         "p": null,
+         "e": null,
+         "c": null,
+         "back": 7,
+         "b": null,
+         "a": null
+        },
+        "tag": "SizedOps"
+       }
+      },
+      {
+       "in": {
+        "n": 18446744073709551616
+       },
+       "out": {
+        "value": {
+         "s": null,
+         "r": null,
+         "q": null,
+         "p": null,
+         "e": null,
+         "c": null,
+         "back": 7,
+         "b": null,
+         "a": null
+        },
+        "tag": "SizedOps"
+       }
+      }
+     ]
+    },
+    {
+     "name": "parsed-json-last",
+     "kind": "function",
+     "in": "{ t: Text }",
+     "out": "| ParsedJsonLast { j: Json?, same: Bool }",
+     "ends": [
+      "ParsedJsonLast"
+     ],
+     "transform": "ParsedJsonLast({ j: to_json(in.t), same: to_json(in.t) == to_json(\"[\\\"�\\\"]\") })",
+     "examples": [
+      {
+       "in": {
+        "t": "\"\\udc00\""
+       },
+       "out": {
+        "value": {
+         "same": false,
+         "j": "�"
+        },
+        "tag": "ParsedJsonLast"
+       }
+      },
+      {
+       "in": {
+        "t": "\"\\ud800\\u0041\""
+       },
+       "out": {
+        "value": {
+         "same": false,
+         "j": "�A"
+        },
+        "tag": "ParsedJsonLast"
+       }
+      },
+      {
+       "in": {
+        "t": "\"\\ud800\\ud800\\udc00\""
+       },
+       "out": {
+        "value": {
+         "same": false,
+         "j": "�𐀀"
+        },
+        "tag": "ParsedJsonLast"
+       }
+      },
+      {
+       "in": {
+        "t": "{\"\\ud800\":1}"
+       },
+       "out": {
+        "value": {
+         "same": false,
+         "j": {
+          "�": 1
+         }
+        },
+        "tag": "ParsedJsonLast"
+       }
+      },
+      {
+       "in": {
+        "t": "1２"
+       },
+       "out": {
+        "value": {
+         "same": false,
+         "j": null
+        },
+        "tag": "ParsedJsonLast"
+       }
+      },
+      {
+       "in": {
+        "t": "{\"a\":{\"b\":1,\"b\":1}}"
+       },
+       "out": {
+        "value": {
+         "same": false,
+         "j": null
+        },
+        "tag": "ParsedJsonLast"
+       }
+      },
+      {
+       "in": {
+        "t": "[{\"a\":1},{\"a\":2}]"
+       },
+       "out": {
+        "value": {
+         "same": false,
+         "j": [
+          {
+           "a": 1
+          },
+          {
+           "a": 2
+          }
+         ]
+        },
+        "tag": "ParsedJsonLast"
+       }
+      },
+      {
+       "in": {
+        "t": "\"\\ud83d\""
+       },
+       "out": {
+        "value": {
+         "same": false,
+         "j": "�"
+        },
+        "tag": "ParsedJsonLast"
+       }
+      },
+      {
+       "in": {
+        "t": "\"\\ud83d\\u2603\""
+       },
+       "out": {
+        "value": {
+         "same": false,
+         "j": "�☃"
+        },
+        "tag": "ParsedJsonLast"
+       }
+      },
+      {
+       "in": {
+        "t": "{\"\\ud800\":1,\"\\udc00\":2}"
+       },
+       "out": {
+        "value": {
+         "same": false,
+         "j": null
+        },
+        "tag": "ParsedJsonLast"
+       }
+      },
+      {
+       "in": {
+        "t": "\"�\""
+       },
+       "out": {
+        "value": {
+         "same": false,
+         "j": "�"
+        },
+        "tag": "ParsedJsonLast"
+       }
+      },
+      {
+       "in": {
+        "t": "\"\\uDBFF\\uDFFF\""
+       },
+       "out": {
+        "value": {
+         "same": false,
+         "j": "􏿿"
+        },
+        "tag": "ParsedJsonLast"
+       }
+      },
+      {
+       "in": {
+        "t": "\"\\u0000\""
+       },
+       "out": {
+        "value": {
+         "same": false,
+         "j": "\u0000"
+        },
+        "tag": "ParsedJsonLast"
+       }
+      },
+      {
+       "in": {
+        "t": "٣"
+       },
+       "out": {
+        "value": {
+         "same": false,
+         "j": null
+        },
+        "tag": "ParsedJsonLast"
+       }
+      },
+      {
+       "in": {
+        "t": "1.２"
+       },
+       "out": {
+        "value": {
+         "same": false,
+         "j": null
+        },
+        "tag": "ParsedJsonLast"
+       }
+      },
+      {
+       "in": {
+        "t": "\"\\ud83d\\ude0\""
+       },
+       "out": {
+        "value": {
+         "same": false,
+         "j": null
+        },
+        "tag": "ParsedJsonLast"
+       }
+      }
+     ]
     }
    ],
    "edges": []

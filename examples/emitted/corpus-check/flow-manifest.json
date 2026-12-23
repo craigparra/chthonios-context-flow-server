@@ -13,7 +13,7 @@
    "path": "pyproject.toml"},
   {"sha256": "c41f1c1f5d99c0ab15c1bdd47e1d492a0ce5278a3935de09d066d663651557c1",
    "path": "src/corpus_check/__init__.py"},
-  {"sha256": "a9a47e3cefc9a09e9440bf99df9e2332b2c10503d90b3c821dd8749f8125e14b",
+  {"sha256": "54560f5f87714dc18a795ae1aa6e1bea3382d3f74e6fc8f67e516962ffd1d4c0",
    "path": "src/corpus_check/_runtime.py"},
   {"sha256": "fa60d491e7ded8c8877e2ac1e4773fea15fe9707ce74e9a347de1232786ab4e3",
    "path": "src/corpus_check/bodies/__init__.py"},

@@ -1,0 +1,89 @@
+{"node": "setted-days",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "b889f58a80cebc2b42c403eafdc64f2d14faf6a02fba86656da7522d2d6768a7",
+  "generator": "0.2.0",
+  "by": "flow emit"},
+ "flow": "ops",
+ "cut": false,
+ "cases":
+ [{"why": "example",
+   "out":
+   {"value":
+    {"listed": ["0001-01-01", "1999-12-31", "2000-01-01", "2024-02-29"],
+     "ids":
+     ["123e4567-e89b-12d3-a456-426614174000",
+      "ffffffff-ffff-ffff-ffff-ffffffffffff"]},
+    "tag": "SettedDays"},
+   "next": null,
+   "name": "example-0",
+   "in":
+   {"s": ["0001-01-01", "1999-12-31", "2000-01-01", "2024-02-29"],
+    "ids":
+    ["123e4567-e89b-12d3-a456-426614174000",
+     "ffffffff-ffff-ffff-ffff-ffffffffffff"]},
+   "edge": null},
+  {"why": "boundary",
+   "out": {"value": {"listed": [], "ids": []}, "tag": "SettedDays"},
+   "next": null,
+   "name": "boundary-0",
+   "in": {"s": [], "ids": []},
+   "edge": null},
+  {"why": "boundary",
+   "out": {"value": {"listed": ["1970-01-01"], "ids": []}, "tag": "SettedDays"},
+   "next": null,
+   "name": "boundary-1",
+   "in": {"s": ["1970-01-01"], "ids": []},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value": {"listed": ["1969-12-31", "1970-01-01", "1970-01-02"], "ids": []},
+    "tag": "SettedDays"},
+   "next": null,
+   "name": "boundary-2",
+   "in": {"s": ["1969-12-31", "1970-01-01", "1970-01-02"], "ids": []},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value": {"listed": [], "ids": ["00000000-0000-0000-0000-000000000000"]},
+    "tag": "SettedDays"},
+   "next": null,
+   "name": "boundary-3",
+   "in": {"s": [], "ids": ["00000000-0000-0000-0000-000000000000"]},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"listed": [],
+     "ids":
+     ["00000000-0000-0000-0000-000000000000",
+      "123e4567-e89b-12d3-a456-426614174000",
+      "ffffffff-ffff-ffff-ffff-ffffffffffff"]},
+    "tag": "SettedDays"},
+   "next": null,
+   "name": "boundary-4",
+   "in":
+   {"s": [],
+    "ids":
+    ["00000000-0000-0000-0000-000000000000",
+     "123e4567-e89b-12d3-a456-426614174000",
+     "ffffffff-ffff-ffff-ffff-ffffffffffff"]},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"listed": ["1969-12-31", "1970-01-01", "1970-01-02"],
+     "ids":
+     ["00000000-0000-0000-0000-000000000000",
+      "123e4567-e89b-12d3-a456-426614174000",
+      "ffffffff-ffff-ffff-ffff-ffffffffffff"]},
+    "tag": "SettedDays"},
+   "next": null,
+   "name": "boundary-5",
+   "in":
+   {"s": ["1969-12-31", "1970-01-01", "1970-01-02"],
+    "ids":
+    ["00000000-0000-0000-0000-000000000000",
+     "123e4567-e89b-12d3-a456-426614174000",
+     "ffffffff-ffff-ffff-ffff-ffffffffffff"]},
+   "edge": null}]}

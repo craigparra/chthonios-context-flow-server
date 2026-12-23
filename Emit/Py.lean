@@ -16,8 +16,14 @@ def pyBuiltins : List String :=
 
 /-- Every function `_runtime.py` may hold, so that no name from a flow takes one's place. -/
 def runtimeNames : List String :=
-  ["default", "default_some", "split", "replace", "sliced", "index_of_text", "index_of", "upper", "lower", "parse_int",
-   "get", "get_some", "first", "first_some", "last", "last_some", "distinct", "div", "mod"]
+  ["default", "default_some", "split", "replace", "sliced", "index_of_text", "index_of", "upper", "lower",
+   "parse_int", "get", "get_some", "first", "first_some", "last", "last_some", "distinct", "div", "mod", "lookup",
+   "lookup_some", "put", "removed", "values", "json_get", "json_at", "as_text", "as_int", "as_bool", "as_list",
+   "json_of", "add_days", "year_of", "month_of", "day_of", "weekday_of", "hour_of", "minute_of", "second_of",
+   "nanosecond_of", "date_of", "time_of", "instant_of", "add_duration", "seconds", "nanoseconds", "parse_date",
+   "parse_time", "parse_instant", "parse_duration", "parse_uuid", "parse_uri", "from_hex", "to_base64",
+   "from_base64", "round_decimal", "divide", "to_decimal", "parse_decimal", "to_int8", "to_int16", "to_int32",
+   "to_int64", "to_uint8", "to_uint16", "to_uint32", "to_uint64"]
 
 /-- Names a module of the package has at its top, which a node's function may not take. -/
 def moduleNames : List String :=

@@ -77,7 +77,7 @@
    "path": "pyproject.toml"},
   {"sha256": "8e08db272a54a7b9fbca0c353188a76ec27afb018d8204bbc5a075e700a4b7e7",
    "path": "src/shapes/__init__.py"},
-  {"sha256": "31c685a5babffe722f8d905ee42fb7d256fce3cd16795dfa3d3700279709cd13",
+  {"sha256": "af6fd1e9d59c8200064675be1a574175626e7465bc03579e670767e42503a7dc",
    "path": "src/shapes/_runtime.py"},
   {"sha256": "fc4b8fc147911548fb91f7cfc42436d3803cedcb7702fed71a42387ec0581262",
    "path": "src/shapes/ask_inner.py"},

@@ -211,9 +211,34 @@ def _no_constant(name: str) -> Any:
     raise ValueError(f"{name} isn't JSON")
 
 
+def _sound_text(text: str) -> str:
+    """The text with U+FFFD for each half of a surrogate pair that came without its other half."""
+    return "".join("\ufffd" if "\ud800" <= c <= "\udfff" else c for c in text)
+
+
+def _sound(j: Any) -> Any:
+    if isinstance(j, str):
+        return _sound_text(j)
+    if isinstance(j, list):
+        return [_sound(item) for item in j]
+    return j
+
+
+def _names(pairs: list) -> dict:
+    """An object, whose names come once each."""
+    found: dict = {}
+    for name, value in pairs:
+        name = _sound_text(name)
+        if name in found:
+            raise ValueError(f"the name {name!r} comes twice in an object")
+        found[name] = _sound(value)
+    return found
+
+
 def loads(text: str) -> Any:
-    """JSON from text. A number with a point or an exponent is kept as written, as a `decimal.Decimal`."""
-    return json.loads(text, parse_float=decimal.Decimal, parse_constant=_no_constant)
+    """JSON from text, as Lean reads it. A number with a point or an exponent is kept as written, as a
+    `decimal.Decimal`. An object with a name twice isn't read."""
+    return _sound(json.loads(text, parse_float=decimal.Decimal, parse_constant=_no_constant, object_pairs_hook=_names))
 
 
 _ESCAPES = {'"': '\\"', "\\": "\\\\", "\n": "\\n", "\r": "\\r"}
@@ -257,7 +282,7 @@ def dumps(j: Any) -> str:
 "#
 
 /-- The functions `_runtime.py` holds for the operations, each when some code calls it. -/
-def opBlocks : List Block := opFunctions.map (fun (name, deps, source) => { name, deps, source })
+def opBlocks : List Block := opFunctions.map (fun f => { name := f.name, deps := f.deps, imports := f.imports, source := f.source })
 
 /-- Every piece of `_runtime.py` that is there on need, each after what it uses. -/
 def runtimeBlocks : List Block := scalarBlocks ++ opBlocks

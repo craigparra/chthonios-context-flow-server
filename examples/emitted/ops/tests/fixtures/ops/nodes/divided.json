@@ -1,0 +1,213 @@
+{"node": "divided",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "b889f58a80cebc2b42c403eafdc64f2d14faf6a02fba86656da7522d2d6768a7",
+  "generator": "0.2.0",
+  "by": "flow emit"},
+ "flow": "ops",
+ "cut": false,
+ "cases":
+ [{"why": "example",
+   "out":
+   {"value":
+    {"m5": "0.34",
+     "m4": "0.33",
+     "m3": "0.34",
+     "m2": "0.33",
+     "m1": "0.33",
+     "m0": "0.33"},
+    "tag": "Divided"},
+   "next": null,
+   "name": "example-0",
+   "in": {"scale": 2, "b": "3", "a": "1"},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value": {"m5": "3", "m4": "2", "m3": "3", "m2": "2", "m1": "3", "m0": "2"},
+    "tag": "Divided"},
+   "next": null,
+   "name": "example-1",
+   "in": {"scale": 0, "b": "2", "a": "5"},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"m5": "-2", "m4": "-3", "m3": "-3", "m2": "-2", "m1": "-3", "m0": "-2"},
+    "tag": "Divided"},
+   "next": null,
+   "name": "example-2",
+   "in": {"scale": 0, "b": "2", "a": "-5"},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"m5": "-3", "m4": "-4", "m3": "-4", "m2": "-3", "m1": "-4", "m0": "-4"},
+    "tag": "Divided"},
+   "next": null,
+   "name": "example-3",
+   "in": {"scale": 0, "b": "-2", "a": "7"},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value": {"m5": "4", "m4": "3", "m3": "4", "m2": "3", "m1": "3", "m0": "3"},
+    "tag": "Divided"},
+   "next": null,
+   "name": "example-4",
+   "in": {"scale": -1, "b": "-0.3", "a": "-1.00"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"m5": null, "m4": null, "m3": null, "m2": null, "m1": null, "m0": null},
+    "tag": "Divided"},
+   "next": null,
+   "name": "boundary-0",
+   "in": {"scale": 0, "b": "0", "a": "0"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"m5": null, "m4": null, "m3": null, "m2": null, "m1": null, "m0": null},
+    "tag": "Divided"},
+   "next": null,
+   "name": "boundary-1",
+   "in": {"scale": 0, "b": "0", "a": "1"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"m5": null, "m4": null, "m3": null, "m2": null, "m1": null, "m0": null},
+    "tag": "Divided"},
+   "next": null,
+   "name": "boundary-2",
+   "in": {"scale": 0, "b": "0", "a": "-1"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"m5": null, "m4": null, "m3": null, "m2": null, "m1": null, "m0": null},
+    "tag": "Divided"},
+   "next": null,
+   "name": "boundary-3",
+   "in": {"scale": 0, "b": "0", "a": "0.5"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"m5": null, "m4": null, "m3": null, "m2": null, "m1": null, "m0": null},
+    "tag": "Divided"},
+   "next": null,
+   "name": "boundary-4",
+   "in": {"scale": 0, "b": "0", "a": "-0.5"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"m5": null, "m4": null, "m3": null, "m2": null, "m1": null, "m0": null},
+    "tag": "Divided"},
+   "next": null,
+   "name": "boundary-5",
+   "in": {"scale": 0, "b": "0", "a": "2.50"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"m5": null, "m4": null, "m3": null, "m2": null, "m1": null, "m0": null},
+    "tag": "Divided"},
+   "next": null,
+   "name": "boundary-6",
+   "in": {"scale": 0, "b": "0", "a": "0.01"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"m5": null, "m4": null, "m3": null, "m2": null, "m1": null, "m0": null},
+    "tag": "Divided"},
+   "next": null,
+   "name": "boundary-7",
+   "in": {"scale": 0, "b": "0", "a": "0.00"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value": {"m5": "0", "m4": "0", "m3": "0", "m2": "0", "m1": "0", "m0": "0"},
+    "tag": "Divided"},
+   "next": null,
+   "name": "boundary-8",
+   "in": {"scale": 0, "b": "1", "a": "0"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value": {"m5": "0", "m4": "0", "m3": "0", "m2": "0", "m1": "0", "m0": "0"},
+    "tag": "Divided"},
+   "next": null,
+   "name": "boundary-9",
+   "in": {"scale": 0, "b": "-1", "a": "0"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value": {"m5": "0", "m4": "0", "m3": "0", "m2": "0", "m1": "0", "m0": "0"},
+    "tag": "Divided"},
+   "next": null,
+   "name": "boundary-10",
+   "in": {"scale": 0, "b": "0.5", "a": "0"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value": {"m5": "0", "m4": "0", "m3": "0", "m2": "0", "m1": "0", "m0": "0"},
+    "tag": "Divided"},
+   "next": null,
+   "name": "boundary-11",
+   "in": {"scale": 0, "b": "-0.5", "a": "0"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value": {"m5": "0", "m4": "0", "m3": "0", "m2": "0", "m1": "0", "m0": "0"},
+    "tag": "Divided"},
+   "next": null,
+   "name": "boundary-12",
+   "in": {"scale": 0, "b": "2.50", "a": "0"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value": {"m5": "0", "m4": "0", "m3": "0", "m2": "0", "m1": "0", "m0": "0"},
+    "tag": "Divided"},
+   "next": null,
+   "name": "boundary-13",
+   "in": {"scale": 0, "b": "0.01", "a": "0"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"m5": null, "m4": null, "m3": null, "m2": null, "m1": null, "m0": null},
+    "tag": "Divided"},
+   "next": null,
+   "name": "boundary-14",
+   "in": {"scale": 0, "b": "0.00", "a": "0"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"m5": null, "m4": null, "m3": null, "m2": null, "m1": null, "m0": null},
+    "tag": "Divided"},
+   "next": null,
+   "name": "boundary-15",
+   "in": {"scale": 1, "b": "0", "a": "0"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"m5": null, "m4": null, "m3": null, "m2": null, "m1": null, "m0": null},
+    "tag": "Divided"},
+   "next": null,
+   "name": "boundary-16",
+   "in": {"scale": -1, "b": "0", "a": "0"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"m5": null, "m4": null, "m3": null, "m2": null, "m1": null, "m0": null},
+    "tag": "Divided"},
+   "next": null,
+   "name": "boundary-17",
+   "in": {"scale": -1, "b": "0.00", "a": "0.00"},
+   "edge": null}]}
