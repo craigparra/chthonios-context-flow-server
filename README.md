@@ -596,7 +596,7 @@ the same bytes.
 | `src/<package>/<flow>.py` | A function for each `function` node, and `run`, which follows the graph and returns how the run rests: `Ended`, `HandedOff` or `NoEdge` |
 | `src/<package>/codec.py` | Each type from and to the JSON that `flow run` reads and prints |
 | `src/<package>/_runtime.py` | The rests, and the built-in operations this package calls and no others |
-| `tests/fixtures/<flow>/nodes/<node>.json` | Inputs of the node, each with the output and the edge the evaluator gives |
+| `tests/fixtures/<flow>/nodes/<node>.json` | Inputs of the node, each with the output and the edge the evaluator gives, and what the edge's bind gives the next node |
 | `tests/fixtures/<flow>/run.json` | Inputs of the flow, each with how the evaluator says the run rests |
 | `tests/test_<flow>.py` | One `unittest` test for each fixture, by name |
 | `flow-manifest.json` | The generator's version, the graph's digest, every file with its SHA-256, and each fixture that couldn't be computed, with the reason |
@@ -615,11 +615,16 @@ The package imports only Python's standard library, and needs Python 3.12.
 - **The digest** is the SHA-256 of the flow file's JSON, compact, with each object's keys in order.
 
 **Fixtures are computed, not sampled.** For each function node they are the node's examples, the values at the
-edges of its input type, and an input that takes each outgoing edge. For text those values are the empty text, one
+edges of its input type, and an input that takes each outgoing edge and one that gives each case. For text those values are the empty text, one
 character, a text outside ASCII, and, for each text literal `L` in the node's transform and edges, `one` `L` `L`
 `two` `L` `three`. A record varies one field at a time. Every expected value is what `flow step` or `flow run` gives.
-A node has at most 24 cases, and the manifest's `cut` lists each file the limit cut short. An edge that no input
-tried takes is in the manifest's `missing`.
+A flow's runs start from the same values, and from the inputs its start node's fixtures found. A node has at most
+24 cases from its examples and those values, a flow twice as many, and the manifest's `cut` lists each file the
+limit cut short. An edge that no input tried takes, and a case none gives, are in the manifest's `missing`.
+
+A name Python can't take is changed, and the JSON keeps the flow's own: `class` is `class_`, a node called `run` is
+`run_`, a flow called `json` is the module `json_flow`. Two nodes, or two edges, of one flow whose Python names would
+be the same are refused, as is a package named as a module of Python's own library.
 
 **What isn't emitted yet** is refused by name, and no file is written: an effect or relation node, an `each` edge, an
 edge with a `bound`, a gathering node, a call of a provided interface, `match`, `sort_by`, a map, a set, `Json`, any
@@ -629,14 +634,15 @@ scalar type, and every operation but `default`, `size` of a `Text` and `split`.
 above and no others. The Python for each operation is text in `Emit/PyOps.lean`, and an operation is added there only
 once a package's fixtures exercise it.
 
-`examples/emitted/fading-echo/` is that package, checked in. A test fails when `flow emit` no longer gives exactly
-it, and the image's build emits it again with the packed program and runs its tests. After a change to the
-generator, emit it again and read the difference as the review of that change:
+`examples/emitted/fading-echo/` is that package, checked in. `examples/emitted/shapes/` is the package of
+`examples/emitted/shapes.json`, a flow of awkward names and shapes: a node called `run`, a flow called `json`, fields
+Python keeps for itself, an input that is a bare `Text`. A test fails when `flow emit` no longer gives exactly these,
+and the image's build emits them again with the packed program and runs their tests. After a change to the
+generator, emit them again and read the difference as the review of that change:
 
 ```bash
 ./dev.sh lake build flow
-./dev.sh lake env .lake/build/bin/flow emit examples/fading-echo.json echo-text \
-  --proofs examples/fading-echo.proofs.json --out examples/emitted/fading-echo
+tools/emit_golden.sh
 tools/test_emitted.sh
 ```
 

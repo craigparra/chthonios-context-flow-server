@@ -205,7 +205,7 @@ def runRun : IO Unit := do
     ("from __future__ import annotations\n\nfrom ._runtime import Ended, HandedOff, NoEdge, Rest\n" ++
      "from .types import Echoed, EchoedValue, FadeInput, JoinInput, Spoken, SpokenValue\n\n\ndef fade("))
   check "the edges of a case, each behind its guard" (has words (
-    "def _fade_edges(input: FadeInput, output: Echoed) -> list[str]:\n" ++
+    "def _edges_of_fade(input: FadeInput, output: Echoed) -> list[str]:\n" ++
     "    edges = []\n" ++
     "    match output:\n" ++
     "        case Echoed(out):\n" ++
@@ -217,12 +217,11 @@ def runRun : IO Unit := do
   check "a node follows the one edge that holds, to a node or to a handoff" (has words (
     "def _at_fade(input: FadeInput) -> Rest:\n" ++
     "    output = fade(input)\n" ++
-    "    edges = _fade_edges(input, output)\n" ++
+    "    edges = _edges_of_fade(input, output)\n" ++
     "    if edges == [\"speak\"]:\n" ++
-    "        out = output.value\n" ++
-    "        return _at_join(JoinInput(separator=input.separator, lines=out.lines))\n" ++
+    "        return _at_join(_bind_speak(input, output))\n" ++
     "    if edges == [\"nothing-to-say\"]:\n" ++
-    "        return HandedOff(\"echo-words\", \"silent\", input)\n" ++
+    "        return HandedOff(\"echo-words\", \"silent\", _bind_nothing_to_say(input, output))\n" ++
     "    return NoEdge(\"echo-words\", \"fade\", output, edges)\n"))
   check "a node whose every case ends, ends" (has words (
     "def _at_join(input: JoinInput) -> Rest:\n" ++
@@ -234,7 +233,7 @@ def runRun : IO Unit := do
     "    return _at_fade(input)\n"))
   check "a flow node runs the other module, and takes its ending as its own output" (has text (
     "def _at_echo(input: FadeInput) -> Rest:\n" ++
-    "    rest = echo_words.run(input)\n" ++
+    "    rest = _echo_words.run(input)\n" ++
     "    match rest:\n" ++
     "        case Ended(case=\"Spoken\", value=value):\n" ++
     "            output = Spoken(value)\n" ++
@@ -242,7 +241,7 @@ def runRun : IO Unit := do
     "            return rest\n" ++
     "    return Ended(\"echo-text\", \"echo\", \"Spoken\", output.value)\n"))
   check "and imports it, and the runtime it calls" (has text
-    "from . import echo_words\nfrom ._runtime import Ended, NoEdge, Rest, split\n")
+    "from . import echo_words as _echo_words\nfrom ._runtime import Ended, NoEdge, Rest, split\n")
   check "an edge with no guard holds always" (has text (
     "        case Pieces():\n" ++
     "            edges.append(\"say\")\n"))
@@ -316,11 +315,13 @@ def runFixtureTests : IO Unit := do
   let echo ← flowsOf "examples/fading-echo.json"
   let words := flowIn echo "echo-words"
   let text := flowIn echo "echo-text"
-  let (fade, _, fadeMissing) := Emit.nodeFixtures words (nodeIn words "fade")
+  let fadeFx := Emit.nodeFixtures words (nodeIn words "fade")
+  let fade := fadeFx.json
+  let fadeMissing := fadeFx.missing
   let edges := (casesOf fade).map (fun c => strOf c "edge")
   check "fade has a case for each edge" (edges.contains "speak" && edges.contains "nothing-to-say")
   expectEq "and nothing is missing" fadeMissing []
-  let (split, _, _) := Emit.nodeFixtures text (nodeIn text "split-text")
+  let split := (Emit.nodeFixtures text (nodeIn text "split-text")).json
   let twice := (casesOf split).filter (fun c => strOf (valOf c "in") "text" == "one  two three")
   expectEq "split-text has the text with the delimiter twice running, and the empty word it leaves"
     (twice.map (fun c => (valOf (valOf (valOf c "out") "value") "words").compress))
@@ -342,18 +343,20 @@ def runFixtureTests : IO Unit := do
   let rests := (casesOf (Emit.runFixtures echo text).1).map (fun c => (valOf c "rest").compress)
   check "the runs of echo-text end and hand off"
     (rests.any (fun r => has r "\"ended\":\"echo\"") && rests.any (fun r => has r "\"handedOff\":\"silent\""))
-  expectEq "the same call gives the same text" (Emit.nodeFixtures words (nodeIn words "fade")).1.pretty fade.pretty
+  expectEq "the same call gives the same text" (Emit.nodeFixtures words (nodeIn words "fade")).json.pretty fade.pretty
   -- An edge nothing takes is missing, and said to be.
   let never := (loaded (graph [fnNode "a" "Int" "| Done | Go" "if in == in then Done else Go", handoff "h" "Int"]
     [edgeJson "never" "a" "Go" "h" "in"])).toOption.getD []
   let f := flowIn never "f"
   expectEq "an edge no input takes is listed as missing"
-    ((Emit.nodeFixtures f (nodeIn f "a")).2.2.map (fun m => (m.node, m.what))) [("a", "edge never")]
+    ((Emit.nodeFixtures f (nodeIn f "a")).missing.map (fun m => (m.node, m.what))) [("a", "edge never"), ("a", "case Go")]
   -- An edge only a larger input takes is found past the boundaries.
   let far := (loaded (graph [fnNode "a" "Int" "| Done | Go" "if in == 3 then Go else Done", handoff "h" "Int"]
     [edgeJson "three" "a" "Go" "h" "in"])).toOption.getD []
   let g := flowIn far "f"
-  let (fx, _, miss) := Emit.nodeFixtures g (nodeIn g "a")
+  let gx := Emit.nodeFixtures g (nodeIn g "a")
+  let fx := gx.json
+  let miss := gx.missing
   expectEq "an edge past the boundaries gets a case of its own"
     ((casesOf fx).filter (fun c => strOf c "edge" == "three") |>.map (fun c => (strOf c "name", (valOf c "in").compress)), miss)
     ([("edge-three", "3")], [])
@@ -463,19 +466,79 @@ def runWrite : IO Unit := do
       Emit.package (parse src) fs "f" { package := "p" } "sound")
     ["../a", "path"]
 
-def runGolden : IO Unit := do
-  let file ← readFile "examples/fading-echo.json"
+/-- What the review found: names that met, fixtures that held too little, refusals that didn't say where. -/
+def runReview : IO Unit := do
   let echo ← flowsOf "examples/fading-echo.json"
-  let files := (Emit.package file echo "echo-text" echoBinding "sound").toOption.getD []
-  let dir : System.FilePath := "examples/emitted/fading-echo"
+  let words := flowIn echo "echo-words"
+  let fade := (Emit.nodeFixtures words (nodeIn words "fade")).json
+  let speaks := (casesOf fade).filter (fun c => strOf c "edge" == "speak")
+  check "a case that takes an edge holds what the bind gives the next node"
+    (!speaks.isEmpty && speaks.all (fun c => strOf (valOf c "next") "node" == "join"
+      && (valOf (valOf (valOf c "next") "input") "lines").compress == (valOf (valOf (valOf c "out") "value") "lines").compress))
+  check "the module has a function for each bind, and a table of them" (
+    let m := (moduleOf echo "echo-words").toOption.getD ""
+    has m "def _bind_speak(input: FadeInput, output: Echoed) -> JoinInput:\n    out = output.value\n    return JoinInput(separator=input.separator, lines=out.lines)\n"
+      && has m "_BINDS = {\n    \"speak\": _bind_speak,\n    \"nothing-to-say\": _bind_nothing_to_say,\n}\n")
+  -- A case only a larger input gives gets a fixture of its own, and the flow's runs start from it too.
+  let far := (loaded (graph [fnNode "a" "Int" "| Done | Go" "if in == 3 then Go else Done", handoff "h" "Int"]
+    [edgeJson "three" "a" "Go" "h" "in"])).toOption.getD []
+  let g := flowIn far "f"
+  check "a flow's runs start from the inputs its start node's fixtures found"
+    ((casesOf (Emit.runFixtures far g).1).any (fun c => (valOf c "in").compress == "3" && has (valOf c "rest").compress "handedOff"))
+  let rare := (loaded (flowOf [fnNode "a" "Int" "| Done | Three | Never" "if in == 3 then Three else Done"])).toOption.getD []
+  let r := Emit.nodeFixtures (flowIn rare "f") (nodeIn (flowIn rare "f") "a")
+  expectEq "a case past the boundaries gets a fixture, and one nothing gives is missing"
+    (((casesOf r.json).map (fun c => strOf c "name")).filter (·.startsWith "case-"), r.missing.map (·.what))
+    (["case-Three"], ["case Never"])
+  -- Names
+  let named := fun (name : String) => (do pyNode (← loaded (flowOf [fnNode name "Int" "| Done" "Done"] |>.replace "\"start\":\"a\"" ("\"start\":\"" ++ name ++ "\""))) "f" name)
+  for (name, fn) in [("run", "run_"), ("split", "split_"), ("default", "default_"), ("codec", "codec_"), ("json", "json_")] do
+    expectEq s!"a node called {name} doesn't take a name the module has" ((named name).map (fun t => has t s!"def {fn}(input: int)")).toOption (some true)
+  expectEq "two fields that would share a Python name, and one Python would mangle"
+    (Emit.pyFields (Fields.ofList [("class", .int), ("class_", .int), ("__x", .int), ("value", .int)]))
+    [("class", "class_"), ("class_", "class__"), ("__x", "f__x"), ("value", "value")]
+  expectPy "a field is read by its Python name"
+    (pyOf "{ class: Int, class_: Int, __x: Int }" "| Done { __x: Int }" "Done({ __x: in.class + in.class_ + in.__x })")
+    "def a(input: AInput) -> Done:\n    return Done(DoneValue(f__x=input.class_ + input.class__ + input.f__x))"
+  expectError "two edges with one Python name are refused"
+    (do moduleOf (← loaded (graph [fnNode "a" "Int" "| Done | Go" "if in == 0 then Done else Go", handoff "h" "Int"]
+      [edgeJson "x-y" "a" "Go" "h" "in" [("guard", .str "0 < in")], edgeJson "x_y" "a" "Go" "h" "in" [("guard", .str "in < 0")]])) "f")
+    ["x-y", "_bind_x_y"]
+  expectEq "test classes and methods are each their own"
+    (Emit.distinct ["A1Test", "A1Test", "RunTest"] ["RunTest"], Emit.distinct ["test_x_y", "test_x_y"])
+    (["A1Test", "A1Test_2", "RunTest_2"], ["test_x_y", "test_x_y_2"])
+  expectError "a package named as a module of Python's library is refused" (Emit.Binding.read "time.json" none) ["time", "Python's own library"]
+  -- Refusals say where.
+  expectError "a refused operation names its node"
+    (do moduleOf (← loaded (flowOf [fnNode "a" "{ t: Text }" "| Done { t: Text }" "Done({ t: trim(in.t) })"])) "f")
+    ["the operation trim", "flow f, node a"]
+  expectError "a refused type names its node"
+    (classNames (flowWith "" (handoff "a" "{ x: Decimal }"))) ["Decimal", "flow f, node a"]
+  expectError "a refused guard names its edge"
+    (do moduleOf (← loaded (graph [fnNode "a" "{ t: Text }" "| Done | Go" "if size(in.t) == 0 then Done else Go", handoff "h" "Int"]
+      [edgeJson "g" "a" "Go" "h" "0" [("guard", .str "trim(in.t) == in.t")]])) "f")
+    ["the operation trim", "flow f, edge g"]
+
+/-- A golden package is exactly what `flow emit` gives. -/
+def golden (name : String) (files : List Emit.File) : IO Unit := do
+  let dir : System.FilePath := "examples/emitted" / name
   if !(← dir.pathExists) then
-    check "the golden package examples/emitted/fading-echo is there" false
+    check s!"the golden package examples/emitted/{name} is there" false
     return
   let mut differs : Option String := none
   for f in files do
     let path := dir / f.path
-    if differs.isNone && (!(← path.pathExists) || (← IO.FS.readFile path) != f.content) then differs := some f.path
-  expectEq "the golden package is what flow emit gives: emit it again after a change to the generator" differs none
-  expectEq "and holds no other file" (← filesUnder dir) (files.map (·.path))
+    if differs.isNone then
+      if !(← path.pathExists) then differs := some f.path
+      else if (← IO.FS.readFile path) != f.content then differs := some f.path
+  expectEq s!"{name}: the golden package is what flow emit gives. Run tools/emit_golden.sh after a change to the generator" differs none
+  expectEq s!"{name}: and holds no other file" (← filesUnder dir) (files.map (·.path))
+
+def runGolden : IO Unit := do
+  let file ← readFile "examples/fading-echo.json"
+  let echo ← flowsOf "examples/fading-echo.json"
+  golden "fading-echo" ((Emit.package file echo "echo-text" echoBinding "sound").toOption.getD [])
+  let shapes ← flowsOf "examples/emitted/shapes.json"
+  golden "shapes" ((Emit.package (← readFile "examples/emitted/shapes.json") shapes "json" { package := "shapes" } "sound").toOption.getD [])
 
 end Tests.Emit

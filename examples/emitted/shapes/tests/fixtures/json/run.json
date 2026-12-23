@@ -1,0 +1,23 @@
+{"generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "11194b055d7979cdb4c82bc503d2d7f679a4a044af5f821a948b4999a42c8ab6",
+  "generator": "0.1.0",
+  "by": "flow emit"},
+ "flow": "json",
+ "cut": false,
+ "cases":
+ [{"rest": {"value": 8, "ended": "a-1", "case": "Fin"},
+   "name": "boundary-0",
+   "in": ""},
+  {"rest": {"value": ["a", "b"], "ended": "split", "case": "Parts"},
+   "name": "boundary-1",
+   "in": "a"},
+  {"rest": {"value": ["a", "b"], "ended": "split", "case": "Parts"},
+   "name": "boundary-2",
+   "in": "é ☃"},
+  {"rest": {"value": ["a", "b"], "ended": "split", "case": "Parts"},
+   "name": "boundary-3",
+   "in": "onea,ba,btwoa,bthree"},
+  {"rest": {"value": ["a", "b"], "ended": "split", "case": "Parts"},
+   "name": "boundary-4",
+   "in": "one,,two,three"}]}

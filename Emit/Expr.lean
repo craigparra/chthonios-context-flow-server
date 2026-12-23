@@ -75,15 +75,19 @@ partial def compile (ctx : Ctx) (t : Ty) (e : Expr) : C Code := do
       pure { expr := px }
     | none => throw s!"the name {x} isn't bound here"
   | .field r f => do
-    let c ← compile ctx (← typed ctx r) r
-    pure { c with expr := s!"{c.at 15}.{fieldName f}", prec := 15 }
+    let tr ← typed ctx r
+    let c ← compile ctx tr r
+    let name := match tr with
+      | .record fs => pyField fs f
+      | _ => safe f
+    pure { c with expr := s!"{c.at 15}.{name}", prec := 15 }
   | .record efs =>
     match t with
     | .record fs => do
       let cls ← classOf (← get).hint fs
       let parts ← compileFields ctx fs efs
       pure { stmts := parts.flatMap (·.2.stmts),
-             expr := s!"{cls}({", ".intercalate (parts.map (fun (n, c) => s!"{fieldName n}={c.expr}"))})" }
+             expr := s!"{cls}({", ".intercalate (parts.map (fun (n, c) => s!"{pyField fs n}={c.expr}"))})" }
     | _ => throw s!"a record where {t.show} is expected"
   | .tag n p =>
     match t.optOf?, t with
@@ -235,7 +239,8 @@ def nodeFunction (f : Flow) (n : Node) : M (List String × List String) := do
     | _, _ => throw s!"the node {n.name} isn't a function"
   let inT ← tyName (inputHint n) n.inTy
   let outT ← tyName (outputHint n) (.union n.out)
-  let (c, sc) ← (compile (nodeCtx n) (.union n.out) tr).run (Scope.start (← get) f n [("in", "input")])
+  let (c, sc) ← located s!"flow {f.name}, node {n.name}"
+    ((compile (nodeCtx n) (.union n.out) tr).run (Scope.start (← get) f n [("in", "input")]))
   pure ([s!"def {nodeFn n}(input: {inT}) -> {outT}:"] ++ indent (c.stmts ++ [s!"return {c.expr}"]), sc.needs)
 
 end Emit

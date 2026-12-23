@@ -38,9 +38,6 @@ def pySplit : List String :=
    "    \"\"\"The pieces between each delimiter, empty ones too. An empty delimiter gives the text whole.\"\"\"",
    "    return [text] if delimiter == \"\" else text.split(delimiter)"]
 
-/-- Every function `_runtime.py` may hold, so that no name from a flow takes one's place. -/
-def runtimeNames : List String := ["default", "split"]
-
 /-- The Python for `op` on arguments of the types `ts`, or `none` when there is none yet. -/
 def Op.python (op : Op) (ts : List Ty) (args : List Code) : Option PyOp :=
   match op, ts with

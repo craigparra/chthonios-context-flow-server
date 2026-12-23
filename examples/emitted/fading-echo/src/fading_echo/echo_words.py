@@ -13,7 +13,7 @@ def fade(input: FadeInput) -> Echoed:
     return Echoed(acc)
 
 
-def _fade_edges(input: FadeInput, output: Echoed) -> list[str]:
+def _edges_of_fade(input: FadeInput, output: Echoed) -> list[str]:
     edges = []
     match output:
         case Echoed(out):
@@ -24,14 +24,22 @@ def _fade_edges(input: FadeInput, output: Echoed) -> list[str]:
     return edges
 
 
+def _bind_speak(input: FadeInput, output: Echoed) -> JoinInput:
+    out = output.value
+    return JoinInput(separator=input.separator, lines=out.lines)
+
+
+def _bind_nothing_to_say(input: FadeInput, output: Echoed) -> FadeInput:
+    return input
+
+
 def _at_fade(input: FadeInput) -> Rest:
     output = fade(input)
-    edges = _fade_edges(input, output)
+    edges = _edges_of_fade(input, output)
     if edges == ["speak"]:
-        out = output.value
-        return _at_join(JoinInput(separator=input.separator, lines=out.lines))
+        return _at_join(_bind_speak(input, output))
     if edges == ["nothing-to-say"]:
-        return HandedOff("echo-words", "silent", input)
+        return HandedOff("echo-words", "silent", _bind_nothing_to_say(input, output))
     return NoEdge("echo-words", "fade", output, edges)
 
 
@@ -42,7 +50,7 @@ def join(input: JoinInput) -> Spoken:
     return Spoken(acc)
 
 
-def _join_edges(input: JoinInput, output: Spoken) -> list[str]:
+def _edges_of_join(input: JoinInput, output: Spoken) -> list[str]:
     return []
 
 
@@ -54,3 +62,10 @@ def _at_join(input: JoinInput) -> Rest:
 def run(input: FadeInput) -> Rest:
     """Runs echo-words from its start, fade, until the run rests."""
     return _at_fade(input)
+
+
+# The bind of each edge, by the edge's name.
+_BINDS = {
+    "speak": _bind_speak,
+    "nothing-to-say": _bind_nothing_to_say,
+}

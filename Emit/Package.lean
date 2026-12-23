@@ -49,6 +49,8 @@ def Binding.read (fileName : String) (j : Option Json) : Except String Binding :
   if b.component != "library" then throw s!"the binding: flow emit has no component {b.component} yet. It has library"
   if !isPackageName b.package then
     throw s!"the binding: {b.package} can't be a Python package. Use small letters, digits and _, starting with a letter"
+  if stdlibModules.contains b.package then
+    throw s!"the binding: {b.package} is a module of Python's own library, which a package of that name would hide. Name another with package"
   pure b
 
 structure File where
@@ -82,9 +84,16 @@ def runtimeHead : List String := [
 /-- The source of each function `_runtime.py` may hold. -/
 def runtimeSources : List (String × List String) := [("default", pyDefault), ("split", pySplit)]
 
+/-- Each wanted name, or that with a number after it where an earlier one took it. -/
+def distinct (wanted : List String) (taken : List String := []) : List String :=
+  (wanted.foldl (fun (acc : List String × List String) w =>
+    let pick := (([w] ++ (List.range 1000).map (fun i => s!"{w}_{i + 2}")).find? (fun c => !acc.2.contains c)).getD w
+    (acc.1 ++ [pick], pick :: acc.2)) ([], taken)).1
+
 def testClass (cls doc : String) (body : List String) (cases : List String) : List String :=
+  let methods := distinct (cases.map (fun c => s!"test_{snake c}")) ["check", "cases"]
   [s!"class {cls}(unittest.TestCase):", s!"    \"\"\"{doc}\"\"\"", ""] ++ indent body
-    ++ (cases.flatMap (fun c => ["", s!"    def test_{snake c}(self) -> None:", s!"        self.check({pyString c})"]))
+    ++ ((methods.zip cases).flatMap (fun (m, c) => ["", s!"    def {m}(self) -> None:", s!"        self.check({pyString c})"]))
 
 def caseNames (fixtures : Json) : List String :=
   ((fixtures.getObjValAs? (Array Json) "cases").toOption.getD #[]).toList.filterMap (fun c => (c.getObjValAs? String "name").toOption)
@@ -100,8 +109,9 @@ def testModule (b : Binding) (f : Flow) (nodes : List (Node × Json)) (runs : Js
     "def _cases(path: str) -> dict:",
     "    text = (FIXTURES / path).read_text(encoding=\"utf-8\")",
     "    return {case[\"name\"]: case for case in json.loads(text)[\"cases\"]}"]
-  let nodeClasses := nodes.map (fun (n, fx) =>
-    testClass (camel n.name ++ "Test") s!"The node {n.name}, held to what Lean's evaluator gives."
+  let classNames := distinct (nodes.map (fun (n, _) => camel n.name ++ "Test")) ["RunTest"]
+  let nodeClasses := (classNames.zip nodes).map (fun (cls, n, fx) =>
+    testClass cls s!"The node {n.name}, held to what Lean's evaluator gives."
       [s!"cases = _cases({pyString s!"nodes/{n.name}.json"})", "",
        "def check(self, name: str) -> None:",
        "    case = self.cases[name]",
@@ -114,7 +124,10 @@ def testModule (b : Binding) (f : Flow) (nodes : List (Node × Json)) (runs : Js
        "    if case[\"edge\"] is None:",
        "        self.assertNotEqual(len(edges), 1)",
        "    else:",
-       "        self.assertEqual(edges, [case[\"edge\"]])"]
+       "        self.assertEqual(edges, [case[\"edge\"]])",
+       "    if case[\"next\"] is not None:",
+       s!"        bound = {m}._BINDS[case[\"edge\"]](input, output)",
+       s!"        self.assertEqual(codec.INPUT_TO_JSON[({pyString f.name}, case[\"next\"][\"node\"])](bound), case[\"next\"][\"input\"])"]
       (caseNames fx))
   let runClass := testClass "RunTest" s!"Whole runs of {f.name}, held to how Lean's evaluator says each rests."
     ["cases = _cases(\"run.json\")", "",
@@ -181,12 +194,12 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     let mut nodes : List (Node × Json) := []
     for n in f.nodes do
       if n.kind == .function then
-        let (fx, isCut, ms) := nodeFixtures f n
+        let fx := nodeFixtures f n
         let path := s!"tests/fixtures/{f.name}/nodes/{n.name}.json"
-        files := files ++ [⟨path, jsonFile digest fx⟩]
-        nodes := nodes ++ [(n, fx)]
-        missing := missing ++ ms
-        if isCut then cut := cut ++ [path]
+        files := files ++ [⟨path, jsonFile digest fx.json⟩]
+        nodes := nodes ++ [(n, fx.json)]
+        missing := missing ++ fx.missing
+        if fx.cut then cut := cut ++ [path]
     let (runs, isCut, ms) := runFixtures flows f
     let path := s!"tests/fixtures/{f.name}/run.json"
     files := files ++ [⟨path, jsonFile digest runs⟩]

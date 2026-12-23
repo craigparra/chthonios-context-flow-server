@@ -1,0 +1,8 @@
+#!/bin/sh
+# Emits each golden package under examples/emitted again, with the program in the build container.
+#   tools/emit_golden.sh
+set -e
+cd "$(dirname "$0")/.."
+./dev.sh sh -c '
+  lake env .lake/build/bin/flow emit examples/fading-echo.json echo-text --proofs examples/fading-echo.proofs.json --out examples/emitted/fading-echo &&
+  lake env .lake/build/bin/flow emit examples/emitted/shapes.json json --out examples/emitted/shapes'

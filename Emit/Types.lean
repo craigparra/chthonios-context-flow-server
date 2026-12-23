@@ -35,7 +35,20 @@ def fresh (wanted : String) : M String := do
   set { nm with used := pick :: nm.used }
   pure pick
 
-def fieldName (f : String) : String := safe f
+/-- The Python name of each field of a record. A keyword gets `_` after it, a name Python would mangle gets `f`
+before it, and a name another field already has gets `_` until it is its own. -/
+def pyFields (fs : Fields) : List (String × String) :=
+  fs.names.foldl (fun acc f =>
+    let base := if f.startsWith "__" then "f" ++ f else safe f
+    let pick := ((List.range 100).map (fun i => base ++ String.ofList (List.replicate i '_'))).find?
+      (fun c => !acc.any (·.2 == c))
+    acc ++ [(f, pick.getD base)]) []
+
+def pyField (fs : Fields) (f : String) : String := ((pyFields fs).lookup f).getD (safe f)
+
+/-- Says where a refusal arose, unless it already says. -/
+def located (place : String) (m : M α) : M α := fun s =>
+  (m s).mapError (fun e => if (e.splitOn ": flow ").length > 1 then e else s!"{e}: {place}")
 
 /-- Whether a value of the type can be Python's `None`, so that `T | None` would lose which it is. -/
 def noneable (t : Ty) : Bool := t.optOf?.isSome || t == .opaque
@@ -54,7 +67,7 @@ partial def tyName (hint : String) (t : Ty) : M String := do
     | none => do
       let name ← fresh (camel hint)
       modify (fun nm => { nm with records := nm.records ++ [(fs, name)] })
-      let lines ← fs.toList.mapM (fun (f, ft) => do pure s!"{fieldName f}: {← tyName (name ++ camel f) ft}")
+      let lines ← fs.toList.mapM (fun (f, ft) => do pure s!"{pyField fs f}: {← tyName (name ++ camel f) ft}")
       let body := if lines.isEmpty then ["pass"] else lines
       modify (fun nm => { nm with classes := nm.classes ++ [["@dataclass(frozen=True)", s!"class {name}:"] ++ indent body] })
       pure name
@@ -95,7 +108,7 @@ def classOf (hint : String) (fs : Fields) : M String := tyName hint (.record fs)
 /-- A node's Python name. -/
 def nodeFn (n : Node) : String :=
   let s := snake n.name
-  if pyKeywords.contains s || pyBuiltins.contains s then s ++ "_" else s
+  if moduleNames.contains s then s ++ "_" else s
 
 def inputHint (n : Node) : String := camel n.name ++ "Input"
 def outputHint (n : Node) : String := camel n.name ++ "Output"
@@ -104,11 +117,11 @@ def outputHint (n : Node) : String := camel n.name ++ "Output"
 def nameAll (flows : List Flow) : M Unit := do
   for f in flows do
     for (name, t) in f.types do
-      let _ ← tyName name t
+      let _ ← located s!"flow {f.name}, the type {name}" (tyName name t)
     for n in f.nodes do
-      let _ ← tyName (inputHint n) n.inTy
+      let _ ← located s!"flow {f.name}, node {n.name}" (tyName (inputHint n) n.inTy)
       if !n.out.toList.isEmpty then
-        let _ ← tyName (outputHint n) (.union n.out)
+        let _ ← located s!"flow {f.name}, node {n.name}" (tyName (outputHint n) (.union n.out))
     match f.nodes.find? (fun n => f.nodes.any (fun m => m.name != n.name && nodeFn m == nodeFn n)) with
     | some n => throw s!"flow {f.name}: the node {n.name} and another would both be the Python function {nodeFn n}"
     | none => pure ()

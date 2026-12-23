@@ -1,0 +1,120 @@
+{
+ "flows": [
+  {
+   "name": "inner",
+   "start": "a",
+   "nodes": [
+    {
+     "name": "a",
+     "kind": "function",
+     "in": "{ n: Int, s: Text }",
+     "out": "| Done Int",
+     "ends": [
+      "Done"
+     ],
+     "transform": "Done(in.n)"
+    }
+   ],
+   "edges": []
+  },
+  {
+   "name": "json",
+   "start": "run",
+   "nodes": [
+    {
+     "name": "run",
+     "kind": "function",
+     "in": "Text",
+     "out": "| Go { class: Int, class_: Int, __x: Int, value: Int }",
+     "ends": [],
+     "transform": "Go({ class: size(in), class_: 1, __x: 2, value: 3 })"
+    },
+    {
+     "name": "split",
+     "kind": "function",
+     "in": "{ class: Int, class_: Int, __x: Int, value: Int }",
+     "out": "| Parts List Text | Few { n: Int, s: Text }",
+     "ends": [
+      "Parts"
+     ],
+     "transform": "if in.class == 0 then Few({ n: in.__x, s: \"a,b\" }) else Parts(split(\"a,b\", \",\"))"
+    },
+    {
+     "name": "inner",
+     "kind": "function",
+     "in": "{ n: Int, s: Text }",
+     "out": "| Next { n: Int, s: Text }",
+     "ends": [],
+     "transform": "Next(in)"
+    },
+    {
+     "name": "sub",
+     "kind": "flow",
+     "flow": "inner",
+     "in": "{ n: Int, s: Text }",
+     "out": "| Done Int"
+    },
+    {
+     "name": "a-1",
+     "kind": "function",
+     "in": "{ n: Int, s: Text }",
+     "out": "| Fin Int",
+     "ends": [
+      "Fin"
+     ],
+     "transform": "Fin(in.n * 2)"
+    },
+    {
+     "name": "a1",
+     "kind": "function",
+     "in": "List Int?",
+     "out": "| Count Int | Empty",
+     "ends": [
+      "Count",
+      "Empty"
+     ],
+     "transform": "if length(in) == 0 then Empty else Count(length(in))"
+    }
+   ],
+   "edges": [
+    {
+     "name": "to-split",
+     "from": "run",
+     "case": "Go",
+     "to": "split",
+     "bind": "out"
+    },
+    {
+     "name": "x-y",
+     "from": "split",
+     "case": "Few",
+     "to": "inner",
+     "guard": "0 < out.n",
+     "bind": "let inner = out.n + 1 in { n: inner, s: out.s }"
+    },
+    {
+     "name": "small",
+     "from": "split",
+     "case": "Few",
+     "to": "a-1",
+     "guard": "out.n <= 0",
+     "bind": "out"
+    },
+    {
+     "name": "e",
+     "from": "inner",
+     "case": "Next",
+     "to": "sub",
+     "bind": "out"
+    },
+    {
+     "name": "after",
+     "from": "sub",
+     "case": "Done",
+     "to": "a-1",
+     "bind": "let inner = out + 1 in { n: inner, s: in.s }"
+    }
+   ]
+  }
+ ]
+}

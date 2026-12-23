@@ -16,13 +16,13 @@ def codecHelpers : List String := [
   "    return v",
   "",
   "",
-  "def _bool(j: Any, path: str) -> bool:",
+  "def _bool(j: Any, path: str = \"$\") -> bool:",
   "    if not isinstance(j, bool):",
   "        raise _wrong(path, \"a Bool\", j)",
   "    return j",
   "",
   "",
-  "def _int(j: Any, path: str) -> int:",
+  "def _int(j: Any, path: str = \"$\") -> int:",
   "    \"\"\"A whole number: a JSON number with no fraction, or, beyond 2**53 either way, its digits as text.\"\"\"",
   "    if isinstance(j, bool):",
   "        raise _wrong(path, \"an Int\", j)",
@@ -39,14 +39,14 @@ def codecHelpers : List String := [
   "    return v if abs(v) <= _EXACT else str(v)",
   "",
   "",
-  "def _text(j: Any, path: str) -> str:",
+  "def _text(j: Any, path: str = \"$\") -> str:",
   "    if not isinstance(j, str):",
   "        raise _wrong(path, \"Text\", j)",
   "    return j",
   "",
   "",
   "def _list_of(item: Callable[[Any, str], Any]) -> Callable[[Any, str], list]:",
-  "    def read(j: Any, path: str) -> list:",
+  "    def read(j: Any, path: str = \"$\") -> list:",
   "        if not isinstance(j, list):",
   "            raise _wrong(path, \"a list\", j)",
   "        return [item(x, f\"{path}[{i}]\") for i, x in enumerate(j)]",
@@ -59,7 +59,7 @@ def codecHelpers : List String := [
   "",
   "",
   "def _optional(inner: Callable[[Any, str], Any]) -> Callable[[Any, str], Any]:",
-  "    return lambda j, path: None if j is None else inner(j, path)",
+  "    return lambda j, path=\"$\": None if j is None else inner(j, path)",
   "",
   "",
   "def _optional_json(inner: Callable[[Any], Any]) -> Callable[[Any], Any]:",
@@ -142,11 +142,11 @@ def codecModule (nm : Named) (flows : List Flow) : Except String String := do
   for (fs, name) in nm.records do
     let reads ← fs.toList.mapM (fun (f, ft) => do
       match ft.optOf? with
-      | some inner => pure s!"{fieldName f}=_optional_field(o, {pyString f}, path, {← codecFor nm false inner}),"
-      | none => pure s!"{fieldName f}=_field(o, {pyString f}, path, {← codecFor nm false ft}),")
+      | some inner => pure s!"{pyField fs f}=_optional_field(o, {pyString f}, path, {← codecFor nm false inner}),"
+      | none => pure s!"{pyField fs f}=_field(o, {pyString f}, path, {← codecFor nm false ft}),")
     let writes ← fs.toList.mapM (fun (f, ft) => do
       let c ← codecFor nm true ft
-      pure s!"{pyString f}: {if c == "_same" then s!"v.{fieldName f}" else s!"{c}(v.{fieldName f})"}")
+      pure s!"{pyString f}: {if c == "_same" then s!"v.{pyField fs f}" else s!"{c}(v.{pyField fs f})"}")
     blocks := blocks ++ [
       [s!"def {stem name}_from_json(j: Any, path: str = \"$\") -> {name}:"] ++ indent (
         if reads.isEmpty then ["_object(j, path)", s!"return {name}()"]

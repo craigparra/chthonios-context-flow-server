@@ -42,5 +42,6 @@ unsafe def main : IO UInt32 := do
   Tests.Emit.runFixtureTests
   Tests.Emit.runPackage
   Tests.Emit.runWrite
+  Tests.Emit.runReview
   Tests.Emit.runGolden
   finish

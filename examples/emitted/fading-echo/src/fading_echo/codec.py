@@ -19,13 +19,13 @@ def _same(v: Any) -> Any:
     return v
 
 
-def _bool(j: Any, path: str) -> bool:
+def _bool(j: Any, path: str = "$") -> bool:
     if not isinstance(j, bool):
         raise _wrong(path, "a Bool", j)
     return j
 
 
-def _int(j: Any, path: str) -> int:
+def _int(j: Any, path: str = "$") -> int:
     """A whole number: a JSON number with no fraction, or, beyond 2**53 either way, its digits as text."""
     if isinstance(j, bool):
         raise _wrong(path, "an Int", j)
@@ -42,14 +42,14 @@ def _int_json(v: int) -> Any:
     return v if abs(v) <= _EXACT else str(v)
 
 
-def _text(j: Any, path: str) -> str:
+def _text(j: Any, path: str = "$") -> str:
     if not isinstance(j, str):
         raise _wrong(path, "Text", j)
     return j
 
 
 def _list_of(item: Callable[[Any, str], Any]) -> Callable[[Any, str], list]:
-    def read(j: Any, path: str) -> list:
+    def read(j: Any, path: str = "$") -> list:
         if not isinstance(j, list):
             raise _wrong(path, "a list", j)
         return [item(x, f"{path}[{i}]") for i, x in enumerate(j)]
@@ -62,7 +62,7 @@ def _list_json(item: Callable[[Any], Any]) -> Callable[[list], Any]:
 
 
 def _optional(inner: Callable[[Any, str], Any]) -> Callable[[Any, str], Any]:
-    return lambda j, path: None if j is None else inner(j, path)
+    return lambda j, path="$": None if j is None else inner(j, path)
 
 
 def _optional_json(inner: Callable[[Any], Any]) -> Callable[[Any], Any]:

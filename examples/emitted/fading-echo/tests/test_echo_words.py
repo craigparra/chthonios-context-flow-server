@@ -28,11 +28,14 @@ class FadeTest(unittest.TestCase):
         output = echo_words.fade(input)
         self.assertEqual(codec.OUTPUT_TO_JSON[("echo-words", "fade")](output), case["out"])
         self.assertEqual(codec.OUTPUT_FROM_JSON[("echo-words", "fade")](case["out"]), output)
-        edges = echo_words._fade_edges(input, output)
+        edges = echo_words._edges_of_fade(input, output)
         if case["edge"] is None:
             self.assertNotEqual(len(edges), 1)
         else:
             self.assertEqual(edges, [case["edge"]])
+        if case["next"] is not None:
+            bound = echo_words._BINDS[case["edge"]](input, output)
+            self.assertEqual(codec.INPUT_TO_JSON[("echo-words", case["next"]["node"])](bound), case["next"]["input"])
 
     def test_boundary_0(self) -> None:
         self.check("boundary-0")
@@ -71,11 +74,14 @@ class JoinTest(unittest.TestCase):
         output = echo_words.join(input)
         self.assertEqual(codec.OUTPUT_TO_JSON[("echo-words", "join")](output), case["out"])
         self.assertEqual(codec.OUTPUT_FROM_JSON[("echo-words", "join")](case["out"]), output)
-        edges = echo_words._join_edges(input, output)
+        edges = echo_words._edges_of_join(input, output)
         if case["edge"] is None:
             self.assertNotEqual(len(edges), 1)
         else:
             self.assertEqual(edges, [case["edge"]])
+        if case["next"] is not None:
+            bound = echo_words._BINDS[case["edge"]](input, output)
+            self.assertEqual(codec.INPUT_TO_JSON[("echo-words", case["next"]["node"])](bound), case["next"]["input"])
 
     def test_boundary_0(self) -> None:
         self.check("boundary-0")

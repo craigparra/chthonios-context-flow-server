@@ -12,7 +12,7 @@ open Flow
 open Lean (Json)
 
 /-- The most cases for one node, and for one flow's runs. -/
-def fixtureCap : Nat := 24
+def fixtureCap : Nat := 24  -- a flow's runs may be twice as many
 
 /-- A fixture that couldn't be computed, for the manifest. -/
 structure Missing where
@@ -25,28 +25,50 @@ structure Missing where
 def Missing.toJson (m : Missing) : Json :=
   Json.mkObj [("flow", .str m.flow), ("node", .str m.node), ("what", .str m.what), ("why", .str m.why)]
 
-/-- A node's fixtures, whether the cap cut them short, and what is missing. -/
-def nodeFixtures (f : Flow) (n : Node) : Json × Bool × List Missing := Id.run do
+/-- Where an edge leads from an output: the node, and the input the edge's bind gives it. -/
+def nextOf (f : Flow) (input out : Value) (edge : Option String) : Json :=
+  match out, edge.bind (fun name => f.edges.find? (·.name == name)) with
+  | .tag _ payload, some e =>
+    match e.each, f.node? e.dst, eval World.none [("out", payload), ("in", input)] e.bind with
+    | none, some dst, some w => Json.mkObj [("node", .str dst.name), ("input", w.toJson dst.inTy)]
+    | _, _, _ => .null
+  | _, _ => .null
+
+/-- A node's fixtures: the JSON, the inputs it holds, whether the cap cut them short, and what is missing. -/
+structure NodeFixtures where
+  json : Json
+  inputs : List Value
+  cut : Bool
+  missing : List Missing
+
+def nodeFixtures (f : Flow) (n : Node) : NodeFixtures := Id.run do
   let all := ((n.examples.map (fun ex => ("example", ex.1))) ++ (boundary (literalsOf f n) n.inTy).map (fun v => ("boundary", v)))
   let all := all.foldl (fun acc p => if acc.any (·.2 == p.2) then acc else acc ++ [p]) []
   let chosen := all.take fixtureCap
   let mut cases : List Json := []
+  let mut inputs : List Value := []
   let mut missing : List Missing := []
   let mut taken : List String := []
+  let mut given : List String := []
   let mut counts : List (String × Nat) := []
   let case_ := fun (name why : String) (input out : Value) (edge : Option String) =>
     Json.mkObj [("name", .str name), ("why", .str why), ("in", input.toJson n.inTy),
-      ("out", out.toJson (.union n.outW)), ("edge", (edge.map Json.str).getD .null)]
+      ("out", out.toJson (.union n.outW)), ("edge", (edge.map Json.str).getD .null), ("next", nextOf f input out edge)]
+  let tagOf := fun (v : Value) => match v with
+    | .tag t _ => [t]
+    | _ => []
   for (why, input) in chosen do
     let i := (counts.lookup why).getD 0
     counts := (why, i + 1) :: counts.filter (·.1 != why)
     match stepNode World.none f n.name input with
     | some (out, edge) =>
       cases := cases ++ [case_ s!"{why}-{i}" why input out edge]
+      inputs := inputs ++ [input]
       taken := taken ++ edge.toList
+      given := given ++ tagOf out
     | none =>
       missing := missing ++ [⟨f.name, n.name, s!"{why}-{i}", s!"the node gives no output for {(input.toJson n.inTy).compress}"⟩]
-  -- An input for each edge that none of those took, among the rest and a small search of the type.
+  -- An input for each edge and each case that none of those reached, among the rest and a small search of the type.
   let more := (all.drop fixtureCap).map (·.2) ++ (enumerate n.inTy 3 400).1
   for e in f.edges.filter (·.src == n.name) do
     if taken.contains e.name then continue
@@ -56,10 +78,24 @@ def nodeFixtures (f : Flow) (n : Node) : Json × Bool × List Missing := Id.run 
         | _ => none) with
     | some (input, out) =>
       cases := cases ++ [case_ s!"edge-{e.name}" s!"edge {e.name}" input out (some e.name)]
+      inputs := inputs ++ [input]
       taken := taken ++ [e.name]
+      given := given ++ tagOf out
     | none => missing := missing ++ [⟨f.name, n.name, s!"edge {e.name}", "no input among those tried takes it"⟩]
+  for c in n.out.names do
+    if given.contains c then continue
+    match more.findSome? (fun input =>
+        match stepNode World.none f n.name input with
+        | some (out, edge) => if tagOf out == [c] then some (input, out, edge) else none
+        | none => none) with
+    | some (input, out, edge) =>
+      cases := cases ++ [case_ s!"case-{c}" s!"case {c}" input out edge]
+      inputs := inputs ++ [input]
+      given := given ++ [c]
+    | none => missing := missing ++ [⟨f.name, n.name, s!"case {c}", "no input among those tried gives it"⟩]
   let cut := all.length > fixtureCap
-  (Json.mkObj [("flow", .str f.name), ("node", .str n.name), ("cut", .bool cut), ("cases", .arr cases.toArray)], cut, missing)
+  { json := Json.mkObj [("flow", .str f.name), ("node", .str n.name), ("cut", .bool cut), ("cases", .arr cases.toArray)],
+    inputs, cut, missing }
 
 /-- A flow's run fixtures: each boundary input of its start node, with how the run rests. -/
 def runFixtures (flows : List Flow) (f : Flow) : Json × Bool × List Missing := Id.run do
@@ -67,11 +103,13 @@ def runFixtures (flows : List Flow) (f : Flow) : Json × Bool × List Missing :=
     | some s => s
     | none => { name := f.start, kind := .handoff, inTy := Ty.unit, out := .nil, ends := [], transform := none,
                 ensures := none, examples := [], badExamples := [], gathers := none, sub := none }
-  let all := boundary (f.nodes.flatMap (literalsOf f)).eraseDups start.inTy
+  -- The boundary inputs, then the inputs the start node's own fixtures found, which reach its edges and cases.
+  let found := if start.kind == .function then (nodeFixtures f start).inputs else []
+  let all := (boundary (f.nodes.flatMap (literalsOf f)).eraseDups start.inTy ++ found).eraseDups
   let mut cases : List Json := []
   let mut missing : List Missing := []
   let mut i := 0
-  for input in all.take fixtureCap do
+  for input in all.take (2 * fixtureCap) do
     let r := exec World.none flows f (fun _ _ _ => none) input (fuel flows f)
     let name := s!"boundary-{i}"
     i := i + 1
@@ -81,7 +119,7 @@ def runFixtures (flows : List Flow) (f : Flow) : Json × Bool × List Missing :=
       cases := cases ++ [Json.mkObj [("name", .str name), ("in", input.toJson start.inTy), ("rest", rest)]]
     | other =>
       missing := missing ++ [⟨f.name, f.start, s!"run {name}", s!"the run rests in a way the package doesn't have: {(other.toJson flows f.name).compress}"⟩]
-  let cut := all.length > fixtureCap
+  let cut := all.length > 2 * fixtureCap
   (Json.mkObj [("flow", .str f.name), ("cut", .bool cut), ("cases", .arr cases.toArray)], cut, missing)
 
 end Emit

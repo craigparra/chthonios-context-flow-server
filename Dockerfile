@@ -64,7 +64,10 @@ RUN cd /src/service && FLOW_EXAMPLES=/examples pytest -q -p no:cacheprovider
 # answers are what Lean's evaluator gave.
 RUN flow emit /examples/fading-echo.json echo-text --proofs /examples/fading-echo.proofs.json --out /tmp/emitted \
     && diff -r /tmp/emitted /examples/emitted/fading-echo \
-    && cd /tmp/emitted && python -B -m unittest discover -s tests && touch /tested
+    && (cd /tmp/emitted && python -B -m unittest discover -s tests) \
+    && flow emit /examples/emitted/shapes.json json --out /tmp/shapes \
+    && diff -r /tmp/shapes /examples/emitted/shapes \
+    && (cd /tmp/shapes && python -B -m unittest discover -s tests) && touch /tested
 
 FROM service
 # Docker builds only what the last stage needs, so this is what makes a failing test stop the build.

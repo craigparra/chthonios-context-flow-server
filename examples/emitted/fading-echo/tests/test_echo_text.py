@@ -28,11 +28,14 @@ class SplitTextTest(unittest.TestCase):
         output = echo_text.split_text(input)
         self.assertEqual(codec.OUTPUT_TO_JSON[("echo-text", "split-text")](output), case["out"])
         self.assertEqual(codec.OUTPUT_FROM_JSON[("echo-text", "split-text")](case["out"]), output)
-        edges = echo_text._split_text_edges(input, output)
+        edges = echo_text._edges_of_split_text(input, output)
         if case["edge"] is None:
             self.assertNotEqual(len(edges), 1)
         else:
             self.assertEqual(edges, [case["edge"]])
+        if case["next"] is not None:
+            bound = echo_text._BINDS[case["edge"]](input, output)
+            self.assertEqual(codec.INPUT_TO_JSON[("echo-text", case["next"]["node"])](bound), case["next"]["input"])
 
     def test_boundary_0(self) -> None:
         self.check("boundary-0")
