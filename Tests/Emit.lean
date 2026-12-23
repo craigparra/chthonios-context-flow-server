@@ -252,12 +252,6 @@ def runRun : IO Unit := do
     ((do moduleOf (← loaded (graph [handoff "a" "Int"] [])) "f").map (fun t => has t
       "def run(input: int) -> Rest:\n    \"\"\"Runs f from its start, a, until the run rests.\"\"\"\n    return HandedOff(\"f\", \"a\", input)\n")).toOption
     (some true)
-  let many := fnNode "a" "{ xs: List Int }" "| Done | Go" "if length(in.xs) == 0 then Done else Go"
-  let gather := "{\"name\":\"g\",\"kind\":\"effect\",\"in\":\"{ from: { }, results: List (| Done)? }\",\"out\":\"| Done\",\"ends\":[\"Done\"],\"gathers\":\"each-one\"}"
-  expectError "an each edge or its gathering node is refused by name"
-    (do moduleOf (← loaded (graph [many, gather]
-      [edgeJson "each-one" "a" "Go" "g" "it" [("each", .str "in.xs"), ("via", .str "f")]])) "f")
-    ["can't yet emit", "flow f"]
 
 def runCodec : IO Unit := do
   let echo ← flowsOf "examples/fading-echo.json"

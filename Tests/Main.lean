@@ -48,4 +48,5 @@ unsafe def main : IO UInt32 := do
   Tests.EmitRest.runLoop
   Tests.EmitRest.runSupplied
   Tests.EmitRest.runAnswers
+  Tests.EmitRest.runEach
   finish

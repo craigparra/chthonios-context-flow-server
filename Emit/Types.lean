@@ -122,7 +122,7 @@ def nameAll (flows : List Flow) : M Unit := do
     for n in f.nodes do
       let _ ← located s!"flow {f.name}, node {n.name}" (tyName (inputHint n) n.inTy)
       if !n.out.toList.isEmpty then
-        let _ ← located s!"flow {f.name}, node {n.name}" (tyName (outputHint n) (.union n.out))
+        let _ ← located s!"flow {f.name}, node {n.name}" (tyName (outputHint n) (.union n.outW))
     match f.nodes.find? (fun n => f.nodes.any (fun m => m.name != n.name && nodeFn m == nodeFn n)) with
     | some n => throw s!"flow {f.name}: the node {n.name} and another would both be the Python function {nodeFn n}"
     | none => pure ()

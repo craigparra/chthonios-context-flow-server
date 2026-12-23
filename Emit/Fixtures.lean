@@ -102,7 +102,7 @@ def nodeFixtures (f : Flow) (n : Node) : NodeFixtures := Id.run do
 the node's `ensures`, and for one that does, the edge it takes and what the edge's bind gives. -/
 def suppliedFixtures (f : Flow) (n : Node) : NodeFixtures := Id.run do
   let ins := ((n.examples.map (·.1)) ++ boundary (literalsOf f n) n.inTy).eraseDups
-  let outs := ((n.examples.map (·.2)) ++ boundary [] (.union n.out)).eraseDups
+  let outs := ((n.examples.map (·.2)) ++ boundary [] (.union n.outW)).eraseDups
   let paired := (List.range (max ins.length outs.length)).filterMap (fun k =>
     match ins[k % ins.length]?, outs[k % outs.length]? with
     | some i, some o => some ("boundary", i, o)
@@ -118,7 +118,7 @@ def suppliedFixtures (f : Flow) (n : Node) : NodeFixtures := Id.run do
   let case_ := fun (name why : String) (input out : Value) =>
     let (holds, edge) := judged World.none f n input out
     let edge := if holds then edge else none
-    Json.mkObj [("name", .str name), ("why", .str why), ("in", input.toJson n.inTy), ("out", out.toJson (.union n.out)),
+    Json.mkObj [("name", .str name), ("why", .str why), ("in", input.toJson n.inTy), ("out", out.toJson (.union n.outW)),
       ("holds", .bool holds), ("edge", (edge.map Json.str).getD .null),
       ("next", if holds then nextOf f input out edge else .null)]
   for (why, input, out) in all.take fixtureCap do
@@ -178,15 +178,16 @@ def runFixtures (flows : List Flow) (f : Flow) : Json × Bool × List Missing :=
     if rests r then cases := cases ++ [case_ name input r]
     else
       missing := missing ++ [⟨f.name, f.start, s!"run {name}", s!"the run rests in a way the package doesn't have: {(r.rest.toJson flows f.name).compress}"⟩]
-  for p in (ps.drop 1).take fixtureCap do
+  for p in (ps.drop 1).take (2 * fixtureCap) do
     let (flow, node, c) := p.wants.getD ("", "", "")
-    let reaches := fun (r : Run) => rests r && r.visits.any (fun v => v.flow == flow && v.node == node && (v.output.map caseOf) == some c)
+    let reaches := fun (r : Run) => rests r && r.visits.any (fun v => v.flow == flow && v.node == node
+      && (if c == "" then v.output.isNone else (v.output.map caseOf) == some c))
     match all.findSome? (fun input =>
         let r := exec World.none flows f p.answers input (fuel flows f)
         if reaches r then some (input, r) else none) with
     | some (input, r) => cases := cases ++ [case_ p.name input r]
-    | none => missing := missing ++ [⟨flow, node, s!"run {p.name}", s!"no start input among those tried reaches {node} when it gives {c}"⟩]
-  let cut := all.length > 2 * fixtureCap || ps.length > fixtureCap + 1
+    | none => missing := missing ++ [⟨flow, node, s!"run {p.name} of {f.name}", s!"no start input among those tried reaches {node} when it gives {if c == "" then "no answer" else c}"⟩]
+  let cut := all.length > 2 * fixtureCap || ps.length > 2 * fixtureCap + 1
   (Json.mkObj [("flow", .str f.name), ("cut", .bool cut), ("cases", .arr cases.toArray)], cut, missing)
 
 end Emit

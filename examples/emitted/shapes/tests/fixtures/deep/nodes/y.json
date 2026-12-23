@@ -1,7 +1,7 @@
 {"node": "y",
  "generated":
  {"note": "Change the flow or the binding, and emit again.",
-  "graph": "1f626a0a9cf12b0e4828ab14b4cae923ceac80cddb05aaf7c95b540d676703d7",
+  "graph": "afd744dacfca8d707ad1c14cad6559a8f4991bdb44fe57e4752f51d02a7544ca",
   "generator": "0.2.0",
   "by": "flow emit"},
  "flow": "deep",

@@ -27,7 +27,7 @@ def judged (wd : World) (f : Flow) (n : Node) (input out : Value) : Bool × Opti
 
 /-- The outputs at the edges of the node's type that keep its `ensures` for an input. -/
 def keeping (n : Node) (input : Value) : List Value :=
-  (boundary [] (.union n.out)).filter (ensuresHolds World.none n input)
+  (boundary [] (.union n.outW)).filter (ensuresHolds World.none n input)
 
 /-- The node's example for an input, when it keeps `ensures`. -/
 def exampleFor (n : Node) (input : Value) : Option Value :=
@@ -48,14 +48,22 @@ def suppliedNodes (flows : List Flow) (f : Flow) : List (Flow × Node) :=
   let names := closure (flowRefs flows) flows.length [f.name]
   (flows.filter (fun g => names.contains g.name)).flatMap (fun g => (g.nodes.filter isSupplied).map (fun n => (g, n)))
 
-/-- `examples` answers as `flow run` does with no answers given: a node's example, or nothing. Each other policy
-prefers one case of one node, and answers every node. -/
+/-- `examples` answers as `flow run` does with no answers given: a node's example, or nothing. Then a policy for
+each case of each node, which prefers that case and answers every node, and one for each node, in which that node
+alone gives no answer. `wants` names the case, or is empty for no answer. -/
 def policies (flows : List Flow) (f : Flow) : List Policy :=
   let nodeOf := fun (flow node : String) => (findFlow flows flow).bind (·.node? node)
   let first : Policy := { name := "examples", answers := fun flow node input => (nodeOf flow node).bind (exampleFor · input) }
   let prefer := (suppliedNodes flows f).flatMap (fun (g, n) => n.out.names.map (fun c => (g, n, c)))
   let names := distinct (prefer.map (fun (_, n, c) => s!"prefer-{n.name}-{c}")) ["examples"]
-  first :: (names.zip prefer).map (fun (name, g, n, c) =>
+  let general := fun (flow node : String) (input : Value) =>
+    (nodeOf flow node).bind (fun m => (exampleFor m input).orElse (fun _ => (keeping m input).head?))
+  let quiet := suppliedNodes flows f
+  let silent := (distinct (quiet.map (fun (_, n) => s!"silent-{n.name}")) ("examples" :: names)).zip quiet |>.map
+    (fun (name, g, n) =>
+      { name, wants := some (g.name, n.name, ""),
+        answers := fun flow node input => if flow == g.name && node == n.name then none else general flow node input })
+  first :: ((names.zip prefer).map (fun (name, g, n, c) =>
     { name, wants := some (g.name, n.name, c),
       answers := fun flow node input =>
         (nodeOf flow node).bind (fun m =>
@@ -63,14 +71,14 @@ def policies (flows : List Flow) (f : Flow) : List Policy :=
           let ks := keeping m input
           if flow == g.name && node == n.name then
             (ex.filter (caseOf · == c)).orElse (fun _ => (ks.find? (caseOf · == c)).orElse (fun _ => ex.orElse (fun _ => ks.head?)))
-          else ex.orElse (fun _ => ks.head?)) })
+          else ex.orElse (fun _ => ks.head?)) }) ++ silent)
 
 /-- The answers a run used, as `flow run --answers` reads them: each node's name to its pairs of `in` and `out`. -/
 def answersUsed (flows : List Flow) (visits : List Visit) : Json :=
   let pairs := visits.filterMap (fun v =>
     match (findFlow flows v.flow).bind (·.node? v.node), v.output with
     | some n, some o =>
-      if isSupplied n then some (n.name, Json.mkObj [("in", v.input.toJson n.inTy), ("out", o.toJson (.union n.out))]) else none
+      if isSupplied n then some (n.name, Json.mkObj [("in", v.input.toJson n.inTy), ("out", o.toJson (.union n.outW))]) else none
     | _, _ => none)
   let names := (pairs.map (·.1)).eraseDups
   Json.mkObj (names.map (fun name => (name, Json.arr ((pairs.filter (·.1 == name)).map (·.2)).eraseDups.toArray)))

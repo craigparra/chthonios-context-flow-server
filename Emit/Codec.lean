@@ -192,8 +192,8 @@ def codecModule (nm : Named) (flows : List Flow) : Except String String := do
       inFrom := inFrom ++ [s!"{key f n}: {← codecFor nm false n.inTy},"]
       inTo := inTo ++ [s!"{key f n}: {← codecFor nm true n.inTy},"]
       if !n.out.toList.isEmpty then
-        outFrom := outFrom ++ [s!"{key f n}: {← codecFor nm false (.union n.out)},"]
-        outTo := outTo ++ [s!"{key f n}: {← codecFor nm true (.union n.out)},"]
+        outFrom := outFrom ++ [s!"{key f n}: {← codecFor nm false (.union n.outW)},"]
+        outTo := outTo ++ [s!"{key f n}: {← codecFor nm true (.union n.outW)},"]
       for c in n.ends do
         match n.out.find? c with
         | some ct =>

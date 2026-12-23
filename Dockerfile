@@ -67,7 +67,10 @@ RUN flow emit /examples/fading-echo.json echo-text --proofs /examples/fading-ech
     && (cd /tmp/emitted && python -B -m unittest discover -s tests) \
     && flow emit /examples/emitted/shapes.json json --out /tmp/shapes \
     && diff -r /tmp/shapes /examples/emitted/shapes \
-    && (cd /tmp/shapes && python -B -m unittest discover -s tests) && touch /tested
+    && (cd /tmp/shapes && python -B -m unittest discover -s tests) \
+    && flow emit /examples/corpus-check.json corpus-check --out /tmp/corpus-check \
+    && diff -r /tmp/corpus-check /examples/emitted/corpus-check \
+    && (cd /tmp/corpus-check && python -B -m unittest discover -s tests) && touch /tested
 
 FROM service
 # Docker builds only what the last stage needs, so this is what makes a failing test stop the build.

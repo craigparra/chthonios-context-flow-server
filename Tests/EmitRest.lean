@@ -126,4 +126,42 @@ def runAnswers : IO Unit := do
   check "a run's test supplies the fixture's answers" ((pkg.find? (·.path == "tests/test_check_item.py")).map (fun f => has f.content
     "rest = check_item.run(codec.INPUT_FROM_JSON[(\"check-item\", \"route-item\")](case[\"in\"]), _given.supplied(\"check-item\", case[\"answers\"]))") == some true)
 
+def runEach : IO Unit := do
+  let corpus ← flowsOf "examples/corpus-check.json"
+  let text := (moduleOf corpus "corpus-check").toOption.getD ""
+  check "an each edge runs its flow for each element, and fills a place for each" (has text (
+    "    if edges == [\"split\"]:\n" ++
+    "        results = []\n" ++
+    "        for it in _each_split(input, output):\n" ++
+    "            rest = _check_item.run(_bind_split(input, output, it), state.supplied.check_item)\n" ++
+    "            match rest:\n" ++
+    "                case Ended(case=\"Judged\", value=value):\n" ++
+    "                    results.append(Judged(value))\n" ++
+    "                case Ended(case=\"Failed\", value=value):\n" ++
+    "                    results.append(Failed2(value))\n" ++
+    "                case NoEdge() | UnansweredCall():\n" ++
+    "                    return rest\n" ++
+    "                case _:\n" ++
+    "                    results.append(None)\n" ++
+    "        return Goto(_at_check_completion, CheckCompletionInput(from_=output.value, results=results))\n"))
+  check "the bind of an each edge takes the element" (has text
+    "def _bind_split(input: CheckCorpusInput, output: CheckCorpusOutput, it: Item) -> Item:\n    return it\n")
+  check "a gathering node may wait" (has text (
+    "    if isinstance(output, Wait):\n        return Waiting(\"corpus-check\", \"check-completion\")\n"))
+  check "none is asked for with is" (has text "any(r is None for r in input.results)")
+  let top := flowIn corpus "corpus-check"
+  let (runs, _, missing) := Emit.runFixtures corpus top
+  expectEq "no run of the corpus check is missing" missing.length 0
+  let rests := (casesOf runs).map (fun c => (valOf c "rest").compress)
+  check "its runs reach the report, wait where a check gave no answer, and pass an empty list"
+    (rests.any (has · "\"handedOff\":\"report\"") && rests.any (has · "\"waiting\":\"check-completion\"")
+      && rests.any (has · "nothing was checked"))
+  let again := (casesOf runs).map (fun c =>
+    ((runRequest corpus "corpus-check" (valOf c "in") (some (valOf c "answers"))).toOption.bind (fun j => (j.getObjVal? "rest").toOption)) == some (valOf c "rest"))
+  check "every run, given its own answers again, rests as its fixture says" (again.length > 10 && again.all id)
+  let split := Emit.suppliedFixtures top (nodeIn top "check-corpus")
+  check "an each edge has no next in a node's fixture, and isn't missing"
+    (split.missing.isEmpty && (casesOf split.json).any (fun c => strOf c "edge" == "split" && valOf c "next" == .null))
+  Tests.Emit.golden "corpus-check" ((Emit.package (← readFile "examples/corpus-check.json") corpus "corpus-check" { package := "corpus_check" } "sound").toOption.getD [])
+
 end Tests.EmitRest

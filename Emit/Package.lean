@@ -73,7 +73,7 @@ def bodyPath (b : Binding) (f : Flow) (n : Node) : String := s!"src/{b.package}/
 /-- A node's body file: made once, with a function that says it has no body yet. -/
 def bodyFile (b : Binding) (f : Flow) (n : Node) : M File := do
   let inT ← tyName (inputHint n) n.inTy
-  let outT ← tyName (outputHint n) (.union n.out)
+  let outT ← tyName (outputHint n) (.union n.outW)
   let kind := if n.kind == .relation then "relation" else "effect"
   let sig := s!"def {nodeFn n}(input: {inT}) -> {outT} | None:"
   let lines := [s!"# Made once by flow emit, and never written again. This file is yours: write the body of {n.name} here.",

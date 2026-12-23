@@ -112,6 +112,59 @@
    ]
   },
   {
+   "name": "choose",
+   "start": "pick",
+   "nodes": [
+    {
+     "name": "pick",
+     "kind": "relation",
+     "in": "{ n: Int }",
+     "out": "| Picked { m: Int }",
+     "ends": [
+      "Picked"
+     ],
+     "ensures": "out == Picked({ m: in.n })"
+    }
+   ],
+   "edges": []
+  },
+  {
+   "name": "fan",
+   "start": "spread",
+   "nodes": [
+    {
+     "name": "spread",
+     "kind": "function",
+     "in": "{ ns: List Int }",
+     "out": "| Many { ns: List Int }",
+     "ends": [],
+     "transform": "Many(in)"
+    },
+    {
+     "name": "gathered",
+     "kind": "function",
+     "gathers": "one-each",
+     "in": "{ from: { ns: List Int }, results: List (| Picked { m: Int })? }",
+     "out": "| All Int",
+     "ends": [
+      "All"
+     ],
+     "transform": "if any(in.results, r => r == none) then Wait else All(length(in.results))"
+    }
+   ],
+   "edges": [
+    {
+     "name": "one-each",
+     "from": "spread",
+     "case": "Many",
+     "to": "gathered",
+     "each": "out.ns",
+     "via": "choose",
+     "bind": "{ n: it + 1 }"
+    }
+   ]
+  },
+  {
    "name": "json",
    "start": "run",
    "nodes": [
@@ -187,6 +240,16 @@
      "out": "| Stop",
      "ends": [
       "Stop"
+     ]
+    },
+    {
+     "name": "fan-sub",
+     "kind": "flow",
+     "flow": "fan",
+     "in": "{ ns: List Int }",
+     "out": "| All Int",
+     "ends": [
+      "All"
      ]
     }
    ],

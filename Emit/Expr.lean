@@ -136,7 +136,12 @@ partial def compile (ctx : Ctx) (t : Ty) (e : Expr) : C Code := do
     | .or => do pure (binary (← compile ctx .bool l) "or" (← compile ctx .bool r) 2 2 3)
     | .eq | .ne => do
       let tl ← typed ctx l
-      pure (binary (← compile ctx tl l) (if op == .eq then "==" else "!=") (← compile ctx tl r) 5 6 6)
+      let cl ← compile ctx tl l
+      let cr ← compile ctx tl r
+      -- Python asks whether a value is None with `is`.
+      if cr.expr == "None" then pure (binary cl (if op == .eq then "is" else "is not") cr 5 6 6)
+      else if cl.expr == "None" then pure (binary cr (if op == .eq then "is" else "is not") cl 5 6 6)
+      else pure (binary cl (if op == .eq then "==" else "!=") cr 5 6 6)
     | .concat =>
       match t with
       | .text | .list _ => do pure (binary (← compile ctx t l) "+" (← compile ctx t r) 9 9 10)
@@ -238,9 +243,9 @@ def nodeFunction (f : Flow) (n : Node) : M (List String × List String) := do
     | .function, some tr => pure tr
     | _, _ => throw s!"the node {n.name} isn't a function"
   let inT ← tyName (inputHint n) n.inTy
-  let outT ← tyName (outputHint n) (.union n.out)
+  let outT ← tyName (outputHint n) (.union n.outW)
   let (c, sc) ← located s!"flow {f.name}, node {n.name}"
-    ((compile (nodeCtx n) (.union n.out) tr).run (Scope.start (← get) f n [("in", "input")]))
+    ((compile (nodeCtx n) (.union n.outW) tr).run (Scope.start (← get) f n [("in", "input")]))
   pure ([s!"def {nodeFn n}(input: {inT}) -> {outT}:"] ++ indent (c.stmts ++ [s!"return {c.expr}"]), sc.needs)
 
 end Emit
