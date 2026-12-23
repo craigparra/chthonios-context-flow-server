@@ -368,6 +368,22 @@ def timeOps : IO Unit := do
   expectEq "parse_duration of a day is absent" (value "Duration?" "parse_duration(\"P1D\")") absent
   expectError "to_text isn't for a date" (tyOf [] none "to_text(Date \"2026-12-23\")") ["to_text"]
 
+def idOps : IO Unit := do
+  expectEq "a UUID literal" (value "Uuid" "Uuid \"123E4567-e89b-12d3-a456-426614174000\"") (some (.text "123e4567-e89b-12d3-a456-426614174000"))
+  expectError "a UUID literal that isn't one" (parseExpr "Uuid \"123\"") ["Uuid", "123"]
+  expectEq "two UUIDs are equal whatever case they were written in"
+    (value "Bool" "Uuid \"123E4567-E89B-12D3-A456-426614174000\" == Uuid \"123e4567-e89b-12d3-a456-426614174000\"") (b true)
+  expectEq "to_text of a UUID" (text "to_text(Uuid \"123E4567-e89b-12d3-a456-426614174000\")") (t "123e4567-e89b-12d3-a456-426614174000")
+  expectEq "parse_uuid" (value "Bool" "parse_uuid(\"123E4567-e89b-12d3-a456-426614174000\") == some(Uuid \"123e4567-e89b-12d3-a456-426614174000\")") (b true)
+  expectEq "parse_uuid of other text is absent" (value "Uuid?" "parse_uuid(\"123\")") absent
+  expectEq "a URI literal" (value "Uri" "Uri \"https://example.org/a\"") (some (.text "https://example.org/a"))
+  expectEq "to_text of a URI" (text "to_text(Uri \"urn:isbn:0451450523\")") (t "urn:isbn:0451450523")
+  expectEq "parse_uri" (value "Bool" "parse_uri(\"https://example.org/a\") == some(Uri \"https://example.org/a\")") (b true)
+  expectEq "parse_uri without a scheme is absent" (value "Uri?" "parse_uri(\"example.org\")") absent
+  expectEq "parse_uri with a space is absent" (value "Uri?" "parse_uri(\"http://a b\")") absent
+  expectError "a UUID isn't text" (tyOf [] none "Uuid \"123e4567-e89b-12d3-a456-426614174000\" ++ \"x\"") ["Uuid"]
+  expectError "UUIDs have no order by <" (tyOf [] none "Uuid \"123e4567-e89b-12d3-a456-426614174000\" < Uuid \"123e4567-e89b-12d3-a456-426614174000\"") ["<", "Uuid"]
+
 /-- Every operation is in the README's table, so that a writer of flows can find it. -/
 def documented : IO Unit := do
   let readme ← IO.FS.readFile "README.md"
@@ -387,6 +403,7 @@ def run : IO Unit := do
   floatOps
   bytesOps
   timeOps
+  idOps
   documented
 
 end Tests.Ops

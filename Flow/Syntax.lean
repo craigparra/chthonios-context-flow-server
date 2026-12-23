@@ -39,13 +39,11 @@ def Scalar.range? : Scalar → Option (Int × Int)
   | .uint64 => some (0, 18446744073709551615)
   | _ => none
 
-/-- The scalars the language has so far. The others are named, and no flow can use them yet. -/
-def Scalar.built (s : Scalar) : Bool := s != .uuid && s != .uri
+def Scalar.ofName? (name : String) : Option Scalar := Scalar.all.find? (fun s => s.name == name)
 
 /-- Whether the type is an integer of a fixed size. -/
 def Scalar.sized (s : Scalar) : Bool := s.range?.isSome
 
-def Scalar.ofName? (name : String) : Option Scalar := Scalar.all.find? (fun s => s.built && s.name == name)
 
 mutual
 /-- A type of the flow language. Names are replaced by their definitions when the text is parsed. -/
@@ -157,6 +155,7 @@ inductive Op where
   | div | mod | abs | min | max | toInt
   | addDays | daysBetween | year | month | day | weekday | hour | minute | second | nanosecond | dateOf | timeOf | instant
   | addDuration | seconds | nanoseconds | toSeconds | toNanoseconds | parseDate | parseTime | parseInstant | parseDuration | dateToText | timeToText | instantToText | durationToText
+  | parseUuid | parseUri
   | toHex | fromHex | toBase64 | fromBase64
   | round | divide | toDecimal | parseDecimal | scale
   | toInt8 | toInt16 | toInt32 | toInt64 | toUInt8 | toUInt16 | toUInt32 | toUInt64

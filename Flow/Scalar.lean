@@ -18,6 +18,11 @@ def isUuidL : Nat → List Char → Bool
 
 def isUuid (t : String) : Bool := isUuidL 0 t.toList
 
+/-- A UUID as the language holds it, lower case, from one written in either case. -/
+def uuidOf (t : String) : Option String :=
+  let l := String.ofList (t.toList.map Char.toLower)
+  if isUuid l then some l else none
+
 def isSchemeChar (c : Char) : Bool :=
   ('a' ≤ c && c ≤ 'z') || ('A' ≤ c && c ≤ 'Z') || ('0' ≤ c && c ≤ '9') || c == '+' || c == '-' || c == '.'
 
@@ -159,6 +164,9 @@ def Scalar.samples (s : Scalar) (size : Nat) : List Value :=
           .float false 2139095039, .float false 1069547520]
       | .bytes => [.bytes [], .bytes [0], .bytes [255], .bytes [0, 1, 2], .bytes [255, 255]]
       | .duration => [.int 0, .int 1, .int (-1), .int 1000000000, .int (-1000000000), .int 86400000000000]
+      | .uuid => [.text "00000000-0000-0000-0000-000000000000", .text "123e4567-e89b-12d3-a456-426614174000",
+          .text "ffffffff-ffff-ffff-ffff-ffffffffffff"]
+      | .uri => [.text "about:blank", .text "https://example.org/a", .text "urn:x:1"]
       | _ => []
   let small : List Value :=
     match s.bounds? with

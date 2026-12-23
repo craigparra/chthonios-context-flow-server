@@ -161,6 +161,8 @@ Text is a sequence of Unicode code points, and every count and index is in code 
 | `parse_instant(t: Text)` | `Instant?`, from `2026-12-23T13:05:00Z` | An offset, `+02:00`, is read and brought to UTC. `none` without `Z` or an offset |
 | `parse_duration(t: Text)` | `Duration?`, from `PT90S`, `PT1M30S`, `PT1H`, `-PT0.5S` | Hours, minutes and seconds only: a day isn't a fixed length |
 | `date_to_text(d: Date)`, `time_to_text(t: Time)`, `instant_to_text(i: Instant)`, `duration_to_text(d: Duration)` | `Text`, as JSON holds it | A fraction is written only when it isn't zero, without zeros at its end. A duration is written in seconds |
+| `parse_uuid(t: Text)` | `Uuid?`, from the 8-4-4-4-12 form in either case | The value is lower case, so two UUIDs are `==` however they were written |
+| `parse_uri(t: Text)` | `Uri?` | `none` without a scheme and a colon, or with a space or a control character. Nothing else is checked |
 | `to_hex(b: Bytes)` | `Text`: two lower-case hex digits a byte | |
 | `from_hex(t: Text)` | `Bytes?` | Either case is read. `none` for an odd length or a character that isn't a hex digit |
 | `to_base64(b: Bytes)` | `Text`: the standard alphabet, with padding | |

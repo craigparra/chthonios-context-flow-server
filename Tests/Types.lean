@@ -195,8 +195,6 @@ def times : IO Unit := do
     ([0, 19782, -719162, 2932896].all (fun (d : Int) => ds.contains (.int d)))
   let (ts, _) := enumerate (.scalar .time) 3 10000
   check "the search tries midnight and the last nanosecond" (ts.contains (.int 0) && ts.contains (.int 86399999999999))
-  for n in ["Uuid"] do
-    expectError s!"{n} isn't built yet" (tyE n) [n]
 
 /-- Every day the language holds, one by one: its year, month and day are a real date, and give the day back. With
 as many real dates as days, that makes the two directions each other's inverse. -/
@@ -216,7 +214,32 @@ def calendar : IO Unit := do
   expectEq "1900 wasn't a leap year, 2000 and 2024 were" [Calendar.isLeap 1900, Calendar.isLeap 2000, Calendar.isLeap 2024, Calendar.isLeap 2023]
     [false, true, true, false]
 
+def identifiers : IO Unit := do
+  for n in ["Uuid", "Uri"] do
+    expectEq s!"{n} is a type" ((tyE n).map Ty.show).toOption (some n)
+  same "a UUID" "Uuid" "\"123e4567-e89b-12d3-a456-426614174000\""
+  same "the nil UUID" "Uuid" "\"00000000-0000-0000-0000-000000000000\""
+  expectEq "a UUID in upper case is read, and written in lower case"
+    (round "Uuid" "\"123E4567-E89B-12D3-A456-426614174000\"").toOption (some "\"123e4567-e89b-12d3-a456-426614174000\"")
+  for bad in ["123e4567-e89b-12d3-a456-42661417400", "123e4567-e89b-12d3-a456-4266141740000", "123e4567e89b12d3a456426614174000",
+      "123e4567-e89b-12d3-a456-42661417400g", "123e4567-e89b-12d3-a456_426614174000", "{123e4567-e89b-12d3-a456-426614174000}", ""] do
+    expectError s!"the UUID '{bad}' is refused" (round "Uuid" s!"\"{bad}\"") ["Uuid"]
+  expectError "a UUID isn't a number" (round "Uuid" "5") ["Uuid"]
+  check "a UUID's value is lower case" (hasType (.text "123e4567-e89b-12d3-a456-426614174000") (.scalar .uuid)
+    && !hasType (.text "123E4567-E89B-12D3-A456-426614174000") (.scalar .uuid) && !hasType (.text "x") (.scalar .uuid))
+  for j in ["https://example.org/a?b=c#d", "urn:isbn:0451450523", "mailto:someone@example.org", "a:", "x-y.z+w:/p"] do
+    same s!"the URI {j}" "Uri" s!"\"{j}\""
+  for bad in ["example.org/a", "/a/b", "", ":a", "1a:b", "http://exa mple.org", "http://example.org/\\n", "a b:c"] do
+    expectError s!"the URI '{bad}' is refused" (round "Uri" s!"\"{bad}\"") ["Uri"]
+  for t in ["Uuid", "Uri"] do
+    match tyE t with
+    | .ok ty =>
+      let (vs, _) := enumerate ty 3 10000
+      check s!"the search's values of {t} are of it, and there are two or more" (vs.all (fun v => hasType v ty) && vs.length > 1)
+    | .error _ => check s!"{t} parses" false
+
 def run : IO Unit := do
+  identifiers
   calendar
   sized
   decimal

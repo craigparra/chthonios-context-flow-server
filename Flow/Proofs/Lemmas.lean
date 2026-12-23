@@ -217,6 +217,14 @@ theorem Scalar.holds_decimal {v : Value} : Scalar.holds .decimal v = true ↔ �
 theorem Scalar.holds_duration {v : Value} : Scalar.holds .duration v = true ↔ ∃ n, v = .int n := by
   cases v <;> simp [Scalar.holds, Scalar.bounds?, Scalar.range?]
 
+/-- A UUID is text in the 8-4-4-4-12 form, in lower case. -/
+theorem Scalar.holds_uuid {v : Value} : Scalar.holds .uuid v = true ↔ ∃ t, v = .text t ∧ isUuid t = true := by
+  cases v <;> simp [Scalar.holds, Scalar.bounds?, Scalar.range?]
+
+/-- A URI is text with a scheme. -/
+theorem Scalar.holds_uri {v : Value} : Scalar.holds .uri v = true ↔ ∃ t, v = .text t ∧ isUri t = true := by
+  cases v <;> simp [Scalar.holds, Scalar.bounds?, Scalar.range?]
+
 @[simp] theorem Base.get_text (s : String) : Base.get .text (.text s) = some s := rfl
 @[simp] theorem Base.get_int (i : Int) : Base.get .int (.int i) = some i := rfl
 @[simp] theorem Base.get_bool (b : Bool) : Base.get .bool (.bool b) = some b := rfl

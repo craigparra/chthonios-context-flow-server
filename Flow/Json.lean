@@ -30,6 +30,8 @@ def Scalar.toJson (s : Scalar) (v : Value) : Json :=
   match s, v with
   | .decimal, .decimal u scale => .str (Decimal.toText (u, scale))
   | .bytes, .bytes bs => .str (Bytes.toBase64 bs)
+  | .uuid, .text t => .str t
+  | .uri, .text t => .str t
   | .date, .int i => .str (Calendar.dateText i)
   | .time, .int i => .str (Calendar.timeText i)
   | .instant, .int i => .str (Calendar.instantText i)
@@ -168,7 +170,20 @@ def Scalar.fromJson (s : Scalar) (j : Json) : Except String Value := do
     | none, .duration => textual "Duration, as \"PT90S\" or \"-PT0.5S\"" Calendar.parseDuration j
     | none, .float32 => floatFromJson false "Float32" j
     | none, .float64 => floatFromJson true "Float64" j
-    | none, _ => throw s!"{s.name} can't be read yet")
+    | none, .uuid =>
+      match j with
+      | .str t =>
+        match uuidOf t with
+        | some u => pure (Value.text u)
+        | none => throw s!"expected Uuid, as \"123e4567-e89b-12d3-a456-426614174000\", got {Flow.describe j}"
+      | _ => throw s!"expected Uuid as text, got {Flow.describe j}"
+    | none, .uri =>
+      match j with
+      | .str t =>
+        if isUri t then pure (Value.text t)
+        else throw s!"expected Uri: a scheme, a colon, and no space or control character, got {Flow.describe j}"
+      | _ => throw s!"expected Uri as text, got {Flow.describe j}"
+    | none, _ => throw s!"{s.name} can't be read")
   if s.holds v then pure v else throw s!"expected {s.describe}, got {Flow.describe j}, which is outside it"
 
 /-- The value of a literal, `Decimal "12.50"`: the text between the quotes is what JSON would hold. A type whose
