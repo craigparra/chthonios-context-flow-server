@@ -95,6 +95,54 @@ To check a file of your own, mount its folder:
 docker run --rm -v "$PWD:/work" chthonios/context-flow-server:local check /work/my-flow.json
 ```
 
+## Operations
+
+A transform, a guard or an `ensures` can call these. A call is written `name(argument, …)`. Every operation gives a
+value for every argument of its types: one that can fail gives an optional. So nothing in the language can fail, and
+theorem 1 covers each operation.
+
+A flow that calls one declares `language 2`, as the first line of its `types`. A flow that calls none needs no
+declaration, and checks as it did before the operations were added.
+
+Text is a sequence of Unicode code points, and every count and index is in code points, from 0.
+
+| Operation | Gives | At the edges |
+|---|---|---|
+| `default(x: T?, d: T)` | `T`: what `x` holds, or `d` | |
+| `size(t: Text)` | `Int`: the number of code points | |
+| `split(t: Text, d: Text)` | `List Text`: the pieces between each `d`, left to right | Two `d` together, or one at either end, give an empty piece. Never an empty list: `split("", d)` is `[""]`. An empty `d` gives `[t]` |
+| `join(l: List Text, d: Text)` | `Text`: the pieces with `d` between them | `join(split(t, d), d) == t`, for every `t` and `d` |
+| `trim(t: Text)` | `Text` without spaces, tabs, carriage returns and newlines at either end | No other white space is removed |
+| `contains(t: Text, part: Text)` | `Bool` | An empty `part` is in every text |
+| `contains(l: List T, x: T)` | `Bool` | |
+| `starts_with(t: Text, part: Text)` | `Bool` | |
+| `ends_with(t: Text, part: Text)` | `Bool` | |
+| `replace(t: Text, from: Text, to: Text)` | `Text` with every `from` replaced, left to right, without overlap | An empty `from` changes nothing |
+| `slice(t: Text, from: Int, to: Int)` | `Text`: code points `from` up to, not including, `to` | Each index is brought into the text. Empty when `to <= from` |
+| `index_of(t: Text, part: Text)` | `Int?`: where `part` first starts | `none` when it isn't there |
+| `index_of(l: List T, x: T)` | `Int?`: where `x` first is | `none` when it isn't there |
+| `chars(t: Text)` | `List Text`: one text for each code point | |
+| `upper(t: Text)`, `lower(t: Text)` | `Text` | Only the letters `a` to `z` and `A` to `Z` change, so every language gives the same answer |
+| `to_text(x: Int)`, `to_text(x: Bool)` | `Text`: `-42`, `true` | |
+| `parse_int(t: Text)` | `Int?` | Digits `0` to `9` with an optional `-` before them, of any length. Anything else, a `+`, a space or no digits, is `none` |
+| `get(l: List T, i: Int)` | `T?` | `none` outside the list |
+| `first(l: List T)`, `last(l: List T)` | `T?` | `none` for an empty list |
+| `take(l: List T, n: Int)`, `drop(l: List T, n: Int)` | `List T`: the first `n`, or the rest | `n` is brought into the list |
+| `reverse(l: List T)` | `List T` | |
+| `sort(l: List Int)`, `sort(l: List Text)` | The list in order | Text is ordered by code point. Equal elements keep their order |
+| `sort_by(l, x => key)` | `List T` in the order of each element's key, an `Int` or a `Text` | Equal keys keep their order |
+| `range(from: Int, to: Int)` | `List Int`: `from` up to, not including, `to` | Empty when `to <= from` |
+| `sum(l: List Int)` | `Int` | 0 for an empty list |
+| `flatten(l: List List T)` | `List T` | |
+| `distinct(l: List T)` | `List T` without later copies of an element | The first of each is kept |
+
+`map`, `filter`, `all`, `any`, `fold` and `length` are as before. A name is a call only when a bracket follows it, so
+`size` or `first` is still a name you can bind. An empty list written as `[]` needs a type from its surroundings,
+as it does in `filter`.
+
+An operation is a row in [Flow/Ops.lean](Flow/Ops.lean). The text operations are defined in
+[Flow/Text.lean](Flow/Text.lean) on lists of code points.
+
 ## Prove an obligation
 
 The search can't try every list or every number, so it leaves most obligations `open`. Lean then settles them, in
@@ -108,13 +156,26 @@ this order:
 A stored proof is the text that follows `by` in a Lean proof. A proofs file names each one:
 
 ```json
-{ "proofs": [ { "name": "fade-keeps-every-word", "flow": "fading-echo", "obligation": "ensures:fade",
+{ "proofs": [ { "name": "fade-says-each-word-once", "flow": "echo-words", "obligation": "ensures:fade",
                 "lean": "flow_intro\n…" } ] }
 ```
 
-The second example, [examples/fading-echo.json](examples/fading-echo.json), needs two. It takes words, a joiner and a
-separator, and says the words, then all but the last, until one is left. Both its nodes fold over a list, which
-`flow_auto` can't see through, so each `ensures` has a proof with an invariant of the fold, in
+The second example, [examples/fading-echo.json](examples/fading-echo.json), is two flows and needs three proofs.
+
+- **`echo-text`** takes a text, a delimiter and a separator. It splits the text and runs `echo-words`. It promises
+  that joining the pieces gives the text back, so no delimiter is lost: two together stay two.
+- **`echo-words`** takes the pieces, where an empty piece isn't a word. It says the text, then the text up to each
+  earlier word, until one word is left. It promises one line for each word.
+
+```bash
+docker run --rm chthonios/context-flow-server:local run /examples/fading-echo.json echo-text /examples/echo-text-in.json
+```
+
+The input is `{"text": "one  two three"}`, with two spaces after `one`, and the run ends with `one  two three`,
+`one  two` and `one` on three lines.
+
+`echo-words` folds over a list, which `flow_auto` can't see through, so each of its `ensures` has a proof with an
+invariant of the fold. `echo-text`'s follows from the theorem that `join` undoes `split`. The proofs are in
 [examples/fading-echo.proofs.json](examples/fading-echo.proofs.json):
 
 ```bash
@@ -123,23 +184,27 @@ docker run --rm chthonios/context-flow-server:local check /examples/fading-echo.
 ```
 
 ```text
-flow fading-echo: sound
+flow echo-words: sound
   proved   guards fade: for every out of case Echoed: exactly one of (0 < length(out.lines)), (length(out.lines) <= 0)
            by flow_auto
-  proved   ensures fade: for every in, with out the transform's output: match out { Echoed e => length(e.lines) == length(in.words) }
-           by the proof fade-keeps-every-word
+  proved   ensures fade: for every in, with out the transform's output: match out { Echoed e => length(e.lines) == length(filter(in.words, w => 0 < size(w))) }
+           by the proof fade-says-each-word-once
   proved   ensures join: for every in, with out the transform's output: match out { Spoken s => s.lines == length(in.lines) }
            by the proof join-counts-its-lines
+
+flow echo-text: sound
+  proved   ensures split-text: for every in, with out the transform's output: match out { Pieces p => join(p.words, p.joiner) == in.text }
+           by the proof join-undoes-split
 ```
 
-Without `--proofs` the two `ensures` are `open`.
+Without `--proofs` the three `ensures` are `open`.
 
 To write a proof, print what it must prove, then try your tactics until they pass:
 
 ```bash
-docker run --rm chthonios/context-flow-server:local goal /examples/fading-echo.json fading-echo ensures:fade
+docker run --rm chthonios/context-flow-server:local goal /examples/fading-echo.json echo-words ensures:fade
 docker run --rm -v "$PWD:/work" chthonios/context-flow-server:local \
-  prove /examples/fading-echo.json fading-echo ensures:fade /work/my-tactics.lean
+  prove /examples/fading-echo.json echo-words ensures:fade /work/my-tactics.lean
 ```
 
 `prove` prints `{"ok": true, …}` or `{"ok": false, "reason": …}` with Lean's error, which shows the goal that is left.
@@ -155,7 +220,10 @@ The tactics and lemmas a proof can use are in [Flow/Proofs/](Flow/Proofs/):
 | `flow_auto` | Both, then arithmetic and cases |
 | `eval_tag_some` | From "the transform gave this case", the payload's value |
 | `eval_fold_invariant` | A property of a `fold`, from one that holds at the start and that each step keeps |
-| `allHave_mem`, `hasType_text`, `hasType_union` and their kin | What a typed value is |
+| `allHave_mem`, `hasType_text`, `hasType_union`, `hasType_opt` and their kin | What a typed value is |
+| `filterVals_eq` | What a `filter` keeps, from a Lean test that agrees with the flow's on every element |
+| `Text.join_split`, `Text.length_split_pos` | That `join` undoes `split`, and that `split` gives at least one piece |
+| `length_takeL`, `length_dropL`, `length_sortL`, `length_distinctL`, `length_filterVals` | The lengths of what the list operations give |
 
 ### What makes a proof count
 
@@ -319,7 +387,8 @@ and the service's log names it.
 ```sh
 echo_ns='http://127.0.0.1:18080/iac/namespaces/context-flows-echo'
 curl -s "$echo_ns/Proof?apiVersion=flow.chthonios.org/v1" | python3 -m json.tool | grep '"name"'
-curl -s "$echo_ns/FlowCheck/fading-echo-check?apiVersion=flow.chthonios.org/v1" | python3 -m json.tool
+curl -s "$echo_ns/FlowCheck/echo-words-check?apiVersion=flow.chthonios.org/v1" | python3 -m json.tool
+curl -s "$echo_ns/FlowCheck/echo-text-check?apiVersion=flow.chthonios.org/v1" | python3 -m json.tool
 ```
 
 **It answers four verbs on a stored `Flow`,** each through the Chthonios server:
@@ -354,6 +423,8 @@ Lean proves these things about the language, once, for every flow. They are in [
 1. **A well-typed expression always gives a value of its type.** `eval_sound`: if `typeOf ctx expect e = .ok t` and
    the environment has the types `ctx` says, then `eval env e = some v` for some `v` with `HasType v t`.
    `hasType_iff` says that the checker's test for "this value has this type" is exactly `HasType`.
+   `Op.sound` is the part for the [operations](#operations): a call whose arguments have the types the operation
+   takes has a value of the type it gives.
 2. **Every case goes somewhere, and every bind fits.** `checked_cases`: in a checked file, each case of each node
    either ends the run or has an edge. `checked_bind`: on a plain edge, `bind` gives a value of the next node's input
    type, whatever well-typed output and input it is given.
@@ -370,6 +441,9 @@ Lean proves these things about the language, once, for every flow. They are in [
    With theorem 3, such a run ends, is handed off, waits at a gathering node, or stops at an effect that gave no
    answer, and nothing else. `guards_of_claims` says that the `guards` obligations `flow check` lists are all there
    are: a case it lists none for has one edge with no guard.
+
+6. **Joining what `split` gives, gives the text back.** `Text.join_split`: `join(split(t, d), d) == t` for every text
+   and every delimiter. `Text.split_ne_nil`: `split` never gives an empty list.
 
 "Checked" means that `faultsOf` finds no fault in any flow of the file, which is what `flow check` reports.
 
@@ -458,6 +532,20 @@ Recorded as they are made.
   reported as unused.
 - A fold's starting value needs a type from its surroundings when it holds an empty list. The fading echo's folds
   are therefore the payload of the case they give.
+- A built-in operation is one kind of expression, a call, with the operations as rows of a table. Adding an
+  operation adds a row and its part of `Op.sound`, and changes no other proof.
+- Every operation is total. What other languages raise an error for, an index outside a list or text that isn't a
+  number, gives `none`.
+- Only operations that every target language can reproduce exactly are built in. So `upper` and `lower` change
+  ASCII letters only, text is ordered by code point, and there is no operation that depends on a locale.
+- `split` and `join` are defined on lists of code points by plain recursion, not by Lean's `String.splitOn`, so that
+  `join_split` can be proved.
+- `sort` is an insertion sort. It is stable by construction and simple to reason about. Generated code uses its
+  language's own stable sort.
+- A flow that uses a call declares `language 2`. The loader refuses a call without it, so an older reader is never
+  handed a flow it would misread.
+- The fading echo's `fade` counts the pieces it has seen, to know the first. The count of lines can't say, because
+  the first piece may be empty.
 - For a node that isn't a function, the search tries every output of the node's type that meets its `ensures`.
 - A field the loader doesn't know is refused, so a misspelt `ensures` can't silently drop a promise.
 - An example on a node must keep the node's `ensures`. One that doesn't is a fault.

@@ -18,6 +18,8 @@ COPY Prove Prove
 COPY Tests Tests
 COPY examples examples
 RUN lake build flow tests
+# A test holds the README's table of operations to the operations there are.
+COPY README.md ./
 RUN lake test
 RUN ./audit.sh
 

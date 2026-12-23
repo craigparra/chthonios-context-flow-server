@@ -169,9 +169,22 @@ def listOps : IO Unit := do
   expectEq "sum" (int "sum([1, 2, 3])") (i 6)
   expectEq "sum of nothing" (int "sum([])") (i 0)
 
+def has (text word : String) : Bool := (text.splitOn word).length > 1
+
+/-- Every operation is in the README's table, so that a writer of flows can find it. -/
+def documented : IO Unit := do
+  let readme ← IO.FS.readFile "README.md"
+  for op in Op.all do
+    check s!"the README's table has {op.name}" (has readme s!"`{op.name}(")
+  check "the README's table has sort_by" (has readme "`sort_by(")
+  expectEq "Op.all lists every operation once" (Op.all.map (·.name)).eraseDups.length Op.all.length
+  for op in Op.all do
+    expectEq s!"{op.name} is found by its name" (Op.ofName? op.name) (some op)
+
 def run : IO Unit := do
   calls
   textOps
   listOps
+  documented
 
 end Tests.Ops

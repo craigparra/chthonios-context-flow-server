@@ -19,6 +19,8 @@ are in `chthonios-session-work`.
 - **Change a definition before a theorem's statement.** If a proof is hard, the definition is usually what is wrong.
   If a statement must change, record the new one in the README.
 - **Add a dependency only when a proof needs it,** and say why in the README.
+- **An operation is a row in `Flow/Ops.lean`:** its type, its meaning, and its part of `Op.sound`. It is total. Add it to
+  the README's table. `Tests/Ops.lean` fails when one is missing there.
 - **Ask Craig before pushing.**
 - **A proof counts only through the kernel.** `Prove/Check.lean` builds the statement, replays the result through the
   kernel and lists the axioms. Never accept a proof on the elaborator's word, and never weaken a statement, a limit
