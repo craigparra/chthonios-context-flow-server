@@ -35,4 +35,5 @@ unsafe def main : IO UInt32 := do
   Tests.Provided.runProve
   Tests.Answers.run
   Tests.Emit.runDigest
+  Tests.Emit.runNames
   finish
