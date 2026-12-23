@@ -1,7 +1,7 @@
 {"node": "floats",
  "generated":
  {"note": "Change the flow or the binding, and emit again.",
-  "graph": "0f48f606ffcd23a90ef531e85af781e02bc5fc716171de9bc74546ae642183a6",
+  "graph": "672086c54908b0d6c341a935014b875e078612fcdd3385e9d402f1e8a872d8b4",
   "generator": "0.2.0",
   "by": "flow emit"},
  "flow": "ops",

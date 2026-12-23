@@ -480,6 +480,21 @@ def runNothingRefused : IO Unit := do
           | .error e => if !nameAlone e then refused := refused ++ [s!"{entry.path}, {f.name}: {e}"]
   expectEq "every flow that passes the checker's structure emits, or is refused for a name alone" refused []
   check "and there are many of them" (files > 15 && emitted > 60)
+  -- From the final review.
+  let emits := fun (text : String) (flow : String) => match Flow.loadFlows (parse text) with
+    | .ok flows => (Emit.package (parse text) flows flow { package := "p" } "sound")
+    | .error e => .error s!"not loaded: {e}"
+  let joins := fun (ty : String) =>
+    emits (flowOf [fnNode "a" s!"\{ x: {ty}, y: {ty} }" s!"| Done \{ z: {ty} }" "Done({ z: in.x ++ in.y })"]) "f"
+  expectEq "++ joins whatever the checker lets it join" ((["Text", "List Int", "Bytes"].filter (fun ty =>
+    !(joins ty).toBool))) []
+  let reads := (flowOf [fnNode "a" "{ x: Int }" "| Done { x: Int }" "Done({ x: in.x })"]).replace "\"name\":\"f\"" "\"name\":\"reads\""
+  let paths := ((emits reads "reads").toOption.getD []).map (·.path)
+  check "a flow called reads keeps its own tests" (paths.contains "tests/test_reads_flow.py" && paths.contains "tests/test_reads.py")
+  check "no two files of a package share a path" (!paths.isEmpty && paths.eraseDups.length == paths.length)
+  let ops ← flowsOf "examples/emitted/ops.json"
+  let long := (flowIn ops "ops").nodes.flatMap (fun n => n.examples.map (fun e => (e.1.toJson n.inTy).compress.length))
+  check "an example of ops.json holds a number past Python's 4,300 digits" (long.any (· > 5000))
   let said := match ((Emit.unsupported "x" : Emit.C Unit).run { names := [], used := [], hint := "" }).run {} with
     | .error e => e
     | .ok _ => ""

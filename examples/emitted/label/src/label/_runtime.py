@@ -6,11 +6,16 @@ import decimal
 import functools
 import json
 import math
+import sys
 import types
 import typing
 from dataclasses import dataclass
 from fractions import Fraction
 from typing import Any, Callable, Self
+
+# A whole number of the flow language has no limit. Python refuses to read or write one of more than 4,300 digits
+# until it is told otherwise, and it is told once for the whole process.
+sys.set_int_max_str_digits(0)
 
 
 @dataclass(frozen=True)

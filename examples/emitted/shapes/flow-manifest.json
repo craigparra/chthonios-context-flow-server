@@ -104,7 +104,7 @@
    "path": "pyproject.toml"},
   {"sha256": "725451f9e7315adcf25d4ade8fcd036e4888655dd359ed45ad783988b56d3b63",
    "path": "src/shapes/__init__.py"},
-  {"sha256": "03dba1ef1bf54ea47e80427fc7f7ab69cbde2e16f76b404f00e2fd4f6db6d2b9",
+  {"sha256": "5b5817dda3322f6307b0d9a5a7a81d588f545353f8f36d68af162462be1c7c70",
    "path": "src/shapes/_runtime.py"},
   {"sha256": "67addedab532259b9c811c9e2f0f69f4287d2e148afea63950539430e302982a",
    "path": "src/shapes/ask_inner.py"},

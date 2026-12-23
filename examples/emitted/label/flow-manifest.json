@@ -21,7 +21,7 @@
    "path": "pyproject.toml"},
   {"sha256": "7558b01d3b510374bc90f8e8dcde72ac789b850b1b776849052a910e84bbd9e5",
    "path": "src/label/__init__.py"},
-  {"sha256": "2df9b4b27a5faff852edb9c93fa18c8ad806b03d69f510fda5fba502a89bd6f3",
+  {"sha256": "501d88196c2412473a1f9e40666010aacf26a92cafc093ce7d952a92d72a5e7d",
    "path": "src/label/_runtime.py"},
   {"sha256": "536f613a0c5923b0a2183bbc269425066447d473fef092110f5a50d9a7cd2136",
    "path": "src/label/codec.py"},

@@ -11,7 +11,7 @@ open Flow
 /-- The module a flow is written to. -/
 def flowModuleName (f : Flow) : String :=
   let s := snake f.name
-  if ["types", "codec", "json", "sys", "re", "unittest", "pathlib", "bodies", "provided", "scalars"].contains s || pyKeywords.contains s then s ++ "_flow" else s
+  if ["types", "codec", "json", "sys", "re", "unittest", "pathlib", "bodies", "provided", "scalars", "reads"].contains s || pyKeywords.contains s then s ++ "_flow" else s
 
 def edgesFn (n : Node) : String := s!"_edges_of_{nodeFn n}"
 def bindFn (e : Edge) : String := s!"_bind_{snake e.name}"

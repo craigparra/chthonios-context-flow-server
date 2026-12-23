@@ -225,7 +225,7 @@ partial def compile (ctx : Ctx) (t : Ty) (e : Expr) : C Code := do
       else pure (binary cl (if op == .eq then "==" else "!=") cr 5 6 6)
     | .concat =>
       match t with
-      | .text | .list _ => do pure (binary (← compile ctx t l) "+" (← compile ctx t r) 9 9 10)
+      | .text | .list _ | .scalar .bytes => do pure (binary (← compile ctx t l) "+" (← compile ctx t r) 9 9 10)
       | _ => unsupported s!"++ on {t.show}"
   | .not b => do
     let c ← compile ctx .bool b

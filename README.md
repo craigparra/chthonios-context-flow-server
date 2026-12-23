@@ -607,6 +607,12 @@ give the same bytes.
 
 The package imports only Python's standard library, and needs Python 3.12.
 
+- **Importing the package lifts Python's limit on the digits of a whole number,** for the whole process, with
+  `sys.set_int_max_str_digits(0)`. A whole number of the flow language has no limit, and with Python's limit of
+  4,300 digits `to_json("1e5000")` gave `none` where Lean gives the number.
+- **`Json` nested deeper than Python's recursion limit raises `RecursionError`,** at about 900 levels by default.
+  Lean reads it.
+
 - **The flow is checked first,** with `--proofs`. A flow that is `unsound` isn't emitted. One that is `open` isn't
   emitted unless `--allow-open` is given, and the manifest records which it was.
 - **Without `--out`,** the command prints JSON: `files`, each with its `path` and `content`, and the `digest`, the
@@ -1067,3 +1073,6 @@ Recorded as they are made.
   turn. With the first value alone a guard that calls an interface would never go the other way.
 - A fixture's digest for `hash.sha256` is the real one, from `Emit/Sha256.lean`: no value at the edges of `Bytes` is
   32 bytes long, so nothing else keeps the contract.
+- The package's runtime lifts Python's limit on the digits of a whole number when it is imported. The setting is
+  the process's, so it reaches the caller's own code. The other way, converting in pieces at every place a number
+  is read or written, is some thirty places to keep right.

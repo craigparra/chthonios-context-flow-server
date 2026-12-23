@@ -292,9 +292,12 @@ def runtimeModule (needs : List String) : String :=
   let names := withDeps runtimeBlocks needs
   let blocks := runtimeBlocks.filter (fun b => names.contains b.name)
   let imports := sortedNames (["import dataclasses", "import decimal", "import functools", "import json", "import math",
-    "import types", "import typing"] ++ blocks.flatMap (·.imports))
+    "import sys", "import types", "import typing"] ++ blocks.flatMap (·.imports))
   let head := ["from __future__ import annotations", ""] ++ imports
-    ++ ["from dataclasses import dataclass", "from fractions import Fraction", "from typing import Any, Callable, Self", "", ""]
+    ++ ["from dataclasses import dataclass", "from fractions import Fraction", "from typing import Any, Callable, Self", "",
+      "# A whole number of the flow language has no limit. Python refuses to read or write one of more than 4,300 digits",
+      "# until it is told otherwise, and it is told once for the whole process.",
+      "sys.set_int_max_str_digits(0)", "", ""]
     ++ runtimeHead
   "\n".intercalate head ++ "\n\n\n" ++ trimmed runtimeJson ++ "\n"
     ++ String.join (blocks.map (fun b => "\n\n" ++ "\n".intercalate b.lines ++ "\n"))
@@ -727,6 +730,9 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     files := files ++ defaults.map (fun (d, fx) => ⟨s!"tests/fixtures/provided/{d.name}.json", jsonFile digest fx⟩)
       ++ [⟨"tests/test_provided.py", py (providedTestModule b defaults)⟩]
   let sorted := (files.toArray.qsort (fun a b => a.path < b.path)).toList
+  -- Two files at one path would be one file, and the other's tests would be gone without a word.
+  if let some twice := (sorted.zip (sorted.drop 1)).find? (fun (a, b) => a.path == b.path) then
+    throw s!"two files of the package would both be {twice.1.path}: rename the flow or the node that gives it its name"
   let manifest := Json.mkObj [
     ("generated", generatedJson digest), ("generator", .str version), ("digest", .str digest),
     ("flow", .str top.name), ("flows", .arr (emitted.map (fun f => Json.str f.name)).toArray),
