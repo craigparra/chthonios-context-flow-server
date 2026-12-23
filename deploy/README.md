@@ -49,7 +49,7 @@ deploy/e2e.sh
 
 It stores the example flows in a namespace of its own, `flow-e2e`, tests the checks, the verbs and the proofs through
 the Chthonios server, and deletes the namespace. It stores good proofs, wrong ones and ones that cheat, and changes a
-flow under a good proof. It takes about two minutes and exits 1 at the first thing that differs.
+flow under a good proof. It stores the order, whose types are the scalars and a map, and runs it. It takes about two minutes and exits 1 at the first thing that differs.
 
 ## The Routes
 

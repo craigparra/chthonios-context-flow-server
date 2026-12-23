@@ -90,6 +90,23 @@ def test_the_echo_is_sound_only_with_its_proofs():
 
 
 @real
+def test_the_order_is_sound_with_its_proof_and_runs():
+    order = json.loads((EXAMPLES / "order.json").read_text())
+    proofs = json.loads((EXAMPLES / "order.proofs.json").read_text())["proofs"]
+    assert [(c["flow"], c["status"]) for c in Lean().check(order)] == [("order-total", "open")]
+    with_proof = Lean().check(order, proofs)
+    assert [(c["status"], [o["by"] for o in c["obligations"]]) for c in with_proof] == [
+        ("sound", [{"proof": "due-not-before-placed-and-units-within-lines"}])]
+    given = json.loads((EXAMPLES / "order-in.json").read_text())
+    assert Lean().run(order, "order-total", given)["rest"] == {
+        "case": "Priced", "ended": "total", "value": {"total": "17.52", "due": "2027-01-23", "units": {"ink": 1, "pen": 5}}}
+    assert Lean().run(order, "order-total", {**given, "lines": []})["rest"]["handedOff"] == "empty-order"
+    # A value outside its type is refused before anything runs.
+    with pytest.raises(Exception, match="UInt8"):
+        Lean().run(order, "order-total", {**given, "terms": 256})
+
+
+@real
 @pytest.mark.parametrize("tactics, word", [
     ("sorry", "sorry"), ("run_tac (pure ())\nflow_auto", "run_tac"), ("native_decide", "native_decide"),
     ("flow_auto\n#eval 1", "parse"), ("have s : String := include_str \"/etc/hostname\"\nflow_auto", "include_str")])

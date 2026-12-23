@@ -154,7 +154,7 @@ theorem Rounding.get_of : ∀ {v : Value}, HasType v Ty.rounding → ∃ n p m, 
     refine ⟨n, p, ?_⟩
     cases h with
     | tag hf hp =>
-      simp only [Ty.rounding, Fields.find?] at hf
+      simp only [Fields.find?] at hf
       repeat' split at hf
       all_goals first
         | (rename_i hn; subst hn; exact ⟨_, rfl, rfl⟩)
@@ -163,7 +163,7 @@ theorem Rounding.get_of : ∀ {v : Value}, HasType v Ty.rounding → ∃ n p m, 
   | .decimal _ _, h | .float _ _, h | .bytes _, h => by cases h
 
 theorem Rounding.put_has (m : Rounding) : HasType (.tag m.name Value.unit) Ty.rounding := by
-  cases m <;> exact .tag (ct := Ty.unit) (by simp [Ty.rounding, Fields.find?, Rounding.name]) (.record .nil)
+  cases m <;> exact .tag (ct := Ty.unit) (by simp [Fields.find?, Rounding.name]) (.record .nil)
 
 theorem getAll_of {α : Type} {get : Value → Option α} {t : Ty} (hg : ∀ v, HasType v t → ∃ x, get v = some x) :
     ∀ {vs : Values}, AllHave vs t → ∃ l, getAll get vs = some l

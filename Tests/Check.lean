@@ -68,6 +68,29 @@ def run : IO Unit := do
     (((good.flatMap (·.obligations)).filter (·.kind == "guards")).map (fun o => (o.id, o.subject)))
     [("guards:summarise-check:Summary", "summarise-check")]
 
+  -- The order. Three lines of two SKUs: 3 at 1.005, 1 at 12.50 and 2 at 1.005 are 17.525, which is 17.52 at two
+  -- places, half to even. It was placed at 23:30 two hours behind UTC, so on the 24th, and is due 30 days later.
+  let order ← checksOf "order.json"
+  expectEq "the order: no faults" (order.flatMap (fun c => c.faults.map (·.message))) []
+  expectEq "the order: its obligations" (order.map (fun c => (c.flow, c.obligations.map (·.id))))
+    [("order-total", ["ensures:total"])]
+  expectEq "the order: nothing is refuted"
+    ((order.flatMap (·.obligations)).filter (fun o => kindOfStatus o.status == "refuted")).length 0
+  match (Lean.Json.parse (← IO.FS.readFile "examples/order.json")).bind loadFlows,
+      Lean.Json.parse (← IO.FS.readFile "examples/order-in.json") with
+  | .ok flows, .ok input =>
+    let rest := fun (input : Lean.Json) => (runRequest flows "order-total" input none).map
+        (fun j => ((j.getObjVal? "rest").map (·.compress)).toOption.getD "") |>.toOption
+    expectEq "the order: the total, the due date and the units of each SKU" (rest input)
+      (some (Lean.Json.mkObj [("case", "Priced"), ("ended", "total"), ("value", Lean.Json.mkObj
+        [("total", "17.52"), ("due", "2027-01-23"), ("units", Lean.Json.mkObj [("ink", (1 : Nat)), ("pen", (5 : Nat))])])]).compress)
+    check "the order: no lines is handed off"
+      (has ((rest (input.setObjVal! "lines" (Lean.Json.arr #[]))).getD "") "\"handedOff\":\"empty-order\"")
+    check "the order: terms past UInt8 are refused"
+      ((runRequest flows "order-total" (input.setObjVal! "terms" (256 : Nat)) none).toOption.isNone)
+  | .error e, _ => check s!"the order loads ({e})" false
+  | _, .error e => check s!"the order's input loads ({e})" false
+
   -- The fading echo. `echo-words` takes pieces, where an empty piece isn't a word. `echo-text` splits a text and
   -- runs `echo-words`. Each line drops the last word of the one before, and keeps the delimiters as written.
   let echo ← checksOf "fading-echo.json"

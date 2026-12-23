@@ -13,7 +13,7 @@ theorem toList_ofList : ∀ (l : List Value), (Values.ofList l).toList = l
 theorem keyLt_trans {a b c : Value} (h1 : keyLt a b = true) (h2 : keyLt b c = true) : keyLt a c = true := by
   cases a <;> cases b <;> simp [keyLt] at h1 <;> cases c <;> simp [keyLt] at h2 ⊢
   · exact Int.lt_trans h1 h2
-  · exact String.lt_trans h1 h2
+  · exact Trans.trans h1 h2
 
 /-- Each element's key is below every later one's. -/
 def Asc (l : List Value) : Prop := l.Pairwise (fun a b => keyLt (entryKey a) (entryKey b) = true)

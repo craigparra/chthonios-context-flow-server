@@ -1,0 +1,35 @@
+{
+  "flows": [
+    {
+      "name": "order-total",
+      "start": "total",
+      "nodes": [
+        {
+          "name": "total",
+          "kind": "function",
+          "in": "{ id: Uuid, placed: Instant, lines: List { sku: Text, price: Decimal, quantity: UInt16 }, terms: UInt8 }",
+          "out": "| Priced { total: Decimal, due: Date, units: Map Text Int } | Empty",
+          "ends": [
+            "Priced"
+          ],
+          "transform": "if length(in.lines) == 0 then Empty else\nPriced({\n  total: round(fold(in.lines, Decimal \"0\", acc, l => acc + l.price * to_decimal(to_int(l.quantity))), 2, HalfEven),\n  due: default(add_days(date_of(in.placed), to_int(in.terms)), date_of(in.placed)),\n  units: fold(in.lines, to_map([]), acc, l => put(acc, l.sku, default(lookup(acc, l.sku), 0) + to_int(l.quantity))) })",
+          "ensures": "match out { Priced p => date_of(in.placed) <= p.due and size(p.units) <= length(in.lines) Empty => length(in.lines) == 0 }"
+        },
+        {
+          "name": "empty-order",
+          "kind": "handoff",
+          "in": "{ id: Uuid, placed: Instant, lines: List { sku: Text, price: Decimal, quantity: UInt16 }, terms: UInt8 }"
+        }
+      ],
+      "edges": [
+        {
+          "name": "nothing-ordered",
+          "from": "total",
+          "case": "Empty",
+          "to": "empty-order",
+          "bind": "in"
+        }
+      ]
+    }
+  ]
+}

@@ -40,7 +40,8 @@ RUN mkdir -p /packed/bin /packed/lean/lib/lean && strip -o /packed/bin/flow .lak
            done; \
          done; \
        done < /packed/modules.txt \
-    && LEAN_SYSROOT=/packed/lean /packed/bin/flow check examples/fading-echo.json --proofs examples/fading-echo.proofs.json
+    && LEAN_SYSROOT=/packed/lean /packed/bin/flow check examples/fading-echo.json --proofs examples/fading-echo.proofs.json \
+    && LEAN_SYSROOT=/packed/lean /packed/bin/flow check examples/order.json --proofs examples/order.proofs.json
 
 FROM python:3.12-slim AS service
 COPY --from=packed /packed/bin/flow /usr/local/bin/flow

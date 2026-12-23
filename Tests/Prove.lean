@@ -66,6 +66,20 @@ unsafe def run : IO Unit := do
     expectRefused "a sorry inside a lemma the proof makes" (← Prove.prove env g "as_aux_lemma => sorry") ["sorryAx"]
     expectRefused "a sorry inside a lemma, further in" (← Prove.prove env g "flow_intro\nexact (by as_aux_lemma => sorry)") ["sorryAx"]
 
+  -- The order's proofs: with them, every obligation of the order is proved.
+  let orderProofs ← storedIn "examples/order.proofs.json"
+  expectEq "the order's proofs file names its proofs" (orderProofs.map (fun p => (p.flow, p.obligation)))
+    [("order-total", "ensures:total")]
+  match ← goalOf "examples/order.json" "order-total" "ensures:total", orderProofs with
+  | some g, [p] =>
+    match ← Prove.prove env g p.lean with
+    | .proved axioms =>
+      check "the stored proof proves the order's ensures" true
+      expectEq "the order's proof uses none but the three standard axioms"
+        (axioms.filter (fun a => !Prove.allowedAxioms.contains a)) []
+    | .refused r => check s!"the stored proof proves the order's ensures ({r})" false
+  | _, _ => check "the order has ensures:total and one proof" false
+
   -- Stored proofs
   let stored ← storedIn "examples/fading-echo.proofs.json"
   expectEq "the echo's proofs file names three proofs" (stored.map (fun p => (p.flow, p.name, p.obligation)))

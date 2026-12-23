@@ -111,3 +111,58 @@ example {vs : Values} (h : ascending vs.toList = true) (k v : Value) :
   ascending_iff.mpr (insertK_asc (ascending_iff.mp h))
 example : Op.run .lookup [Value.listOf [Value.entry (.text "a") (.int 1)], .text "a"] = some (Value.some (.int 1)) := by
   decide
+
+/-! The order's promise: the due date isn't before the day it was placed, and there are no more SKUs than lines. The
+day of an instant is a date, a `UInt8` isn't negative, and putting a key adds at most one. The same proof is stored
+in `examples/order.proofs.json`. -/
+example : (flow_goal% "examples/order.json" "order-total" "ensures:total").Holds := by
+  flow_intro
+  rename_i o id hid placed hplaced ls hls terms hterms ho heval
+  obtain ⟨p, rfl, hp⟩ := (Scalar.holds_bounds (by rfl)).mp hplaced
+  obtain ⟨t, rfl, ht0, ht1⟩ := (Scalar.holds_bounds (by rfl)).mp hterms
+  have hdate := Calendar.dateOf_holds hplaced
+  by_cases hl : ls.toList = []
+  · rw [eval_ite_true (by flow_eval; exact hl)] at heval
+    flow_eval at heval
+    subst heval
+    flow_eval
+    exact hl
+  · rw [eval_ite_false (by flow_eval; exact hl)] at heval
+    obtain ⟨r, hr, rfl⟩ := eval_tag_some heval
+    obtain ⟨fs, hfs, rfl⟩ := eval_record_some hr
+    obtain ⟨tv, fs1, htv, hfs1, rfl⟩ := evalFields_cons_some hfs
+    obtain ⟨dv, fs2, hdv, hfs2, rfl⟩ := evalFields_cons_some hfs1
+    obtain ⟨uv, fs3, huv, hfs3, rfl⟩ := evalFields_cons_some hfs2
+    clear hfs hfs1 hfs2 hfs3 htv hr heval ho
+    have inv := eval_fold_invariant (vs := ls)
+      (I := fun done a => ∃ es, a = .list es ∧ es.toList.length ≤ done.length)
+      (by flow_eval) (by flow_eval) ⟨.nil, rfl, by simp [Values.toList]⟩
+      (by
+        rintro done a v a' hv ⟨es, rfl, hlen⟩ h
+        obtain ⟨args, hargs, hrun⟩ := eval_call_some h
+        obtain ⟨a1, r1, h1, hr1, rfl⟩ := evalList_cons_some hargs
+        obtain ⟨a2, r2, h2, hr2, rfl⟩ := evalList_cons_some hr1
+        obtain ⟨a3, r3, h3, hr3, rfl⟩ := evalList_cons_some hr2
+        flow_eval at h1 hr3
+        subst h1 hr3
+        simp [Op.run, Op.mono?, Op.gen?, Values.toList, Value.listOf] at hrun
+        subst hrun
+        refine ⟨_, rfl, ?_⟩
+        have := length_insertK (a2.entry a3) es.toList
+        simp [toList_ofList]
+        omega) huv
+    obtain ⟨es, rfl, hlen⟩ := inv
+    clear huv
+    flow_eval at hdv
+    simp [hplaced, hdate, applyFn, Base.get, Scalar.read, Values.toList] at hdv
+    by_cases hd : Scalar.date.holds (Value.int (Calendar.dateOf p + t)) = true
+    · simp [hd, Base.put, Scalar.put, Scalar.raw, Value.some] at hdv
+      subst hdv
+      flow_eval
+      simp [hplaced, hdate, hlen]
+      omega
+    · simp [hd, Base.put, Value.none, Value.tag0, Value.unit] at hdv
+      subst hdv
+      flow_eval
+      simp [hplaced, hdate, hlen]
+

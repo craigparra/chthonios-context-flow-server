@@ -144,6 +144,21 @@ The operators depend on the type of their left operand:
 An instant and a duration are added with `add_duration`, which gives an optional: the result may be outside the years
 an instant covers.
 
+[examples/order.json](examples/order.json) uses them. Its flow, `order-total`, takes an order with a `Uuid`, the
+`Instant` it was placed, lines of a `Decimal` price and a `UInt16` quantity, and terms in days as a `UInt8`. It gives
+the total at two places, rounded half to even, the `Date` it is due, and a `Map` of the units of each SKU. An order
+with no lines is handed off.
+
+```bash
+docker run --rm chthonios/context-flow-server:local check /examples/order.json --proofs /examples/order.proofs.json
+docker run --rm chthonios/context-flow-server:local run /examples/order.json order-total /examples/order-in.json
+```
+
+The first prints `flow order-total: sound`. The flow promises that the due date isn't before the day the order was
+placed and that there are no more SKUs than lines, and [examples/order.proofs.json](examples/order.proofs.json) proves
+it. The second ends with `"total": "17.52"`, `"due": "2027-01-23"` and `"units": {"ink": 1, "pen": 5}`: three lines
+come to 17.525, and the order was placed at 23:30 two hours behind UTC, which is the next day.
+
 ## Operations
 
 A transform, a guard, an `ensures`, a `bind` or an `each` can call these. A call is written `name(argument, …)`. Every operation gives a
@@ -326,6 +341,10 @@ The tactics and lemmas a proof can use are in [Flow/Proofs/](Flow/Proofs/):
 | `flow_auto` | Both, then arithmetic and cases |
 | `eval_tag_some` | From "the transform gave this case", the payload's value |
 | `eval_fold_invariant` | A property of a `fold`, from one that holds at the start and that each step keeps |
+| `eval_ite_true`, `eval_ite_false`, `eval_record_some`, `evalFields_cons_some`, `eval_call_some`, `evalList_cons_some` | One step of an `if`, a record or a call, so that a proof can take a transform apart without evaluating all of it |
+| `hasType_scalar`, `Scalar.holds_bounds`, `Scalar.holds_int`, `Scalar.holds_decimal` and their kin | What a value of a scalar type is: a number within its bounds, a decimal, text that passed its test |
+| `hasType_map`, `hasType_set`, `ascending_iff`, `insertK_asc`, `length_insertK` | A map as its entries in order, and that `put` and `add` keep the order and add at most one |
+| `Calendar.dateOf_holds` | That the day of an instant is a date |
 | `allHave_mem`, `hasType_text`, `hasType_union`, `hasType_opt` and their kin | What a typed value is |
 | `filterVals_eq` | What a `filter` keeps, from a Lean test that agrees with the flow's on every element |
 | `Text.join_split`, `Text.length_split_pos` | That `join` undoes `split`, and that `split` gives at least one piece |

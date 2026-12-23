@@ -3,7 +3,7 @@
 #
 #   deploy/e2e.sh [base]          the base defaults to http://127.0.0.1:18080/iac, the demo stack
 #
-# It stores the example flows and the echo's proofs in a namespace of its own, flow-e2e, and deletes the namespace when
+# It stores the example flows, the echo's proofs and the order in a namespace of its own, flow-e2e, and deletes the namespace when
 # it ends. It exits 1
 # at the first thing that differs. It reads the service's log with Docker, so it runs on the machine that has the
 # container, chthonios-agents-flow-1 or the one FLOW_CONTAINER names.
@@ -73,6 +73,7 @@ python3 -I tools/flow_store.py examples/fading-echo.json --namespace "$ns" --pro
   | grep '"kind": "Proof"' > "$work/proofs.jsonl"
 [ "$(wc -l < "$work/proofs.jsonl")" -eq 3 ] || fail "the echo should have three proofs"
 awk 'NR > 1 { print "---" } { print }' "$work/proofs.jsonl" > "$work/proofs.yaml"
+python3 -I tools/flow_store.py examples/order.json --namespace "$ns" --proofs examples/order.proofs.json > "$work/order.yaml"
 
 # What fade promises, as the echo's file writes it.
 ensures='length(e.lines) == length(filter(in.words, w => 0 < size(w)))'
@@ -188,6 +189,20 @@ becomes echo-words-check unsound
 settles "'status': 'refuted'"
 apply "$work/echo.yaml"
 becomes echo-words-check sound
+
+# The types. The order's node takes a Uuid, an Instant, decimals and sized integers and gives a Decimal, a Date and a
+# Map. Its promise is proved by a stored proof.
+apply "$work/order.yaml"
+becomes order-total-check sound
+[ "$(field order-total-check obligations.0.by)" = "{'proof': 'due-not-before-placed-and-units-within-lines'}" ] \
+  || fail "the order's promise is settled by $(field order-total-check obligations.0.by)"
+pass "the order's promise is proved by its stored proof"
+verb order-total run "{\"input\":$(cat examples/order-in.json)}" 200 '"total":"17.52"'
+verb order-total run "{\"input\":$(cat examples/order-in.json)}" 200 '"due":"2027-01-23"'
+verb order-total run "{\"input\":$(cat examples/order-in.json)}" 200 '"units":{"ink":1,"pen":5}'
+verb order-total run '{"input":{"id":"123e4567-e89b-12d3-a456-426614174000","placed":"2026-12-23T00:00:00Z","lines":[],"terms":0}}' 200 '"handedOff":"empty-order"'
+verb order-total run '{"input":{"id":"not-a-uuid","placed":"2026-12-23T00:00:00Z","lines":[],"terms":0}}' 400 'Uuid'
+verb order-total run '{"input":{"id":"123e4567-e89b-12d3-a456-426614174000","placed":"2026-12-23T00:00:00Z","lines":[],"terms":256}}' 400 'UInt8'
 
 delete "$base/namespaces/$ns/Flow/corpus-check?$flow_api"
 becomes corpus-check-check absent

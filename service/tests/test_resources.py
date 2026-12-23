@@ -240,7 +240,7 @@ class ProofsTest(unittest.TestCase):
 
 class ToResourcesTest(unittest.TestCase):
     def test_what_is_stored_exports_as_the_file_it_came_from(self):
-        for name in ("corpus-check", "fading-echo"):
+        for name in ("corpus-check", "fading-echo", "order"):
             with self.subTest(name):
                 flows = json.loads((EXAMPLES / f"{name}.json").read_text())
                 back = export(to_resources(flows, "ns"))
@@ -248,6 +248,16 @@ class ToResourcesTest(unittest.TestCase):
                                  "edges": sorted(f["edges"], key=lambda e: e["name"])}
                 self.assertEqual(sorted((key(f) for f in back["flows"]), key=lambda f: f["name"]),
                                  sorted((key(f) for f in flows["flows"]), key=lambda f: f["name"]))
+
+    def test_the_orders_types_are_stored_as_the_text_they_are(self):
+        # A node's types are text that only Lean reads. The new types pass through as written.
+        flows = json.loads((EXAMPLES / "order.json").read_text())
+        given = json.loads((EXAMPLES / "order.proofs.json").read_text())["proofs"]
+        docs = to_resources(flows, "ns", given)
+        total = next(d for d in docs if d["kind"] == "Node" and d["metadata"]["name"] == "total")
+        self.assertIn("price: Decimal, quantity: UInt16", total["spec"]["flow"]["in"])
+        self.assertIn("units: Map Text Int", total["spec"]["flow"]["out"])
+        self.assertEqual(proofs(docs), given)
 
     def test_proofs_are_stored_and_read_back(self):
         flows = json.loads((EXAMPLES / "fading-echo.json").read_text())

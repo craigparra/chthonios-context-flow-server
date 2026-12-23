@@ -163,6 +163,53 @@ theorem eval_tag_some {env : Env} {n : String} {e : Expr} {o : Value} (h : eval 
   obtain ⟨p, hp, rfl⟩ := h
   exact ⟨p, hp, rfl⟩
 
+/-- An `if` whose condition is false is its `else`. -/
+theorem eval_ite_false {env : Env} {c t e : Expr} (hc : eval env c = some (.bool false)) :
+    eval env (.ite c t e) = eval env e := by
+  simp only [eval, hc]
+
+/-- An `if` whose condition is true is its `then`. -/
+theorem eval_ite_true {env : Env} {c t e : Expr} (hc : eval env c = some (.bool true)) :
+    eval env (.ite c t e) = eval env t := by
+  simp only [eval, hc]
+
+/-- What a record evaluates to, one step at a time: its fields gave `fs`. -/
+theorem eval_record_some {env : Env} {efs : EFields} {r : Value} (h : eval env (.record efs) = some r) :
+    ∃ fs, evalFields env efs = some fs ∧ r = .record fs := by
+  simp only [eval, Option.map_eq_some_iff] at h
+  obtain ⟨fs, hfs, rfl⟩ := h
+  exact ⟨fs, hfs, rfl⟩
+
+/-- A record's first field gave `v` and the rest gave `vs`. -/
+theorem evalFields_cons_some {env : Env} {n : String} {e : Expr} {rest : EFields} {fs : VFields}
+    (h : evalFields env (.cons n e rest) = some fs) :
+    ∃ v vs, eval env e = some v ∧ evalFields env rest = some vs ∧ fs = .cons n v vs := by
+  simp only [evalFields] at h
+  split at h
+  · next v vs hv hvs =>
+    simp only [Option.some.injEq] at h
+    exact ⟨v, vs, hv, hvs, h.symm⟩
+  · simp at h
+
+/-- What a call evaluates to, one step at a time: its arguments gave `vs`, and the operation gave `r` of them. -/
+theorem eval_call_some {env : Env} {op : Op} {args : Exprs} {r : Value} (h : eval env (.call op args) = some r) :
+    ∃ vs, evalList env args = some vs ∧ op.run vs.toList = some r := by
+  simp only [eval] at h
+  split at h
+  · next vs hvs => exact ⟨vs, hvs, h⟩
+  · simp at h
+
+/-- A call's first argument gave `v` and the rest gave `ws`. -/
+theorem evalList_cons_some {env : Env} {e : Expr} {rest : Exprs} {vs : Values}
+    (h : evalList env (.cons e rest) = some vs) :
+    ∃ v ws, eval env e = some v ∧ evalList env rest = some ws ∧ vs = .cons v ws := by
+  simp only [evalList] at h
+  split at h
+  · next v ws hv hws =>
+    simp only [Option.some.injEq] at h
+    exact ⟨v, ws, hv, hws, h.symm⟩
+  · simp at h
+
 /-- `foldVals_invariant` for a `fold` expression: say what the list and the starting value are, give an invariant
 that holds at the start and that the body keeps, and it holds of the result. -/
 theorem eval_fold_invariant {env : Env} {xs init body : Expr} {acc x : String} {vs : Values} {i r : Value}
@@ -219,13 +266,26 @@ theorem Scalar.holds_bounds {s : Scalar} {v : Value} {lo hi : Int} (hb : s.bound
   cases s <;> simp [Scalar.bounds?, Scalar.range?] at hb hd <;> obtain ⟨rfl, rfl⟩ := hb <;>
     cases v <;> simp [Scalar.holds, Scalar.bounds?, Scalar.range?]
 
+/-- A number is a sized integer, a date, a time or an instant when it is within the bounds. -/
+theorem Scalar.holds_int {s : Scalar} {lo hi : Int} (hb : s.bounds? = some (lo, hi)) (i : Int)
+    (hd : s ≠ .duration := by decide) : s.holds (.int i) = true ↔ lo ≤ i ∧ i ≤ hi := by
+  rw [Scalar.holds_bounds hb hd]
+  simp
+
+/-- The day of an instant is a date: the years an instant covers are the years a date does. -/
+theorem Calendar.dateOf_holds {i : Int} (h : Scalar.holds .instant (.int i) = true) :
+    Scalar.holds .date (.int (Calendar.dateOf i)) = true := by
+  rw [Scalar.holds_int (by rfl)] at h ⊢
+  unfold Calendar.dateOf Calendar.nanosPerDay
+  omega
+
 /-- A decimal is a whole number and a scale. -/
 theorem Scalar.holds_decimal {v : Value} : Scalar.holds .decimal v = true ↔ ∃ u scale, v = .decimal u scale := by
   cases v <;> simp [Scalar.holds, Scalar.bounds?, Scalar.range?]
 
 /-- A duration is any whole number of nanoseconds. -/
 theorem Scalar.holds_duration {v : Value} : Scalar.holds .duration v = true ↔ ∃ n, v = .int n := by
-  cases v <;> simp [Scalar.holds, Scalar.bounds?, Scalar.range?]
+  cases v <;> simp [Scalar.holds]
 
 /-- A UUID is text in the 8-4-4-4-12 form, in lower case. -/
 theorem Scalar.holds_uuid {v : Value} : Scalar.holds .uuid v = true ↔ ∃ t, v = .text t ∧ isUuid t = true := by
@@ -316,6 +376,18 @@ theorem length_sortFold {α : Type} (le : α → α → Bool) : ∀ (l acc : Lis
 /-- A sort keeps its length. -/
 theorem length_sortL {α : Type} (le : α → α → Bool) (l : List α) : (sortL le l).length = l.length := by
   simp [sortL, length_sortFold]
+
+/-- Putting an entry in a map, or an element in a set, adds at most one. -/
+theorem length_insertK (x : Value) : ∀ (l : List Value), (insertK x l).length ≤ l.length + 1
+  | [] => by simp [insertK]
+  | y :: ys => by
+    have ih := length_insertK x ys
+    unfold insertK
+    split
+    · simp
+    · split
+      · simp only [List.length_cons]; omega
+      · split <;> simp
 
 theorem length_distinctL : ∀ (l : List Value), (distinctL l).length ≤ l.length
   | [] => Nat.le_refl 0

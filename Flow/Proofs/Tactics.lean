@@ -29,7 +29,7 @@ macro_rules
        filled, anyVals_eq, allVals_eq, length_eq, List.filter_cons, Value.none, Value.some, Value.tag0, Value.unit,
        Values.toList, Values.append, Values.length, Op.run, Op.mono?, Op.gen?, Gen.run, optValue, applyFn, Base.get, Base.put, textsOf, intsOf,
        Value.listOf, Values.ofList, textsOf_ofList, intsOf_ofList, toList_ofList,
-       getAll_text, getAll_int, putAll_eq, getAll, Scalar.put, Scalar.raw, Scalar.read] $[$loc]?))
+       getAll_text, getAll_int, putAll_eq, getAll, Scalar.put, Scalar.raw, Scalar.read, insertAll] $[$loc]?))
 
 /-- Closes a goal by arithmetic, by simplifying with the hypotheses, by `grind`, or by cases on each `if` and
 `match` and then those. -/

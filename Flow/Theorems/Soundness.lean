@@ -229,7 +229,7 @@ theorem BinOp.scalar_sound {op : BinOp} {s : Scalar} {rt t : Ty} {a b : Value}
     cases b <;> simp [hasType, Scalar.holds, Scalar.bounds?, Scalar.range?] at hb' <;>
     first
       | exact ⟨_, rfl, .bool⟩
-      | exact ⟨_, rfl, .scalar (by simp [Scalar.holds, Scalar.bounds?, Scalar.range?])⟩
+      | exact ⟨_, rfl, .scalar (by simp [Scalar.holds])⟩
 
 theorem bin_sound {ctx : Ctx} {expect : Option Ty} {l r : Expr} {op : BinOp} {t : Ty}
     (hl : ∀ ex t, typeOf ctx ex l = .ok t → Sound ctx ex l t)
