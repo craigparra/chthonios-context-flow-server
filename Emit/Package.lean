@@ -318,82 +318,97 @@ def testModule (flows : List Flow) (b : Binding) (f : Flow) (nodes : List (Node 
   let head := ["import sys", "import unittest", "from pathlib import Path", "",
     "sys.path.insert(0, str(Path(__file__).resolve().parents[1] / \"src\"))", "",
     s!"from {b.package} import codec, {m}  # noqa: E402"]
-    ++ (if fn.supplied then [s!"from {b.package} import ContractBroken  # noqa: E402", "", "import _given  # noqa: E402", ""] else [""]) ++ [
+    ++ (if fn.supplied then [s!"from {b.package} import ContractBroken  # noqa: E402"] else [])
+    ++ (if fn.supplied || fn.provided then ["", "import _given  # noqa: E402", ""] else [""]) ++ [
     s!"FIXTURES = Path(__file__).parent / \"fixtures\" / {pyString f.name}", "", "",
     "def _cases(path: str) -> dict:",
     "    text = (FIXTURES / path).read_text(encoding=\"utf-8\")",
     "    return {case[\"name\"]: case for case in codec.loads(text)[\"cases\"]}"]
+    ++ (if fn.provided then ["", "",
+    "def _provided(path: str) -> dict:",
+    "    \"\"\"The answers Lean made up for the provided interfaces, which every case of the file is computed with.\"\"\"",
+    "    return codec.loads((FIXTURES / path).read_text(encoding=\"utf-8\")).get(\"provided\", {})"] else [])
+  -- What a test gives a function whose code calls a provided interface.
+  let gives := fun (es : List Expr) => if callsAny es then ", self.provided" else ""
+  let answers := fun (n : Node) => if callsAny (nodeExprs f n) then
+      [s!"provided = _given.provided(_provided({pyString s!"nodes/{n.name}.json"}))"] else []
+  let bound := fun (n : Node) =>
+    let calling := (f.edges.filter (fun e => e.src == n.name && e.each.isNone && callsAny [e.bind])).map (·.name)
+    if calling.isEmpty then [s!"        bound = {m}._BINDS[case[\"edge\"]](input, output)"]
+    else [s!"        more = [self.provided] if case[\"edge\"] in ({", ".intercalate (calling.map pyString)},) else []",
+      s!"        bound = {m}._BINDS[case[\"edge\"]](input, output, *more)"]
   let classNames := distinct (nodes.map (fun (n, _) => camel n.name ++ "Test")) ["RunTest"]
   let nodeClasses := (classNames.zip nodes).map (fun (cls, n, fx) =>
     if isSupplied n then
       testClass cls s!"The node {n.name}: its ensures as a check, and its edges, held to what Lean's evaluator gives."
-        [s!"cases = _cases({pyString s!"nodes/{n.name}.json"})", "",
+        ([s!"cases = _cases({pyString s!"nodes/{n.name}.json"})"] ++ answers n ++ ["",
          "def check(self, name: str) -> None:",
          "    case = self.cases[name]",
          s!"    input = codec.INPUT_FROM_JSON[{key n.name}](case[\"in\"])",
          s!"    output = codec.OUTPUT_FROM_JSON[{key n.name}](case[\"out\"])",
          s!"    self.same(codec.OUTPUT_TO_JSON[{key n.name}](output), case[\"out\"])",
-         s!"    self.assertEqual({m}.{ensuresFn n}(input, output), case[\"holds\"])",
+         s!"    self.assertEqual({m}.{ensuresFn n}(input, output{gives n.ensures.toList}), case[\"holds\"])",
          "    if not case[\"holds\"]:",
          "        return",
-         s!"    edges = {m}.{edgesFn n}(input, output)",
+         s!"    edges = {m}.{edgesFn n}(input, output{gives (guardsOf f n)})",
          "    if case[\"edge\"] is None:",
          "        self.assertNotEqual(len(edges), 1)",
          "    else:",
          "        self.assertEqual(edges, [case[\"edge\"]])",
          "    if case[\"next\"] is not None:",
-         s!"        bound = {m}._BINDS[case[\"edge\"]](input, output)",
-         s!"        self.same(codec.INPUT_TO_JSON[({pyString f.name}, case[\"next\"][\"node\"])](bound), case[\"next\"][\"input\"])"]
+         ] ++ bound n ++ [
+         s!"        self.same(codec.INPUT_TO_JSON[({pyString f.name}, case[\"next\"][\"node\"])](bound), case[\"next\"][\"input\"])"])
         (caseNames fx)
     else
     testClass cls s!"The node {n.name}, held to what Lean's evaluator gives."
-      [s!"cases = _cases({pyString s!"nodes/{n.name}.json"})", "",
+      ([s!"cases = _cases({pyString s!"nodes/{n.name}.json"})"] ++ answers n ++ ["",
        "def check(self, name: str) -> None:",
        "    case = self.cases[name]",
        s!"    input = codec.INPUT_FROM_JSON[{key n.name}](case[\"in\"])",
        s!"    self.same(codec.INPUT_TO_JSON[{key n.name}](input), case[\"in\"])",
-       s!"    output = {m}.{nodeFn n}(input)",
+       s!"    output = {m}.{nodeFn n}(input{gives n.transform.toList})",
        s!"    self.same(codec.OUTPUT_TO_JSON[{key n.name}](output), case[\"out\"])",
        (if jsonLoses (.union n.outW) then
           s!"    self.same(codec.OUTPUT_TO_JSON[{key n.name}](codec.OUTPUT_FROM_JSON[{key n.name}](case[\"out\"])), case[\"out\"])"
         else s!"    self.assertEqual(codec.OUTPUT_FROM_JSON[{key n.name}](case[\"out\"]), output)"),
-       s!"    edges = {m}.{edgesFn n}(input, output)",
+       s!"    edges = {m}.{edgesFn n}(input, output{gives (guardsOf f n)})",
        "    if case[\"edge\"] is None:",
        "        self.assertNotEqual(len(edges), 1)",
        "    else:",
        "        self.assertEqual(edges, [case[\"edge\"]])",
        "    if case[\"next\"] is not None:",
-       s!"        bound = {m}._BINDS[case[\"edge\"]](input, output)",
-       s!"        self.same(codec.INPUT_TO_JSON[({pyString f.name}, case[\"next\"][\"node\"])](bound), case[\"next\"][\"input\"])"]
+       ] ++ bound n ++ [
+       s!"        self.same(codec.INPUT_TO_JSON[({pyString f.name}, case[\"next\"][\"node\"])](bound), case[\"next\"][\"input\"])"])
       (caseNames fx))
+  let given := (if fn.supplied then s!", _given.supplied({pyString f.name}, case[\"answers\"])" else "")
+    ++ (if fn.provided then ", provided=provided" else "")
   let runClass := testClass "RunTest" s!"Whole runs of {f.name}, held to how Lean's evaluator says each rests."
-    (["cases = _cases(\"run.json\")", "",
+    (["cases = _cases(\"run.json\")"] ++ (if fn.provided then ["answers = _provided(\"run.json\")"] else []) ++ ["",
      "def check(self, name: str) -> None:",
      "    case = self.cases[name]"]
+     ++ (if fn.provided then ["    provided = _given.provided(case.get(\"provided\", self.answers))"] else [])
      ++ (if fn.supplied then
        ["    if \"broken\" in case:",
         "        with self.assertRaises(ContractBroken) as raised:",
-        s!"            {m}.run(codec.INPUT_FROM_JSON[{key f.start}](case[\"in\"]), _given.supplied({pyString f.name}, case[\"answers\"]))",
+        s!"            {m}.run(codec.INPUT_FROM_JSON[{key f.start}](case[\"in\"]){given})",
         "        self.assertEqual((raised.exception.flow, raised.exception.node), (case[\"broken\"][\"flow\"], case[\"broken\"][\"node\"]))",
         "        return"] else []) ++ [
-     s!"    rest = {m}.run(codec.INPUT_FROM_JSON[{key f.start}](case[\"in\"]){if fn.supplied then s!", _given.supplied({pyString f.name}, case[\"answers\"])" else ""})",
+     s!"    rest = {m}.run(codec.INPUT_FROM_JSON[{key f.start}](case[\"in\"]){given})",
      "    self.same(codec.rest_to_json(rest), case[\"rest\"])"])
     (caseNames runs)
   "\n".intercalate head ++ "\n\n\n" ++ "\n\n\n".intercalate ((nodeClasses ++ [runClass]).map (fun c => "\n".intercalate c))
     ++ "\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
 
 /-- `tests/_given.py`: what a test supplies to a run, from the answers a fixture carries. -/
-def givenModule (flows : List Flow) (b : Binding) (emitted : List Flow) : String :=
+def givenModule (flows : List Flow) (b : Binding) (emitted : List Flow) (ds : List Provided := []) : String :=
   let withSupplied := emitted.filter (fun f => (flowNeeds flows f).supplied)
   let entry := fun (f : Flow) =>
     [s!"{pyString f.name}: ({flowModuleName f}.Supplied, " ++ "{"] ++ indent ((suppliedFields flows f).map (fun (name, x) =>
       match x with
       | .inl n => s!"{pyString name}: (\"node\", {pyString n.name}),"
       | .inr g => s!"{pyString name}: (\"flow\", {pyString g.name}),")) ++ ["}),"]
-  "\n".intercalate ([
-    "\"\"\"What a test supplies to a run: the answers its fixture carries, and no others.\"\"\"", "",
-    "from typing import Any", "",
-    s!"from {b.package} import codec, {", ".intercalate (sortedNames (withSupplied.map flowModuleName))}", "", "",
+  let names := (if ds.isEmpty then [] else ["NoAnswer"]) ++ ["codec"] ++ sortedNames (withSupplied.map flowModuleName)
+  let supplied := if withSupplied.isEmpty then [] else ["", "",
     "# Each flow's Supplied, and what each of its fields is: a node, or a flow it runs.", "_SUPPLIED = {"]
     ++ indent (withSupplied.flatMap entry) ++ ["}", "", "",
     "def _answering(flow: str, node: str, answers: dict) -> Any:",
@@ -415,13 +430,125 @@ def givenModule (flows : List Flow) (b : Binding) (emitted : List Flow) : String
     "    return cls(**{",
     "        name: _answering(flow, of, answers) if kind == \"node\" else supplied(of, answers)",
     "        for name, (kind, of) in fields.items()",
-    "    })"]) ++ "\n"
+    "    })"]
+  let provided := if ds.isEmpty then [] else ["", "",
+    "class _Answers:",
+    "    \"\"\"A Provided that answers what a fixture holds, and has no answer for anything else.\"\"\"", "",
+    "    def __init__(self, answers: dict) -> None:",
+    "        self.answers = answers", "",
+    "    def _answer(self, interface: str, *arguments: Any) -> Any:",
+    "        write = codec.PROVIDED_IN_TO_JSON[interface]",
+    "        written = [codec.dumps(to(value)) for to, value in zip(write.values(), arguments)]",
+    "        for answer in self.answers.get(interface, []):",
+    "            if [codec.dumps(answer[\"in\"][parameter]) for parameter in write] == written:",
+    "                return codec.PROVIDED_OUT_FROM_JSON[interface](answer[\"out\"])",
+    "        raise NoAnswer(interface, *arguments)"]
+    ++ ds.flatMap (fun d => ["", s!"    def {providedFn d.name}(self, *arguments: Any) -> Any:",
+      s!"        return self._answer({pyString d.name}, *arguments)"])
+    ++ ["", "",
+    "def provided(answers: dict) -> Any:",
+    "    \"\"\"A Provided that answers what `answers` holds, by each interface's name, and nothing else.\"\"\"",
+    "    return _Answers(answers)"]
+  "\n".intercalate ([
+    "\"\"\"What a test supplies to a run: the answers its fixture carries, and no others.\"\"\"", "",
+    "from typing import Any", "",
+    s!"from {b.package} import {", ".intercalate names}"] ++ supplied ++ provided) ++ "\n"
+
+/-- The arguments a default is tried on: those at the edges of the parameters' types, and for each text parameter,
+texts the interface reads in its own way. -/
+def providedArguments (d : Provided) : List Value :=
+  let special := if d.name.startsWith "regex." then ["a+", "(a)|(b)", "(", "\\1", "[.](png|jpg)$"]
+    else if d.name.startsWith "zone." then ["UTC", "Europe/Paris", "America/New_York", "Asia/Kathmandu"] else []
+  let base := boundary [] (.record d.params)
+  let texts := d.params.toList.mapIdx (fun i (_, t) => if t == .text then some i else none) |>.filterMap id
+  let more := match base.head? with
+    | some (.record _) => base.take 3 |>.flatMap (fun b =>
+        match d.params.toList.zip (d.params.names.filterMap (fun p => match b with
+          | .record fs => fs.find? p
+          | _ => none)) with
+        | pairs => texts.flatMap (fun i => special.map (fun t => withField (pairs.map (fun ((p, _), v) => (p, v))) i (.text t))))
+    | _ => []
+  (base ++ more).eraseDups.take (2 * fixtureCap)
+
+/-- `tests/fixtures/provided/<interface>.json`: arguments to try a default on. `hash.sha256` has the digest too. -/
+def providedFixtures (d : Provided) : Json :=
+  let tried := if (standardDefault d.name).isSome then providedArguments d else (providedArguments d).take 3
+  let cases := tried.mapIdx (fun i v =>
+    let arguments := match v with
+      | .record fs => d.params.names.filterMap fs.find?
+      | _ => []
+    let out := match madeUp [] (d.name, d.params, d.res, arguments) with
+      | some o => if d.name == "hash.sha256" then [("out", o.toJson d.res)] else []
+      | none => []
+    -- Results at the edges of the type, each with whether Lean says it keeps the contract.
+    let keeps := match d.contract? with
+      | some c => [("keeps", Json.arr (((boundary [] d.res).take 4).map (fun o => Json.mkObj [("out", o.toJson d.res),
+          ("holds", .bool (givesTrue World.none (("out", o) :: bindParams c.params arguments) c.ens))])).toArray)]
+      | none => []
+    Json.mkObj ([("name", .str s!"boundary-{i}"), ("in", v.toJson (.record d.params))] ++ out ++ keeps))
+  Json.mkObj [("interface", .str d.name), ("cases", .arr cases.toArray)]
+
+/-- `tests/test_provided.py`: each default of `Standard`, held to its interface's type and contract, and each
+interface without one, held to having no answer. -/
+def providedTestModule (b : Binding) (ds : List (Provided × Json)) : String :=
+  let head := ["import sys", "import typing", "import unittest", "from pathlib import Path", "",
+    "sys.path.insert(0, str(Path(__file__).resolve().parents[1] / \"src\"))", "",
+    s!"from {b.package} import NoAnswer, Standard, codec, provided  # noqa: E402",
+    s!"from {b.package}._runtime import is_a  # noqa: E402", "",
+    "FIXTURES = Path(__file__).parent / \"fixtures\" / \"provided\"", "", "",
+    "def _cases(path: str) -> dict:",
+    "    text = (FIXTURES / path).read_text(encoding=\"utf-8\")",
+    "    return {case[\"name\"]: case for case in codec.loads(text)[\"cases\"]}"]
+  let classNames := distinct (ds.map (fun (d, _) => camel (providedFn d.name) ++ "Test"))
+  let classes := (classNames.zip ds).map (fun (cls, d, fx) =>
+    let fn := providedFn d.name
+    if (standardDefault d.name).isNone then
+      testClass cls s!"{d.name} has no default: Standard has no answer for it."
+        ([s!"cases = _cases({pyString s!"{d.name}.json"})", "",
+         "def check(self, name: str) -> None:",
+         "    case = self.cases[name]",
+         s!"    read = codec.PROVIDED_IN_FROM_JSON[{pyString d.name}]",
+         "    arguments = [of(case[\"in\"][parameter]) for parameter, of in read.items()]",
+         "    with self.assertRaises(NoAnswer) as raised:",
+         s!"        Standard().{fn}(*arguments)",
+         s!"    self.assertEqual((raised.exception.interface, list(raised.exception.arguments)), ({pyString d.name}, arguments))"]
+         ++ (if d.ensures.isSome then [
+         "    for tried in case[\"keeps\"]:",
+         s!"        out = codec.PROVIDED_OUT_FROM_JSON[{pyString d.name}](tried[\"out\"])",
+         s!"        self.assertEqual(provided._CONTRACTS[{pyString d.name}](*arguments, out), tried[\"holds\"], repr(out))"] else []))
+        (caseNames fx)
+    else
+    testClass cls (s!"The default for {d.name}: a result is of the interface's type"
+        ++ (if d.ensures.isSome then ", keeps its contract, which is checked as Lean checks it" else "")
+        ++ (if d.name == "hash.sha256" then ", is the digest Lean computes" else "") ++ ", and is the same when asked again.")
+      ([s!"cases = _cases({pyString s!"{d.name}.json"})", "",
+       "def check(self, name: str) -> None:",
+       "    case = self.cases[name]",
+       s!"    read = codec.PROVIDED_IN_FROM_JSON[{pyString d.name}]",
+       "    arguments = [of(case[\"in\"][parameter]) for parameter, of in read.items()]"]
+       ++ (if d.ensures.isSome then [
+       "    for tried in case[\"keeps\"]:",
+       s!"        out = codec.PROVIDED_OUT_FROM_JSON[{pyString d.name}](tried[\"out\"])",
+       s!"        self.assertEqual(provided._CONTRACTS[{pyString d.name}](*arguments, out), tried[\"holds\"], repr(out))"] else [])
+       ++ ["    try:",
+       s!"        result = Standard().{fn}(*arguments)",
+       "    except NoAnswer:",
+       "        return  # a default may have no answer for some arguments",
+       s!"    self.assertTrue(is_a(result, typing.get_type_hints(Standard.{fn})[\"return\"]), repr(result))"]
+       ++ (if d.ensures.isSome then [s!"    self.assertTrue(provided._CONTRACTS[{pyString d.name}](*arguments, result), repr(result))"] else [])
+       ++ [s!"    written = codec.PROVIDED_OUT_TO_JSON[{pyString d.name}](result)",
+       "    if \"out\" in case:",
+       "        self.same(written, case[\"out\"])",
+       s!"    self.same(codec.PROVIDED_OUT_TO_JSON[{pyString d.name}](Standard().{fn}(*arguments)), written)"])
+      (caseNames fx))
+  "\n".intercalate head ++ "\n\n\n" ++ "\n\n\n".intercalate (classes.map (fun c => "\n".intercalate c))
+    ++ "\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
 
 /-- `tests/test_bodies.py`: each body, held to its node's types and `ensures` on the node's fixture inputs. -/
 def bodiesTestModule (b : Binding) (emitted : List Flow) (fixtures : List (Flow × Node × Json)) : String :=
   let head := ["import sys", "import unittest", "from pathlib import Path", "",
     "sys.path.insert(0, str(Path(__file__).resolve().parents[1] / \"src\"))", "",
-    s!"from {b.package} import bodies, codec, {", ".intercalate (sortedNames ((fixtures.map (·.1)).map flowModuleName))}  # noqa: E402", "",
+    s!"from {b.package} import {if fixtures.any (fun (_, n, _) => callsAny n.ensures.toList) then "NoAnswer, Standard, " else ""}bodies, codec, {", ".intercalate (sortedNames ((fixtures.map (·.1)).map flowModuleName))}  # noqa: E402", "",
     "FIXTURES = Path(__file__).parent / \"fixtures\"", "", "",
     "def _cases(path: str) -> dict:",
     "    text = (FIXTURES / path).read_text(encoding=\"utf-8\")",
@@ -431,7 +558,7 @@ def bodiesTestModule (b : Binding) (emitted : List Flow) (fixtures : List (Flow 
   let classes := (classNames.zip fixtures).map (fun (cls, f, n, fx) =>
     let key := s!"({pyString f.name}, {pyString n.name})"
     testClass cls s!"The body of {n.name} in {f.name}, held to the node's types and its ensures."
-      [s!"cases = _cases({pyString s!"{f.name}/nodes/{n.name}.json"})", "",
+      ([s!"cases = _cases({pyString s!"{f.name}/nodes/{n.name}.json"})", "",
        "def check(self, name: str) -> None:",
        s!"    input = codec.INPUT_FROM_JSON[{key}](self.cases[name][\"in\"])",
        "    try:",
@@ -442,8 +569,14 @@ def bodiesTestModule (b : Binding) (emitted : List Flow) (fixtures : List (Flow 
        "        return  # no answer",
        (if jsonLoses (.union n.outW) then
           s!"    self.assertEqual(codec.OUTPUT_TO_JSON[{key}](codec.OUTPUT_FROM_JSON[{key}](codec.OUTPUT_TO_JSON[{key}](output))), codec.OUTPUT_TO_JSON[{key}](output))"
-        else s!"    self.assertEqual(codec.OUTPUT_FROM_JSON[{key}](codec.OUTPUT_TO_JSON[{key}](output)), output)"),
-       s!"    self.assertTrue({flowModuleName f}.{ensuresFn n}(input, output))"]
+        else s!"    self.assertEqual(codec.OUTPUT_FROM_JSON[{key}](codec.OUTPUT_TO_JSON[{key}](output)), output)")
+       ] ++ (if callsAny n.ensures.toList then [
+       "    try:",
+       s!"        kept = {flowModuleName f}.{ensuresFn n}(input, output, Standard())",
+       "    except NoAnswer:",
+       "        self.skipTest(\"a provided interface has no default\")",
+       "    self.assertTrue(kept)"]
+       else [s!"    self.assertTrue({flowModuleName f}.{ensuresFn n}(input, output))"]))
       (caseNames fx))
   "\n".intercalate head ++ "\n\n\n" ++ "\n\n\n".intercalate (classes.map (fun c => "\n".intercalate c))
     ++ "\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
@@ -515,23 +648,27 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     if !plain f.name then throw s!"the flow {f.name} has a name that can't be part of a file's path"
     for n in f.nodes do
       if !plain n.name then throw s!"flow {f.name}: the node {n.name} has a name that can't be part of a file's path"
-  let ((modules, bodies), nm) ← (do
+  let ds ← calledProvided emitted
+  let ((modules, bodies, providedText), nm) ← (do
       nameAll emitted
+      nameProvided ds
       let modules ← emitted.mapM (fun f => do pure (f, ← flowModule flows f))
       let bodies ← (emitted.flatMap (fun f => (f.nodes.filter isSupplied).map (fun n => (f, n)))).mapM (fun (f, n) => bodyFile b f n)
-      pure (modules, bodies) : M _).run {}
-  let codec ← codecModule nm emitted
-  let needs := sortedNames (modules.flatMap (·.2.2))
+      let providedText ← if ds.isEmpty then pure ("", []) else providedModule ds
+      pure (modules, bodies, providedText) : M _).run {}
+  let codec ← codecModule nm emitted ds
+  let needs := sortedNames (modules.flatMap (·.2.2) ++ providedText.2)
   let py := fun (text : String) => headerLine digest ++ "\n" ++ text
   let src := s!"src/{b.package}"
   let runtime := runtimeModule (needs ++ nm.scalars.map scalarName ++ nm.extras)
   let typeNames := sortedNames nm.typeNames
-  let moduleNames := sortedNames (["codec"] ++ emitted.map flowModuleName)
+  let moduleNames := sortedNames (["codec"] ++ (if ds.isEmpty then [] else ["provided"]) ++ emitted.map flowModuleName)
   let rests := ["ContractBroken", "Ended", "HandedOff", "NoAnswer", "NoEdge", "Rest", "Unanswered", "UnansweredCall", "Waiting"]
-  let exported := sortedNames (rests ++ typeNames ++ moduleNames)
+  let exported := sortedNames (rests ++ typeNames ++ moduleNames ++ (if ds.isEmpty then [] else ["Provided", "Standard"]))
   let init := s!"\"\"\"{b.package}: the flow {top.name} as a Python library.\"\"\"\n\n"
     ++ s!"from . import {", ".intercalate moduleNames}\n"
     ++ s!"from ._runtime import {", ".intercalate rests}\n"
+    ++ (if ds.isEmpty then "" else "from .provided import Provided, Standard\n")
     ++ (if typeNames.isEmpty then "" else s!"from .types import {", ".intercalate typeNames}\n")
     ++ s!"\n__all__ = [{", ".intercalate (exported.map pyString)}]\n"
   let pyproject := "\n".intercalate [
@@ -545,6 +682,7 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     ⟨s!"{src}/_runtime.py", py runtime⟩,
     ⟨s!"{src}/types.py", py nm.typesModule⟩,
     ⟨s!"{src}/codec.py", py codec⟩] ++ bodies
+    ++ (if ds.isEmpty then [] else [⟨s!"{src}/provided.py", py providedText.1⟩])
   if !bodies.isEmpty then
     files := files ++ [⟨s!"{src}/bodies/__init__.py", py "\"\"\"The bodies the graph doesn't give: one file for each effect or relation node, each written once.\"\"\"\n"⟩]
     for f in emitted do
@@ -579,9 +717,15 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     files := files ++ [⟨"tests/fixtures/scalars.json", jsonFile digest fx⟩, ⟨"tests/test_scalars.py", py (scalarsTestModule b fx)⟩]
   let reads := readFixtures emitted
   files := files ++ [⟨"tests/fixtures/reads.json", jsonFile digest reads⟩, ⟨"tests/test_reads.py", py (readsTestModule b reads)⟩]
+  if !bodyFixtures.isEmpty || !ds.isEmpty then
+    files := files ++ [⟨"tests/_given.py", py (givenModule flows b emitted ds)⟩]
   if !bodyFixtures.isEmpty then
-    files := files ++ [⟨"tests/_given.py", py (givenModule flows b emitted)⟩,
-      ⟨"tests/test_bodies.py", py (bodiesTestModule b emitted bodyFixtures)⟩]
+    files := files ++ [⟨"tests/test_bodies.py", py (bodiesTestModule b emitted bodyFixtures)⟩]
+  -- `Standard` is tested apart from the flows: no fixture of theirs ever calls it.
+  let defaults := ds.map (fun d => (d, providedFixtures d))
+  if !defaults.isEmpty then
+    files := files ++ defaults.map (fun (d, fx) => ⟨s!"tests/fixtures/provided/{d.name}.json", jsonFile digest fx⟩)
+      ++ [⟨"tests/test_provided.py", py (providedTestModule b defaults)⟩]
   let sorted := (files.toArray.qsort (fun a b => a.path < b.path)).toList
   let manifest := Json.mkObj [
     ("generated", generatedJson digest), ("generator", .str version), ("digest", .str digest),
@@ -589,6 +733,7 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     ("binding", b.toJson), ("verdict", .str verdict),
     ("files", .arr (sorted.map (fun f => Json.mkObj ([("path", .str f.path), ("sha256", .str (sha256Text f.content))]
       ++ (if f.once then [("once", .bool true)] else [])))).toArray),
+    ("provided", providedManifest ds),
     ("missing", .arr (missing.map Missing.toJson).toArray),
     ("cut", .arr (cut.map Json.str).toArray)]
   let manifestFile : File := ⟨"flow-manifest.json", manifest.pretty ++ "\n"⟩

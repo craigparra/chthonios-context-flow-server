@@ -1,0 +1,60 @@
+{"provided":
+ {"ops.next":
+  [{"out": 0, "in": {"n": 0}},
+   {"out": 0, "in": {"n": 1}},
+   {"out": 1, "in": {"n": -1}}],
+  "ops.even":
+  [{"out": true, "in": {"n": 0}},
+   {"out": false, "in": {"n": 1}},
+   {"out": false, "in": {"n": 2}},
+   {"out": false, "in": {"n": 3}},
+   {"out": true, "in": {"n": -1}}]},
+ "node": "short-cut",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "0f48f606ffcd23a90ef531e85af781e02bc5fc716171de9bc74546ae642183a6",
+  "generator": "0.2.0",
+  "by": "flow emit"},
+ "flow": "ops",
+ "cut": false,
+ "cases":
+ [{"why": "boundary",
+   "out":
+   {"value": {"picked": 0, "either": true, "each": false, "both": true},
+    "tag": "ShortCut"},
+   "next": null,
+   "name": "boundary-0",
+   "in": {"x": 0, "ok": true},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value": {"picked": 0, "either": true, "each": false, "both": false},
+    "tag": "ShortCut"},
+   "next": null,
+   "name": "boundary-1",
+   "in": {"x": 1, "ok": true},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value": {"picked": 1, "either": true, "each": false, "both": true},
+    "tag": "ShortCut"},
+   "next": null,
+   "name": "boundary-2",
+   "in": {"x": -1, "ok": true},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value": {"picked": 0, "either": false, "each": false, "both": false},
+    "tag": "ShortCut"},
+   "next": null,
+   "name": "boundary-3",
+   "in": {"x": 0, "ok": false},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value": {"picked": 0, "either": true, "each": false, "both": false},
+    "tag": "ShortCut"},
+   "next": null,
+   "name": "boundary-4",
+   "in": {"x": -1, "ok": false},
+   "edge": null}]}

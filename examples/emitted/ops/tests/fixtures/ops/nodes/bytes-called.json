@@ -1,0 +1,87 @@
+{"provided":
+ {"hash.sha256":
+  [{"out": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=", "in": {"data": ""}},
+   {"out": "bjQLnP+zepicpUTmu3gKLHiQHT+zNzh2hRGjBhevoB0=",
+    "in": {"data": "AA=="}},
+   {"out": "qBAK5qoZQNC2Y7sxzUZhQuu9vVGHExuS2TgYmHgy64k=",
+    "in": {"data": "/w=="}},
+   {"out": "rksygOVuL6+D9BSm49q+nV++GJdlRMBf7RIazLhbU/w=",
+    "in": {"data": "AAEC"}},
+   {"out": "yi/QD6ABGQdEwVwxdkOrCS5wSM4IaiQ+K+lDfImN4bs=",
+    "in": {"data": "//8="}}],
+  "compress.inflate":
+  [{"out": "AA==", "in": {"data": ""}},
+   {"out": "//8=", "in": {"data": "AA=="}},
+   {"out": "AA==", "in": {"data": "/w=="}},
+   {"out": "//8=", "in": {"data": "AAEC"}},
+   {"out": "AA==", "in": {"data": "//8="}}],
+  "compress.deflate":
+  [{"out": "AA==", "in": {"data": ""}},
+   {"out": "//8=", "in": {"data": "AA=="}},
+   {"out": "/w==", "in": {"data": "/w=="}},
+   {"out": "", "in": {"data": "AAEC"}},
+   {"out": "AAEC", "in": {"data": "//8="}}]},
+ "node": "bytes-called",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "0f48f606ffcd23a90ef531e85af781e02bc5fc716171de9bc74546ae642183a6",
+  "generator": "0.2.0",
+  "by": "flow emit"},
+ "flow": "ops",
+ "cut": false,
+ "cases":
+ [{"why": "boundary",
+   "out":
+   {"value":
+    {"small": "AA==",
+     "digest": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+     "back": "AA=="},
+    "tag": "BytesCalled"},
+   "next": null,
+   "name": "boundary-0",
+   "in": {"data": ""},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"small": "//8=",
+     "digest": "bjQLnP+zepicpUTmu3gKLHiQHT+zNzh2hRGjBhevoB0=",
+     "back": "//8="},
+    "tag": "BytesCalled"},
+   "next": null,
+   "name": "boundary-1",
+   "in": {"data": "AA=="},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"small": "/w==",
+     "digest": "qBAK5qoZQNC2Y7sxzUZhQuu9vVGHExuS2TgYmHgy64k=",
+     "back": "AA=="},
+    "tag": "BytesCalled"},
+   "next": null,
+   "name": "boundary-2",
+   "in": {"data": "/w=="},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"small": "",
+     "digest": "rksygOVuL6+D9BSm49q+nV++GJdlRMBf7RIazLhbU/w=",
+     "back": "//8="},
+    "tag": "BytesCalled"},
+   "next": null,
+   "name": "boundary-3",
+   "in": {"data": "AAEC"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"small": "AAEC",
+     "digest": "yi/QD6ABGQdEwVwxdkOrCS5wSM4IaiQ+K+lDfImN4bs=",
+     "back": "AA=="},
+    "tag": "BytesCalled"},
+   "next": null,
+   "name": "boundary-4",
+   "in": {"data": "//8="},
+   "edge": null}]}

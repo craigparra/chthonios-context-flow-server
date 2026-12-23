@@ -5,7 +5,8 @@ open Tests Flow
 operation, and provided interfaces. -/
 namespace Tests.EmitRest
 open Tests.Review (flowsOf)
-open Tests.Emit (loaded has moduleOf graph fnNode handoff edgeJson casesOf strOf valOf flowIn nodeIn readFile expectPy)
+open Tests.Emit (loaded has moduleOf graph fnNode handoff edgeJson casesOf strOf valOf flowIn nodeIn readFile expectPy flowOf)
+open Tests.Command (parse)
 
 def looping : String :=
   graph [fnNode "a" "{ n: Int }" "| Done | Go { n: Int }" "if in.n == 0 then Done else Go(in)", handoff "h" "{ n: Int }"]
@@ -358,5 +359,98 @@ def runOps : IO Unit := do
   let manifest := (Lean.Json.parse (fileOf "flow-manifest.json")).toOption.getD .null
   expectEq "ops has nothing missing with every operation's node" (valOf manifest "missing").compress "[]"
   expectEq "and nothing cut by them" (valOf manifest "cut").compress "[]"
+
+def shortCut : String :=
+  flowOf [fnNode "a" "{ x: Int }" "| Done { b: Bool }" "Done({ b: false and group.f(in.x) })"] "provided group.f(x: Int): Bool"
+
+def runProvided : IO Unit := do
+  expectEq "every standard interface has a default, but locale's"
+    ((Flow.standardProvided.filter (fun d => (Emit.standardDefault d.name).isNone)).map (·.name))
+    ["locale.upper", "locale.lower", "locale.compare"]
+  expectEq "the standard set is read" Flow.standardProvided.length 17
+  expectEq "an interface's method is named after it" (Emit.providedFn "hash.sha256") "hash_sha256"
+  -- The label
+  let label ← flowsOf "examples/label.json"
+  let pkg := Emit.package (← readFile "examples/label.json") label "label-file" { package := "label" } "sound"
+  if let .error e := pkg then IO.println s!"  the label: {e}"
+  let files := pkg.toOption.getD []
+  let fileOf := fun (p : String) => ((files.find? (·.path == p)).map (·.content)).getD ""
+  Tests.Emit.golden "label" files
+  let order ← flowsOf "examples/order.json"
+  Tests.Emit.golden "order" ((Emit.package (← readFile "examples/order.json") order "order-total" { package := "order" } "sound").toOption.getD [])
+  let text := fileOf "src/label/label_file.py"
+  check "the label emits, and its node takes provided"
+    (has text "def label(input: LabelInput, provided: Provided) -> Labelled:\n")
+  check "a call is a statement of its own, in Lean's order" (has text (
+    "    answer = provided.hash_sha256(input.data)\n" ++
+    "    answer_2 = provided.regex_matches(\"[.](png|jpg)$\", input.name)\n"))
+  check "a node rests where an interface has no answer" (has text (
+    "    try:\n" ++
+    "        output = label(input, state.provided)\n") && has text (
+    "    except NoAnswer as lacking:\n" ++
+    "        return UnansweredCall(\"label-file\", \"label\", lacking.interface, lacking.arguments)\n"))
+  check "run takes provided, or the standard interfaces" (has text
+    "def run(input: LabelInput, provided: Provided | None = None) -> Rest:\n"
+    && has text "    state = _State(provided=Standard() if provided is None else provided)\n")
+  let provided := fileOf "src/label/provided.py"
+  check "Provided has a typed method for each interface the flows call, and no other"
+    (has provided "class Provided(Protocol):\n" && has provided "    def hash_sha256(self, data: bytes) -> bytes: ...\n"
+      && has provided "    def regex_matches(self, pattern: str, text: str) -> bool: ...\n" && !has provided "zone_to_local")
+  check "Standard has each default, marked as the binding's choice" (has provided "class Standard:\n"
+    && has provided "        \"\"\"hash.sha256, by Python's hashlib: the binding's choice.\"\"\"\n        return hashlib.sha256(data).digest()\n")
+  check "a contract is a check" (has provided "def _keeps_hash_sha256(data: bytes, out: bytes) -> bool:\n" && has provided "    return len(out) == 32\n")
+  let manifest := (Lean.Json.parse (fileOf "flow-manifest.json")).toOption.getD .null
+  expectEq "the manifest lists each default with what holds it" (valOf manifest "provided").compress
+    ("[{\"default\":\"re\",\"held\":\"tests/test_provided.py: its type\",\"interface\":\"regex.matches\"}," ++
+     "{\"default\":\"hashlib\",\"held\":\"tests/test_provided.py: its type, its contract, and digests Lean computes\",\"interface\":\"hash.sha256\"}]")
+  let node := (Lean.Json.parse (fileOf "tests/fixtures/label-file/nodes/label.json")).toOption.getD .null
+  check "a node's fixture carries the answers Lean made up, by the interface's name"
+    (((valOf node "provided").getObjValAs? (Array Lean.Json) "regex.matches").toOption.isSome
+      && (casesOf node).length > 3 && (casesOf node).all (fun c => (valOf c "out") != .null))
+  let digests := (Lean.Json.parse (fileOf "tests/fixtures/provided/hash.sha256.json")).toOption.getD .null
+  check "hash.sha256 is held to digests Lean computes" ((casesOf digests).any (fun c =>
+    (valOf c "in").compress == "{\"data\":\"\"}" && (valOf c "out").compress == "\"47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=\""))
+  check "and the answers Lean made up for it are those digests" (has (fileOf "tests/fixtures/label-file/nodes/label.json") "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=")
+  check "a default is tested apart" (has (fileOf "tests/test_provided.py") "class HashSha256Test(" && has (fileOf "tests/_given.py") "def provided(answers: dict)")
+  let runs := (Lean.Json.parse (fileOf "tests/fixtures/label-file/run.json")).toOption.getD .null
+  check "one run has no answers, and rests at the first call" ((casesOf runs).any (fun c =>
+    strOf c "name" == "no-answers" && has (valOf c "rest").compress "\"unanswered\":\"hash.sha256\""))
+  check "a contract's check is tried on results Lean judged, some that break it" ((casesOf digests).all (fun c =>
+    ((valOf c "keeps").getArrVal? 0).toOption.map (fun k => valOf k "holds") == some (.bool false)))
+  check "one run is one answer short, and rests at the call it lacks" ((casesOf runs).any (fun c =>
+    strOf c "name" == "one-answer-short" && has (valOf c "rest").compress "\"unanswered\":\"regex.matches\""
+      && ((valOf c "provided").getObjVal? "hash.sha256").toOption.isSome && ((valOf c "provided").getObjVal? "regex.matches").toOption.isNone))
+  check "and the rest end, with the answers" ((casesOf runs).any (fun c => has (valOf c "rest").compress "\"ended\":\"label\""))
+  -- An interface a flow declares, and Lean's order
+  let short := (loaded shortCut).toOption.getD []
+  let text := (moduleOf short "f").toOption.getD ""
+  check "false and a call still calls, as Lean does" (has text "    answer = provided.group_f(input.x)\n" && has text "False and answer")
+  let (runs, _, _) := Emit.runFixtures short (flowIn short "f")
+  check "so both rest at the call" ((casesOf runs).any (fun c =>
+    (valOf c "rest").compress == "{\"in\":{\"x\":0},\"node\":\"a\",\"unanswered\":\"group.f\"}"))
+  let files := (Emit.package (parse shortCut) short "f" { package := "p" } "sound").toOption.getD []
+  let provided := ((files.find? (·.path == "src/p/provided.py")).map (·.content)).getD ""
+  check "an interface with no default has no answer until one is supplied"
+    (has provided "    def group_f(self, x: int) -> bool:\n" && has provided "        raise NoAnswer(\"group.f\", x)\n")
+  let shapes ← flowsOf "examples/emitted/shapes.json"
+  let node := (Emit.nodeFixtures (flowIn shapes "called") (nodeIn (flowIn shapes "called") "look")).json
+  check "made-up answers take the values in turn, so a guard that calls goes both ways"
+    ((casesOf node).any (fun c => (valOf c "edge") == .str "is-image") && (casesOf node).any (fun c => (valOf c "edge") == .str "is-other"))
+  -- Guards, binds and ensures
+  let data ← flowsOf "Tests/data/provided.json"
+  let guarded := (moduleOf data "guarded").toOption.getD ""
+  check "a guard that calls takes provided" (has guarded ", provided: Provided) -> list[str]:\n"
+    && has guarded "edges = _edges_of_look(input, output, state.provided)\n")
+  let asked := (moduleOf data "asked").toOption.getD ""
+  check "an ensures that calls takes provided" (has asked ", provided: Provided) -> bool:\n"
+    && has asked "_ensures_ask(input, output, state.provided)")
+  let hashed := (moduleOf data "uncalled").toOption.getD ""
+  check "a flow that declares an interface and never calls it has no provided" (!has hashed "provided")
+  let (runs, _, _) := Emit.runFixtures data (flowIn data "absurd")
+  check "an interface no answer can keep the contract of leaves every run unanswered"
+    ((casesOf runs).length > 1 && (casesOf runs).all (fun c => has (valOf c "rest").compress "\"unanswered\":\"my.never\""))
+  let (runs, _, _) := Emit.runFixtures data (flowIn data "asked")
+  check "a relation node whose ensures calls is answered once the call is"
+    ((casesOf runs).any (fun c => has (valOf c "rest").compress "\"ended\":\"ask\""))
 
 end Tests.EmitRest

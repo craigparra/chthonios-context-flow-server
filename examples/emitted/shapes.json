@@ -300,6 +300,135 @@
    ]
   },
   {
+   "name": "weigh",
+   "start": "a",
+   "types": "provided shapes.weight(name: Text): Int\n  ensures 0 <= out",
+   "nodes": [
+    {
+     "name": "a",
+     "kind": "function",
+     "in": "{ name: Text, weight: Int }",
+     "out": "| Weighed { weight: Int }",
+     "ends": [
+      "Weighed"
+     ],
+     "transform": "Weighed({ weight: in.weight + shapes.weight(in.name) })"
+    }
+   ],
+   "edges": []
+  },
+  {
+   "name": "called",
+   "start": "look",
+   "types": "provided shapes.weight(name: Text): Int\n  ensures 0 <= out",
+   "nodes": [
+    {
+     "name": "look",
+     "kind": "function",
+     "in": "{ name: Text, parts: List Text }",
+     "out": "| Seen { name: Text, parts: List Text } | Skipped",
+     "ends": [
+      "Skipped"
+     ],
+     "transform": "if size(in.name) == 0 then Skipped else Seen(in)",
+     "examples": [
+      {
+       "in": {
+        "name": "a.png",
+        "parts": [
+         "p1",
+         "q2",
+         "p3",
+         "p4"
+        ]
+       },
+       "out": {
+        "tag": "Seen",
+        "value": {
+         "name": "a.png",
+         "parts": [
+          "p1",
+          "q2",
+          "p3",
+          "p4"
+         ]
+        }
+       }
+      }
+     ]
+    },
+    {
+     "name": "image",
+     "kind": "relation",
+     "in": "{ name: Text, parts: List Text, weight: Int }",
+     "out": "| Named { ok: Bool }",
+     "ends": [],
+     "ensures": "match out { Named d => d.ok == regex.matches(\"^a\", in.name) }"
+    },
+    {
+     "name": "other",
+     "kind": "handoff",
+     "in": "{ name: Text }"
+    },
+    {
+     "name": "total",
+     "kind": "function",
+     "gathers": "each-part",
+     "in": "{ from: { ok: Bool }, results: List (| Weighed { weight: Int })? }",
+     "out": "| Tally Int",
+     "ends": [
+      "Tally"
+     ],
+     "transform": "if any(in.results, r => r == none) then Wait else Tally(fold(in.results, 0, acc, r => acc + match r { none n => 0 some w => match w { Weighed d => d.weight } }))"
+    }
+   ],
+   "edges": [
+    {
+     "name": "is-image",
+     "from": "look",
+     "case": "Seen",
+     "to": "image",
+     "guard": "regex.matches(\"png$\", out.name)",
+     "bind": "{ name: out.name, parts: out.parts, weight: shapes.weight(out.name) }"
+    },
+    {
+     "name": "is-other",
+     "from": "look",
+     "case": "Seen",
+     "to": "other",
+     "guard": "not regex.matches(\"png$\", out.name)",
+     "bind": "{ name: out.name }"
+    },
+    {
+     "name": "each-part",
+     "from": "image",
+     "case": "Named",
+     "to": "total",
+     "each": "filter(in.parts, p => regex.matches(\"^p\", p))",
+     "via": "weigh",
+     "bind": "{ name: it, weight: shapes.weight(it) }"
+    }
+   ]
+  },
+  {
+   "name": "short",
+   "start": "a",
+   "types": "provided shapes.even(n: Int): Bool",
+   "nodes": [
+    {
+     "name": "a",
+     "kind": "function",
+     "in": "{ x: Int }",
+     "out": "| Told { both: Bool, either: Bool }",
+     "ends": [
+      "Told"
+     ],
+     "transform": "Told({ both: false and shapes.even(in.x), either: true or shapes.even(in.x + 1) })"
+    }
+   ],
+   "edges": []
+  },
+  {
    "name": "json",
    "start": "run",
    "nodes": [
@@ -416,6 +545,27 @@
      "out": "| Sum { k: Int }",
      "ends": [
       "Sum"
+     ]
+    },
+    {
+     "name": "called-sub",
+     "kind": "flow",
+     "flow": "called",
+     "in": "{ name: Text, parts: List Text }",
+     "out": "| Skipped | Tally Int",
+     "ends": [
+      "Skipped",
+      "Tally"
+     ]
+    },
+    {
+     "name": "short-sub",
+     "kind": "flow",
+     "flow": "short",
+     "in": "{ x: Int }",
+     "out": "| Told { both: Bool, either: Bool }",
+     "ends": [
+      "Told"
      ]
     }
    ],

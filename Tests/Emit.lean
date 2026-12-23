@@ -185,8 +185,9 @@ def runExpr : IO Unit := do
   check "a match on anything but a name holds it first, and a case that carries nothing can still be read"
     (((pyOf "{ t: Text?, b: Bool }" "| Done { same: Bool }" "Done({ same: match (if in.b then in.t else none) { none n => n == {} some s => false } })").map
       (fun (py : String) => has py "    subject = input.t if input.b else None\n" && has py "    if subject is None:\n        n = " && has py "        s = subject\n")).toOption == some true)
-  expectError "a provided call is refused"
-    (pyOf "{ t: Text }" "| Done { b: Bool }" "Done({ b: regex.matches(\"a\", in.t) })") ["can't yet emit", "regex.matches"]
+  check "a provided call is a call of provided"
+    (((pyOf "{ t: Text }" "| Done { b: Bool }" "Done({ b: regex.matches(\"a\", in.t) })").map
+      (fun (py : String) => has py "    answer = provided.regex_matches(\"a\", input.t)\n")).toOption == some true)
   check "a scalar literal is its type's of"
     (((pyOf "{ }" "| Done { b: Bool }" "Done({ b: Date \"2026-12-23\" == Date \"2026-12-23\" })").map
       (fun (py : String) => has py "return Done(DoneValue(b=Date.of(\"2026-12-23\") == Date.of(\"2026-12-23\")))")).toOption == some true)
@@ -399,16 +400,12 @@ def runPackage : IO Unit := do
   let test := ((files.find? (·.path == "tests/test_echo_words.py")).map (·.content)).getD ""
   check "a test for each fixture, by name"
     (has test "    def test_boundary_0(self) -> None:\n        self.check(\"boundary-0\")\n" && has test "class FadeTest(" && has test "class RunTest(")
-  -- What 2a doesn't emit is refused whole.
   let order ← flowsOf "examples/order.json"
   let orderFile ← readFile "examples/order.json"
   let orderName := (order.head?.map (·.name)).getD ""
   check "the order is emitted, now that every operation has Python"
     (((Emit.package orderFile order orderName { package := "order" } "sound").map (fun (fs : List Emit.File) =>
       fs.any (fun f => f.path == "src/order/order_total.py" && has f.content "round_decimal("))).toOption == some true)
-  let label ← flowsOf "examples/label.json"
-  expectError "nor the label" (Emit.package (← readFile "examples/label.json") label "label-file" { package := "label" } "sound")
-    ["can't yet emit"]
   expectError "a flow the file doesn't have" (Emit.package file echo "nope" echoBinding "sound") ["no flow nope"]
   -- The binding
   expectEq "the default binding is named after the file"
@@ -506,14 +503,10 @@ def runReview : IO Unit := do
     (Emit.distinct ["A1Test", "A1Test", "RunTest"] ["RunTest"], Emit.distinct ["test_x_y", "test_x_y"])
     (["A1Test", "A1Test_2", "RunTest_2"], ["test_x_y", "test_x_y_2"])
   expectError "a package named as a module of Python's library is refused" (Emit.Binding.read "time.json" none) ["time", "Python's own library"]
-  -- Refusals say where.
-  expectError "a refused call names its node"
-    (do moduleOf (← loaded (flowOf [fnNode "a" "{ t: Text }" "| Done { t: Text }" "Done({ t: if regex.matches(\"a\", in.t) then in.t else \"\" })"])) "f")
-    ["regex.matches", "flow f, node a"]
-  expectError "a refused guard names its edge"
-    (do moduleOf (← loaded (graph [fnNode "a" "{ t: Text }" "| Done | Go" "if size(in.t) == 0 then Done else Go", handoff "h" "Int"]
-      [edgeJson "g" "a" "Go" "h" "0" [("guard", .str "regex.matches(\"a\", in.t)")]])) "f")
-    ["regex.matches", "flow f, edge g"]
+  -- A call inside a branch is made only where Lean makes it.
+  check "a call in a branch stays in the branch"
+    (((do moduleOf (← loaded (flowOf [fnNode "a" "{ t: Text }" "| Done { t: Text }" "Done({ t: if size(in.t) == 0 then \"\" else regex.replace(\"a\", in.t, \"b\") })"])) "f").map
+      (fun (py : String) => has py "    else:\n        answer = provided.regex_replace(\"a\", input.t, \"b\")\n")).toOption == some true)
 
 /-- A golden package is exactly what `flow emit` gives. -/
 def golden (name : String) (files : List Emit.File) : IO Unit := do
@@ -535,6 +528,6 @@ def runGolden : IO Unit := do
   let echo ← flowsOf "examples/fading-echo.json"
   golden "fading-echo" ((Emit.package file echo "echo-text" echoBinding "sound").toOption.getD [])
   let shapes ← flowsOf "examples/emitted/shapes.json"
-  golden "shapes" ((Emit.package (← readFile "examples/emitted/shapes.json") shapes "json" { package := "shapes" } "sound").toOption.getD [])
+  golden "shapes" ((Emit.package (← readFile "examples/emitted/shapes.json") shapes "json" { package := "shapes" } "open").toOption.getD [])
 
 end Tests.Emit

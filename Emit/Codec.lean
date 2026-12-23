@@ -1,4 +1,4 @@
-import Emit.Run
+import Emit.Provided
 /-!
 `codec.py`: each type from JSON and to JSON, as `Value.fromJson` reads it and `Value.toJson` prints it, and a rest
 as `flow run` prints it. The fixtures are that JSON, so the tests reach the code through these functions.
@@ -266,7 +266,7 @@ partial def codecFor (nm : Named) (write : Bool) (t : Ty) : Except String String
       | none => throw s!"flow emit can't yet emit the type {t.show}"
 
 /-- The text of `codec.py`, without its header. -/
-def codecModule (nm : Named) (flows : List Flow) : Except String String := do
+def codecModule (nm : Named) (flows : List Flow) (ds : List Provided := []) : Except String String := do
   let stems := codecStems nm
   let stem := fun (name : String) => (stems.lookup name).getD (snake name)
   let mut blocks : List (List String) := []
@@ -360,21 +360,49 @@ def codecModule (nm : Named) (flows : List Flow) : Except String String := do
      "        case Waiting(flow, node):",
      "            return {\"waiting\": node}",
      "        case Unanswered(flow, node, input):",
-     "            return {\"unanswered\": node, \"input\": INPUT_TO_JSON[(flow, node)](input)}",
-     "    raise TypeError(f\"not a rest: {rest!r}\")"]]
+     "            return {\"unanswered\": node, \"input\": INPUT_TO_JSON[(flow, node)](input)}"]
+     ++ (if ds.isEmpty then [] else [
+     "        case UnansweredCall(flow, node, interface, arguments):",
+     "            write = PROVIDED_IN_TO_JSON[interface]",
+     "            written = {name: to(value) for (name, to), value in zip(write.items(), arguments)}",
+     "            return {\"unanswered\": interface, \"node\": node, \"in\": written}"])
+     ++ ["    raise TypeError(f\"not a rest: {rest!r}\")"]]
+  let mut pin : List String := []
+  let mut pout : List String := []
+  let mut pinFrom : List String := []
+  let mut poutFrom : List String := []
+  for d in ds do
+    let each := fun (write : Bool) => do
+      let cs ← d.params.toList.mapM (fun (p, t) => do pure s!"{pyString p}: {← codecFor nm write t}")
+      pure (s!"{pyString d.name}: " ++ "{" ++ ", ".intercalate cs ++ "},")
+    pin := pin ++ [← each true]
+    pinFrom := pinFrom ++ [← each false]
+    pout := pout ++ [s!"{pyString d.name}: {← codecFor nm true d.res},"]
+    poutFrom := poutFrom ++ [s!"{pyString d.name}: {← codecFor nm false d.res},"]
+  let ptable := fun (name doc kind : String) (rows : List String) =>
+    [s!"# {doc}", s!"{name}: dict[str, {kind}] = " ++ "{"] ++ indent rows ++ ["}"]
+  let provided := if ds.isEmpty then [] else [
+    ptable "PROVIDED_IN_FROM_JSON" "A provided interface's arguments from JSON, by its name: each parameter, in order." "dict[str, Callable]" pinFrom,
+    ptable "PROVIDED_IN_TO_JSON" "A provided interface's arguments to JSON, by its name: each parameter, in order." "dict[str, Callable]" pin,
+    ptable "PROVIDED_OUT_FROM_JSON" "A provided interface's result from JSON, by its name." "Callable" poutFrom,
+    ptable "PROVIDED_OUT_TO_JSON" "A provided interface's result to JSON, by its name." "Callable" pout]
+  blocks := blocks.dropLast ++ provided ++ blocks.getLast?.toList
   let body := "\n\n\n".intercalate (blocks.map (fun b => "\n".intercalate b))
   let scalarHelpers := codecScalarHelpers.filter (fun (name, _) => (wordsIn body).contains name)
   let helpers := "\n".intercalate codecHelpers ++ String.join (scalarHelpers.map (fun (_, src) => "\n\n\n" ++ trimmed src))
   let words := wordsIn (helpers ++ body)
   let names := sortedNames (nm.typeNames.filter words.contains)
   let runtime := sortedNames (["Ended", "HandedOff", "NoEdge", "Rest", "Unanswered", "Waiting", "dumps", "loads"]
+    ++ (if ds.isEmpty then [] else ["UnansweredCall"])
     ++ ["is_uri", "is_uuid"].filter words.contains)
   let head := ["from __future__ import annotations", ""]
     ++ (if words.contains "base64" then ["import base64"] else [])
     ++ ["import decimal", "import re", "from typing import Any, Callable", "",
     s!"from ._runtime import {", ".intercalate runtime}"]
     ++ (if names.isEmpty then [] else [s!"from .types import {", ".intercalate names}"])
-    ++ ["", "__all__ = [\"INPUT_FROM_JSON\", \"INPUT_TO_JSON\", \"OUTPUT_FROM_JSON\", \"OUTPUT_TO_JSON\", \"dumps\", \"loads\", \"rest_to_json\"]",
+    ++ ["", "__all__ = [\"INPUT_FROM_JSON\", \"INPUT_TO_JSON\", \"OUTPUT_FROM_JSON\", \"OUTPUT_TO_JSON\", "
+          ++ (if ds.isEmpty then "" else "\"PROVIDED_IN_FROM_JSON\", \"PROVIDED_IN_TO_JSON\", \"PROVIDED_OUT_FROM_JSON\", \"PROVIDED_OUT_TO_JSON\", ")
+          ++ "\"dumps\", \"loads\", \"rest_to_json\"]",
         "", "_EXACT = 2**53", "", ""]
   pure ("\n".intercalate head ++ helpers ++ "\n\n\n" ++ body ++ "\n")
 

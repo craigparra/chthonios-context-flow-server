@@ -1,0 +1,20 @@
+{"interface": "float.sqrt",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "0f48f606ffcd23a90ef531e85af781e02bc5fc716171de9bc74546ae642183a6",
+  "generator": "0.2.0",
+  "by": "flow emit"},
+ "cases":
+ [{"name": "boundary-0", "in": {"x": 0}},
+  {"name": "boundary-1", "in": {"x": "-0.0"}},
+  {"name": "boundary-2", "in": {"x": 1}},
+  {"name": "boundary-3", "in": {"x": -1}},
+  {"name": "boundary-4", "in": {"x": "Infinity"}},
+  {"name": "boundary-5", "in": {"x": "-Infinity"}},
+  {"name": "boundary-6", "in": {"x": "NaN"}},
+  {"name": "boundary-7", "in": {"x": 0.0000000005e-314}},
+  {"name": "boundary-8",
+   "in":
+   {"x":
+    179769313486231570000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000}},
+  {"name": "boundary-9", "in": {"x": 1.5}}]}

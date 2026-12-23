@@ -1,6 +1,7 @@
 import Flow.Structure
 import Emit.Types
 import Emit.PyOps
+import Emit.PyProvided
 /-!
 An expression of the flow language as Python.
 
@@ -308,7 +309,11 @@ partial def compile (ctx : Ctx) (t : Ty) (e : Expr) : C Code := do
       need name
       pure { stmts := cs.flatMap (·.stmts), expr := s!"{name}({", ".intercalate (cs.map (·.expr))})" }
     | none => unsupported s!"the operation {op.name} on ({", ".intercalate (ts.map Ty.show)})"
-  | .provided name _ _ _ => unsupported s!"a call of the provided interface {name}"
+  | .provided name params _ args => do
+    -- A call is a statement of its own, where Lean makes it: Python can then neither skip it nor make it early.
+    let cs ← compileAll ctx ((params.toList.map (·.2)).zip (exprsList args))
+    let r ← freshName "answer"
+    pure { stmts := cs.flatMap (·.stmts) ++ [s!"{r} = provided.{providedFn name}({", ".intercalate (cs.map (·.expr))})"], expr := r }
 partial def compileAll (ctx : Ctx) : List (Ty × Expr) → C (List Code)
   | [] => pure []
   | (t, e) :: rest => do
@@ -329,6 +334,15 @@ def Scope.start (nm : Named) (f : Flow) (n : Node) (names : List (String × Stri
   { names, hint := camel n.name ++ "Record",
     used := pyKeywords ++ pyBuiltins ++ runtimeNames ++ nm.used ++ f.nodes.map nodeFn ++ names.map (·.2) }
 
+/-- Whether any of the expressions calls a provided interface. -/
+def callsAny (es : List Expr) : Bool := es.any (fun e => !e.calls.isEmpty)
+
+/-- The last parameter of a function whose code calls a provided interface. -/
+def takesProvided (es : List Expr) : String := if callsAny es then ", provided: Provided" else ""
+
+/-- The last argument for such a function, from `_at_<node>`. -/
+def givesProvided (es : List Expr) : String := if callsAny es then ", state.provided" else ""
+
 /-- A function node as a Python function: its lines, and the runtime functions it calls. -/
 def nodeFunction (f : Flow) (n : Node) : M (List String × List String) := do
   let tr ← match n.kind, n.transform with
@@ -338,6 +352,6 @@ def nodeFunction (f : Flow) (n : Node) : M (List String × List String) := do
   let outT ← tyName (outputHint n) (.union n.outW)
   let (c, sc) ← located s!"flow {f.name}, node {n.name}"
     ((compile (nodeCtx n) (.union n.outW) tr).run (Scope.start (← get) f n [("in", "input")]))
-  pure ([s!"def {nodeFn n}(input: {inT}) -> {outT}:"] ++ indent (c.stmts ++ [s!"return {c.expr}"]), sc.needs)
+  pure ([s!"def {nodeFn n}(input: {inT}{takesProvided [tr]}) -> {outT}:"] ++ indent (c.stmts ++ [s!"return {c.expr}"]), sc.needs)
 
 end Emit

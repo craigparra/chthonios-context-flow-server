@@ -53,4 +53,5 @@ unsafe def main : IO UInt32 := do
   Tests.EmitRest.runScalars
   Tests.EmitRest.runCollections
   Tests.EmitRest.runOps
+  Tests.EmitRest.runProvided
   finish

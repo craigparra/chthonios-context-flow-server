@@ -55,6 +55,21 @@ def flowNeeds (flows : List Flow) (f : Flow) : FlowNeeds :=
 /-- The edges that leave `n` on the case `c`, in the flow's order. -/
 def edgesOn (f : Flow) (n : Node) (c : String) : List Edge := f.edges.filter (fun e => e.src == n.name && e.onCase == c)
 
+/-- The guards of the edges that leave `n`. -/
+def guardsOf (f : Flow) (n : Node) : List Expr := (f.edges.filter (·.src == n.name)).filterMap (·.guard)
+
+/-- Every expression `_at_<node>` evaluates: the node's own, and those of the edges that leave it. -/
+def nodeExprs (f : Flow) (n : Node) : List Expr :=
+  (if n.kind == .function then n.transform.toList else if n.kind == .effect || n.kind == .relation then n.ensures.toList else [])
+  ++ (f.edges.filter (·.src == n.name)).flatMap (fun e => e.guard.toList ++ [e.bind] ++ e.each.toList)
+
+/-- `_at_<node>`'s lines, which rest at a call no interface answers when the node makes one. -/
+def restingAt (f : Flow) (n : Node) (lines : List String) : List String :=
+  if callsAny (nodeExprs f n) then
+    ["try:"] ++ indent lines ++ ["except NoAnswer as lacking:",
+      s!"    return UnansweredCall({pyString f.name}, {pyString n.name}, lacking.interface, lacking.arguments)"]
+  else lines
+
 /-- `_<node>_edges`: the names of the edges whose guards hold. -/
 def edgesFunction (f : Flow) (n : Node) (inT outT : String) : M (List String × List String) := do
   let mut arms : List String := []
@@ -75,7 +90,7 @@ def edgesFunction (f : Flow) (n : Node) (inT outT : String) : M (List String × 
         needs := needs ++ sc.needs
         body := body ++ cg.stmts ++ [s!"if {cg.expr}:"] ++ indent [s!"edges.append({pyString e.name})"]
     arms := arms ++ [s!"case {cls}({if binds then "out" else ""}):"] ++ indent body
-  let head := s!"def {edgesFn n}(input: {inT}, output: {outT}) -> list[str]:"
+  let head := s!"def {edgesFn n}(input: {inT}, output: {outT}{takesProvided (guardsOf f n)}) -> list[str]:"
   if arms.isEmpty then pure ([head] ++ indent ["return []"], needs)
   else pure ([head] ++ indent (["edges = []", "match output:"] ++ indent arms ++ ["return edges"]), needs)
 
@@ -116,6 +131,11 @@ def suppliedFlowField (flows : List Flow) (f : Flow) (name : String) : String :=
     | .inl _ => false
     | .inr g => g.name == name)).map (·.1)).getD name
 
+/-- What a flow passes to a flow it runs, after the input. -/
+def subArgs (flows : List Flow) (f g : Flow) : String :=
+  (if (flowNeeds flows g).supplied then s!", state.supplied.{suppliedFlowField flows f g.name}" else "")
+  ++ (if (flowNeeds flows g).provided then ", provided=state.provided" else "")
+
 /-- What `_at_<node>` does once it has `output`: end, follow the one edge, or rest for want of one. -/
 def afterOutput (flows : List Flow) (f : Flow) (n : Node) : M (List String × List String) := do
   let target (name : String) (next : String) : M String := do
@@ -144,10 +164,10 @@ def afterOutput (flows : List Flow) (f : Flow) (n : Node) : M (List String × Li
     for (c, ct) in cases do
       if isEnd c then
         lines := lines ++ [s!"if isinstance(output, {← caseClass c ct}):"] ++ indent [ended c ct]
-    lines := lines ++ [s!"edges = {edgesFn n}(input, output)"]
+    lines := lines ++ [s!"edges = {edgesFn n}(input, output{givesProvided (guardsOf f n)})"]
     for (c, ct) in cases do
       for e in edgesOn f n c do
-        let bound := s!"{bindFn e}(input, output)"
+        let bound := s!"{bindFn e}(input, output{givesProvided [e.bind]})"
         let goes ← match e.each, e.bound with
           | some ex, _ => do
             let (g, _, _) ← eachParts flows f n ct e ex
@@ -170,9 +190,9 @@ def afterOutput (flows : List Flow) (f : Flow) (n : Node) : M (List String × Li
               | _ => pure Fields.nil
             let dstT ← tyName (inputHint dst) dst.inTy
             let from_ ← if fromT == Ty.unit then do pure s!"{← tyName (dstT ++ "From") fromT}()" else pure "output.value"
-            let sup := if (flowNeeds flows g).supplied then s!", state.supplied.{suppliedFlowField flows f g.name}" else ""
-            pure ([ "results = []", s!"for it in {eachFn e}(input, output):"] ++ indent (
-                [s!"rest = {subModule g}.run({bindFn e}(input, output, it){sup})", "match rest:"] ++ indent (arms ++
+            let sup := subArgs flows f g
+            pure ([ "results = []", s!"for it in {eachFn e}(input, output{givesProvided [ex]}):"] ++ indent (
+                [s!"rest = {subModule g}.run({bindFn e}(input, output, it{givesProvided [e.bind]}){sup})", "match rest:"] ++ indent (arms ++
                   ["case NoEdge() | UnansweredCall():", "    return rest", "case _:", "    results.append(None)"]))
               ++ [← target e.dst s!"{dstT}({pyField dstFs "from"}={from_}, {pyField dstFs "results"}=results)"])
           | none, bound? => match bound? with
@@ -203,7 +223,7 @@ def bindFunctions (flows : List Flow) (f : Flow) (n : Node) (inT outT : String) 
         needs := needs ++ sc.needs
         let out := if sc.refs.contains "out" then ["out = output.value"] else []
         let dstT ← tyName (inputHint dst) dst.inTy
-        blocks := blocks ++ [[s!"def {bindFn e}(input: {inT}, output: {outT}) -> {dstT}:"]
+        blocks := blocks ++ [[s!"def {bindFn e}(input: {inT}, output: {outT}{takesProvided [e.bind]}) -> {dstT}:"]
           ++ indent (out ++ cb.stmts ++ [s!"return {cb.expr}"])]
       | some ex =>
         let (_, start, et) ← eachParts flows f n ct e ex
@@ -216,10 +236,10 @@ def bindFunctions (flows : List Flow) (f : Flow) (n : Node) (inT outT : String) 
         let etT ← tyName (camel e.name ++ "Item") et
         let startT ← tyName (inputHint start) start.inTy
         blocks := blocks ++ [
-          [s!"def {eachFn e}(input: {inT}, output: {outT}) -> list[{etT}]:",
+          [s!"def {eachFn e}(input: {inT}, output: {outT}{takesProvided [ex]}) -> list[{etT}]:",
            "    \"\"\"What " ++ docText e.name ++ " runs " ++ docText (e.via.getD "") ++ " for, once each.\"\"\""]
             ++ indent (outOf sx ++ cx.stmts ++ [s!"return {cx.expr}"]),
-          [s!"def {bindFn e}(input: {inT}, output: {outT}, it: {etT}) -> {startT}:"]
+          [s!"def {bindFn e}(input: {inT}, output: {outT}, it: {etT}{takesProvided [e.bind]}) -> {startT}:"]
             ++ indent (outOf sc ++ cb.stmts ++ [s!"return {cb.expr}"])]
   pure (blocks, needs)
 
@@ -227,7 +247,7 @@ def ensuresFn (n : Node) : String := s!"_ensures_{nodeFn n}"
 
 /-- `_ensures_<node>`: whether an output keeps the node's `ensures`, for an input. -/
 def ensuresFunction (f : Flow) (n : Node) (inT outT : String) : M (List String × List String) := do
-  let head := s!"def {ensuresFn n}(input: {inT}, output: {outT}) -> bool:"
+  let head := s!"def {ensuresFn n}(input: {inT}, output: {outT}{takesProvided n.ensures.toList}) -> bool:"
   match n.ensures with
   | none => pure ([head, s!"    \"\"\"{n.name} promises nothing of its output.\"\"\"", "    return True"], [])
   | some ens => do
@@ -272,8 +292,8 @@ def nodeBlocks (flows : List Flow) (f : Flow) (n : Node) : M (List (List String)
     let broken := s!"raise ContractBroken({pyString f.name}, {pyString n.name}, input, output)"
     let at_ := [s!"def {atFn n}(input: {inT}, state: _State) -> Rest | Goto:"] ++ indent (
       [s!"output = state.supplied.{suppliedNodeField flows f n.name}(input)", "if output is None:",
-       s!"    return Unanswered({pyString f.name}, {pyString n.name}, input)",
-       s!"if not {isCase} or not {ensuresFn n}(input, output):", "    " ++ broken] ++ after)
+       s!"    return Unanswered({pyString f.name}, {pyString n.name}, input)"] ++ restingAt f n (
+       [s!"if not {isCase} or not {ensuresFn n}(input, output{givesProvided n.ensures.toList}):", "    " ++ broken] ++ after))
     pure ([ens, edges] ++ binds ++ [at_], needs0 ++ needs1 ++ needs2 ++ needs3)
   | .function | .flow => do
     let inT ← tyName (inputHint n) n.inTy
@@ -284,7 +304,8 @@ def nodeBlocks (flows : List Flow) (f : Flow) (n : Node) : M (List (List String)
     let st := if (flowNeeds flows f).any then ", state: _State" else ""
     if n.kind == .function then
       let (fn, needs0) ← nodeFunction f n
-      let at_ := [s!"def {atFn n}(input: {inT}{st}) -> Rest | Goto:"] ++ indent ([s!"output = {nodeFn n}(input)"] ++ after)
+      let at_ := [s!"def {atFn n}(input: {inT}{st}) -> Rest | Goto:"]
+        ++ indent (restingAt f n ([s!"output = {nodeFn n}(input{givesProvided n.transform.toList})"] ++ after))
       pure ([fn, edges] ++ binds ++ [at_], needs0 ++ needs1 ++ needs2 ++ needs3)
     else
       let g ← match n.sub.bind (findFlow flows) with
@@ -296,8 +317,8 @@ def nodeBlocks (flows : List Flow) (f : Flow) (n : Node) : M (List (List String)
         arms := arms ++ (if ct == Ty.unit then [s!"case Ended(case={pyString c}):"] ++ indent [s!"output = {cls}()"]
           else [s!"case Ended(case={pyString c}, value=value):"] ++ indent [s!"output = {cls}(value)"])
       let at_ := [s!"def {atFn n}(input: {inT}{st}) -> Rest | Goto:"] ++ indent (
-        [s!"rest = {subModule g}.run(input{if (flowNeeds flows g).supplied then s!", state.supplied.{suppliedFlowField flows f g.name}" else ""})", "match rest:"] ++ indent (arms ++ ["case _:"] ++ indent ["return rest"])
-        ++ after)
+        [s!"rest = {subModule g}.run(input{subArgs flows f g})", "match rest:"] ++ indent (arms ++ ["case _:"] ++ indent ["return rest"])
+        ++ restingAt f n after)
       pure ([edges] ++ binds ++ [at_], needs1 ++ needs2 ++ needs3)
 
 /-- The words of a text: each run of letters, digits and `_`. -/
@@ -332,18 +353,27 @@ def flowModule (flows : List Flow) (f : Flow) : M (String × List String) := do
   let budget := "{" ++ ", ".intercalate ((f.edges.filter (·.bound.isSome)).map (fun e => s!"{pyString e.name}: {e.bound.getD 0}")) ++ "}"
   let goes := if start.kind == .handoff then [s!"return HandedOff({pyString f.name}, {pyString start.name}, input)"]
     else (if fn.any then [s!"state = _State({", ".intercalate ((if fn.budget then [s!"budget={budget}"] else [])
-        ++ (if fn.supplied then ["supplied=bodies() if supplied is None else supplied"] else []))})"] else [])
+        ++ (if fn.supplied then ["supplied=bodies() if supplied is None else supplied"] else [])
+        ++ (if fn.provided then ["provided=Standard() if provided is None else provided"] else []))})"] else [])
       ++ [s!"step = {atFn start}(input{st})", "while isinstance(step, Goto):", s!"    step = step.at(step.input{st})", "return step"]
-  let params := if fn.supplied then ", supplied: Supplied | None = None" else ""
-  let doc := if fn.supplied then
+  let params := (if fn.supplied then ", supplied: Supplied | None = None" else "")
+    ++ (if fn.provided then ", provided: Provided | None = None" else "")
+  let lead := s!"Runs {f.name} from its start, {start.name}, until the run rests."
+  let supDoc := "`supplied` answers for each effect and relation node. Without it, the body files do."
+  let proDoc := "`provided` answers each provided interface. Without it, Standard does, where it has a default."
+  let doc := match fn.supplied, fn.provided with
+    | false, false => [s!"    \"\"\"{lead}\"\"\""]
+    | true, false =>
       [s!"    \"\"\"Runs {f.name} from its start, {start.name}, until the run rests. `supplied` answers for each effect and",
        "    relation node. Without it, the body files do.\"\"\""]
-    else [s!"    \"\"\"Runs {f.name} from its start, {start.name}, until the run rests.\"\"\""]
+    | false, true => [s!"    \"\"\"{lead}", "    " ++ proDoc ++ "\"\"\""]
+    | true, true => [s!"    \"\"\"{lead}", "    " ++ supDoc, "    " ++ proDoc ++ "\"\"\""]
   let run := [s!"def run(input: {inT}{params}) -> Rest:"] ++ doc ++ indent goes
   let supplied ← suppliedBlocks flows f
   let state := if fn.any then
       [["@dataclass", "class _State:", s!"    \"\"\"What one run of {f.name} carries from node to node.\"\"\"", ""]
-        ++ indent ((if fn.budget then ["budget: dict[str, int]"] else []) ++ (if fn.supplied then ["supplied: Supplied"] else []))]
+        ++ indent ((if fn.budget then ["budget: dict[str, int]"] else []) ++ (if fn.supplied then ["supplied: Supplied"] else [])
+          ++ (if fn.provided then ["provided: Provided"] else []))]
     else []
   blocks := supplied ++ state ++ blocks
   let binds := if f.edges.isEmpty then [] else
@@ -352,7 +382,7 @@ def flowModule (flows : List Flow) (f : Flow) : M (String × List String) := do
   let words := wordsIn body
   let nm ← get
   let typeNames := sortedNames (nm.typeNames.filter words.contains)
-  let runtime := sortedNames ((["ContractBroken", "is_a", "Ended", "Goto", "HandedOff", "NoEdge", "Rest", "Unanswered", "UnansweredCall", "Waiting"] ++ needs).filter words.contains)
+  let runtime := sortedNames ((["ContractBroken", "is_a", "Ended", "Goto", "HandedOff", "NoAnswer", "NoEdge", "Rest", "Unanswered", "UnansweredCall", "Waiting"] ++ needs).filter words.contains)
   let subs := ((f.nodes.filterMap (·.sub) ++ f.edges.filterMap (·.via)).filterMap (findFlow flows)).foldl
     (fun acc g => if acc.any (·.name == g.name) then acc else acc ++ [g]) []
   let subs := (subs.toArray.qsort (fun a b => flowModuleName a < flowModuleName b)).toList
@@ -363,6 +393,7 @@ def flowModule (flows : List Flow) (f : Flow) : M (String × List String) := do
     ++ subs.map (fun g => s!"from . import {flowModuleName g} as {subModule g}")
     ++ (if f.nodes.any isSupplied then [s!"from .bodies import {flowModuleName f} as _bodies"] else [])
     ++ [s!"from ._runtime import {", ".intercalate runtime}"]
+    ++ (if fn.provided then ["from .provided import Provided, Standard"] else [])
     ++ (if typeNames.isEmpty then [] else [s!"from .types import {", ".intercalate typeNames}"])
   pure ("\n".intercalate imports ++ "\n\n\n" ++ body ++ "\n", sortedNames needs)
 

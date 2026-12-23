@@ -3,6 +3,7 @@
   {
    "name": "ops",
    "start": "literals",
+   "types": "provided ops.even(n: Int): Bool\nprovided ops.next(n: Int): Int\n  ensures 0 <= out",
    "nodes": [
     {
      "name": "literals",
@@ -6074,6 +6075,76 @@
        }
       }
      ]
+    },
+    {
+     "name": "floats-called",
+     "kind": "function",
+     "in": "{ a: Float64, b: Float64 }",
+     "out": "| FloatsCalled { sum: Float64, diff: Float64, product: Float64, quotient: Float64, root: Float64 }",
+     "ends": [
+      "FloatsCalled"
+     ],
+     "transform": "FloatsCalled({ sum: float.add(in.a, in.b), diff: float.sub(in.a, in.b), product: float.mul(in.a, in.b), quotient: float.div(in.a, in.b), root: float.sqrt(in.a) })"
+    },
+    {
+     "name": "floats-near",
+     "kind": "function",
+     "in": "{ d: Decimal }",
+     "out": "| FloatsNear { near: Float64 }",
+     "ends": [
+      "FloatsNear"
+     ],
+     "transform": "FloatsNear({ near: float.of_decimal(in.d) })"
+    },
+    {
+     "name": "floats-back",
+     "kind": "function",
+     "in": "{ x: Float64, n: Int }",
+     "out": "| FloatsBack { back: Decimal? }",
+     "ends": [
+      "FloatsBack"
+     ],
+     "transform": "FloatsBack({ back: float.to_decimal(in.x, in.n, HalfEven) })"
+    },
+    {
+     "name": "zones-called",
+     "kind": "function",
+     "in": "{ at: Instant, day: Date, time: Time, zone: Text }",
+     "out": "| ZonesCalled { local: { date: Date, time: Time }?, moment: Instant? }",
+     "ends": [
+      "ZonesCalled"
+     ],
+     "transform": "ZonesCalled({ local: zone.to_local(in.at, in.zone), moment: zone.to_instant(in.day, in.time, in.zone) })"
+    },
+    {
+     "name": "texts-called",
+     "kind": "function",
+     "in": "{ t: Text, p: Text }",
+     "out": "| TextsCalled { found: Bool, swapped: Text, up: Text, down: Text, order: Int }",
+     "ends": [
+      "TextsCalled"
+     ],
+     "transform": "TextsCalled({ found: regex.matches(in.p, in.t), swapped: regex.replace(in.p, in.t, \"-\"), up: locale.upper(in.t, \"tr\"), down: locale.lower(in.t, \"tr\"), order: locale.compare(in.t, in.p, \"sv\") })"
+    },
+    {
+     "name": "bytes-called",
+     "kind": "function",
+     "in": "{ data: Bytes }",
+     "out": "| BytesCalled { digest: Bytes, small: Bytes, back: Bytes? }",
+     "ends": [
+      "BytesCalled"
+     ],
+     "transform": "BytesCalled({ digest: hash.sha256(in.data), small: compress.deflate(in.data), back: compress.inflate(in.data) })"
+    },
+    {
+     "name": "short-cut",
+     "kind": "function",
+     "in": "{ x: Int, ok: Bool }",
+     "out": "| ShortCut { both: Bool, either: Bool, picked: Int, each: Bool }",
+     "ends": [
+      "ShortCut"
+     ],
+     "transform": "ShortCut({ both: in.ok and ops.even(in.x), either: in.ok or ops.even(in.x + 1), picked: if in.ok then ops.next(in.x) else 0, each: all([in.x, in.x + 2], n => ops.even(n)) })"
     }
    ],
    "edges": []
