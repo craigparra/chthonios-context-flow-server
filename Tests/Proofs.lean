@@ -24,32 +24,47 @@ example : ¬ (flow_goal% "examples/corpus-check.json" "corpus-check" "never:summ
   revert this
   decide
 
-/-! The fading echo. The search can't cover every list of words, and `flow_auto` can't see through a fold, so its two
-`ensures` are proved by hand, each with an invariant of the fold. The same proofs are stored in
-`examples/fading-echo.proofs.json`, which the prover's tests check. -/
+/-! The fading echo. The search can't cover every list of words, and `flow_auto` can't see through a fold, so these
+are proved by hand. The same proofs are stored in `examples/fading-echo.proofs.json`, which the prover's tests
+check. -/
 
-example : (flow_goal% "examples/fading-echo.json" "fading-echo" "guards:fade:Echoed").Holds := by
+example : (flow_goal% "examples/fading-echo.json" "echo-words" "guards:fade:Echoed").Holds := by
   flow_auto
 
-example : (flow_goal% "examples/fading-echo.json" "fading-echo" "ensures:fade").Holds := by
+example : (flow_goal% "examples/fading-echo.json" "echo-text" "ensures:split-text").Holds := by
+  flow_intro
+  rename_i o text d hd s hs ho heval
+  rcases hasType_opt.mp hd with rfl | ⟨dv, rfl, hdv⟩ <;> rcases hasType_opt.mp hs with rfl | ⟨sv, rfl, hsv⟩ <;>
+    (try obtain ⟨dt, rfl⟩ := hasType_text.mp hdv) <;> (try obtain ⟨st, rfl⟩ := hasType_text.mp hsv) <;>
+    flow_eval at heval <;> subst heval <;> flow_eval <;> simp [Text.join_split]
+
+example : (flow_goal% "examples/fading-echo.json" "echo-words" "ensures:fade").Holds := by
   flow_intro
   rename_i o joiner sep ws hws ho heval
   obtain ⟨r, hr, rfl⟩ := eval_tag_some heval
   have inv := eval_fold_invariant (vs := ws)
-    (I := fun done a => ∃ full ls, a = .record (.cons "full" (.text full) (.cons "lines" (.list ls) .nil))
-      ∧ ls.toList.length = done.length)
-    (by flow_eval) (by flow_eval) ⟨"", .nil, rfl, rfl⟩
+    (I := fun done a => ∃ full seen ls, a = .record (.cons "full" (.text full) (.cons "seen" (.int seen)
+        (.cons "lines" (.list ls) .nil)))
+      ∧ ls.toList.length = (done.filter (Value.textHas (fun s => decide (0 < Text.size s)))).length)
+    (by flow_eval) (by flow_eval) ⟨"", 0, .nil, rfl, rfl⟩
     (by
-      rintro done a v a' hv ⟨full, ls, rfl, hlen⟩ h
+      rintro done a v a' hv ⟨full, seen, ls, rfl, hlen⟩ h
       obtain ⟨w, rfl⟩ := hasType_text.mp (allHave_mem _ _ hws v hv)
       flow_eval at h
-      by_cases hd : ls.toList = [] <;> simp [hd] at h <;> subst h <;>
-        exact ⟨_, _, rfl, by simp [Values.toList, hlen]⟩) hr
-  obtain ⟨full, ls, rfl, hlen⟩ := inv
+      rcases Text.size_zero_or_pos w with hw | hw
+      · by_cases h0 : seen = 0 <;> simp [h0, hw] at h <;> subst h <;> refine ⟨_, _, _, rfl, ?_⟩ <;>
+          simp [List.filter_append, hw, hlen]
+      · by_cases h0 : seen = 0 <;> simp [h0, Int.ne_of_gt hw] at h <;> subst h <;> refine ⟨_, _, _, rfl, ?_⟩ <;>
+          simp [List.filter_append, hw, hlen, Values.toList]) hr
+  obtain ⟨full, seen, ls, rfl, hlen⟩ := inv
   flow_eval
-  simp [hlen]
+  rw [filterVals_eq _ (Value.textHas (fun s => decide (0 < Text.size s))) ws (by
+    intro v hv
+    obtain ⟨w, rfl⟩ := hasType_text.mp (allHave_mem _ _ hws v hv)
+    simp)]
+  simp [hlen, toList_ofList]
 
-example : (flow_goal% "examples/fading-echo.json" "fading-echo" "ensures:join").Holds := by
+example : (flow_goal% "examples/fading-echo.json" "echo-words" "ensures:join").Holds := by
   flow_intro
   rename_i o sep ls hls ho heval
   obtain ⟨r, hr, rfl⟩ := eval_tag_some heval
@@ -64,20 +79,6 @@ example : (flow_goal% "examples/fading-echo.json" "fading-echo" "ensures:join").
       by_cases hd : done = [] <;> simp [hd] at ha <;> subst ha <;> simp [hd]) hr
   obtain ⟨t, rfl⟩ := inv
   flow_eval
-
-/-! The lengths of what the list operations give, as a proof by hand wants them. -/
-example (l : List Value) (n : Int) : (takeL l n).length ≤ l.length := by
-  rw [length_takeL]; exact Text.clamp_le n l.length
-example (l : List Value) (n : Int) : (takeL l n).length + (dropL l n).length = l.length := by
-  rw [length_takeL, length_dropL]; have := Text.clamp_le n l.length; omega
-example (l : List Int) : (sortL intLe l).length = l.length := length_sortL intLe l
-example (l : List Value) : (distinctL l).length ≤ l.length := length_distinctL l
-example (f : Value → Option Value) (vs ws : Values) (h : filterVals f vs = some ws) : ws.length ≤ vs.length :=
-  length_filterVals f vs ws h
-example (vs : List Value) : (Values.ofList vs.reverse).toList.length = vs.length := by
-  rw [toList_ofList, List.length_reverse]
-example (t : String) : 0 < (Text.split t " ").length := Text.length_split_pos t " "
-
 
 /-- `flow_eval` sees through a call of an operation. -/
 example (d : Int) : Flow.eval [("x", Flow.Value.none)]

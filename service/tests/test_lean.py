@@ -82,11 +82,11 @@ def test_the_example_checks_as_sound_and_says_how(example):
 def test_the_echo_is_sound_only_with_its_proofs():
     echo = json.loads((EXAMPLES / "fading-echo.json").read_text())
     proofs = json.loads((EXAMPLES / "fading-echo.proofs.json").read_text())["proofs"]
-    assert [c["status"] for c in Lean().check(echo)] == ["open"]
-    with_proofs = Lean().check(echo, proofs)[0]
-    assert with_proofs["status"] == "sound"
-    assert [o["by"] for o in with_proofs["obligations"]] == [
-        "auto", {"proof": "fade-keeps-every-word"}, {"proof": "join-counts-its-lines"}]
+    assert [(c["flow"], c["status"]) for c in Lean().check(echo)] == [("echo-words", "open"), ("echo-text", "open")]
+    with_proofs = Lean().check(echo, proofs)
+    assert [c["status"] for c in with_proofs] == ["sound", "sound"]
+    assert [o["by"] for c in with_proofs for o in c["obligations"]] == [
+        "auto", {"proof": "fade-says-each-word-once"}, {"proof": "join-counts-its-lines"}, {"proof": "join-undoes-split"}]
 
 
 @real
@@ -95,7 +95,7 @@ def test_the_echo_is_sound_only_with_its_proofs():
     ("flow_auto\n#eval 1", "parse"), ("have s : String := include_str \"/etc/hostname\"\nflow_auto", "include_str")])
 def test_a_proof_that_cheats_is_refused_and_the_flow_stays_open(tactics, word):
     echo = json.loads((EXAMPLES / "fading-echo.json").read_text())
-    cheat = {"name": "cheat", "flow": "fading-echo", "obligation": "ensures:fade", "lean": tactics}
+    cheat = {"name": "cheat", "flow": "echo-words", "obligation": "ensures:fade", "lean": tactics}
     check = Lean().check(echo, [cheat])[0]
     fade = next(o for o in check["obligations"] if o["id"] == "ensures:fade")
     assert (check["status"], fade["status"]) == ("open", "open")

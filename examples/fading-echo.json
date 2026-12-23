@@ -1,16 +1,17 @@
 {
   "flows": [
     {
-      "name": "fading-echo",
+      "name": "echo-words",
       "start": "fade",
+      "types": "language 2",
       "nodes": [
         {
           "name": "fade",
           "kind": "function",
           "in": "{ joiner: Text, separator: Text, words: List Text }",
-          "out": "| Echoed { full: Text, lines: List Text }",
-          "transform": "Echoed(fold(in.words, { full: \"\", lines: [] }, acc, w =>\n  let line = if length(acc.lines) == 0 then w else acc.full ++ in.joiner ++ w in\n  { full: line, lines: [line] ++ acc.lines }))",
-          "ensures": "match out { Echoed e => length(e.lines) == length(in.words) }"
+          "out": "| Echoed { full: Text, seen: Int, lines: List Text }",
+          "transform": "Echoed(fold(in.words, { full: \"\", seen: 0, lines: [] }, acc, w =>\n  let full = if acc.seen == 0 then w else acc.full ++ in.joiner ++ w in\n  { full: full, seen: acc.seen + 1, lines: if size(w) == 0 then acc.lines else [full] ++ acc.lines }))",
+          "ensures": "match out { Echoed e => length(e.lines) == length(filter(in.words, w => 0 < size(w))) }"
         },
         {
           "name": "join",
@@ -45,6 +46,40 @@
           "to": "silent",
           "guard": "length(out.lines) <= 0",
           "bind": "in"
+        }
+      ]
+    },
+    {
+      "name": "echo-text",
+      "start": "split-text",
+      "types": "language 2",
+      "nodes": [
+        {
+          "name": "split-text",
+          "kind": "function",
+          "in": "{ text: Text, delimiter: Text?, separator: Text? }",
+          "out": "| Pieces { joiner: Text, separator: Text, words: List Text }",
+          "transform": "let joiner = default(in.delimiter, \" \") in\nPieces({ joiner: joiner, separator: default(in.separator, \"\\n\"), words: split(in.text, joiner) })",
+          "ensures": "match out { Pieces p => join(p.words, p.joiner) == in.text }"
+        },
+        {
+          "name": "echo",
+          "kind": "flow",
+          "flow": "echo-words",
+          "in": "{ joiner: Text, separator: Text, words: List Text }",
+          "out": "| Spoken { text: Text, lines: Int }",
+          "ends": [
+            "Spoken"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "name": "say",
+          "from": "split-text",
+          "case": "Pieces",
+          "to": "echo",
+          "bind": "out"
         }
       ]
     }

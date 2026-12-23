@@ -26,7 +26,7 @@ macro_rules
      try simp [eval, evalBin, evalFields, evalList, evalArms, List.lookup, VFields.find?, givesTrue, accepts, guardEnv,
        filled, anyVals_eq, allVals_eq, length_eq, List.filter_cons, Value.none, Value.some, Value.tag0, Value.unit,
        Values.toList, Values.append, Values.length, Op.run, Op.mono?, Op.gen?, Gen.run, optValue, applyFn, Base.get, Base.put, textsOf, intsOf,
-       Value.listOf, Values.ofList] $[$loc]?))
+       Value.listOf, Values.ofList, textsOf_ofList, intsOf_ofList, toList_ofList] $[$loc]?))
 
 /-- Closes a goal by arithmetic, by simplifying with the hypotheses, by `grind`, or by cases on each `if` and
 `match` and then those. -/

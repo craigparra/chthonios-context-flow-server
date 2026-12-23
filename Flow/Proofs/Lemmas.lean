@@ -174,6 +174,58 @@ theorem eval_fold_invariant {env : Env} {xs init body : Expr} {acc x : String} {
   simp only [eval, hxs, hi] at h
   simpa using foldVals_invariant I vs [] i r h0 hstep h
 
+/-- An optional is absent, or a value of its type. -/
+theorem hasType_opt {v : Value} {t : Ty} :
+    HasType v (Ty.opt t) ↔ v = .tag "none" (.record .nil) ∨ ∃ p, v = .tag "some" p ∧ HasType p t := by
+  constructor
+  · intro h
+    cases h with
+    | tag hf hp =>
+      rename_i n p ct
+      simp only [Fields.find?] at hf
+      split at hf
+      · rename_i hn
+        simp at hf
+        subst hf hn
+        exact .inl (by rw [hasType_unit.mp hp])
+      · split at hf
+        · rename_i hn
+          simp at hf
+          subst hf hn
+          exact .inr ⟨p, rfl, hp⟩
+        · simp at hf
+  · rintro (rfl | ⟨p, rfl, hp⟩)
+    · exact none_has t
+    · exact some_has hp
+
+@[simp] theorem textsOf_ofList : ∀ (l : List String), textsOf (Values.ofList (l.map .text)) = some l
+  | [] => rfl
+  | s :: rest => by simp [Values.ofList, textsOf, textsOf_ofList rest]
+
+@[simp] theorem intsOf_ofList : ∀ (l : List Int), intsOf (Values.ofList (l.map .int)) = some l
+  | [] => rfl
+  | i :: rest => by simp [Values.ofList, intsOf, intsOf_ofList rest]
+
+/-- Whether the value is a text that a Lean test accepts. For stating what a `filter` over texts keeps. -/
+def Value.textHas (q : String → Bool) : Value → Bool
+  | .text s => q s
+  | _ => false
+
+@[simp] theorem Value.textHas_text (q : String → Bool) (s : String) : (Value.text s).textHas q = q s := rfl
+
+/-- A text is empty or has a size above nothing. -/
+theorem Text.size_zero_or_pos (s : String) : Text.size s = 0 ∨ 0 < Text.size s := by
+  unfold Text.size; omega
+
+/-- `filter` keeps the elements a Lean test accepts, when the flow's test agrees with it on every element. -/
+theorem filterVals_eq (f : Value → Option Value) (p : Value → Bool) : ∀ (vs : Values),
+    (∀ v ∈ vs.toList, f v = some (.bool (p v))) → filterVals f vs = some (Values.ofList (vs.toList.filter p))
+  | .nil, _ => rfl
+  | .cons v rest, h => by
+    have hv := h v (by simp [Values.toList])
+    have hr := filterVals_eq f p rest (fun w hw => h w (by simp [Values.toList, hw]))
+    cases hp : p v <;> simp [filterVals, hv, hr, hp, Values.toList, Values.ofList]
+
 /-! The lengths of what the list operations give. `reverse` keeps its length by `List.length_reverse`. -/
 
 theorem Text.clamp_le (i : Int) (n : Nat) : Text.clamp i n ≤ n := by

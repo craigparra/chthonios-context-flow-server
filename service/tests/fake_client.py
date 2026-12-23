@@ -74,6 +74,10 @@ def stored(flows, ns=NS, proofs=()):
     return to_resources(flows, ns, proofs)
 
 
+# What the echo's `fade` promises, as its file writes it. Tests change it to see a proof stop counting.
+ENSURES = "length(e.lines) == length(filter(in.words, w => 0 < size(w)))"
+
+
 def echo():
     return json.loads((EXAMPLES / "fading-echo.json").read_text())
 

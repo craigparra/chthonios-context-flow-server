@@ -71,24 +71,27 @@ PY
 python3 -I tools/flow_store.py examples/fading-echo.json --namespace "$ns" > "$work/echo.yaml"
 python3 -I tools/flow_store.py examples/fading-echo.json --namespace "$ns" --proofs examples/fading-echo.proofs.json \
   | grep '"kind": "Proof"' > "$work/proofs.jsonl"
-[ "$(wc -l < "$work/proofs.jsonl")" -eq 2 ] || fail "the echo should have two proofs"
+[ "$(wc -l < "$work/proofs.jsonl")" -eq 3 ] || fail "the echo should have three proofs"
 awk 'NR > 1 { print "---" } { print }' "$work/proofs.jsonl" > "$work/proofs.yaml"
 
-# proof NAME TACTICS: stores a proof of the echo's ensures:fade.
+# What fade promises, as the echo's file writes it.
+ensures='length(e.lines) == length(filter(in.words, w => 0 < size(w)))'
+
+# proof NAME TACTICS: stores a proof of ensures:fade in echo-words.
 proof() {
   python3 -I -c '
 import json, sys
 print(json.dumps({"apiVersion": "flow.chthonios.org/v1", "kind": "Proof", "metadata": {"name": sys.argv[2], "namespace": sys.argv[1]},
-                  "spec": {"flow": {"proves": {"apiVersion": "flow.chthonios.org/v1", "kind": "Flow", "name": "fading-echo"},
+                  "spec": {"flow": {"proves": {"apiVersion": "flow.chthonios.org/v1", "kind": "Flow", "name": "echo-words"},
                                     "obligation": "ensures:fade", "lean": sys.argv[3]}}}))' "$ns" "$1" "$2" > "$work/proof.yaml"
   apply "$work/proof.yaml"
 }
 
-# settles TEXT: waits up to 30 seconds for the echo's ensures:fade, as stored, to hold the text.
+# settles TEXT: waits up to 30 seconds for ensures:fade in echo-words, as stored, to hold the text.
 settles() {
   local got=
   for _ in $(seq 60); do
-    got="$(field fading-echo-check obligations.1)"
+    got="$(field echo-words-check obligations.1)"
     case "$got" in *"$1"*) pass "ensures:fade: $1"; return ;; esac
     sleep 0.5
   done
@@ -127,23 +130,32 @@ verb check-item step '{"node":"check-claim","input":{"id":"claim-1"}}' 400 "isn'
 verb check-item step '{"node":"route-item","input":{"tag":"Claim","value":{}}}' 400 'the field id is missing'
 verb ghost check '{}' 404 'ghost'
 
-# Proofs. The echo is open until its two proofs are stored, and a proof counts only while it checks.
+# Proofs. The echo is two flows: echo-text splits a text and runs echo-words. Both are open until their proofs are
+# stored, and a proof counts only while it checks.
 apply "$work/echo.yaml"
-becomes fading-echo-check open
+becomes echo-words-check open
 settles "'status': 'open'"
-[ "$(field fading-echo-check obligations.0.by)" = auto ] || fail "the guards are settled by $(field fading-echo-check obligations.0.by)"
+[ "$(field echo-words-check obligations.0.by)" = auto ] || fail "the guards are settled by $(field echo-words-check obligations.0.by)"
 pass "the echo's guards are proved by flow_auto"
+becomes echo-text-check open
 apply "$work/proofs.yaml"
-becomes fading-echo-check sound
-settles "'by': {'proof': 'fade-keeps-every-word'}"
-verb fading-echo run "{\"input\":$(cat examples/fading-echo-in.json)}" 200 'one two three\none two\none'
+becomes echo-words-check sound
+becomes echo-text-check sound
+settles "'by': {'proof': 'fade-says-each-word-once'}"
+[ "$(field echo-text-check obligations.0.by)" = "{'proof': 'join-undoes-split'}" ] \
+  || fail "that join undoes split is settled by $(field echo-text-check obligations.0.by)"
+pass "echo-text's promise is proved from the theorem that join undoes split"
+verb echo-words run "{\"input\":$(cat examples/fading-echo-in.json)}" 200 'one two three\none two\none'
+# A text keeps its repeated delimiter on every line.
+verb echo-text run "{\"input\":$(cat examples/echo-text-in.json)}" 200 'one  two three\none  two\none'
+verb echo-text run '{"input":{"text":",a,,b","delimiter":","}}' 200 ',a,,b\n,a'
 
-delete "$base/namespaces/$ns/Proof/fade-keeps-every-word?$flow_api"
-becomes fading-echo-check open
+delete "$base/namespaces/$ns/Proof/fade-says-each-word-once?$flow_api"
+becomes echo-words-check open
 proof a-wrong-one 'intro i o hi hg
 flow_eval'
 settles "'proof': 'a-wrong-one'"
-[ "$(field fading-echo-check status)" = open ] || fail "a proof that doesn't finish made the echo $(field fading-echo-check status)"
+[ "$(field echo-words-check status)" = open ] || fail "a proof that doesn't finish made the echo $(field echo-words-check status)"
 proof a-wrong-one 'sorry'
 settles 'the proof uses sorry'
 proof a-wrong-one 'run_tac (pure ())
@@ -151,31 +163,31 @@ flow_auto'
 settles 'run_tac'
 proof a-wrong-one 'native_decide'
 settles 'native_decide'
-[ "$(field fading-echo-check status)" = open ] || fail "a proof that cheats made the echo $(field fading-echo-check status)"
+[ "$(field echo-words-check status)" = open ] || fail "a proof that cheats made the echo $(field echo-words-check status)"
 pass "no proof that fails or cheats closes the obligation"
 
 # A good proof stops counting when the flow it was written for changes.
 apply "$work/proofs.yaml"
-becomes fading-echo-check sound
-settles "'by': {'proof': 'fade-keeps-every-word'}"
+becomes echo-words-check sound
+settles "'by': {'proof': 'fade-says-each-word-once'}"
 # First a change the search can't refute: the proof is tried against the new statement, and fails.
-sed 's/length(e.lines) == length(in.words)/length(e.lines) < 50/' "$work/echo.yaml" > "$work/echo-stale.yaml"
+sed "s/$ensures/length(e.lines) < 50/" "$work/echo.yaml" > "$work/echo-stale.yaml"
 cmp -s "$work/echo.yaml" "$work/echo-stale.yaml" && fail "the echo's ensures isn't what this script changes"
 apply "$work/echo-stale.yaml"
-becomes fading-echo-check open
-settles "'reason': 'unsolved goals"
+becomes echo-words-check open
+settles 'Did not find an occurrence of the pattern'
 proof a-wrong-one 'as_aux_lemma => sorry'
 settles 'sorryAx'
-[ "$(field fading-echo-check status)" = open ] || fail "a sorry inside a lemma made the echo $(field fading-echo-check status)"
+[ "$(field echo-words-check status)" = open ] || fail "a sorry inside a lemma made the echo $(field echo-words-check status)"
 pass "a sorry inside a lemma proves nothing"
 # Then one it can.
-sed 's/length(e.lines) == length(in.words)/length(e.lines) == length(in.words) + 1/' "$work/echo.yaml" > "$work/echo-changed.yaml"
+sed "s/$ensures/$ensures + 1/" "$work/echo.yaml" > "$work/echo-changed.yaml"
 cmp -s "$work/echo.yaml" "$work/echo-changed.yaml" && fail "the echo's ensures isn't what this script changes"
 apply "$work/echo-changed.yaml"
-becomes fading-echo-check unsound
+becomes echo-words-check unsound
 settles "'status': 'refuted'"
 apply "$work/echo.yaml"
-becomes fading-echo-check sound
+becomes echo-words-check sound
 
 delete "$base/namespaces/$ns/Flow/corpus-check?$flow_api"
 becomes corpus-check-check absent

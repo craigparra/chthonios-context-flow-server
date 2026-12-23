@@ -1,16 +1,22 @@
 {
   "proofs": [
     {
-      "name": "fade-keeps-every-word",
-      "flow": "fading-echo",
+      "name": "fade-says-each-word-once",
+      "flow": "echo-words",
       "obligation": "ensures:fade",
-      "lean": "flow_intro\nrename_i o joiner sep ws hws ho heval\nobtain ⟨r, hr, rfl⟩ := eval_tag_some heval\nhave inv := eval_fold_invariant (vs := ws)\n  (I := fun done a => ∃ full ls, a = .record (.cons \"full\" (.text full) (.cons \"lines\" (.list ls) .nil))\n    ∧ ls.toList.length = done.length)\n  (by flow_eval) (by flow_eval) ⟨\"\", .nil, rfl, rfl⟩\n  (by\n    rintro done a v a' hv ⟨full, ls, rfl, hlen⟩ h\n    obtain ⟨w, rfl⟩ := hasType_text.mp (allHave_mem _ _ hws v hv)\n    flow_eval at h\n    by_cases hd : ls.toList = [] <;> simp [hd] at h <;> subst h <;>\n      exact ⟨_, _, rfl, by simp [Values.toList, hlen]⟩) hr\nobtain ⟨full, ls, rfl, hlen⟩ := inv\nflow_eval\nsimp [hlen]"
+      "lean": "flow_intro\nrename_i o joiner sep ws hws ho heval\nobtain ⟨r, hr, rfl⟩ := eval_tag_some heval\nhave inv := eval_fold_invariant (vs := ws)\n  (I := fun done a => ∃ full seen ls, a = .record (.cons \"full\" (.text full) (.cons \"seen\" (.int seen)\n      (.cons \"lines\" (.list ls) .nil)))\n    ∧ ls.toList.length = (done.filter (Value.textHas (fun s => decide (0 < Text.size s)))).length)\n  (by flow_eval) (by flow_eval) ⟨\"\", 0, .nil, rfl, rfl⟩\n  (by\n    rintro done a v a' hv ⟨full, seen, ls, rfl, hlen⟩ h\n    obtain ⟨w, rfl⟩ := hasType_text.mp (allHave_mem _ _ hws v hv)\n    flow_eval at h\n    rcases Text.size_zero_or_pos w with hw | hw\n    · by_cases h0 : seen = 0 <;> simp [h0, hw] at h <;> subst h <;> refine ⟨_, _, _, rfl, ?_⟩ <;>\n        simp [List.filter_append, hw, hlen]\n    · by_cases h0 : seen = 0 <;> simp [h0, Int.ne_of_gt hw] at h <;> subst h <;> refine ⟨_, _, _, rfl, ?_⟩ <;>\n        simp [List.filter_append, hw, hlen, Values.toList]) hr\nobtain ⟨full, seen, ls, rfl, hlen⟩ := inv\nflow_eval\nrw [filterVals_eq _ (Value.textHas (fun s => decide (0 < Text.size s))) ws (by\n  intro v hv\n  obtain ⟨w, rfl⟩ := hasType_text.mp (allHave_mem _ _ hws v hv)\n  simp)]\nsimp [hlen, toList_ofList]"
     },
     {
       "name": "join-counts-its-lines",
-      "flow": "fading-echo",
+      "flow": "echo-words",
       "obligation": "ensures:join",
       "lean": "flow_intro\nrename_i o sep ls hls ho heval\nobtain ⟨r, hr, rfl⟩ := eval_tag_some heval\nhave inv := eval_fold_invariant (vs := ls)\n  (I := fun done a => ∃ t, a = .record (.cons \"text\" (.text t) (.cons \"lines\" (.int done.length) .nil)))\n  (by flow_eval) (by flow_eval) ⟨\"\", rfl⟩\n  (by\n    rintro done a v a' hv ⟨t, rfl⟩ h\n    obtain ⟨w, rfl⟩ := hasType_text.mp (allHave_mem _ _ hls v hv)\n    flow_eval at h\n    obtain ⟨a, ha, rfl⟩ := h\n    by_cases hd : done = [] <;> simp [hd] at ha <;> subst ha <;> simp [hd]) hr\nobtain ⟨t, rfl⟩ := inv\nflow_eval"
+    },
+    {
+      "name": "join-undoes-split",
+      "flow": "echo-text",
+      "obligation": "ensures:split-text",
+      "lean": "flow_intro\nrename_i o text d hd s hs ho heval\nrcases hasType_opt.mp hd with rfl | ⟨dv, rfl, hdv⟩ <;> rcases hasType_opt.mp hs with rfl | ⟨sv, rfl, hsv⟩ <;>\n  (try obtain ⟨dt, rfl⟩ := hasType_text.mp hdv) <;> (try obtain ⟨st, rfl⟩ := hasType_text.mp hsv) <;>\n  flow_eval at heval <;> subst heval <;> flow_eval <;> simp [Text.join_split]"
     }
   ]
 }

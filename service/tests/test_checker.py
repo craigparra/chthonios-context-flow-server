@@ -4,7 +4,7 @@ import shutil
 
 import pytest
 
-from fake_client import FLOW, NS, RECORDED, FakeChthonios, FakeLean, echo, echo_proofs, example, stored
+from fake_client import ENSURES, FLOW, NS, RECORDED, FakeChthonios, FakeLean, echo, echo_proofs, example, stored
 from flow_service.checker import Checker
 from flow_service.lean import LeanRefused
 
@@ -139,20 +139,20 @@ def test_a_flow_is_given_only_its_own_proofs(echoes):
     echoes.put({"apiVersion": FLOW, "kind": "Proof", "metadata": {"name": "other", "namespace": NS}, "spec": {"flow": {
         "proves": {"apiVersion": FLOW, "kind": "Flow", "name": "elsewhere"}, "obligation": "ensures:x", "lean": "flow_auto"}}})
     checker.check_namespace(NS)
-    assert seen == [["fade-keeps-every-word", "join-counts-its-lines"]]
+    assert sorted(seen) == [["fade-says-each-word-once", "join-counts-its-lines"], ["join-undoes-split"]]
 
 
 def test_a_proof_that_no_longer_fits_its_flow_leaves_the_obligation_open_and_says_why(echoes):
     checker = Checker(echoes, FakeLean(), "9.9")
     checker.check_namespace(NS)
     fade = echoes.get(FLOW, NS, "Node", "fade")
-    fade["spec"]["flow"]["ensures"] = fade["spec"]["flow"]["ensures"].replace("length(e.lines) == length(in.words)", "length(e.lines) < 50")
+    fade["spec"]["flow"]["ensures"] = fade["spec"]["flow"]["ensures"].replace(ENSURES, "length(e.lines) < 50")
     echoes.put(fade)
     checker.check_namespace(NS)
-    got = spec(echoes, "fading-echo-check")
+    got = spec(echoes, "echo-words-check")
     stale = next(o for o in got["obligations"] if o["id"] == "ensures:fade")
     assert (got["status"], stale["status"]) == ("open", "open")
-    assert stale["attempts"][0]["proof"] == "fade-keeps-every-word" and "unsolved goals" in stale["attempts"][0]["reason"]
+    assert stale["attempts"][0]["proof"] == "fade-says-each-word-once" and "Did not find" in stale["attempts"][0]["reason"]
 
 
 def test_check_flow_checks_one_flow_whatever_the_case_of_its_name(server, checker):
@@ -186,37 +186,39 @@ def test_flow_file_gives_a_flow_with_the_flows_it_runs(checker):
 
 @pytest.fixture
 def echoes():
-    """A namespace that holds the fading echo and its two proofs."""
+    """A namespace that holds the fading echo, which is two flows, and its three proofs."""
     return FakeChthonios(stored(echo(), proofs=echo_proofs()))
 
 
 def how(server):
-    return {o["id"]: o.get("by", o["status"]) for o in spec(server, "fading-echo-check")["obligations"]}
+    return {o["id"]: o.get("by", o["status"]) for o in spec(server, "echo-words-check")["obligations"]}
 
 
 def test_stored_proofs_make_the_echo_sound(echoes):
     Checker(echoes, FakeLean(), "9.9").check_namespace(NS)
-    assert spec(echoes, "fading-echo-check")["status"] == "sound"
-    assert how(echoes) == {"guards:fade:Echoed": "auto", "ensures:fade": {"proof": "fade-keeps-every-word"},
+    assert spec(echoes, "echo-words-check")["status"] == "sound"
+    assert spec(echoes, "echo-text-check")["status"] == "sound"
+    assert [o.get("by") for o in spec(echoes, "echo-text-check")["obligations"]] == [{"proof": "join-undoes-split"}]
+    assert how(echoes) == {"guards:fade:Echoed": "auto", "ensures:fade": {"proof": "fade-says-each-word-once"},
                            "ensures:join": {"proof": "join-counts-its-lines"}}
 
 
 def test_deleting_a_proof_opens_its_obligation_again(echoes):
     checker = Checker(echoes, FakeLean(), "9.9")
     checker.check_namespace(NS)
-    echoes.remove("Proof", "fade-keeps-every-word")
+    echoes.remove("Proof", "fade-says-each-word-once")
     echoes.applied.clear()
     checker.check_namespace(NS)
-    assert [d["metadata"]["name"] for d in echoes.applied] == ["fading-echo-check"]
-    assert spec(echoes, "fading-echo-check")["status"] == "open" and how(echoes)["ensures:fade"] == "open"
+    assert [d["metadata"]["name"] for d in echoes.applied] == ["echo-words-check"]
+    assert spec(echoes, "echo-words-check")["status"] == "open" and how(echoes)["ensures:fade"] == "open"
 
 
 def test_a_proof_that_fails_leaves_the_flow_open_and_says_why(echoes):
-    echoes.remove("Proof", "fade-keeps-every-word")
+    echoes.remove("Proof", "fade-says-each-word-once")
     echoes.put({"apiVersion": FLOW, "kind": "Proof", "metadata": {"name": "a-wrong-one", "namespace": NS}, "spec": {"flow": {
-        "proves": {"apiVersion": FLOW, "kind": "Flow", "name": "Fading-Echo"}, "obligation": "ensures:fade", "lean": "sorry"}}})
+        "proves": {"apiVersion": FLOW, "kind": "Flow", "name": "Echo-Words"}, "obligation": "ensures:fade", "lean": "sorry"}}})
     Checker(echoes, FakeLean(), "9.9").check_namespace(NS)
-    got = spec(echoes, "fading-echo-check")
+    got = spec(echoes, "echo-words-check")
     fade = next(o for o in got["obligations"] if o["id"] == "ensures:fade")
     assert (got["status"], fade["status"]) == ("open", "open")
     assert fade["attempts"] == [{"proof": "a-wrong-one", "reason": "the proof uses sorry"}]
@@ -225,12 +227,12 @@ def test_a_proof_that_fails_leaves_the_flow_open_and_says_why(echoes):
 def test_a_proof_stops_counting_when_its_flow_changes(echoes):
     checker = Checker(echoes, FakeLean(), "9.9")
     checker.check_namespace(NS)
-    before = spec(echoes, "fading-echo-check")["graph"]
+    before = spec(echoes, "echo-words-check")["graph"]
     fade = echoes.get(FLOW, NS, "Node", "fade")
-    fade["spec"]["flow"]["ensures"] = fade["spec"]["flow"]["ensures"].replace("length(in.words)", "length(in.words) + 1")
+    fade["spec"]["flow"]["ensures"] = fade["spec"]["flow"]["ensures"].replace(ENSURES, ENSURES + " + 1")
     echoes.put(fade)
     checker.check_namespace(NS)
-    got = spec(echoes, "fading-echo-check")
+    got = spec(echoes, "echo-words-check")
     assert got["status"] == "unsound" and got["graph"] != before
     assert next(o for o in got["obligations"] if o["id"] == "ensures:fade")["status"] == "refuted"
 
@@ -240,7 +242,7 @@ def test_a_proof_for_a_flow_that_isnt_stored_is_passed_over(echoes, caplog):
         "proves": {"apiVersion": FLOW, "kind": "Flow", "name": "gone"}, "obligation": "ensures:x", "lean": "flow_auto"}}})
     with caplog.at_level("INFO"):
         Checker(echoes, FakeLean(), "9.9").check_namespace(NS)
-    assert spec(echoes, "fading-echo-check")["status"] == "sound"
+    assert spec(echoes, "echo-words-check")["status"] == "sound"
     assert "the proof lost is for the flow gone, which isn't stored" in caplog.text
 
 

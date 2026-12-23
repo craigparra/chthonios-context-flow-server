@@ -68,10 +68,14 @@ unsafe def run : IO Unit := do
 
   -- Stored proofs
   let stored ← storedIn "examples/fading-echo.proofs.json"
-  expectEq "the echo's proofs file names two proofs" (stored.map (fun p => (p.name, p.obligation)))
-    [("fade-keeps-every-word", "ensures:fade"), ("join-counts-its-lines", "ensures:join")]
-  match ← goalOf echo "fading-echo" "ensures:fade", ← goalOf echo "fading-echo" "ensures:join", stored with
-  | some fade, some join, [pf, pj] =>
+  expectEq "the echo's proofs file names three proofs" (stored.map (fun p => (p.flow, p.name, p.obligation)))
+    [("echo-words", "fade-says-each-word-once", "ensures:fade"), ("echo-words", "join-counts-its-lines", "ensures:join"),
+     ("echo-text", "join-undoes-split", "ensures:split-text")]
+  match ← goalOf echo "echo-words" "ensures:fade", ← goalOf echo "echo-words" "ensures:join",
+      ← goalOf echo "echo-text" "ensures:split-text", stored with
+  | some fade, some join, some split, [pf, pj, ps] =>
+    expectRefused "flow_auto can't prove that join undoes split" (← Prove.prove env split "flow_auto") []
+    check "the stored proof proves ensures:split-text" (isProved (← Prove.prove env split ps.lean))
     expectRefused "flow_auto can't see through the echo's fold" (← Prove.prove env fade "flow_auto") []
     match ← Prove.prove env fade pf.lean with
     | .proved axioms =>
@@ -84,7 +88,7 @@ unsafe def run : IO Unit := do
     expectRefused "a correct proof of another obligation doesn't count" (← Prove.prove env join pf.lean) []
     expectRefused "a proof stops at the heartbeat limit" (← Prove.prove env fade pf.lean { heartbeats := 1 }) ["heartbeat"]
     expectRefused "a proof stops at the time limit" (← Prove.prove env fade pf.lean { seconds := 0 }) ["second"]
-  | _, _, _ => check "the echo has its two goals and two proofs" false
+  | _, _, _, _ => check "the echo has its three goals and three proofs" false
 
   -- What is refused
   match ← goalOf corpus "corpus-check" "guards:summarise-check:Summary" with
@@ -121,37 +125,40 @@ unsafe def run : IO Unit := do
   let flows ← flowsOf echo
   let checks := flows.map (fun f => checkFlow flows f 3 10000)
   let (settled, orphans) ← Prove.settle env flows checks stored
-  expectEq "the echo with its proofs is sound" (settled.map (·.status)) ["sound"]
+  expectEq "the echo with its proofs is sound" (settled.map (fun c => (c.flow, c.status)))
+    [("echo-words", "sound"), ("echo-text", "sound")]
   expectEq "each obligation says how it was proved" (settled.flatMap bys)
-    [("guards:fade:Echoed", "auto"), ("ensures:fade", "fade-keeps-every-word"), ("ensures:join", "join-counts-its-lines")]
+    [("guards:fade:Echoed", "auto"), ("ensures:fade", "fade-says-each-word-once"), ("ensures:join", "join-counts-its-lines"),
+     ("ensures:split-text", "join-undoes-split")]
   check "each obligation has its statement in Lean"
     ((settled.flatMap (·.obligations)).all (fun o => has o.lean "HasType" && has o.lean "∀"))
   expectEq "no proof is left over" (settled.flatMap (·.strays), orphans.map (·.name)) ([], [])
 
   let (bare, _) ← Prove.settle env flows checks []
-  expectEq "the echo without its proofs is open" (bare.map (·.status)) ["open"]
+  expectEq "the echo without its proofs is open" (bare.map (·.status)) ["open", "open"]
   expectEq "flow_auto still proves what it can" (bare.flatMap bys)
-    [("guards:fade:Echoed", "auto"), ("ensures:fade", "open"), ("ensures:join", "open")]
+    [("guards:fade:Echoed", "auto"), ("ensures:fade", "open"), ("ensures:join", "open"), ("ensures:split-text", "open")]
 
-  let wrong : Prove.Stored := { name := "a-wrong-one", flow := "Fading-Echo", obligation := "ensures:fade", lean := "sorry" }
+  let wrong : Prove.Stored := { name := "a-wrong-one", flow := "Echo-Words", obligation := "ensures:fade", lean := "sorry" }
   let (mixed, _) ← Prove.settle env flows checks (wrong :: stored)
   expectEq "a proof that fails is passed over for one that proves it" (mixed.flatMap bys)
-    [("guards:fade:Echoed", "auto"), ("ensures:fade", "fade-keeps-every-word"), ("ensures:join", "join-counts-its-lines")]
+    [("guards:fade:Echoed", "auto"), ("ensures:fade", "fade-says-each-word-once"), ("ensures:join", "join-counts-its-lines"),
+     ("ensures:split-text", "join-undoes-split")]
   expectEq "the proof that failed is recorded with its obligation"
     ((mixed.flatMap (·.obligations)).map (fun o => o.attempts.map (·.1)))
-    [[], ["a-wrong-one"], []]
+    [[], ["a-wrong-one"], [], []]
   let (failed, _) ← Prove.settle env flows checks [wrong]
-  expectEq "a proof that fails leaves the flow open, never unsound" (failed.map (·.status)) ["open"]
+  expectEq "a proof that fails leaves the flow open, never unsound" (failed.map (·.status)) ["open", "open"]
   check "and says why" ((failed.flatMap (·.obligations)).any (fun o => o.attempts.any (fun a => has a.2 "sorry")))
 
   let (late, _) ← Prove.settle env flows checks stored { total := 0 }
-  expectEq "a check that is out of time leaves the rest open" (late.map (·.status)) ["open"]
+  expectEq "a check that is out of time leaves the rest open" (late.map (·.status)) ["open", "open"]
   check "and says that the proofs weren't tried"
     ((late.flatMap (·.obligations)).any (fun o => o.attempts.any (fun a => has a.2 "wasn't tried")))
 
   let extras : List Prove.Stored := [
-    { name := "no-such-obligation", flow := "fading-echo", obligation := "ensures:nope", lean := "flow_auto" },
-    { name := "not-needed", flow := "fading-echo", obligation := "guards:fade:Echoed", lean := "flow_auto" },
+    { name := "no-such-obligation", flow := "echo-words", obligation := "ensures:nope", lean := "flow_auto" },
+    { name := "not-needed", flow := "echo-words", obligation := "guards:fade:Echoed", lean := "flow_auto" },
     { name := "no-such-flow", flow := "elsewhere", obligation := "ensures:fade", lean := "flow_auto" }]
   let (extra, orphans) ← Prove.settle env flows checks (stored ++ extras)
   expectEq "a proof of nothing the flow has, and one that isn't needed, are reported"
