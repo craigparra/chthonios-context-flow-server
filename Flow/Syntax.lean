@@ -108,10 +108,11 @@ inductive BinOp where
 inductive Op where
   | default
   | size | split | join | trim | contains | startsWith | endsWith | replace | slice | indexOf | chars | upper | lower | toText | parseInt
+  | get | first | last | take | drop | reverse | sort | range | sum | flatten | distinct
   deriving DecidableEq, Repr, Lean.ToExpr
 
 inductive ListOp where
-  | map | filter | all | any
+  | map | filter | all | any | sortBy
   deriving DecidableEq, Repr, Lean.ToExpr
 
 mutual

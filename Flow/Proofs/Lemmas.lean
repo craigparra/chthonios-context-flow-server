@@ -1,5 +1,7 @@
 import Flow.Goal
 import Flow.Theorems.Soundness
+import Flow.Theorems.Text
+import Flow.Theorems.Order
 /-!
 Lemmas for proving a goal. The first group takes a typed value apart. The second says what the list operations
 give, in terms of Lean's own lists. `flow_intro` and `flow_eval` use them.
@@ -171,5 +173,71 @@ theorem eval_fold_invariant {env : Env} {xs init body : Expr} {acc x : String} {
     (h : eval env (.fold xs init acc x body) = some r) : I vs.toList r := by
   simp only [eval, hxs, hi] at h
   simpa using foldVals_invariant I vs [] i r h0 hstep h
+
+/-! The lengths of what the list operations give. `reverse` keeps its length by `List.length_reverse`. -/
+
+theorem Text.clamp_le (i : Int) (n : Nat) : Text.clamp i n ≤ n := by
+  unfold Text.clamp
+  split
+  · exact Nat.zero_le n
+  · exact Nat.min_le_right _ _
+
+theorem length_takeL (l : List Value) (n : Int) : (takeL l n).length = Text.clamp n l.length := by
+  simp [takeL, List.length_take, Nat.min_eq_left (Text.clamp_le n l.length)]
+
+theorem length_dropL (l : List Value) (n : Int) : (dropL l n).length = l.length - Text.clamp n l.length := by
+  simp [dropL]
+
+theorem length_insertBy {α : Type} (le : α → α → Bool) (x : α) : ∀ (l : List α),
+    (insertBy le x l).length = l.length + 1
+  | [] => rfl
+  | y :: ys => by
+    simp only [insertBy]
+    split
+    · simp [length_insertBy le x ys]
+    · simp
+
+theorem length_sortFold {α : Type} (le : α → α → Bool) : ∀ (l acc : List α),
+    (l.foldl (fun sorted x => insertBy le x sorted) acc).length = acc.length + l.length
+  | [], acc => by simp
+  | x :: xs, acc => by
+    simp only [List.foldl_cons, List.length_cons]
+    rw [length_sortFold le xs, length_insertBy]
+    omega
+
+/-- A sort keeps its length. -/
+theorem length_sortL {α : Type} (le : α → α → Bool) (l : List α) : (sortL le l).length = l.length := by
+  simp [sortL, length_sortFold]
+
+theorem length_distinctL : ∀ (l : List Value), (distinctL l).length ≤ l.length
+  | [] => Nat.le_refl 0
+  | v :: rest => by
+    simp only [distinctL, List.length_cons]
+    exact Nat.succ_le_succ (Nat.le_trans (List.length_filter_le _ _) (length_distinctL rest))
+
+theorem length_filterVals (f : Value → Option Value) : ∀ (vs ws : Values), filterVals f vs = some ws →
+    ws.length ≤ vs.length
+  | .nil, ws, h => by
+    simp [filterVals] at h
+    subst h
+    exact Nat.le_refl _
+  | .cons v rest, ws, h => by
+    simp only [filterVals] at h
+    split at h
+    · rename_i ws' _ hr
+      simp at h
+      subst h
+      simp only [Values.length]
+      exact Nat.succ_le_succ (length_filterVals f rest ws' hr)
+    · rename_i ws' _ hr
+      simp at h
+      subst h
+      simp only [Values.length]
+      exact Nat.le_succ_of_le (length_filterVals f rest ws' hr)
+    · simp at h
+
+/-- `split` always gives at least one piece. -/
+theorem Text.length_split_pos (t d : String) : 0 < (Text.split t d).length :=
+  List.length_pos_iff.mpr (Text.split_ne_nil t d)
 
 end Flow

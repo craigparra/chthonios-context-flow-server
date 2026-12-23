@@ -171,6 +171,10 @@ def typeOf (ctx : Ctx) (expect : Option Ty) (e : Expr) : Except String Ty :=
       | .all | .any => do
         let _ ← typeOf ((x, et) :: ctx) (some .bool) body
         agree expect .bool
+      | .sortBy => do
+        let kt ← typeOf ((x, et) :: ctx) none body
+        if kt = .int ∨ kt = .text then agree expect (.list et)
+        else throw s!"sort_by needs a key that is Int or Text, found {kt.show}"
     | t => throw s!"expected a list, found {t.show}"
   | .length xs => do
     match ← typeOf ctx none xs with

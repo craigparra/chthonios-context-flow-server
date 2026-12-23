@@ -316,6 +316,19 @@ theorem listOp_sound {ctx : Ctx} {expect : Option Ty} {xs body : Expr} {x : Stri
       obtain ⟨b, hb'⟩ := anyVals_sound (f := fun v => eval ((x, v) :: env) body)
         (fun v hv => (hbody _ _ _ hb).2 _ (env_extend henv hv)) vs hvs
       exact ⟨.bool b, by simp [eval, hv, hb'], .bool⟩
+    case sortBy =>
+      obtain ⟨kt, hb, h⟩ := bind_ok h
+      split at h
+      · rename_i hkt
+        obtain ⟨rfl, hw⟩ := agree_ok h
+        refine ⟨hw, fun env henv => ?_⟩
+        obtain ⟨v, hv, hvt⟩ := (hxs _ _ hx).2 env henv
+        obtain ⟨vs, rfl, hvs⟩ := list_inv hvt
+        obtain ⟨keys, hkeys, hkeyst⟩ := mapVals_sound (f := fun v => eval ((x, v) :: env) body)
+          (fun v hv => (hbody _ _ _ hb).2 _ (env_extend henv hv)) vs hvs
+        obtain ⟨l, hl, hlt⟩ := sortByKeys_sound hkeyst hkt vs.toList
+        exact ⟨Value.listOf l, by simp [eval, hv, hkeys, hl], listOf_has fun w hw => toList_have hvs w (hlt w hw)⟩
+      · bad h
   · bad h
 
 mutual

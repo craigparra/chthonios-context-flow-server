@@ -110,6 +110,10 @@ def eval (env : Env) (e : Expr) : Option Value :=
       | .filter => (filterVals (fun v => eval ((x, v) :: env) body) vs).map .list
       | .all => (allVals (fun v => eval ((x, v) :: env) body) vs).map .bool
       | .any => (anyVals (fun v => eval ((x, v) :: env) body) vs).map .bool
+      | .sortBy =>
+        match mapVals (fun v => eval ((x, v) :: env) body) vs with
+        | some keys => (sortByKeys keys vs.toList).map Value.listOf
+        | none => none
     | _ => none
   | .length xs =>
     match eval env xs with

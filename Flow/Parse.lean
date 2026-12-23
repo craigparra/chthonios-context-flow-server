@@ -459,7 +459,17 @@ partial def primary : P Expr := do
       return .listOp op xs x body
     | none =>
       -- A name with a bracket after it calls an operation. Without one it is a name, as it always was.
-      if (← peekNext).tok == .sym "(" then
+      if w == "sort_by" && (← peekNext).tok == .sym "(" then
+        advance
+        advance
+        let xs ← expr
+        expectSym ","
+        let x ← name "a name for the element"
+        expectSym "=>"
+        let body ← expr
+        expectSym ")"
+        return .listOp .sortBy xs x body
+      else if (← peekNext).tok == .sym "(" then
         match Op.ofName? w with
         | none => throw s!"line {tk.line}, column {tk.col}: no operation is called {w}"
         | some op =>

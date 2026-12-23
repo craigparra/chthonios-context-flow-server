@@ -65,7 +65,19 @@ example : (flow_goal% "examples/fading-echo.json" "fading-echo" "ensures:join").
   obtain ⟨t, rfl⟩ := inv
   flow_eval
 
-end Tests.Proofs
+/-! The lengths of what the list operations give, as a proof by hand wants them. -/
+example (l : List Value) (n : Int) : (takeL l n).length ≤ l.length := by
+  rw [length_takeL]; exact Text.clamp_le n l.length
+example (l : List Value) (n : Int) : (takeL l n).length + (dropL l n).length = l.length := by
+  rw [length_takeL, length_dropL]; have := Text.clamp_le n l.length; omega
+example (l : List Int) : (sortL intLe l).length = l.length := length_sortL intLe l
+example (l : List Value) : (distinctL l).length ≤ l.length := length_distinctL l
+example (f : Value → Option Value) (vs ws : Values) (h : filterVals f vs = some ws) : ws.length ≤ vs.length :=
+  length_filterVals f vs ws h
+example (vs : List Value) : (Values.ofList vs.reverse).toList.length = vs.length := by
+  rw [toList_ofList, List.length_reverse]
+example (t : String) : 0 < (Text.split t " ").length := Text.length_split_pos t " "
+
 
 /-- `flow_eval` sees through a call of an operation. -/
 example (d : Int) : Flow.eval [("x", Flow.Value.none)]

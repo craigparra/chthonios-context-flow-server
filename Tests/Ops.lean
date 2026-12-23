@@ -113,8 +113,65 @@ def textOps : IO Unit := do
     expectEq s!"parse_int of {repr bad} is absent" (value "Int?" s!"parse_int({repr bad})") (some Value.none)
   expectError "a text operation given a number" (Tests.Eval.tyOf [] none "size(3)") ["size(Text)", "expected Text, found Int"]
 
+def some' (v : Value) : Option Value := some (Value.some v)
+def absent : Option Value := some Value.none
+
+def listOps : IO Unit := do
+  -- get, first, last
+  expectEq "get" (value "Int?" "get([10, 20, 30], 1)") (some' (.int 20))
+  expectEq "get past the end is absent" (value "Int?" "get([10, 20, 30], 3)") absent
+  expectEq "get before the start is absent" (value "Int?" "get([10, 20, 30], 0 - 1)") absent
+  expectEq "get from nothing is absent" (value "Text?" "get([], 0)") absent
+  expectEq "first" (value "Text?" "first([\"a\", \"b\"])") (some' (.text "a"))
+  expectEq "first of nothing is absent" (value "Text?" "first([])") absent
+  expectEq "last" (value "Text?" "last([\"a\", \"b\"])") (some' (.text "b"))
+  expectEq "last of nothing is absent" (value "Int?" "last([])") absent
+  -- take, drop
+  expectEq "take" (ints "take([1, 2, 3], 2)") (is [1, 2])
+  expectEq "take more than there is" (ints "take([1, 2, 3], 9)") (is [1, 2, 3])
+  expectEq "take fewer than none" (ints "take([1, 2, 3], 0 - 2)") (is [])
+  expectEq "drop" (ints "drop([1, 2, 3], 2)") (is [3])
+  expectEq "drop more than there is" (ints "drop([1, 2, 3], 9)") (is [])
+  expectEq "drop fewer than none" (ints "drop([1, 2, 3], 0 - 2)") (is [1, 2, 3])
+  -- reverse, distinct, flatten
+  expectEq "reverse" (ints "reverse([1, 2, 3])") (is [3, 2, 1])
+  expectEq "reverse of nothing" (ints "reverse([])") (is [])
+  expectEq "distinct keeps first occurrences" (ints "distinct([3, 1, 3, 2, 1])") (is [3, 1, 2])
+  expectEq "distinct on records" (value "List { a: Int }" "distinct([{ a: 1 }, { a: 1 }, { a: 2 }])")
+    (some (Value.listOf [Value.recordOf [("a", .int 1)], Value.recordOf [("a", .int 2)]]))
+  expectEq "flatten" (ints "flatten([[1, 2], [], [3]])") (is [1, 2, 3])
+  expectEq "flatten of nothing" (ints "flatten([])") (is [])
+  -- contains and index_of, on a list
+  expectEq "contains on a list" (bool "contains([1, 2, 3], 2)") (b true)
+  expectEq "a list doesn't contain" (bool "contains([\"a\"], \"b\")") (b false)
+  expectEq "an empty list contains nothing" (bool "contains(drop([1], 1), 1)") (b false)
+  expectError "an empty list written out has no type of its own" (Tests.Eval.tyOf [] none "contains([], 1)") ["contains", "empty list"]
+  expectEq "contains on text still works" (bool "contains(\"abc\", \"b\")") (b true)
+  expectEq "index_of on a list is the first" (value "Int?" "index_of([5, 6, 5], 5)") (some' (.int 0))
+  expectEq "index_of on a list, further in" (value "Int?" "index_of([5, 6, 7], 7)") (some' (.int 2))
+  expectEq "index_of something a list lacks" (value "Int?" "index_of([5, 6], 9)") absent
+  expectError "contains with an element of another type" (Tests.Eval.tyOf [] none "contains([1, 2], \"a\")") ["contains"]
+  -- sort, sort_by
+  expectEq "sort numbers" (ints "sort([3, 0 - 1, 2, 3])") (is [-1, 2, 3, 3])
+  expectEq "sort text by code point" (texts "sort([\"b\", \"a\", \"B\", \"é\", \"\"])") (ts ["", "B", "a", "b", "é"])
+  expectEq "sort of nothing" (texts "sort([])") (ts [])
+  expectError "sort of records is refused" (Tests.Eval.tyOf [] none "sort([{ a: 1 }])") ["sort", "takes"]
+  let rows := "[{ n: 2, t: \"a\" }, { n: 1, t: \"b\" }, { n: 2, t: \"c\" }]"
+  expectEq "sort_by is stable" (texts s!"map(sort_by({rows}, x => x.n), x => x.t)") (ts ["b", "a", "c"])
+  expectEq "sort_by a text key" (ints s!"map(sort_by({rows}, x => x.t ++ \"!\"), x => x.n)") (is [2, 1, 2])
+  expectEq "sort_by of nothing" (ints "sort_by(drop([1], 1), x => x)") (is [])
+  expectError "sort_by a key that has no order" (Tests.Eval.tyOf [] none s!"sort_by({rows}, x => x)") ["sort_by", "Int", "Text"]
+  -- range, sum
+  expectEq "range" (ints "range(2, 5)") (is [2, 3, 4])
+  expectEq "range from below zero" (ints "range(0 - 2, 1)") (is [-2, -1, 0])
+  expectEq "an empty range" (ints "range(5, 5)") (is [])
+  expectEq "a backwards range is empty" (ints "range(5, 2)") (is [])
+  expectEq "sum" (int "sum([1, 2, 3])") (i 6)
+  expectEq "sum of nothing" (int "sum([])") (i 0)
+
 def run : IO Unit := do
   calls
   textOps
+  listOps
 
 end Tests.Ops

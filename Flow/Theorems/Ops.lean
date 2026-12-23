@@ -117,6 +117,155 @@ theorem applyFn_sound : ∀ (args : List Base) (res : Base) (f : Fn args res) (v
       obtain ⟨v, hv', hvt⟩ := applyFn_sound rest res (f x) _ hvs
       exact ⟨v, by simp [applyFn, hx, hv'], hvt⟩
 
+theorem toList_have : ∀ {vs : Values} {t : Ty}, AllHave vs t → ∀ v ∈ vs.toList, HasType v t
+  | .nil, _, _, v, hv => by simp [Values.toList] at hv
+  | .cons w rest, _, h, v, hv => by
+    cases h with
+    | cons hw hrest =>
+      simp only [Values.toList, List.mem_cons] at hv
+      rcases hv with rfl | hv
+      · exact hw
+      · exact toList_have hrest v hv
+
+theorem ofList_have {t : Ty} : ∀ {l : List Value}, (∀ v ∈ l, HasType v t) → AllHave (Values.ofList l) t
+  | [], _ => .nil
+  | v :: rest, h => .cons (h v (by simp)) (ofList_have (fun w hw => h w (by simp [hw])))
+
+theorem listOf_has {t : Ty} {l : List Value} (h : ∀ v ∈ l, HasType v t) : HasType (Value.listOf l) (.list t) :=
+  .list (ofList_have h)
+
+theorem optValue_has {t : Ty} : ∀ {o : Option Value}, (∀ v, o = some v → HasType v t) → HasType (optValue o) (Ty.opt t)
+  | none, _ => none_has t
+  | some v, h => some_has (h v rfl)
+
+/-- A list of text that reads as a list of numbers is empty. -/
+theorem intsOf_text : ∀ {vs : Values} {l : List Int}, AllHave vs .text → intsOf vs = some l → l = []
+  | .nil, _, _, h => by simpa [intsOf] using h.symm
+  | .cons v rest, _, hv, h => by
+    cases hv with
+    | cons hv _ => cases hv; simp [intsOf] at h
+
+theorem mem_insertBy {α : Type} (le : α → α → Bool) (x y : α) : ∀ (l : List α), x ∈ insertBy le y l → x = y ∨ x ∈ l
+  | [], h => by simpa [insertBy] using h
+  | z :: zs, h => by
+    simp only [insertBy] at h
+    split at h
+    · simp only [List.mem_cons] at h ⊢
+      rcases h with rfl | h
+      · exact .inr (.inl rfl)
+      · rcases mem_insertBy le x y zs h with rfl | h
+        · exact .inl rfl
+        · exact .inr (.inr h)
+    · simpa using h
+
+theorem mem_sortFold {α : Type} (le : α → α → Bool) (x : α) : ∀ (l acc : List α),
+    x ∈ l.foldl (fun sorted y => insertBy le y sorted) acc → x ∈ acc ∨ x ∈ l
+  | [], acc, h => .inl h
+  | y :: ys, acc, h => by
+    simp only [List.foldl_cons] at h
+    rcases mem_sortFold le x ys _ h with h | h
+    · rcases mem_insertBy le x y acc h with rfl | h
+      · exact .inr (by simp)
+      · exact .inl h
+    · exact .inr (by simp [h])
+
+/-- A sort gives nothing that wasn't there. -/
+theorem mem_sortL {α : Type} (le : α → α → Bool) {x : α} {l : List α} (h : x ∈ sortL le l) : x ∈ l := by
+  rcases mem_sortFold le x l [] h with h | h
+  · simp at h
+  · exact h
+
+theorem mem_sortedPairs {α : Type} (le : α × Value → α × Value → Bool) {ks : List α} {vs : List Value} {v : Value}
+    (h : v ∈ (sortL le (ks.zip vs)).map (·.2)) : v ∈ vs := by
+  obtain ⟨⟨k, w⟩, hp, rfl⟩ := List.mem_map.mp h
+  exact (List.of_mem_zip (mem_sortL le hp)).2
+
+/-- Sorting by keys that are all numbers, or all text, gives the same values in some order. -/
+theorem sortByKeys_sound {keys : Values} {kt : Ty} (hk : AllHave keys kt) (hkt : kt = .int ∨ kt = .text)
+    (vs : List Value) : ∃ l, sortByKeys keys vs = some l ∧ ∀ v ∈ l, v ∈ vs := by
+  unfold sortByKeys
+  cases hi : intsOf keys with
+  | some ks => exact ⟨_, rfl, fun v hv => mem_sortedPairs _ hv⟩
+  | none =>
+    rcases hkt with rfl | rfl
+    · obtain ⟨l, hl⟩ := intsOf_of hk
+      rw [hl] at hi
+      cases hi
+    · obtain ⟨l, hl⟩ := textsOf_of hk
+      exact ⟨(sortL (fun a b => textLe a.1 b.1) (l.zip vs)).map (·.2), by simp [hl], fun v hv => mem_sortedPairs _ hv⟩
+
+theorem flattenVals_sound {t : Ty} : ∀ {vss : Values}, AllHave vss (.list t) →
+    ∃ l, flattenVals vss = some l ∧ ∀ v ∈ l, HasType v t
+  | .nil, _ => ⟨[], rfl, by simp⟩
+  | .cons w rest, h => by
+    cases h with
+    | cons hw hrest =>
+      cases hw with
+      | list hxs =>
+        rename_i xs
+        obtain ⟨l, hl, hlt⟩ := flattenVals_sound hrest
+        refine ⟨xs.toList ++ l, by simp [flattenVals, hl], fun v hv => ?_⟩
+        rcases List.mem_append.mp hv with hv | hv
+        · exact toList_have hxs v hv
+        · exact hlt v hv
+
+theorem mem_distinctL : ∀ (l : List Value) (v : Value), v ∈ distinctL l → v ∈ l
+  | [], v, h => by simp [distinctL] at h
+  | w :: rest, v, h => by
+    simp only [distinctL, List.mem_cons, List.mem_filter] at h ⊢
+    rcases h with rfl | ⟨h, _⟩
+    · exact .inl rfl
+    · exact .inr (mem_distinctL rest v h)
+
+/-- The operation gives only what its list holds. -/
+def Gen.Keeps : Gen → Prop
+  | .sub f => ∀ l v, v ∈ f l → v ∈ l
+  | .subN f => ∀ l n v, v ∈ f l n → v ∈ l
+  | .pick f => ∀ l v, f l = some v → v ∈ l
+  | .pickN f => ∀ l n v, f l n = some v → v ∈ l
+
+theorem Op.gen_keeps {op : Op} {g : Gen} (h : op.gen? = some g) : g.Keeps := by
+  cases op <;> simp [Op.gen?] at h <;> subst h <;> simp only [Gen.Keeps]
+  case get =>
+    intro l n v hv
+    split at hv
+    · simp at hv
+    · exact List.mem_of_getElem? hv
+  case first =>
+    intro l v hv
+    cases l with
+    | nil => simp at hv
+    | cons a rest => simp at hv; simp [hv]
+  case last => exact fun l v hv => List.mem_of_getLast? hv
+  case take => exact fun l n v hv => List.mem_of_mem_take hv
+  case drop => exact fun l n v hv => List.mem_of_mem_drop hv
+  case reverse => exact fun l v hv => List.mem_reverse.mp hv
+  case distinct => exact mem_distinctL
+
+theorem Gen.sound {g : Gen} (hk : g.Keeps) {tys : List Ty} {t : Ty} {vs : List Value}
+    (hs : g.sig tys = some t) (hv : ArgsHave vs tys) : ∃ v, g.run vs = some v ∧ HasType v t := by
+  unfold Gen.sig at hs
+  split at hs
+  · simp at hs; subst hs
+    obtain ⟨a, rfl, ha⟩ := hv.one
+    cases ha with
+    | list hvs => exact ⟨_, rfl, listOf_has fun v hv => toList_have hvs v (hk _ v hv)⟩
+  · simp at hs; subst hs
+    obtain ⟨a, b, rfl, ha, hb⟩ := hv.two
+    cases hb
+    cases ha with
+    | list hvs => exact ⟨_, rfl, listOf_has fun v hv => toList_have hvs v (hk _ _ v hv)⟩
+  · simp at hs; subst hs
+    obtain ⟨a, rfl, ha⟩ := hv.one
+    cases ha with
+    | list hvs => exact ⟨_, rfl, optValue_has fun v hv => toList_have hvs v (hk _ v hv)⟩
+  · simp at hs; subst hs
+    obtain ⟨a, b, rfl, ha, hb⟩ := hv.two
+    cases hb
+    cases ha with
+    | list hvs => exact ⟨_, rfl, optValue_has fun v hv => toList_have hvs v (hk _ _ v hv)⟩
+  · simp at hs
+
 /-- A call whose arguments have the types the operation takes has a value of the type it gives. -/
 theorem Op.sound {op : Op} {tys : List Ty} {t : Ty} {vs : List Value}
     (hs : op.sig tys = .ok t) (hv : ArgsHave vs tys) : ∃ v, op.run vs = some v ∧ HasType v t := by
@@ -133,7 +282,18 @@ theorem Op.sound {op : Op} {tys : List Ty} {t : Ty} {vs : List Value}
     · simp at hs
   | none =>
     simp only [hm] at hs ⊢
-    cases op <;> first | (simp [Op.mono?] at hm; done) | skip
+    cases hg : op.gen? with
+    | some g =>
+      simp only [hg] at hs ⊢
+      split at hs
+      · rename_i hsig
+        simp at hs
+        subst hs
+        exact Gen.sound (Op.gen_keeps hg) hsig hv
+      · simp at hs
+    | none =>
+    simp only [hg] at hs ⊢
+    cases op <;> first | (simp [Op.mono?] at hm; done) | (simp [Op.gen?] at hg; done) | skip
     case default =>
       rcases tys with _ | ⟨x, _ | ⟨d, _ | ⟨_, _⟩⟩⟩
       · simp at hs
@@ -159,6 +319,89 @@ theorem Op.sound {op : Op} {tys : List Ty} {t : Ty} {vs : List Value}
       · simp at hs
       · obtain ⟨a, rfl, ha⟩ := hv.one
         cases x <;> simp at hs <;> subst hs <;> cases ha <;> exact ⟨.text _, rfl, .text⟩
+      · simp at hs
+    case contains =>
+      rcases tys with _ | ⟨x, _ | ⟨y, _ | ⟨_, _⟩⟩⟩
+      · simp at hs
+      · simp at hs
+      · obtain ⟨a, b, rfl, ha, hb⟩ := hv.two
+        cases x with
+        | text =>
+          cases y <;> simp at hs
+          subst hs; cases ha; cases hb
+          exact ⟨.bool _, rfl, .bool⟩
+        | list et =>
+          by_cases hy : y = et
+          · subst hy
+            simp at hs
+            subst hs
+            cases ha with
+            | list hvs => exact ⟨.bool _, rfl, .bool⟩
+          · simp [hy] at hs
+        | _ => simp at hs
+      · simp at hs
+    case indexOf =>
+      rcases tys with _ | ⟨x, _ | ⟨y, _ | ⟨_, _⟩⟩⟩
+      · simp at hs
+      · simp at hs
+      · obtain ⟨a, b, rfl, ha, hb⟩ := hv.two
+        cases x with
+        | text =>
+          cases y <;> simp at hs
+          subst hs; cases ha; cases hb
+          exact ⟨_, rfl, Base.put_has .intOpt _⟩
+        | list et =>
+          by_cases hy : y = et
+          · subst hy
+            simp at hs
+            subst hs
+            cases ha with
+            | list hvs => exact ⟨_, rfl, Base.put_has .intOpt _⟩
+          · simp [hy] at hs
+        | _ => simp at hs
+      · simp at hs
+    case flatten =>
+      rcases tys with _ | ⟨x, _ | ⟨_, _⟩⟩
+      · simp at hs
+      · obtain ⟨a, rfl, ha⟩ := hv.one
+        cases x with
+        | list it =>
+          cases it with
+          | list et =>
+            simp at hs; subst hs
+            cases ha with
+            | list hvs =>
+              obtain ⟨l, hl, hlt⟩ := flattenVals_sound hvs
+              exact ⟨Value.listOf l, by simp [hl], listOf_has hlt⟩
+          | _ => simp at hs
+        | _ => simp at hs
+      · simp at hs
+    case sort =>
+      rcases tys with _ | ⟨x, _ | ⟨_, _⟩⟩
+      · simp at hs
+      · obtain ⟨a, rfl, ha⟩ := hv.one
+        cases x with
+        | list it =>
+          cases it with
+          | int =>
+            simp at hs; subst hs
+            cases ha with
+            | list hvs =>
+              obtain ⟨l, hl⟩ := intsOf_of hvs
+              exact ⟨_, by simp only [hl]; rfl, Base.put_has .ints _⟩
+          | text =>
+            simp at hs; subst hs
+            cases ha with
+            | list hvs =>
+              obtain ⟨l, hl⟩ := textsOf_of hvs
+              cases hi : intsOf _ with
+              | some is =>
+                have := intsOf_text hvs hi
+                subst this
+                exact ⟨_, by simp only [hi]; rfl, .list .nil⟩
+              | none => exact ⟨_, by simp only [hi, hl]; rfl, Base.put_has .texts _⟩
+          | _ => simp at hs
+        | _ => simp at hs
       · simp at hs
 
 end Flow
