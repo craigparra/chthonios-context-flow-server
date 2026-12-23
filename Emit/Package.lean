@@ -79,7 +79,9 @@ def runtimeHead : List String := [
   "@dataclass(frozen=True)", "class NoEdge:",
   "    \"\"\"No edge, or more than one, accepts the node's output. `matching` names the edges whose guards hold.\"\"\"", "",
   "    flow: str", "    node: str", "    output: Any", "    matching: list[str]", "", "",
-  "Rest = Ended | HandedOff | NoEdge"]
+  "Rest = Ended | HandedOff | NoEdge", "", "",
+  "@dataclass(frozen=True)", "class Goto:", "    \"\"\"Where a run goes next: a node of the same flow, and that node's input.\"\"\"", "",
+  "    at: Any", "    input: Any"]
 
 /-- The source of each function `_runtime.py` may hold. -/
 def runtimeSources : List (String × List String) := [("default", pyDefault), ("split", pySplit)]

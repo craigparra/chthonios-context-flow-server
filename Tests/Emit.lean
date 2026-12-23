@@ -202,7 +202,7 @@ def runRun : IO Unit := do
   let words := (moduleOf echo "echo-words").toOption.getD ""
   let text := (moduleOf echo "echo-text").toOption.getD ""
   check "a module imports what it uses, in order" (has words
-    ("from __future__ import annotations\n\nfrom ._runtime import Ended, HandedOff, NoEdge, Rest\n" ++
+    ("from __future__ import annotations\n\nfrom ._runtime import Ended, Goto, HandedOff, NoEdge, Rest\n" ++
      "from .types import Echoed, EchoedValue, FadeInput, JoinInput, Spoken, SpokenValue\n\n\ndef fade("))
   check "the edges of a case, each behind its guard" (has words (
     "def _edges_of_fade(input: FadeInput, output: Echoed) -> list[str]:\n" ++
@@ -215,24 +215,27 @@ def runRun : IO Unit := do
     "                edges.append(\"nothing-to-say\")\n" ++
     "    return edges\n"))
   check "a node follows the one edge that holds, to a node or to a handoff" (has words (
-    "def _at_fade(input: FadeInput) -> Rest:\n" ++
+    "def _at_fade(input: FadeInput) -> Rest | Goto:\n" ++
     "    output = fade(input)\n" ++
     "    edges = _edges_of_fade(input, output)\n" ++
     "    if edges == [\"speak\"]:\n" ++
-    "        return _at_join(_bind_speak(input, output))\n" ++
+    "        return Goto(_at_join, _bind_speak(input, output))\n" ++
     "    if edges == [\"nothing-to-say\"]:\n" ++
     "        return HandedOff(\"echo-words\", \"silent\", _bind_nothing_to_say(input, output))\n" ++
     "    return NoEdge(\"echo-words\", \"fade\", output, edges)\n"))
   check "a node whose every case ends, ends" (has words (
-    "def _at_join(input: JoinInput) -> Rest:\n" ++
+    "def _at_join(input: JoinInput) -> Rest | Goto:\n" ++
     "    output = join(input)\n" ++
     "    return Ended(\"echo-words\", \"join\", \"Spoken\", output.value)\n"))
   check "run starts at the start" (has words (
     "def run(input: FadeInput) -> Rest:\n" ++
     "    \"\"\"Runs echo-words from its start, fade, until the run rests.\"\"\"\n" ++
-    "    return _at_fade(input)\n"))
+    "    step = _at_fade(input)\n" ++
+    "    while isinstance(step, Goto):\n" ++
+    "        step = step.at(step.input)\n" ++
+    "    return step\n"))
   check "a flow node runs the other module, and takes its ending as its own output" (has text (
-    "def _at_echo(input: FadeInput) -> Rest:\n" ++
+    "def _at_echo(input: FadeInput) -> Rest | Goto:\n" ++
     "    rest = _echo_words.run(input)\n" ++
     "    match rest:\n" ++
     "        case Ended(case=\"Spoken\", value=value):\n" ++
@@ -241,7 +244,7 @@ def runRun : IO Unit := do
     "            return rest\n" ++
     "    return Ended(\"echo-text\", \"echo\", \"Spoken\", output.value)\n"))
   check "and imports it, and the runtime it calls" (has text
-    "from . import echo_words as _echo_words\nfrom ._runtime import Ended, NoEdge, Rest, split\n")
+    "from . import echo_words as _echo_words\nfrom ._runtime import Ended, Goto, NoEdge, Rest, split\n")
   check "an edge with no guard holds always" (has text (
     "        case Pieces():\n" ++
     "            edges.append(\"say\")\n"))
@@ -252,11 +255,6 @@ def runRun : IO Unit := do
   let effect := "{\"name\":\"a\",\"kind\":\"effect\",\"in\":\"Int\",\"out\":\"| Done\",\"ends\":[\"Done\"]}"
   expectError "an effect node is refused by name" (do moduleOf (← loaded (graph [effect] [])) "f")
     ["can't yet emit", "an effect node", "node a"]
-  let go := fnNode "a" "Int" "| Done | Go" "if in == 0 then Done else Go"
-  expectError "an edge with a bound is refused by name"
-    (do moduleOf (← loaded (graph [go, handoff "h" "Int"]
-      [edgeJson "again" "a" "Go" "a" "in - 1" [("bound", .num 3), ("otherwise", .str "h")]])) "f")
-    ["can't yet emit", "a bound", "edge again"]
   let many := fnNode "a" "{ xs: List Int }" "| Done | Go" "if length(in.xs) == 0 then Done else Go"
   let gather := "{\"name\":\"g\",\"kind\":\"effect\",\"in\":\"{ from: { }, results: List (| Done)? }\",\"out\":\"| Done\",\"ends\":[\"Done\"],\"gathers\":\"each-one\"}"
   expectError "an each edge or its gathering node is refused by name"

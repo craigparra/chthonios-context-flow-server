@@ -18,6 +18,100 @@
    "edges": []
   },
   {
+   "name": "loop",
+   "start": "count",
+   "nodes": [
+    {
+     "name": "count",
+     "kind": "function",
+     "in": "{ n: Int }",
+     "out": "| Done | More { n: Int }",
+     "ends": [
+      "Done"
+     ],
+     "transform": "if in.n == 0 then Done else More(in)"
+    },
+    {
+     "name": "tired",
+     "kind": "handoff",
+     "in": "{ n: Int }"
+    }
+   ],
+   "edges": [
+    {
+     "name": "again",
+     "from": "count",
+     "case": "More",
+     "to": "count",
+     "bind": "out",
+     "bound": 3,
+     "otherwise": "tired"
+    }
+   ]
+  },
+  {
+   "name": "deep",
+   "start": "x",
+   "nodes": [
+    {
+     "name": "x",
+     "kind": "function",
+     "in": "{ n: Int }",
+     "out": "| Step { n: Int }",
+     "ends": [],
+     "transform": "Step(in)"
+    },
+    {
+     "name": "y",
+     "kind": "function",
+     "in": "{ n: Int }",
+     "out": "| Step { n: Int }",
+     "ends": [],
+     "transform": "Step(in)"
+    },
+    {
+     "name": "state",
+     "kind": "function",
+     "in": "{ n: Int }",
+     "out": "| Stop | Step { n: Int }",
+     "ends": [
+      "Stop"
+     ],
+     "transform": "if in.n == 0 then Stop else Step(in)"
+    },
+    {
+     "name": "spent",
+     "kind": "handoff",
+     "in": "{ n: Int }"
+    }
+   ],
+   "edges": [
+    {
+     "name": "x-y",
+     "from": "x",
+     "case": "Step",
+     "to": "y",
+     "bind": "out"
+    },
+    {
+     "name": "y-z",
+     "from": "y",
+     "case": "Step",
+     "to": "state",
+     "bind": "out"
+    },
+    {
+     "name": "round",
+     "from": "state",
+     "case": "Step",
+     "to": "x",
+     "bind": "out",
+     "bound": 5000,
+     "otherwise": "spent"
+    }
+   ]
+  },
+  {
    "name": "json",
    "start": "run",
    "nodes": [
@@ -74,6 +168,26 @@
       "Empty"
      ],
      "transform": "if length(in) == 0 then Empty else Count(length(in))"
+    },
+    {
+     "name": "loop-sub",
+     "kind": "flow",
+     "flow": "loop",
+     "in": "{ n: Int }",
+     "out": "| Done",
+     "ends": [
+      "Done"
+     ]
+    },
+    {
+     "name": "deep-sub",
+     "kind": "flow",
+     "flow": "deep",
+     "in": "{ n: Int }",
+     "out": "| Stop",
+     "ends": [
+      "Stop"
+     ]
     }
    ],
    "edges": [

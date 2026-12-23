@@ -5,7 +5,7 @@ namespace Emit
 open Lean (Json)
 
 /-- The generator's version. It changes whenever the bytes written for some flow would change. -/
-def version : String := "0.1.0"
+def version : String := "0.2.0"
 
 /-- The digest of a flow file: the SHA-256 of its JSON, compact, with every object's keys in order. -/
 def digestOf (file : Json) : String := sha256Text file.compress

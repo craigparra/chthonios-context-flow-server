@@ -25,6 +25,33 @@ def refuseNode (f : Flow) (n : Node) (what : String) : M α :=
 def refuseEdge (f : Flow) (e : Edge) (what : String) : M α :=
   throw s!"flow emit can't yet emit {what}: flow {f.name}, edge {e.name}"
 
+/-- What a flow's run carries from node to node. -/
+structure FlowNeeds where
+  /-- It has an edge with a bound. -/
+  budget : Bool := false
+  /-- It, or a flow it runs, has an effect or relation node. -/
+  supplied : Bool := false
+  /-- It, or a flow it runs, calls a provided interface. -/
+  provided : Bool := false
+
+def FlowNeeds.any (n : FlowNeeds) : Bool := n.budget || n.supplied || n.provided
+
+/-- Whether the node's output comes from the caller. -/
+def isSupplied (n : Node) : Bool := n.kind == .effect || n.kind == .relation
+
+/-- The provided interfaces the flow's emitted code calls. -/
+def flowCalls (f : Flow) : List String :=
+  f.nodes.flatMap (fun n => ((n.transform.map Expr.calls).getD [])
+    ++ (if isSupplied n then (n.ensures.map Expr.calls).getD [] else []))
+  ++ f.edges.flatMap (fun e => ((e.guard.map Expr.calls).getD []) ++ e.bind.calls ++ ((e.each.map Expr.calls).getD []))
+
+def flowNeeds (flows : List Flow) (f : Flow) : FlowNeeds :=
+  let names := closure (flowRefs flows) flows.length [f.name]
+  let all := flows.filter (fun g => names.contains g.name)
+  { budget := f.edges.any (·.bound.isSome),
+    supplied := all.any (fun g => g.nodes.any isSupplied),
+    provided := all.any (fun g => !(flowCalls g).isEmpty) }
+
 /-- The edges that leave `n` on the case `c`, in the flow's order. -/
 def edgesOn (f : Flow) (n : Node) (c : String) : List Edge := f.edges.filter (fun e => e.src == n.name && e.onCase == c)
 
@@ -54,6 +81,11 @@ def edgesFunction (f : Flow) (n : Node) (inT outT : String) : M (List String × 
 
 /-- What `_at_<node>` does once it has `output`: end, follow the one edge, or rest for want of one. -/
 def afterOutput (f : Flow) (n : Node) : M (List String × List String) := do
+  let target (name : String) (next : String) : M String := do
+    match f.node? name with
+    | some d => pure (if d.kind == .handoff then s!"return HandedOff({pyString f.name}, {pyString d.name}, {next})"
+        else s!"return Goto({atFn d}, {next})")
+    | none => throw s!"flow {f.name}: no node {name}"
   let flowName := pyString f.name
   let nodeName := pyString n.name
   let cases := n.out.toList
@@ -76,14 +108,16 @@ def afterOutput (f : Flow) (n : Node) : M (List String × List String) := do
     for (c, _) in cases do
       for e in edgesOn f n c do
         if e.each.isSome || e.via.isSome then refuseEdge f e "an each edge"
-        if e.bound.isSome || e.otherwise.isSome then refuseEdge f e "an edge with a bound"
-        let dst ← match f.node? e.dst with
-          | some d => pure d
-          | none => throw s!"flow {f.name}, edge {e.name}: no node {e.dst}"
         let bound := s!"{bindFn e}(input, output)"
-        let goes := if dst.kind == .handoff then s!"return HandedOff({flowName}, {pyString dst.name}, {bound})"
-          else s!"return {atFn dst}({bound})"
-        lines := lines ++ [s!"if edges == [{pyString e.name}]:"] ++ indent [goes]
+        let goes ← match e.bound with
+          | none => do pure [← target e.dst bound]
+          | some _ => do
+            let other ← match e.otherwise with
+              | some o => target o "next_input"
+              | none => throw s!"flow {f.name}, edge {e.name}: it has a bound and no otherwise"
+            pure ([s!"next_input = {bound}", s!"if state.budget[{pyString e.name}] == 0:"] ++ indent [other]
+              ++ [s!"state.budget[{pyString e.name}] -= 1", ← target e.dst "next_input"])
+        lines := lines ++ [s!"if edges == [{pyString e.name}]:"] ++ indent goes
     pure (lines ++ [s!"return NoEdge({flowName}, {nodeName}, output, edges)"], needs)
 
 /-- `_bind_<edge>` for each edge that leaves `n`: the input of the node the edge leads to. -/
@@ -93,7 +127,6 @@ def bindFunctions (f : Flow) (n : Node) (inT outT : String) : M (List (List Stri
   for (c, ct) in n.out.toList do
     for e in edgesOn f n c do
       if e.each.isSome || e.via.isSome then refuseEdge f e "an each edge"
-      if e.bound.isSome || e.otherwise.isSome then refuseEdge f e "an edge with a bound"
       let dst ← match f.node? e.dst with
         | some d => pure d
         | none => throw s!"flow {f.name}, edge {e.name}: no node {e.dst}"
@@ -120,9 +153,10 @@ def nodeBlocks (flows : List Flow) (f : Flow) (n : Node) : M (List (List String)
     let (edges, needs1) ← edgesFunction f n inT outT
     let (after, needs2) ← afterOutput f n
     let (binds, needs3) ← bindFunctions f n inT outT
+    let st := if (flowNeeds flows f).any then ", state: _State" else ""
     if n.kind == .function then
       let (fn, needs0) ← nodeFunction f n
-      let at_ := [s!"def {atFn n}(input: {inT}) -> Rest:"] ++ indent ([s!"output = {nodeFn n}(input)"] ++ after)
+      let at_ := [s!"def {atFn n}(input: {inT}{st}) -> Rest | Goto:"] ++ indent ([s!"output = {nodeFn n}(input)"] ++ after)
       pure ([fn, edges] ++ binds ++ [at_], needs0 ++ needs1 ++ needs2 ++ needs3)
     else
       let g ← match n.sub.bind (findFlow flows) with
@@ -133,7 +167,7 @@ def nodeBlocks (flows : List Flow) (f : Flow) (n : Node) : M (List (List String)
         let cls ← caseClass c ct
         arms := arms ++ (if ct == Ty.unit then [s!"case Ended(case={pyString c}):"] ++ indent [s!"output = {cls}()"]
           else [s!"case Ended(case={pyString c}, value=value):"] ++ indent [s!"output = {cls}(value)"])
-      let at_ := [s!"def {atFn n}(input: {inT}) -> Rest:"] ++ indent (
+      let at_ := [s!"def {atFn n}(input: {inT}{st}) -> Rest | Goto:"] ++ indent (
         [s!"rest = {subModule g}.run(input)", "match rest:"] ++ indent (arms ++ ["case _:"] ++ indent ["return rest"])
         ++ after)
       pure ([edges] ++ binds ++ [at_], needs1 ++ needs2 ++ needs3)
@@ -165,21 +199,31 @@ def flowModule (flows : List Flow) (f : Flow) : M (String × List String) := do
     blocks := blocks ++ bs
     needs := needs ++ ns
   let inT ← tyName (inputHint start) start.inTy
-  let goes := if start.kind == .handoff then s!"return HandedOff({pyString f.name}, {pyString start.name}, input)"
-    else s!"return {atFn start}(input)"
+  let fn := flowNeeds flows f
+  let st := if fn.any then ", state" else ""
+  let budget := "{" ++ ", ".intercalate ((f.edges.filter (·.bound.isSome)).map (fun e => s!"{pyString e.name}: {e.bound.getD 0}")) ++ "}"
+  let goes := if start.kind == .handoff then [s!"return HandedOff({pyString f.name}, {pyString start.name}, input)"]
+    else (if fn.any then [s!"state = _State({", ".intercalate (if fn.budget then [s!"budget={budget}"] else [])})"] else [])
+      ++ [s!"step = {atFn start}(input{st})", "while isinstance(step, Goto):", s!"    step = step.at(step.input{st})", "return step"]
   let run := [s!"def run(input: {inT}) -> Rest:",
-    s!"    \"\"\"Runs {f.name} from its start, {start.name}, until the run rests.\"\"\"", "    " ++ goes]
+    s!"    \"\"\"Runs {f.name} from its start, {start.name}, until the run rests.\"\"\""] ++ indent goes
+  let state := if fn.any then
+      [["@dataclass", "class _State:", s!"    \"\"\"What one run of {f.name} carries from node to node.\"\"\"", ""]
+        ++ indent (if fn.budget then ["budget: dict[str, int]"] else [])]
+    else []
+  blocks := state ++ blocks
   let binds := if f.edges.isEmpty then [] else
     [["# The bind of each edge, by the edge's name."] ++ ["_BINDS = {"] ++ indent (f.edges.map (fun e => s!"{pyString e.name}: {bindFn e},")) ++ ["}"]]
   let body := "\n\n\n".intercalate ((blocks ++ [run] ++ binds).map (fun b => "\n".intercalate b))
   let words := wordsIn body
   let nm ← get
   let typeNames := sortedNames ((nm.records.map (·.2) ++ nm.cases.map (·.2) ++ nm.unions.map (·.2)).filter words.contains)
-  let runtime := sortedNames ((["Ended", "HandedOff", "NoEdge", "Rest"] ++ needs).filter words.contains)
+  let runtime := sortedNames ((["Ended", "Goto", "HandedOff", "NoEdge", "Rest"] ++ needs).filter words.contains)
   let subs := (f.nodes.filterMap (fun n => n.sub.bind (findFlow flows))).foldl
     (fun acc g => if acc.any (·.name == g.name) then acc else acc ++ [g]) []
   let subs := (subs.toArray.qsort (fun a b => flowModuleName a < flowModuleName b)).toList
   let imports := ["from __future__ import annotations", ""]
+    ++ (if fn.any then ["from dataclasses import dataclass", ""] else [])
     ++ subs.map (fun g => s!"from . import {flowModuleName g} as {subModule g}")
     ++ [s!"from ._runtime import {", ".intercalate runtime}"]
     ++ (if typeNames.isEmpty then [] else [s!"from .types import {", ".intercalate typeNames}"])

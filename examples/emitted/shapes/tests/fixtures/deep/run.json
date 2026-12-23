@@ -1,0 +1,17 @@
+{"generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "1f626a0a9cf12b0e4828ab14b4cae923ceac80cddb05aaf7c95b540d676703d7",
+  "generator": "0.2.0",
+  "by": "flow emit"},
+ "flow": "deep",
+ "cut": false,
+ "cases":
+ [{"rest": {"ended": "state", "case": "Stop"},
+   "name": "boundary-0",
+   "in": {"n": 0}},
+  {"rest": {"input": {"n": 1}, "handedOff": "spent"},
+   "name": "boundary-1",
+   "in": {"n": 1}},
+  {"rest": {"input": {"n": -1}, "handedOff": "spent"},
+   "name": "boundary-2",
+   "in": {"n": -1}}]}

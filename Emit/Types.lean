@@ -13,7 +13,8 @@ open Flow
 
 structure Named where
   /-- Every name taken at the top of a module. -/
-  used : List String := ["Rest", "Ended", "HandedOff", "NoEdge", "Waiting", "Unanswered", "run"]
+  used : List String := ["Rest", "Ended", "HandedOff", "NoEdge", "Waiting", "Unanswered", "UnansweredCall", "Goto", "Supplied", "Provided",
+    "ContractBroken", "NoAnswer", "Some", "Json", "run", "bodies"]
   records : List (Fields × String) := []
   /-- A case and what it carries, to its class. -/
   cases : List ((String × Ty) × String) := []

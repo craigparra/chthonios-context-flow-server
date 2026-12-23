@@ -17,7 +17,8 @@ def runtimeNames : List String := ["default", "split"]
 
 /-- Names a module of the package has at its top, which a node's function may not take. -/
 def moduleNames : List String :=
-  pyKeywords ++ pyBuiltins ++ runtimeNames ++ ["run", "codec", "types", "json", "sys", "re", "unittest"]
+  pyKeywords ++ pyBuiltins ++ runtimeNames ++ ["run", "codec", "types", "json", "sys", "re", "unittest",
+    "state", "step", "next_input", "output", "edges", "rest", "supplied", "provided", "bodies", "results", "it"]
 
 /-- The modules of Python 3.12's standard library. A package named as one would hide it, or be hidden by it. -/
 def stdlibModules : List String :=
