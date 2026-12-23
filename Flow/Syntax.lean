@@ -153,7 +153,7 @@ inductive Arms where
 end
 
 mutual
-/-- Whether the expression calls a built-in operation anywhere. -/
+/-- Whether the expression uses what `language 2` added, anywhere: a call of a built-in operation, or `sort_by`. -/
 def Expr.hasCall : Expr → Bool
   | .lit _ | .var _ => false
   | .field e _ => e.hasCall
@@ -164,7 +164,7 @@ def Expr.hasCall : Expr → Bool
   | .letIn _ e body => e.hasCall || body.hasCall
   | .bin _ l r => l.hasCall || r.hasCall
   | .not e => e.hasCall
-  | .listOp _ xs _ body => xs.hasCall || body.hasCall
+  | .listOp op xs _ body => op == .sortBy || xs.hasCall || body.hasCall
   | .length xs => xs.hasCall
   | .fold xs init _ _ body => xs.hasCall || init.hasCall || body.hasCall
   | .listLit es => es.hasCall

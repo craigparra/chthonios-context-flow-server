@@ -46,6 +46,13 @@ def calls : IO Unit := do
     (fileWith "language 2\ntype T = | A" "Done { n: default(in.n, 0) }").toOption.isSome
   expectError "no other language is known" (fileWith "language 3" "Done { n: 0 }") ["language 3"]
   check "a flow without calls needs no declaration" (fileWith "" "Done { n: 0 }").toOption.isSome
+  -- From the review: sort_by is written like the older list operations, and is as new as a call.
+  expectError "a flow that uses sort_by must say language 2"
+    (fileWith "" "Done { n: length(sort_by([3, 1], x => x)) }") ["calls need", "language 2"]
+  check "and with it the flow loads"
+    (fileWith "language 2" "Done { n: length(sort_by([3, 1], x => x)) }").toOption.isSome
+  check "an older list operation needs no declaration"
+    (fileWith "" "Done { n: length(map([3, 1], x => x)) }").toOption.isSome
 
 def textOps : IO Unit := do
   expectEq "size counts code points" (int "size(\"é😀\")") (i 2)

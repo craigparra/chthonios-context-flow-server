@@ -97,11 +97,11 @@ docker run --rm -v "$PWD:/work" chthonios/context-flow-server:local check /work/
 
 ## Operations
 
-A transform, a guard or an `ensures` can call these. A call is written `name(argument, …)`. Every operation gives a
+A transform, a guard, an `ensures`, a `bind` or an `each` can call these. A call is written `name(argument, …)`. Every operation gives a
 value for every argument of its types: one that can fail gives an optional. So nothing in the language can fail, and
 theorem 1 covers each operation.
 
-A flow that calls one declares `language 2`, as the first line of its `types`. A flow that calls none needs no
+A flow that calls one, or uses `sort_by`, declares `language 2`, as the first line of its `types`. A flow that calls none needs no
 declaration, and checks as it did before the operations were added.
 
 Text is a sequence of Unicode code points, and every count and index is in code points, from 0.
