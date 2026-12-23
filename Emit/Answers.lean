@@ -73,14 +73,22 @@ def policies (flows : List Flow) (f : Flow) : List Policy :=
             (ex.filter (caseOf · == c)).orElse (fun _ => (ks.find? (caseOf · == c)).orElse (fun _ => ex.orElse (fun _ => ks.head?)))
           else ex.orElse (fun _ => ks.head?)) }) ++ silent)
 
-/-- The answers a run used, as `flow run --answers` reads them: each node's name to its pairs of `in` and `out`. -/
+/-- An answer for every effect and relation node: its example for the input, else the first output at the edges of
+its type that keeps its `ensures`. -/
+def generalAnswers (flows : List Flow) : Answers := fun flow node input =>
+  ((findFlow flows flow).bind (·.node? node)).bind (fun m => (exampleFor m input).orElse (fun _ => (keeping m input).head?))
+
+/-- The answers a run used: each flow's name, to each node's name, to its pairs of `in` and `out`. They are kept by
+flow because two flows may each have a node of one name. `flow run --answers` reads the inner objects. -/
 def answersUsed (flows : List Flow) (visits : List Visit) : Json :=
   let pairs := visits.filterMap (fun v =>
     match (findFlow flows v.flow).bind (·.node? v.node), v.output with
     | some n, some o =>
-      if isSupplied n then some (n.name, Json.mkObj [("in", v.input.toJson n.inTy), ("out", o.toJson (.union n.outW))]) else none
+      if isSupplied n then some ((v.flow, n.name), Json.mkObj [("in", v.input.toJson n.inTy), ("out", o.toJson (.union n.outW))]) else none
     | _, _ => none)
-  let names := (pairs.map (·.1)).eraseDups
-  Json.mkObj (names.map (fun name => (name, Json.arr ((pairs.filter (·.1 == name)).map (·.2)).eraseDups.toArray)))
+  let keys := (pairs.map (·.1)).eraseDups
+  let flowNames := (keys.map (·.1)).eraseDups
+  Json.mkObj (flowNames.map (fun flow => (flow, Json.mkObj ((keys.filter (·.1 == flow)).map (fun key =>
+    (key.2, Json.arr ((pairs.filter (·.1 == key)).map (·.2)).eraseDups.toArray))))))
 
 end Emit

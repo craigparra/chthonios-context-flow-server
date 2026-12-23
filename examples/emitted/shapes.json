@@ -165,6 +165,141 @@
    ]
   },
   {
+   "name": "ask-inner",
+   "start": "ask",
+   "nodes": [
+    {
+     "name": "ask",
+     "kind": "effect",
+     "in": "{ q: Text }",
+     "out": "| Yes | No",
+     "ends": [
+      "Yes",
+      "No"
+     ]
+    }
+   ],
+   "edges": []
+  },
+  {
+   "name": "ask-top",
+   "start": "ask",
+   "nodes": [
+    {
+     "name": "ask",
+     "kind": "effect",
+     "in": "{ q: Text }",
+     "out": "| Yes | No",
+     "ends": [
+      "No"
+     ]
+    },
+    {
+     "name": "ask-inner",
+     "kind": "relation",
+     "in": "{ q: Text }",
+     "out": "| Go { q: Text }",
+     "ends": [],
+     "ensures": "out == Go(in)"
+    },
+    {
+     "name": "s",
+     "kind": "flow",
+     "flow": "ask-inner",
+     "in": "{ q: Text }",
+     "out": "| Yes | No",
+     "ends": [
+      "Yes",
+      "No"
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "name": "go",
+     "from": "ask",
+     "case": "Yes",
+     "to": "ask-inner",
+     "bind": "in"
+    },
+    {
+     "name": "on",
+     "from": "ask-inner",
+     "case": "Go",
+     "to": "s",
+     "bind": "out"
+    }
+   ]
+  },
+  {
+   "name": "countdown",
+   "start": "count",
+   "nodes": [
+    {
+     "name": "count",
+     "kind": "function",
+     "in": "{ n: Int }",
+     "out": "| Done | More { n: Int }",
+     "ends": [
+      "Done"
+     ],
+     "transform": "if in.n <= 0 then Done else More({ n: in.n - 1 })"
+    },
+    {
+     "name": "tired",
+     "kind": "handoff",
+     "in": "{ n: Int }"
+    }
+   ],
+   "edges": [
+    {
+     "name": "again",
+     "from": "count",
+     "case": "More",
+     "to": "count",
+     "bind": "out",
+     "bound": 3,
+     "otherwise": "tired"
+    }
+   ]
+  },
+  {
+   "name": "spread",
+   "start": "st",
+   "nodes": [
+    {
+     "name": "st",
+     "kind": "function",
+     "in": "{ ns: List Int }",
+     "out": "| Go { ns: List Int }",
+     "ends": [],
+     "transform": "Go(in)"
+    },
+    {
+     "name": "g",
+     "kind": "function",
+     "gathers": "over",
+     "in": "{ from: { ns: List Int }, results: List (| Done)? }",
+     "out": "| Sum { k: Int }",
+     "ends": [
+      "Sum"
+     ],
+     "transform": "if any(in.results, r => r == none) then Wait else Sum({ k: length(in.results) })"
+    }
+   ],
+   "edges": [
+    {
+     "name": "over",
+     "from": "st",
+     "case": "Go",
+     "to": "g",
+     "each": "out.ns",
+     "via": "loop",
+     "bind": "{ n: it }"
+    }
+   ]
+  },
+  {
    "name": "json",
    "start": "run",
    "nodes": [
@@ -250,6 +385,37 @@
      "out": "| All Int",
      "ends": [
       "All"
+     ]
+    },
+    {
+     "name": "ask-sub",
+     "kind": "flow",
+     "flow": "ask-top",
+     "in": "{ q: Text }",
+     "out": "| Yes | No",
+     "ends": [
+      "Yes",
+      "No"
+     ]
+    },
+    {
+     "name": "countdown-sub",
+     "kind": "flow",
+     "flow": "countdown",
+     "in": "{ n: Int }",
+     "out": "| Done",
+     "ends": [
+      "Done"
+     ]
+    },
+    {
+     "name": "spread-sub",
+     "kind": "flow",
+     "flow": "spread",
+     "in": "{ ns: List Int }",
+     "out": "| Sum { k: Int }",
+     "ends": [
+      "Sum"
      ]
     }
    ],

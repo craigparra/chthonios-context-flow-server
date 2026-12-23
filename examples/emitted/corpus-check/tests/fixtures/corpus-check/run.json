@@ -10,43 +10,47 @@
    "name": "boundary-0",
    "in": {"corpus": "handbook"},
    "answers":
-   {"summarise-check":
-    [{"out": {"value": {"passed": 2, "failed": 0}, "tag": "Summary"},
-      "in": {"name": "c1-final"}}],
-    "check-unit":
-    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
-      "in": {"id": "unit-1"}}],
-    "check-corpus":
-    [{"out":
-      {"value":
-       {"items":
-        [{"value": {"id": "claim-1"}, "tag": "Claim"},
-         {"value": {"id": "unit-1"}, "tag": "Unit"}],
-        "check": "c1"},
-       "tag": "Listed"},
-      "in": {"corpus": "handbook"}}],
-    "check-claim":
-    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
-      "in": {"id": "claim-1"}}]}},
+   {"corpus-check":
+    {"summarise-check":
+     [{"out": {"value": {"passed": 2, "failed": 0}, "tag": "Summary"},
+       "in": {"name": "c1-final"}}],
+     "check-corpus":
+     [{"out":
+       {"value":
+        {"items":
+         [{"value": {"id": "claim-1"}, "tag": "Claim"},
+          {"value": {"id": "unit-1"}, "tag": "Unit"}],
+         "check": "c1"},
+        "tag": "Listed"},
+       "in": {"corpus": "handbook"}}]},
+    "check-item":
+    {"check-unit":
+     [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+       "in": {"id": "unit-1"}}],
+     "check-claim":
+     [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+       "in": {"id": "claim-1"}}]}}},
   {"rest":
    {"input": {"reason": "nothing was checked"}, "handedOff": "report-failure"},
    "name": "boundary-1",
    "in": {"corpus": "empty"},
    "answers":
-   {"summarise-check":
-    [{"out": {"value": {"passed": 0, "failed": 0}, "tag": "Summary"},
-      "in": {"name": "c2-final"}}],
-    "check-corpus":
-    [{"out": {"value": {"items": [], "check": "c2"}, "tag": "Listed"},
-      "in": {"corpus": "empty"}}]}},
+   {"corpus-check":
+    {"summarise-check":
+     [{"out": {"value": {"passed": 0, "failed": 0}, "tag": "Summary"},
+       "in": {"name": "c2-final"}}],
+     "check-corpus":
+     [{"out": {"value": {"items": [], "check": "c2"}, "tag": "Listed"},
+       "in": {"corpus": "empty"}}]}}},
   {"rest":
    {"input": {"reason": "no such corpus"}, "handedOff": "report-failure"},
    "name": "boundary-2",
    "in": {"corpus": "missing"},
    "answers":
-   {"check-corpus":
-    [{"out": {"value": {"reason": "no such corpus"}, "tag": "Failed"},
-      "in": {"corpus": "missing"}}]}},
+   {"corpus-check":
+    {"check-corpus":
+     [{"out": {"value": {"reason": "no such corpus"}, "tag": "Failed"},
+       "in": {"corpus": "missing"}}]}}},
   {"rest": {"unanswered": "check-corpus", "input": {"corpus": ""}},
    "name": "boundary-3",
    "in": {"corpus": ""},
@@ -79,195 +83,214 @@
    "name": "prefer-check-claim-Judged",
    "in": {"corpus": "handbook"},
    "answers":
-   {"summarise-check":
-    [{"out": {"value": {"passed": 2, "failed": 0}, "tag": "Summary"},
-      "in": {"name": "c1-final"}}],
-    "check-unit":
-    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
-      "in": {"id": "unit-1"}}],
-    "check-corpus":
-    [{"out":
-      {"value":
-       {"items":
-        [{"value": {"id": "claim-1"}, "tag": "Claim"},
-         {"value": {"id": "unit-1"}, "tag": "Unit"}],
-        "check": "c1"},
-       "tag": "Listed"},
-      "in": {"corpus": "handbook"}}],
-    "check-claim":
-    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
-      "in": {"id": "claim-1"}}]}},
+   {"corpus-check":
+    {"summarise-check":
+     [{"out": {"value": {"passed": 2, "failed": 0}, "tag": "Summary"},
+       "in": {"name": "c1-final"}}],
+     "check-corpus":
+     [{"out":
+       {"value":
+        {"items":
+         [{"value": {"id": "claim-1"}, "tag": "Claim"},
+          {"value": {"id": "unit-1"}, "tag": "Unit"}],
+         "check": "c1"},
+        "tag": "Listed"},
+       "in": {"corpus": "handbook"}}]},
+    "check-item":
+    {"check-unit":
+     [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+       "in": {"id": "unit-1"}}],
+     "check-claim":
+     [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+       "in": {"id": "claim-1"}}]}}},
   {"rest": {"input": {"passed": 2, "failed": 0}, "handedOff": "report"},
    "name": "prefer-check-claim-Failed",
    "in": {"corpus": "handbook"},
    "answers":
-   {"summarise-check":
-    [{"out": {"value": {"passed": 2, "failed": 0}, "tag": "Summary"},
-      "in": {"name": "c1-final"}}],
-    "check-unit":
-    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
-      "in": {"id": "unit-1"}}],
-    "check-corpus":
-    [{"out":
-      {"value":
-       {"items":
-        [{"value": {"id": "claim-1"}, "tag": "Claim"},
-         {"value": {"id": "unit-1"}, "tag": "Unit"}],
-        "check": "c1"},
-       "tag": "Listed"},
-      "in": {"corpus": "handbook"}}],
-    "check-claim":
-    [{"out": {"value": {"reason": ""}, "tag": "Failed"},
-      "in": {"id": "claim-1"}}]}},
+   {"corpus-check":
+    {"summarise-check":
+     [{"out": {"value": {"passed": 2, "failed": 0}, "tag": "Summary"},
+       "in": {"name": "c1-final"}}],
+     "check-corpus":
+     [{"out":
+       {"value":
+        {"items":
+         [{"value": {"id": "claim-1"}, "tag": "Claim"},
+          {"value": {"id": "unit-1"}, "tag": "Unit"}],
+         "check": "c1"},
+        "tag": "Listed"},
+       "in": {"corpus": "handbook"}}]},
+    "check-item":
+    {"check-unit":
+     [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+       "in": {"id": "unit-1"}}],
+     "check-claim":
+     [{"out": {"value": {"reason": ""}, "tag": "Failed"},
+       "in": {"id": "claim-1"}}]}}},
   {"rest": {"input": {"passed": 2, "failed": 0}, "handedOff": "report"},
    "name": "prefer-check-unit-Judged",
    "in": {"corpus": "handbook"},
    "answers":
-   {"summarise-check":
-    [{"out": {"value": {"passed": 2, "failed": 0}, "tag": "Summary"},
-      "in": {"name": "c1-final"}}],
-    "check-unit":
-    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
-      "in": {"id": "unit-1"}}],
-    "check-corpus":
-    [{"out":
-      {"value":
-       {"items":
-        [{"value": {"id": "claim-1"}, "tag": "Claim"},
-         {"value": {"id": "unit-1"}, "tag": "Unit"}],
-        "check": "c1"},
-       "tag": "Listed"},
-      "in": {"corpus": "handbook"}}],
-    "check-claim":
-    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
-      "in": {"id": "claim-1"}}]}},
+   {"corpus-check":
+    {"summarise-check":
+     [{"out": {"value": {"passed": 2, "failed": 0}, "tag": "Summary"},
+       "in": {"name": "c1-final"}}],
+     "check-corpus":
+     [{"out":
+       {"value":
+        {"items":
+         [{"value": {"id": "claim-1"}, "tag": "Claim"},
+          {"value": {"id": "unit-1"}, "tag": "Unit"}],
+         "check": "c1"},
+        "tag": "Listed"},
+       "in": {"corpus": "handbook"}}]},
+    "check-item":
+    {"check-unit":
+     [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+       "in": {"id": "unit-1"}}],
+     "check-claim":
+     [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+       "in": {"id": "claim-1"}}]}}},
   {"rest": {"input": {"passed": 2, "failed": 0}, "handedOff": "report"},
    "name": "prefer-check-unit-Failed",
    "in": {"corpus": "handbook"},
    "answers":
-   {"summarise-check":
-    [{"out": {"value": {"passed": 2, "failed": 0}, "tag": "Summary"},
-      "in": {"name": "c1-final"}}],
-    "check-unit":
-    [{"out": {"value": {"reason": ""}, "tag": "Failed"},
-      "in": {"id": "unit-1"}}],
-    "check-corpus":
-    [{"out":
-      {"value":
-       {"items":
-        [{"value": {"id": "claim-1"}, "tag": "Claim"},
-         {"value": {"id": "unit-1"}, "tag": "Unit"}],
-        "check": "c1"},
-       "tag": "Listed"},
-      "in": {"corpus": "handbook"}}],
-    "check-claim":
-    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
-      "in": {"id": "claim-1"}}]}},
+   {"corpus-check":
+    {"summarise-check":
+     [{"out": {"value": {"passed": 2, "failed": 0}, "tag": "Summary"},
+       "in": {"name": "c1-final"}}],
+     "check-corpus":
+     [{"out":
+       {"value":
+        {"items":
+         [{"value": {"id": "claim-1"}, "tag": "Claim"},
+          {"value": {"id": "unit-1"}, "tag": "Unit"}],
+         "check": "c1"},
+        "tag": "Listed"},
+       "in": {"corpus": "handbook"}}]},
+    "check-item":
+    {"check-unit":
+     [{"out": {"value": {"reason": ""}, "tag": "Failed"},
+       "in": {"id": "unit-1"}}],
+     "check-claim":
+     [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+       "in": {"id": "claim-1"}}]}}},
   {"rest": {"input": {"passed": 2, "failed": 0}, "handedOff": "report"},
    "name": "prefer-check-corpus-Listed",
    "in": {"corpus": "handbook"},
    "answers":
-   {"summarise-check":
-    [{"out": {"value": {"passed": 2, "failed": 0}, "tag": "Summary"},
-      "in": {"name": "c1-final"}}],
-    "check-unit":
-    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
-      "in": {"id": "unit-1"}}],
-    "check-corpus":
-    [{"out":
-      {"value":
-       {"items":
-        [{"value": {"id": "claim-1"}, "tag": "Claim"},
-         {"value": {"id": "unit-1"}, "tag": "Unit"}],
-        "check": "c1"},
-       "tag": "Listed"},
-      "in": {"corpus": "handbook"}}],
-    "check-claim":
-    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
-      "in": {"id": "claim-1"}}]}},
+   {"corpus-check":
+    {"summarise-check":
+     [{"out": {"value": {"passed": 2, "failed": 0}, "tag": "Summary"},
+       "in": {"name": "c1-final"}}],
+     "check-corpus":
+     [{"out":
+       {"value":
+        {"items":
+         [{"value": {"id": "claim-1"}, "tag": "Claim"},
+          {"value": {"id": "unit-1"}, "tag": "Unit"}],
+         "check": "c1"},
+        "tag": "Listed"},
+       "in": {"corpus": "handbook"}}]},
+    "check-item":
+    {"check-unit":
+     [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+       "in": {"id": "unit-1"}}],
+     "check-claim":
+     [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+       "in": {"id": "claim-1"}}]}}},
   {"rest": {"input": {"reason": ""}, "handedOff": "report-failure"},
    "name": "prefer-check-corpus-Failed",
    "in": {"corpus": "handbook"},
    "answers":
-   {"check-corpus":
-    [{"out": {"value": {"reason": ""}, "tag": "Failed"},
-      "in": {"corpus": "handbook"}}]}},
+   {"corpus-check":
+    {"check-corpus":
+     [{"out": {"value": {"reason": ""}, "tag": "Failed"},
+       "in": {"corpus": "handbook"}}]}}},
   {"rest": {"input": {"passed": 2, "failed": 0}, "handedOff": "report"},
    "name": "prefer-summarise-check-Summary",
    "in": {"corpus": "handbook"},
    "answers":
-   {"summarise-check":
-    [{"out": {"value": {"passed": 2, "failed": 0}, "tag": "Summary"},
-      "in": {"name": "c1-final"}}],
-    "check-unit":
-    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
-      "in": {"id": "unit-1"}}],
-    "check-corpus":
-    [{"out":
-      {"value":
-       {"items":
-        [{"value": {"id": "claim-1"}, "tag": "Claim"},
-         {"value": {"id": "unit-1"}, "tag": "Unit"}],
-        "check": "c1"},
-       "tag": "Listed"},
-      "in": {"corpus": "handbook"}}],
-    "check-claim":
-    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
-      "in": {"id": "claim-1"}}]}},
+   {"corpus-check":
+    {"summarise-check":
+     [{"out": {"value": {"passed": 2, "failed": 0}, "tag": "Summary"},
+       "in": {"name": "c1-final"}}],
+     "check-corpus":
+     [{"out":
+       {"value":
+        {"items":
+         [{"value": {"id": "claim-1"}, "tag": "Claim"},
+          {"value": {"id": "unit-1"}, "tag": "Unit"}],
+         "check": "c1"},
+        "tag": "Listed"},
+       "in": {"corpus": "handbook"}}]},
+    "check-item":
+    {"check-unit":
+     [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+       "in": {"id": "unit-1"}}],
+     "check-claim":
+     [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+       "in": {"id": "claim-1"}}]}}},
   {"rest": {"input": {"reason": ""}, "handedOff": "report-failure"},
    "name": "prefer-summarise-check-Failed",
    "in": {"corpus": "handbook"},
    "answers":
-   {"summarise-check":
-    [{"out": {"value": {"reason": ""}, "tag": "Failed"},
-      "in": {"name": "c1-final"}}],
-    "check-unit":
-    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
-      "in": {"id": "unit-1"}}],
-    "check-corpus":
-    [{"out":
-      {"value":
-       {"items":
-        [{"value": {"id": "claim-1"}, "tag": "Claim"},
-         {"value": {"id": "unit-1"}, "tag": "Unit"}],
-        "check": "c1"},
-       "tag": "Listed"},
-      "in": {"corpus": "handbook"}}],
-    "check-claim":
-    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
-      "in": {"id": "claim-1"}}]}},
+   {"corpus-check":
+    {"summarise-check":
+     [{"out": {"value": {"reason": ""}, "tag": "Failed"},
+       "in": {"name": "c1-final"}}],
+     "check-corpus":
+     [{"out":
+       {"value":
+        {"items":
+         [{"value": {"id": "claim-1"}, "tag": "Claim"},
+          {"value": {"id": "unit-1"}, "tag": "Unit"}],
+         "check": "c1"},
+        "tag": "Listed"},
+       "in": {"corpus": "handbook"}}]},
+    "check-item":
+    {"check-unit":
+     [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+       "in": {"id": "unit-1"}}],
+     "check-claim":
+     [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+       "in": {"id": "claim-1"}}]}}},
   {"rest": {"waiting": "check-completion"},
    "name": "silent-check-claim",
    "in": {"corpus": "handbook"},
    "answers":
-   {"check-unit":
-    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
-      "in": {"id": "unit-1"}}],
-    "check-corpus":
-    [{"out":
-      {"value":
-       {"items":
-        [{"value": {"id": "claim-1"}, "tag": "Claim"},
-         {"value": {"id": "unit-1"}, "tag": "Unit"}],
-        "check": "c1"},
-       "tag": "Listed"},
-      "in": {"corpus": "handbook"}}]}},
+   {"corpus-check":
+    {"check-corpus":
+     [{"out":
+       {"value":
+        {"items":
+         [{"value": {"id": "claim-1"}, "tag": "Claim"},
+          {"value": {"id": "unit-1"}, "tag": "Unit"}],
+         "check": "c1"},
+        "tag": "Listed"},
+       "in": {"corpus": "handbook"}}]},
+    "check-item":
+    {"check-unit":
+     [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+       "in": {"id": "unit-1"}}]}}},
   {"rest": {"waiting": "check-completion"},
    "name": "silent-check-unit",
    "in": {"corpus": "handbook"},
    "answers":
-   {"check-corpus":
-    [{"out":
-      {"value":
-       {"items":
-        [{"value": {"id": "claim-1"}, "tag": "Claim"},
-         {"value": {"id": "unit-1"}, "tag": "Unit"}],
-        "check": "c1"},
-       "tag": "Listed"},
-      "in": {"corpus": "handbook"}}],
-    "check-claim":
-    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
-      "in": {"id": "claim-1"}}]}},
+   {"corpus-check":
+    {"check-corpus":
+     [{"out":
+       {"value":
+        {"items":
+         [{"value": {"id": "claim-1"}, "tag": "Claim"},
+          {"value": {"id": "unit-1"}, "tag": "Unit"}],
+         "check": "c1"},
+        "tag": "Listed"},
+       "in": {"corpus": "handbook"}}]},
+    "check-item":
+    {"check-claim":
+     [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+       "in": {"id": "claim-1"}}]}}},
   {"rest": {"unanswered": "check-corpus", "input": {"corpus": "handbook"}},
    "name": "silent-check-corpus",
    "in": {"corpus": "handbook"},
@@ -276,18 +299,20 @@
    "name": "silent-summarise-check",
    "in": {"corpus": "handbook"},
    "answers":
-   {"check-unit":
-    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
-      "in": {"id": "unit-1"}}],
-    "check-corpus":
-    [{"out":
-      {"value":
-       {"items":
-        [{"value": {"id": "claim-1"}, "tag": "Claim"},
-         {"value": {"id": "unit-1"}, "tag": "Unit"}],
-        "check": "c1"},
-       "tag": "Listed"},
-      "in": {"corpus": "handbook"}}],
-    "check-claim":
-    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
-      "in": {"id": "claim-1"}}]}}]}
+   {"corpus-check":
+    {"check-corpus":
+     [{"out":
+       {"value":
+        {"items":
+         [{"value": {"id": "claim-1"}, "tag": "Claim"},
+          {"value": {"id": "unit-1"}, "tag": "Unit"}],
+         "check": "c1"},
+        "tag": "Listed"},
+       "in": {"corpus": "handbook"}}]},
+    "check-item":
+    {"check-unit":
+     [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+       "in": {"id": "unit-1"}}],
+     "check-claim":
+     [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+       "in": {"id": "claim-1"}}]}}}]}

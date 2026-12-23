@@ -6,7 +6,7 @@ from typing import Callable
 
 from . import check_item as _check_item
 from .bodies import corpus_check as _bodies
-from ._runtime import ContractBroken, Ended, Goto, HandedOff, NoEdge, Rest, Unanswered, UnansweredCall, Waiting
+from ._runtime import ContractBroken, Ended, Goto, HandedOff, NoEdge, Rest, Unanswered, UnansweredCall, Waiting, is_a
 from .types import CheckCompletionInput, CheckCompletionOutput, CheckCorpusInput, CheckCorpusOutput, Failed, Failed2, Failed2Value, Item, Judged, Listed, Summarise, SummariseCheckOutput, SummariseValue, Summary, SummaryValue, Wait
 
 
@@ -70,7 +70,7 @@ def _at_check_corpus(input: CheckCorpusInput, state: _State) -> Rest | Goto:
     output = state.supplied.check_corpus(input)
     if output is None:
         return Unanswered("corpus-check", "check-corpus", input)
-    if not isinstance(output, (Listed, Failed2)) or not _ensures_check_corpus(input, output):
+    if not is_a(output, CheckCorpusOutput) or not _ensures_check_corpus(input, output):
         raise ContractBroken("corpus-check", "check-corpus", input, output)
     edges = _edges_of_check_corpus(input, output)
     if edges == ["split"]:
@@ -155,7 +155,7 @@ def _at_summarise_check(input: SummariseValue, state: _State) -> Rest | Goto:
     output = state.supplied.summarise_check(input)
     if output is None:
         return Unanswered("corpus-check", "summarise-check", input)
-    if not isinstance(output, (Summary, Failed2)) or not _ensures_summarise_check(input, output):
+    if not is_a(output, SummariseCheckOutput) or not _ensures_summarise_check(input, output):
         raise ContractBroken("corpus-check", "summarise-check", input, output)
     edges = _edges_of_summarise_check(input, output)
     if edges == ["summarised"]:

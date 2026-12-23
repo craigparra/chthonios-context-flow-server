@@ -60,7 +60,9 @@ structure File where
 
 /-- Whether the file is made once and then left alone: a body, which is the reader's to write. -/
 def File.once (f : File) : Bool :=
-  (f.path.splitOn "/bodies/").length > 1 && !f.path.endsWith "__init__.py"
+  match f.path.splitOn "/" with
+  | ["src", _, "bodies", _, file] => file.endsWith ".py" && file != "__init__.py"
+  | _ => false
 
 /-- The type names a text uses, for its import. -/
 def typeImport (nm : Named) (text : String) (from_ : String) : List String :=
@@ -95,7 +97,8 @@ def flowsFor (flows : List Flow) (f : Flow) : List Flow :=
   flows.filter (fun g => names.contains g.name)
 
 def runtimeHead : List String := [
-  "from __future__ import annotations", "", "from dataclasses import dataclass", "from typing import Any", "", "",
+  "from __future__ import annotations", "", "import dataclasses", "import functools", "import types", "import typing",
+  "from dataclasses import dataclass", "from typing import Any", "", "",
   "@dataclass(frozen=True)", "class Ended:", "    \"\"\"A node gave a case that ends the run.\"\"\"", "",
   "    flow: str", "    node: str", "    case: str", "    value: Any", "", "",
   "@dataclass(frozen=True)", "class HandedOff:", "    \"\"\"The run reached a handoff node.\"\"\"", "",
@@ -123,7 +126,21 @@ def runtimeHead : List String := [
   "        super().__init__(f\"{interface} has no answer for {arguments!r}\")",
   "        self.interface = interface", "        self.arguments = arguments", "", "",
   "@dataclass(frozen=True)", "class Goto:", "    \"\"\"Where a run goes next: a node of the same flow, and that node's input.\"\"\"", "",
-  "    at: Any", "    input: Any"]
+  "    at: Any", "    input: Any", "", "",
+  "@functools.lru_cache(maxsize=None)", "def _fields_of(kind: Any) -> dict:", "    return typing.get_type_hints(kind)", "", "",
+  "def is_a(value: Any, kind: Any) -> bool:",
+  "    \"\"\"Whether a value is of a type of this package, all the way down.\"\"\"",
+  "    origin = typing.get_origin(kind)",
+  "    if origin is typing.Union or origin is types.UnionType:",
+  "        return any(is_a(value, one) for one in typing.get_args(kind))",
+  "    if origin is list:",
+  "        return isinstance(value, list) and all(is_a(item, typing.get_args(kind)[0]) for item in value)",
+  "    if kind is type(None):", "        return value is None",
+  "    if kind is typing.Any:", "        return True",
+  "    if kind is int:", "        return isinstance(value, int) and not isinstance(value, bool)",
+  "    if dataclasses.is_dataclass(kind):",
+  "        return type(value) is kind and all(is_a(getattr(value, name), of) for name, of in _fields_of(kind).items())",
+  "    return isinstance(value, kind)"]
 
 /-- The source of each function `_runtime.py` may hold. -/
 def runtimeSources : List (String × List String) := [("default", pyDefault), ("split", pySplit)]
@@ -143,8 +160,8 @@ def testModule (flows : List Flow) (b : Binding) (f : Flow) (nodes : List (Node 
   let m := flowModuleName f
   let head := ["import json", "import sys", "import unittest", "from pathlib import Path", "",
     "sys.path.insert(0, str(Path(__file__).resolve().parents[1] / \"src\"))", "",
-    s!"from {b.package} import codec, {m}  # noqa: E402", ""]
-    ++ (if fn.supplied then ["import _given  # noqa: E402", ""] else []) ++ [
+    s!"from {b.package} import codec, {m}  # noqa: E402"]
+    ++ (if fn.supplied then [s!"from {b.package} import ContractBroken  # noqa: E402", "", "import _given  # noqa: E402", ""] else [""]) ++ [
     s!"FIXTURES = Path(__file__).parent / \"fixtures\" / {pyString f.name}", "", "",
     "def _cases(path: str) -> dict:",
     "    text = (FIXTURES / path).read_text(encoding=\"utf-8\")",
@@ -191,11 +208,17 @@ def testModule (flows : List Flow) (b : Binding) (f : Flow) (nodes : List (Node 
        s!"        self.assertEqual(codec.INPUT_TO_JSON[({pyString f.name}, case[\"next\"][\"node\"])](bound), case[\"next\"][\"input\"])"]
       (caseNames fx))
   let runClass := testClass "RunTest" s!"Whole runs of {f.name}, held to how Lean's evaluator says each rests."
-    ["cases = _cases(\"run.json\")", "",
+    (["cases = _cases(\"run.json\")", "",
      "def check(self, name: str) -> None:",
-     "    case = self.cases[name]",
+     "    case = self.cases[name]"]
+     ++ (if fn.supplied then
+       ["    if \"broken\" in case:",
+        "        with self.assertRaises(ContractBroken) as raised:",
+        s!"            {m}.run(codec.INPUT_FROM_JSON[{key f.start}](case[\"in\"]), _given.supplied({pyString f.name}, case[\"answers\"]))",
+        "        self.assertEqual((raised.exception.flow, raised.exception.node), (case[\"broken\"][\"flow\"], case[\"broken\"][\"node\"]))",
+        "        return"] else []) ++ [
      s!"    rest = {m}.run(codec.INPUT_FROM_JSON[{key f.start}](case[\"in\"]){if fn.supplied then s!", _given.supplied({pyString f.name}, case[\"answers\"])" else ""})",
-     "    self.assertEqual(codec.rest_to_json(rest), case[\"rest\"])"]
+     "    self.assertEqual(codec.rest_to_json(rest), case[\"rest\"])"])
     (caseNames runs)
   "\n".intercalate head ++ "\n\n\n" ++ "\n\n\n".intercalate ((nodeClasses ++ [runClass]).map (fun c => "\n".intercalate c))
     ++ "\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
@@ -215,12 +238,10 @@ def givenModule (flows : List Flow) (b : Binding) (emitted : List Flow) : String
     "# Each flow's Supplied, and what each of its fields is: a node, or a flow it runs.", "_SUPPLIED = {"]
     ++ indent (withSupplied.flatMap entry) ++ ["}", "", "",
     "def _answering(flow: str, node: str, answers: dict) -> Any:",
-    "    pairs = []",
-    "    for answer in answers.get(node, []):",
-    "        try:",
-    "            pairs.append((codec.INPUT_FROM_JSON[(flow, node)](answer[\"in\"]), codec.OUTPUT_FROM_JSON[(flow, node)](answer[\"out\"])))",
-    "        except ValueError:",
-    "            pass  # an answer for a node of the same name in another flow",
+    "    pairs = [",
+    "        (codec.INPUT_FROM_JSON[(flow, node)](answer[\"in\"]), codec.OUTPUT_FROM_JSON[(flow, node)](answer[\"out\"]))",
+    "        for answer in answers.get(flow, {}).get(node, [])",
+    "    ]",
     "",
     "    def answer(input: Any) -> Any:",
     "        for given, output in pairs:",

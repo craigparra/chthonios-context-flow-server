@@ -170,12 +170,15 @@ def runFixtures (flows : List Flow) (f : Flow) : Json × Bool × List Missing :=
   let rests := fun (r : Run) => match r.rest with
     | .ended _ _ _ | .handedOff _ _ | .noEdge _ _ _ | .waiting _ | .unanswered _ _ => true
     | _ => false
+  let mut done : List (Value × Run) := []
   let mut i := 0
   for input in all.take (2 * fixtureCap) do
     let r := exec World.none flows f ((ps.headD { name := "", answers := fun _ _ _ => none }).answers) input (fuel flows f)
     let name := s!"boundary-{i}"
     i := i + 1
-    if rests r then cases := cases ++ [case_ name input r]
+    if rests r then
+      cases := cases ++ [case_ name input r]
+      done := done ++ [(input, r)]
     else
       missing := missing ++ [⟨f.name, f.start, s!"run {name}", s!"the run rests in a way the package doesn't have: {(r.rest.toJson flows f.name).compress}"⟩]
   for p in (ps.drop 1).take (2 * fixtureCap) do
@@ -185,8 +188,58 @@ def runFixtures (flows : List Flow) (f : Flow) : Json × Bool × List Missing :=
     match all.findSome? (fun input =>
         let r := exec World.none flows f p.answers input (fuel flows f)
         if reaches r then some (input, r) else none) with
-    | some (input, r) => cases := cases ++ [case_ p.name input r]
+    | some (input, r) =>
+      cases := cases ++ [case_ p.name input r]
+      done := done ++ [(input, r)]
     | none => missing := missing ++ [⟨flow, node, s!"run {p.name} of {f.name}", s!"no start input among those tried reaches {node} when it gives {if c == "" then "no answer" else c}"⟩]
+  -- What no run above may have done: spent a bound, run an each over something, waited at a gathering node.
+  let own := fun (v : Visit) => v.flow == f.name
+  let goals : List (String × String × String × (Run → Bool)) :=
+    f.edges.flatMap (fun e =>
+      (match e.bound with
+        | some b => [(s!"spends-{e.name}", e.src, s!"spends the bound of {e.name}",
+            fun (r : Run) => decide ((r.visits.filter (fun v => own v && v.edge == some e.name)).length > b))]
+        | none => [])
+      ++ (match e.each with
+        | some ex => [(s!"each-{e.name}", e.src, s!"takes {e.name} with something to run",
+            fun (r : Run) => r.visits.any (fun v => own v && v.edge == some e.name && (match v.output with
+              | some (.tag _ payload) =>
+                (match eval World.none [("out", payload), ("in", v.input)] ex with
+                  | some (.list (.cons _ _)) => true
+                  | _ => false)
+              | _ => false)))]
+        | none => []))
+    ++ (f.nodes.filter (·.gathers.isSome)).map (fun n =>
+      (s!"waits-{n.name}", n.name, s!"waits at {n.name}", fun (r : Run) => r.rest == .waiting n.name))
+  -- A bound is spent by a number just past it, where the flow counts down.
+  let past := (f.edges.filterMap (·.bound)).eraseDups.map (fun (b : Nat) => Int.ofNat b + 1)
+  let pool := (all ++ boundary [] start.inTy past ++ (enumerate start.inTy 3 60).1).eraseDups
+  let ways : List Answers := [(ps.headD { name := "", answers := fun _ _ _ => none }).answers, generalAnswers flows]
+    ++ (ps.filter (fun p => (p.wants.map (·.2.2)) == some "")).map (·.answers)
+  for (name, node, what, met) in goals do
+    if done.any (fun (_, r) => met r) then continue
+    match ways.findSome? (fun answers => pool.findSome? (fun input =>
+        let r := exec World.none flows f answers input (fuel flows f)
+        if rests r && met r then some (input, r) else none)) with
+    | some (input, r) =>
+      cases := cases ++ [case_ name input r]
+      done := done ++ [(input, r)]
+    | none => missing := missing ++ [⟨f.name, node, s!"run {name}", s!"no start input among those tried {what}"⟩]
+  -- A run in which a node's answer breaks its `ensures`. Lean refuses such an answer, and the package must stop.
+  for (g, n) in suppliedNodes flows f do
+    if n.ensures.isNone then continue
+    let name := s!"broken-{n.name}"
+    if cases.any (fun c => (c.getObjValAs? String "name").toOption == some name) then continue
+    let found := done.findSome? (fun (input, r) =>
+      (r.visits.find? (fun v => v.flow == g.name && v.node == n.name && v.output.isSome)).bind (fun v =>
+        ((boundary [] (.union n.outW)).find? (fun o => !ensuresHolds World.none n v.input o)).map (fun o => (input, r, v, o))))
+    match found with
+    | some (input, r, v, o) =>
+      let before := r.visits.takeWhile (fun w => !(w.flow == v.flow && w.node == v.node && w.input == v.input))
+      let answers := answersUsed flows (before ++ [{ v with output := some o }])
+      cases := cases ++ [Json.mkObj [("name", .str name), ("in", input.toJson start.inTy), ("answers", answers),
+        ("broken", Json.mkObj [("flow", .str g.name), ("node", .str n.name)]), ("rest", .null)]]
+    | none => missing := missing ++ [⟨g.name, n.name, s!"run {name} of {f.name}", "no run among those tried reaches it with an output that breaks its ensures"⟩]
   let cut := all.length > 2 * fixtureCap || ps.length > 2 * fixtureCap + 1
   (Json.mkObj [("flow", .str f.name), ("cut", .bool cut), ("cases", .arr cases.toArray)], cut, missing)
 

@@ -7,6 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from corpus_check import codec, check_item  # noqa: E402
+from corpus_check import ContractBroken  # noqa: E402
 
 import _given  # noqa: E402
 
@@ -150,6 +151,11 @@ class RunTest(unittest.TestCase):
 
     def check(self, name: str) -> None:
         case = self.cases[name]
+        if "broken" in case:
+            with self.assertRaises(ContractBroken) as raised:
+                check_item.run(codec.INPUT_FROM_JSON[("check-item", "route-item")](case["in"]), _given.supplied("check-item", case["answers"]))
+            self.assertEqual((raised.exception.flow, raised.exception.node), (case["broken"]["flow"], case["broken"]["node"]))
+            return
         rest = check_item.run(codec.INPUT_FROM_JSON[("check-item", "route-item")](case["in"]), _given.supplied("check-item", case["answers"]))
         self.assertEqual(codec.rest_to_json(rest), case["rest"])
 

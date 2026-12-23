@@ -21,12 +21,10 @@ _SUPPLIED = {
 
 
 def _answering(flow: str, node: str, answers: dict) -> Any:
-    pairs = []
-    for answer in answers.get(node, []):
-        try:
-            pairs.append((codec.INPUT_FROM_JSON[(flow, node)](answer["in"]), codec.OUTPUT_FROM_JSON[(flow, node)](answer["out"])))
-        except ValueError:
-            pass  # an answer for a node of the same name in another flow
+    pairs = [
+        (codec.INPUT_FROM_JSON[(flow, node)](answer["in"]), codec.OUTPUT_FROM_JSON[(flow, node)](answer["out"]))
+        for answer in answers.get(flow, {}).get(node, [])
+    ]
 
     def answer(input: Any) -> Any:
         for given, output in pairs:

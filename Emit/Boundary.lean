@@ -41,19 +41,19 @@ def withField (base : List (String × Value)) (i : Nat) (v : Value) : Value :=
   Value.recordOf (base.mapIdx (fun j (n, b) => if i == j then (n, v) else (n, b)))
 
 /-- The values at the edges of `t`. `literals` are texts the code treats specially: for each, a text that has it
-twice running. -/
-partial def boundary (literals : List String) (t : Ty) : List Value :=
+twice running. `ints` are whole numbers to try beside 0, 1 and -1. -/
+partial def boundary (literals : List String) (t : Ty) (ints : List Int := []) : List Value :=
   match t with
   | .bool => [.bool true, .bool false]
-  | .int => [.int 0, .int 1, .int (-1)]
+  | .int => [.int 0, .int 1, .int (-1)] ++ ints.map Value.int
   | .text => [.text "", .text "a", .text "é ☃"] ++ literals.map (fun l => .text s!"one{l}{l}two{l}three")
   | .list et =>
-    let es := boundary literals et
+    let es := boundary literals et ints
     ([Value.listOf []] ++ (es.take 1).map (fun e => Value.listOf [e])
       ++ (if es.length > 1 then [Value.listOf (es.take 3)] else [])
       ++ (if es.length > 3 then [Value.listOf (es.drop 3)] else []))
   | .record fs =>
-    let bs := fs.toList.map (fun (n, ft) => (n, boundary literals ft))
+    let bs := fs.toList.map (fun (n, ft) => (n, boundary literals ft ints))
     if bs.any (·.2.isEmpty) then []
     else
       let base := bs.map (fun (n, vs) => (n, vs.headD Value.unit))
@@ -62,9 +62,9 @@ partial def boundary (literals : List String) (t : Ty) : List Value :=
       ([Value.recordOf base] ++ varied ++ [last]).eraseDups
   | .union cs =>
     match t.optOf? with
-    | some inner => [Value.none] ++ (boundary literals inner).map Value.some
+    | some inner => [Value.none] ++ (boundary literals inner ints).map Value.some
     | none =>
-      let per := cs.toList.map (fun (c, ct) => (boundary literals ct).map (Value.tag c))
+      let per := cs.toList.map (fun (c, ct) => (boundary literals ct ints).map (Value.tag c))
       (per.filterMap (·.head?) ++ (per.headD []).drop 1 ++ ((per.drop 1).map (·.drop 1)).flatten).eraseDups
   | _ => []
 

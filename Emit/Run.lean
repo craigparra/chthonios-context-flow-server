@@ -11,7 +11,7 @@ open Flow
 /-- The module a flow is written to. -/
 def flowModuleName (f : Flow) : String :=
   let s := snake f.name
-  if ["types", "codec", "json", "sys", "re", "unittest", "pathlib"].contains s || pyKeywords.contains s then s ++ "_flow" else s
+  if ["types", "codec", "json", "sys", "re", "unittest", "pathlib", "bodies", "provided"].contains s || pyKeywords.contains s then s ++ "_flow" else s
 
 def edgesFn (n : Node) : String := s!"_edges_of_{nodeFn n}"
 def bindFn (e : Edge) : String := s!"_bind_{snake e.name}"
@@ -104,9 +104,16 @@ def suppliedFields (flows : List Flow) (f : Flow) : List (String × (Node ⊕ Fl
   let subs := suppliedSubs flows f
   (distinct (nodes.map nodeFn ++ subs.map flowModuleName)).zip (nodes.map Sum.inl ++ subs.map Sum.inr)
 
-def suppliedField (flows : List Flow) (f : Flow) (name : String) : String :=
+/-- The field of `Supplied` for a node of the flow. -/
+def suppliedNodeField (flows : List Flow) (f : Flow) (name : String) : String :=
   (((suppliedFields flows f).find? (fun (_, x) => match x with
     | .inl n => n.name == name
+    | .inr _ => false)).map (·.1)).getD name
+
+/-- The field of `Supplied` for a flow the flow runs. -/
+def suppliedFlowField (flows : List Flow) (f : Flow) (name : String) : String :=
+  (((suppliedFields flows f).find? (fun (_, x) => match x with
+    | .inl _ => false
     | .inr g => g.name == name)).map (·.1)).getD name
 
 /-- What `_at_<node>` does once it has `output`: end, follow the one edge, or rest for want of one. -/
@@ -163,7 +170,7 @@ def afterOutput (flows : List Flow) (f : Flow) (n : Node) : M (List String × Li
               | _ => pure Fields.nil
             let dstT ← tyName (inputHint dst) dst.inTy
             let from_ ← if fromT == Ty.unit then do pure s!"{← tyName (dstT ++ "From") fromT}()" else pure "output.value"
-            let sup := if (flowNeeds flows g).supplied then s!", state.supplied.{suppliedField flows f g.name}" else ""
+            let sup := if (flowNeeds flows g).supplied then s!", state.supplied.{suppliedFlowField flows f g.name}" else ""
             pure ([ "results = []", s!"for it in {eachFn e}(input, output):"] ++ indent (
                 [s!"rest = {subModule g}.run({bindFn e}(input, output, it){sup})", "match rest:"] ++ indent (arms ++
                   ["case NoEdge() | UnansweredCall():", "    return rest", "case _:", "    results.append(None)"]))
@@ -210,7 +217,7 @@ def bindFunctions (flows : List Flow) (f : Flow) (n : Node) (inT outT : String) 
         let startT ← tyName (inputHint start) start.inTy
         blocks := blocks ++ [
           [s!"def {eachFn e}(input: {inT}, output: {outT}) -> list[{etT}]:",
-           s!"    \"\"\"What {e.name} runs {e.via.getD ""} for, once each.\"\"\""]
+           "    \"\"\"What " ++ docText e.name ++ " runs " ++ docText (e.via.getD "") ++ " for, once each.\"\"\""]
             ++ indent (outOf sx ++ cx.stmts ++ [s!"return {cx.expr}"]),
           [s!"def {bindFn e}(input: {inT}, output: {outT}, it: {etT}) -> {startT}:"]
             ++ indent (outOf sc ++ cb.stmts ++ [s!"return {cb.expr}"])]
@@ -261,13 +268,10 @@ def nodeBlocks (flows : List Flow) (f : Flow) (n : Node) : M (List (List String)
     let (edges, needs1) ← edgesFunction f n inT outT
     let (after, needs2) ← afterOutput flows f n
     let (binds, needs3) ← bindFunctions flows f n inT outT
-    let classes ← n.out.toList.mapM (fun (c, ct) => caseClass c ct)
-    let isCase := match classes with
-      | [one] => s!"isinstance(output, {one})"
-      | many => s!"isinstance(output, ({", ".intercalate many}))"
+    let isCase := s!"is_a(output, {outT})"
     let broken := s!"raise ContractBroken({pyString f.name}, {pyString n.name}, input, output)"
     let at_ := [s!"def {atFn n}(input: {inT}, state: _State) -> Rest | Goto:"] ++ indent (
-      [s!"output = state.supplied.{suppliedField flows f n.name}(input)", "if output is None:",
+      [s!"output = state.supplied.{suppliedNodeField flows f n.name}(input)", "if output is None:",
        s!"    return Unanswered({pyString f.name}, {pyString n.name}, input)",
        s!"if not {isCase} or not {ensuresFn n}(input, output):", "    " ++ broken] ++ after)
     pure ([ens, edges] ++ binds ++ [at_], needs0 ++ needs1 ++ needs2 ++ needs3)
@@ -292,7 +296,7 @@ def nodeBlocks (flows : List Flow) (f : Flow) (n : Node) : M (List (List String)
         arms := arms ++ (if ct == Ty.unit then [s!"case Ended(case={pyString c}):"] ++ indent [s!"output = {cls}()"]
           else [s!"case Ended(case={pyString c}, value=value):"] ++ indent [s!"output = {cls}(value)"])
       let at_ := [s!"def {atFn n}(input: {inT}{st}) -> Rest | Goto:"] ++ indent (
-        [s!"rest = {subModule g}.run(input{if (flowNeeds flows g).supplied then s!", state.supplied.{suppliedField flows f g.name}" else ""})", "match rest:"] ++ indent (arms ++ ["case _:"] ++ indent ["return rest"])
+        [s!"rest = {subModule g}.run(input{if (flowNeeds flows g).supplied then s!", state.supplied.{suppliedFlowField flows f g.name}" else ""})", "match rest:"] ++ indent (arms ++ ["case _:"] ++ indent ["return rest"])
         ++ after)
       pure ([edges] ++ binds ++ [at_], needs1 ++ needs2 ++ needs3)
 
@@ -348,7 +352,7 @@ def flowModule (flows : List Flow) (f : Flow) : M (String × List String) := do
   let words := wordsIn body
   let nm ← get
   let typeNames := sortedNames ((nm.records.map (·.2) ++ nm.cases.map (·.2) ++ nm.unions.map (·.2)).filter words.contains)
-  let runtime := sortedNames ((["ContractBroken", "Ended", "Goto", "HandedOff", "NoEdge", "Rest", "Unanswered", "UnansweredCall", "Waiting"] ++ needs).filter words.contains)
+  let runtime := sortedNames ((["ContractBroken", "is_a", "Ended", "Goto", "HandedOff", "NoEdge", "Rest", "Unanswered", "UnansweredCall", "Waiting"] ++ needs).filter words.contains)
   let subs := ((f.nodes.filterMap (·.sub) ++ f.edges.filterMap (·.via)).filterMap (findFlow flows)).foldl
     (fun acc g => if acc.any (·.name == g.name) then acc else acc ++ [g]) []
   let subs := (subs.toArray.qsort (fun a b => flowModuleName a < flowModuleName b)).toList

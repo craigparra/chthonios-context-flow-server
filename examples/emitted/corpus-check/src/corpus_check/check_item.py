@@ -5,8 +5,8 @@ from dataclasses import dataclass
 from typing import Callable
 
 from .bodies import check_item as _bodies
-from ._runtime import ContractBroken, Ended, Goto, NoEdge, Rest, Unanswered
-from .types import CheckClaimOutput, Claim, ClaimValue, Failed, Failed2, Item, Judged, Unit
+from ._runtime import ContractBroken, Ended, Goto, NoEdge, Rest, Unanswered, is_a
+from .types import CheckClaimOutput, Claim, ClaimValue, Failed, Item, Judged, Unit
 
 
 @dataclass(frozen=True)
@@ -80,7 +80,7 @@ def _at_check_claim(input: ClaimValue, state: _State) -> Rest | Goto:
     output = state.supplied.check_claim(input)
     if output is None:
         return Unanswered("check-item", "check-claim", input)
-    if not isinstance(output, (Judged, Failed2)) or not _ensures_check_claim(input, output):
+    if not is_a(output, CheckClaimOutput) or not _ensures_check_claim(input, output):
         raise ContractBroken("check-item", "check-claim", input, output)
     if isinstance(output, Judged):
         return Ended("check-item", "check-claim", "Judged", output.value)
@@ -100,7 +100,7 @@ def _at_check_unit(input: ClaimValue, state: _State) -> Rest | Goto:
     output = state.supplied.check_unit(input)
     if output is None:
         return Unanswered("check-item", "check-unit", input)
-    if not isinstance(output, (Judged, Failed2)) or not _ensures_check_unit(input, output):
+    if not is_a(output, CheckClaimOutput) or not _ensures_check_unit(input, output):
         raise ContractBroken("check-item", "check-unit", input, output)
     if isinstance(output, Judged):
         return Ended("check-item", "check-unit", "Judged", output.value)

@@ -37,15 +37,17 @@
    "name": "prefer-check-claim-Judged",
    "in": {"value": {"id": ""}, "tag": "Claim"},
    "answers":
-   {"check-claim":
-    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
-      "in": {"id": ""}}]}},
+   {"check-item":
+    {"check-claim":
+     [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+       "in": {"id": ""}}]}}},
   {"rest": {"value": {"reason": ""}, "ended": "check-claim", "case": "Failed"},
    "name": "prefer-check-claim-Failed",
    "in": {"value": {"id": ""}, "tag": "Claim"},
    "answers":
-   {"check-claim":
-    [{"out": {"value": {"reason": ""}, "tag": "Failed"}, "in": {"id": ""}}]}},
+   {"check-item":
+    {"check-claim":
+     [{"out": {"value": {"reason": ""}, "tag": "Failed"}, "in": {"id": ""}}]}}},
   {"rest":
    {"value": {"verdict": {"tag": "Passed"}},
     "ended": "check-unit",
@@ -53,15 +55,17 @@
    "name": "prefer-check-unit-Judged",
    "in": {"value": {"id": ""}, "tag": "Unit"},
    "answers":
-   {"check-unit":
-    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
-      "in": {"id": ""}}]}},
+   {"check-item":
+    {"check-unit":
+     [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+       "in": {"id": ""}}]}}},
   {"rest": {"value": {"reason": ""}, "ended": "check-unit", "case": "Failed"},
    "name": "prefer-check-unit-Failed",
    "in": {"value": {"id": ""}, "tag": "Unit"},
    "answers":
-   {"check-unit":
-    [{"out": {"value": {"reason": ""}, "tag": "Failed"}, "in": {"id": ""}}]}},
+   {"check-item":
+    {"check-unit":
+     [{"out": {"value": {"reason": ""}, "tag": "Failed"}, "in": {"id": ""}}]}}},
   {"rest": {"unanswered": "check-claim", "input": {"id": ""}},
    "name": "silent-check-claim",
    "in": {"value": {"id": ""}, "tag": "Claim"},

@@ -13,7 +13,7 @@
    "path": "pyproject.toml"},
   {"sha256": "14c53aca50d586a1b99288f3362112f5d6388761159866189a57feed208b4214",
    "path": "src/fading_echo/__init__.py"},
-  {"sha256": "af0c1cc4cfa680b623c4287a2f9b3760a9e5998df2a791f44e58b3d47b694d6c",
+  {"sha256": "640a8ed39b92de0d4ec7775db212f14920d48c8daae031d2c4f47f8680ed1ffc",
    "path": "src/fading_echo/_runtime.py"},
   {"sha256": "f903fc67dba745583a43acdffd5353484acc986e24e95a1b00584e97b01b7e3c",
    "path": "src/fading_echo/codec.py"},

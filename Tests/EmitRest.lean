@@ -70,7 +70,7 @@ def runSupplied : IO Unit := do
     "    output = state.supplied.check_claim(input)\n" ++
     "    if output is None:\n" ++
     "        return Unanswered(\"check-item\", \"check-claim\", input)\n" ++
-    "    if not isinstance(output, (Judged, Failed2)) or not _ensures_check_claim(input, output):\n" ++
+    "    if not is_a(output, CheckClaimOutput) or not _ensures_check_claim(input, output):\n" ++
     "        raise ContractBroken(\"check-item\", \"check-claim\", input, output)\n"))
   check "run takes what is supplied, or the body files" (has item (
     "def run(input: Item, supplied: Supplied | None = None) -> Rest:\n"))
@@ -99,13 +99,21 @@ def runSupplied : IO Unit := do
   expectEq "the body stays when its node leaves the flow" ((← IO.FS.readFile (dir / body)), k3) ("mine\n", 1)
   check "the generated file beside it goes" (!(← (dir / "src/p/bodies/f/__init__.py").pathExists))
 
+/-- A fixture's answers, which are kept by flow, as `flow run --answers` reads them: by node. -/
+def byNode (answers : Lean.Json) : Lean.Json :=
+  match answers with
+  | .obj flows => Lean.Json.mkObj (flows.toList.flatMap (fun (_, nodes) => match nodes with
+      | .obj ns => ns.toList
+      | _ => []))
+  | other => other
+
 def runAnswers : IO Unit := do
   let corpus ← flowsOf "examples/corpus-check.json"
   let item := flowIn corpus "check-item"
   let (runs, _, missing) := Emit.runFixtures corpus item
   expectEq "no run of check-item is missing" missing.length 0
   let again := (casesOf runs).map (fun c =>
-    ((runRequest corpus "check-item" (valOf c "in") (some (valOf c "answers"))).toOption.bind (fun j => (j.getObjVal? "rest").toOption)) == some (valOf c "rest"))
+    ((runRequest corpus "check-item" (valOf c "in") (some (byNode (valOf c "answers")))).toOption.bind (fun j => (j.getObjVal? "rest").toOption)) == some (valOf c "rest"))
   check "every run, given its own answers again, rests as its fixture says" (again.length > 6 && again.all id)
   let ends := (casesOf runs).map (fun c => (strOf (valOf c "rest") "ended", strOf (valOf c "rest") "case"))
   check "the runs reach each case of each effect node"
@@ -157,11 +165,47 @@ def runEach : IO Unit := do
     (rests.any (has · "\"handedOff\":\"report\"") && rests.any (has · "\"waiting\":\"check-completion\"")
       && rests.any (has · "nothing was checked"))
   let again := (casesOf runs).map (fun c =>
-    ((runRequest corpus "corpus-check" (valOf c "in") (some (valOf c "answers"))).toOption.bind (fun j => (j.getObjVal? "rest").toOption)) == some (valOf c "rest"))
+    ((runRequest corpus "corpus-check" (valOf c "in") (some (byNode (valOf c "answers")))).toOption.bind (fun j => (j.getObjVal? "rest").toOption)) == some (valOf c "rest"))
   check "every run, given its own answers again, rests as its fixture says" (again.length > 10 && again.all id)
   let split := Emit.suppliedFixtures top (nodeIn top "check-corpus")
   check "an each edge has no next in a node's fixture, and isn't missing"
     (split.missing.isEmpty && (casesOf split.json).any (fun c => strOf c "edge" == "split" && valOf c "next" == .null))
   Tests.Emit.golden "corpus-check" ((Emit.package (← readFile "examples/corpus-check.json") corpus "corpus-check" { package := "corpus_check" } "sound").toOption.getD [])
+
+/-- What the review of the graph half found. -/
+def runMidReview : IO Unit := do
+  let shapes ← flowsOf "examples/emitted/shapes.json"
+  let top := (moduleOf shapes "ask-top").toOption.getD ""
+  check "an effect node named like a flow the flow runs keeps its own field, and the flow its own"
+    (has top "output = state.supplied.ask_inner(input)" && has top "rest = _ask_inner.run(input, state.supplied.ask_inner_2)")
+  let askTop := flowIn shapes "ask-top"
+  let (runs, _, _) := Emit.runFixtures shapes askTop
+  let no := (casesOf runs).find? (fun c => strOf c "name" == "prefer-ask-No")
+  check "answers are kept by flow, so two flows may each have a node of one name"
+    ((no.map (fun c => (valOf (valOf c "answers") "ask-top").compress != "null")) == some true)
+  let quoted := graph [fnNode "a" "{ xs: List Int }" "| Done | Go" "if length(in.xs) == 0 then Done else Go",
+      "{\"name\":\"g\",\"kind\":\"function\",\"in\":\"{ from: { }, results: List (| Done)? }\",\"out\":\"| Done\",\"ends\":[\"Done\"],\"transform\":\"Done\",\"gathers\":\"e\\\"\\\"\\\"x\"}"]
+    [edgeJson "e\"\"\"x" "a" "Go" "g" "{ xs: [] }" [("each", .str "in.xs"), ("via", .str "f")]]
+  check "an edge's name can't end a docstring"
+    (((do moduleOf (← loaded quoted) "f").map (fun t => has t "What e'''x runs f for")).toOption == some true)
+  let item := (moduleOf (← flowsOf "examples/corpus-check.json") "check-item").toOption.getD ""
+  check "a supplied output is held to the node's type all the way down"
+    (has item "    if not is_a(output, CheckClaimOutput) or not _ensures_check_claim(input, output):\n")
+  let down := flowIn shapes "countdown"
+  let (druns, _, dmissing) := Emit.runFixtures shapes down
+  check "a run that spends each bound is looked for"
+    ((casesOf druns).any (fun c => strOf c "name" == "spends-again" && strOf (valOf c "rest") "handedOff" == "tired") && dmissing.isEmpty)
+  let (sruns, _, _) := Emit.runFixtures shapes (flowIn shapes "spread")
+  check "and one where a gathering node waits"
+    ((casesOf sruns).any (fun c => strOf (valOf c "rest") "waiting" == "g"))
+  check "a run with an answer that breaks ensures is a case, and says which node stops it"
+    ((casesOf runs).any (fun c => strOf c "name" == "broken-ask-inner" && strOf (valOf c "broken") "node" == "ask-inner"))
+  expectEq "only a body is made once"
+    (["src/p/bodies/f/ask.py", "src/p/bodies/f/__init__.py", "src/bodies/f.py", "tests/fixtures/bodies/nodes/a.json", "src/bodies/bodies/f/ask.py"].map
+      (fun p => (⟨p, ""⟩ : Emit.File).once))
+    [true, false, false, false, true]
+  let bodies := graph [fnNode "a" "Int" "| Done" "Done"] [] |>.replace "\"name\":\"f\"" "\"name\":\"bodies\""
+  expectEq "a flow called bodies has a module of another name"
+    ((loaded bodies).toOption.map (fun fs => fs.map Emit.flowModuleName)) (some ["bodies_flow"])
 
 end Tests.EmitRest
