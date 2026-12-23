@@ -257,9 +257,7 @@ def dumps(j: Any) -> str:
 "#
 
 /-- The functions `_runtime.py` holds for the operations, each when some code calls it. -/
-def opBlocks : List Block := [
-  { name := "default", source := "\n".intercalate pyDefault },
-  { name := "split", source := "\n".intercalate pySplit }]
+def opBlocks : List Block := opFunctions.map (fun (name, deps, source) => { name, deps, source })
 
 /-- Every piece of `_runtime.py` that is there on need, each after what it uses. -/
 def runtimeBlocks : List Block := scalarBlocks ++ opBlocks

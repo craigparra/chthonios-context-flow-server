@@ -313,4 +313,55 @@ def runCollections : IO Unit := do
   expectEq "ops still has nothing missing" (valOf manifest "missing").compress "[]"
   expectEq "and nothing cut" (valOf manifest "cut").compress "[]"
 
+/-- The lists of types the operation takes: a plain operation's own, and for any other, each list of one to three
+of the pool that `Op.sig` accepts. A third is tried only where the first two say what it is. -/
+def acceptedBy (op : Flow.Op) : List (List Flow.Ty) :=
+  match op.mono? with
+  | some m => [m.args.map Flow.Base.ty]
+  | none =>
+    let pool := Emit.probeTypes
+    let ok := fun (ts : List Flow.Ty) => (op.sig ts).toOption.isSome
+    let pairs := pool.flatMap (fun a => pool.map (fun b => [a, b]))
+    let triples := pairs.flatMap (fun ab => match op.expects none ab with
+      | some c => [ab ++ [c]]
+      | none => [])
+    (pool.map ([·])).filter ok ++ pairs.filter ok ++ triples.filter ok
+
+def hasPython (op : Flow.Op) (ts : List Flow.Ty) : Bool :=
+  (Emit.Op.python op ts (ts.map (fun _ => ({ expr := "x" } : Emit.Code)))).isSome
+
+def runOps : IO Unit := do
+  check "the pool has types every operation takes" (Flow.Op.all.all (fun op => !(acceptedBy op).isEmpty))
+  -- An operation with no Python for any of its types is named. One with Python for some is named with the rest.
+  let without := Flow.Op.all.flatMap (fun op =>
+    let all := acceptedBy op
+    let lacking := all.filter (fun ts => !hasPython op ts)
+    if lacking.isEmpty then [] else if lacking.length == all.length then [op.name]
+    else lacking.map (fun ts => s!"{op.name} ({", ".intercalate (ts.map Flow.Ty.show)})"))
+  expectEq "every operation has Python, but those of task 8" without
+    ["get (Json, Text)", "add_days", "days_between", "year", "month", "day", "weekday", "hour", "minute", "second", "nanosecond",
+     "date_of", "time_of", "instant", "add_duration", "seconds", "nanoseconds", "to_seconds", "to_nanoseconds", "parse_date",
+     "parse_time", "parse_instant", "parse_duration", "date_to_text", "time_to_text", "instant_to_text", "duration_to_text",
+     "lookup", "has_key", "put", "remove", "keys", "values", "entries", "to_map", "has", "add", "union", "intersect", "to_list",
+     "to_set", "at", "as_text", "as_int", "as_bool", "as_list", "to_json", "parse_uuid", "parse_uri", "to_hex", "from_hex",
+     "to_base64", "from_base64", "round", "divide", "to_decimal", "parse_decimal", "scale", "to_int", "to_int8", "to_int16",
+     "to_int32", "to_int64", "to_uint8", "to_uint16", "to_uint32", "to_uint64"]
+  let ops ← flowsOf "examples/emitted/ops.json"
+  let called := (ops.flatMap (fun f =>
+    f.nodes.flatMap (fun n => ((n.transform.map Emit.opsCalled).getD []) ++ ((n.ensures.map Emit.opsCalled).getD []))
+      ++ f.edges.flatMap (fun e => ((e.guard.map Emit.opsCalled).getD []) ++ Emit.opsCalled e.bind))).eraseDups
+  expectEq "every operation that has Python is called by a node of ops.json"
+    ((Flow.Op.all.filter (fun op => (acceptedBy op).any (hasPython op) && !called.contains op)).map (·.name)) []
+  let files := (Emit.package (← readFile "examples/emitted/ops.json") ops "ops" { package := "ops" } "sound").toOption.getD []
+  let fileOf := fun (p : String) => ((files.find? (·.path == p)).map (·.content)).getD ""
+  let runtime := fileOf "src/ops/_runtime.py"
+  check "an operation Python has no one expression for is a function of the runtime, with a line saying what it gives"
+    (has runtime "def replace(text: str, old: str, new: str) -> str:\n    \"\"\"" && has runtime "def parse_int(text: str) -> int | None:\n    \"\"\"")
+  let text := (moduleOf ops "ops").toOption.getD ""
+  check "and one it has is written where it is used" (has text ".strip(\" \\t\\r\\n\")" && has text "[::-1]")
+  check "an optional of an optional is a Some or None" (has runtime "class Some(typing.Generic[T]):" && has text "first_some(")
+  let manifest := (Lean.Json.parse (fileOf "flow-manifest.json")).toOption.getD .null
+  expectEq "ops has nothing missing with every operation's node" (valOf manifest "missing").compress "[]"
+  expectEq "and nothing cut by them" (valOf manifest "cut").compress "[]"
+
 end Tests.EmitRest

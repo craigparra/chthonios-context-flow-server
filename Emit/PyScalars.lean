@@ -515,6 +515,17 @@ def is_uri(text: str) -> bool:
 Uri = typing.Annotated[str, Held(is_uri)]
 "# }
 
+def someBlock : Block := { name := "Some", source := r#"
+T = typing.TypeVar("T")
+
+
+@dataclass(frozen=True)
+class Some(typing.Generic[T]):
+    """A value that is there, where the value may itself be None: the some of an optional of an optional."""
+
+    value: T
+"# }
+
 def jsonBlock : Block := { name := "Json", source := r#"
 @dataclass(frozen=True)
 class Json:
@@ -558,7 +569,7 @@ class Json:
 /-- The blocks for the scalar types and for `Json`, each after what it uses. -/
 def scalarBlocks : List Block :=
   [decimalBlock, floatBlock, float32Block, float64Block, calendarBlock, dateBlock, timeBlock, durationBlock, instantBlock,
-   heldBlock] ++ (Scalar.all.filter (·.sized)).map sizedBlock ++ [uuidBlock, uriBlock, jsonBlock]
+   heldBlock] ++ (Scalar.all.filter (·.sized)).map sizedBlock ++ [uuidBlock, uriBlock, jsonBlock, someBlock]
 
 /-- The names with every block they use, to any depth. -/
 partial def withDeps (blocks : List Block) (names : List String) : List String :=

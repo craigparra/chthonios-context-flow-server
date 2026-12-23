@@ -81,7 +81,10 @@ partial def tyName (hint : String) (t : Ty) : M String := do
   | .union cs =>
     match t.optOf? with
     | some inner =>
-      if noneable inner then refuse s!"an optional of an optional, {t.show}"
+      if noneable inner then do
+        -- No type a flow declares is one, but `first` of a list of optionals gives one.
+        modify (fun nm => if nm.extras.contains "Some" then nm else { nm with extras := nm.extras ++ ["Some"] })
+        pure s!"Some[{← tyName hint inner}] | None"
       else do pure s!"{← tyName hint inner} | None"
     | none =>
       match (← get).unions.lookup cs with

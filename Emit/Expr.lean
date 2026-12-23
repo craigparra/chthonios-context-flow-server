@@ -112,7 +112,14 @@ partial def compile (ctx : Ctx) (t : Ty) (e : Expr) : C Code := do
     | _ => throw s!"a record where {t.show} is expected"
   | .tag n p =>
     match t.optOf?, t with
-    | some inner, _ => if n == "none" then pure { expr := "None" } else compile ctx inner p
+    | some inner, _ =>
+      if n == "none" then pure { expr := "None" }
+      else if noneable inner then do
+        -- The some of an optional of an optional: the value inside may itself be None.
+        need "Some"
+        let c ← compile ctx inner p
+        pure { c with expr := s!"Some({c.expr})", prec := 15 }
+      else compile ctx inner p
     | none, .union cs =>
       match cs.find? n with
       | some ct => do
@@ -164,7 +171,7 @@ partial def compile (ctx : Ctx) (t : Ty) (e : Expr) : C Code := do
         | some (_, x, body) => arm x Ty.unit (fun _ => []) body
         | none => throw "a match on an optional with no arm for none"
       let someArm ← match armsList arms |>.find? (·.1 == "some") with
-        | some (_, x, body) => arm x inner (fun px => [s!"{px} = {held}"]) body
+        | some (_, x, body) => arm x inner (fun px => [s!"{px} = {held}{if noneable inner then ".value" else ""}"]) body
         | none => throw "a match on an optional with no arm for some"
       pure { stmts := before ++ [s!"if {held} is None:"] ++ indent noneArm.2 ++ ["else:"] ++ indent someArm.2, expr := r }
     | none, .union cases => do
@@ -294,7 +301,10 @@ partial def compile (ctx : Ctx) (t : Ty) (e : Expr) : C Code := do
     let cs ← compileAll ctx (ts.zip (exprsList args))
     match Op.python op ts cs with
     | some (.inline render) => pure { render cs with stmts := cs.flatMap (·.stmts) }
-    | some (.runtime name _) => do
+    | some (.classed of render) => do
+      let cls ← (tyName (← get).hint of : M String)
+      pure { render cls cs with stmts := cs.flatMap (·.stmts) }
+    | some (.runtime name) => do
       need name
       pure { stmts := cs.flatMap (·.stmts), expr := s!"{name}({", ".intercalate (cs.map (·.expr))})" }
     | none => unsupported s!"the operation {op.name} on ({", ".intercalate (ts.map Ty.show)})"

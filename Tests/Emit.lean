@@ -180,7 +180,7 @@ def runExpr : IO Unit := do
     (pyOf "{ from: Int }" "| Done { len: Int }" "let len = in.from in let class = len in Done({ len: class })")
     ("def a(input: AInput) -> Done:\n    len_2 = input.from_\n    class_2 = len_2\n    return Done(DoneValue(len=class_2))")
   expectError "an operation with no Python yet is refused by name"
-    (pyOf "{ t: Text }" "| Done { t: Text }" "Done({ t: trim(in.t) })") ["can't yet emit", "the operation trim"]
+    (pyOf "{ t: Text }" "| Done { t: Text }" "Done({ t: date_to_text(Date \"2026-12-23\") })") ["can't yet emit", "the operation date_to_text"]
   expectEq "a match on an optional asks whether it is None, and a name nothing reads isn't bound"
     (pyOf "{ t: Text? }" "| Done { t: Text }" "Done({ t: match in.t { none n => \"\" some s => s } })").toOption
     (some "def a(input: AInput) -> Done:\n    if input.t is None:\n        matched = \"\"\n    else:\n        s = input.t\n        matched = s\n    return Done(DoneValue(t=matched))")
@@ -509,12 +509,12 @@ def runReview : IO Unit := do
   expectError "a package named as a module of Python's library is refused" (Emit.Binding.read "time.json" none) ["time", "Python's own library"]
   -- Refusals say where.
   expectError "a refused operation names its node"
-    (do moduleOf (← loaded (flowOf [fnNode "a" "{ t: Text }" "| Done { t: Text }" "Done({ t: trim(in.t) })"])) "f")
-    ["the operation trim", "flow f, node a"]
+    (do moduleOf (← loaded (flowOf [fnNode "a" "{ t: Text }" "| Done { t: Text }" "Done({ t: date_to_text(Date \"2026-12-23\") })"])) "f")
+    ["the operation date_to_text", "flow f, node a"]
   expectError "a refused guard names its edge"
     (do moduleOf (← loaded (graph [fnNode "a" "{ t: Text }" "| Done | Go" "if size(in.t) == 0 then Done else Go", handoff "h" "Int"]
-      [edgeJson "g" "a" "Go" "h" "0" [("guard", .str "trim(in.t) == in.t")]])) "f")
-    ["the operation trim", "flow f, edge g"]
+      [edgeJson "g" "a" "Go" "h" "0" [("guard", .str "date_to_text(Date \"2026-12-23\") == in.t")]])) "f")
+    ["the operation date_to_text", "flow f, edge g"]
 
 /-- A golden package is exactly what `flow emit` gives. -/
 def golden (name : String) (files : List Emit.File) : IO Unit := do

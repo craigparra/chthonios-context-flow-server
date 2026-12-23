@@ -1,0 +1,215 @@
+{"node": "texted",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "c3b8d4db92947c5e794fef0f1b96b54b44697c9bc64e4514b7558812b457ae3d",
+  "generator": "0.2.0",
+  "by": "flow emit"},
+ "flow": "ops",
+ "cut": false,
+ "cases":
+ [{"why": "example",
+   "out":
+   {"value":
+    {"link": "https://example.org/a?b=c#d",
+     "id": "123e4567-e89b-12d3-a456-426614174000",
+     "d": "-0.050"},
+    "tag": "Texted"},
+   "next": null,
+   "name": "example-0",
+   "in":
+   {"link": "https://example.org/a?b=c#d",
+    "id": "123e4567-e89b-12d3-a456-426614174000",
+    "d": "-0.050"},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"link": "a:",
+     "id": "00000000-0000-0000-0000-000000000000",
+     "d": "12345678901234567890.10"},
+    "tag": "Texted"},
+   "next": null,
+   "name": "example-1",
+   "in":
+   {"link": "a:",
+    "id": "00000000-0000-0000-0000-000000000000",
+    "d": "12345678901234567890.10"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"link": "about:blank",
+     "id": "00000000-0000-0000-0000-000000000000",
+     "d": "0"},
+    "tag": "Texted"},
+   "next": null,
+   "name": "boundary-0",
+   "in":
+   {"link": "about:blank",
+    "id": "00000000-0000-0000-0000-000000000000",
+    "d": "0"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"link": "about:blank",
+     "id": "00000000-0000-0000-0000-000000000000",
+     "d": "1"},
+    "tag": "Texted"},
+   "next": null,
+   "name": "boundary-1",
+   "in":
+   {"link": "about:blank",
+    "id": "00000000-0000-0000-0000-000000000000",
+    "d": "1"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"link": "about:blank",
+     "id": "00000000-0000-0000-0000-000000000000",
+     "d": "-1"},
+    "tag": "Texted"},
+   "next": null,
+   "name": "boundary-2",
+   "in":
+   {"link": "about:blank",
+    "id": "00000000-0000-0000-0000-000000000000",
+    "d": "-1"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"link": "about:blank",
+     "id": "00000000-0000-0000-0000-000000000000",
+     "d": "0.5"},
+    "tag": "Texted"},
+   "next": null,
+   "name": "boundary-3",
+   "in":
+   {"link": "about:blank",
+    "id": "00000000-0000-0000-0000-000000000000",
+    "d": "0.5"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"link": "about:blank",
+     "id": "00000000-0000-0000-0000-000000000000",
+     "d": "-0.5"},
+    "tag": "Texted"},
+   "next": null,
+   "name": "boundary-4",
+   "in":
+   {"link": "about:blank",
+    "id": "00000000-0000-0000-0000-000000000000",
+    "d": "-0.5"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"link": "about:blank",
+     "id": "00000000-0000-0000-0000-000000000000",
+     "d": "2.50"},
+    "tag": "Texted"},
+   "next": null,
+   "name": "boundary-5",
+   "in":
+   {"link": "about:blank",
+    "id": "00000000-0000-0000-0000-000000000000",
+    "d": "2.50"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"link": "about:blank",
+     "id": "00000000-0000-0000-0000-000000000000",
+     "d": "0.01"},
+    "tag": "Texted"},
+   "next": null,
+   "name": "boundary-6",
+   "in":
+   {"link": "about:blank",
+    "id": "00000000-0000-0000-0000-000000000000",
+    "d": "0.01"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"link": "about:blank",
+     "id": "00000000-0000-0000-0000-000000000000",
+     "d": "0.00"},
+    "tag": "Texted"},
+   "next": null,
+   "name": "boundary-7",
+   "in":
+   {"link": "about:blank",
+    "id": "00000000-0000-0000-0000-000000000000",
+    "d": "0.00"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"link": "about:blank",
+     "id": "123e4567-e89b-12d3-a456-426614174000",
+     "d": "0"},
+    "tag": "Texted"},
+   "next": null,
+   "name": "boundary-8",
+   "in":
+   {"link": "about:blank",
+    "id": "123e4567-e89b-12d3-a456-426614174000",
+    "d": "0"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"link": "about:blank",
+     "id": "ffffffff-ffff-ffff-ffff-ffffffffffff",
+     "d": "0"},
+    "tag": "Texted"},
+   "next": null,
+   "name": "boundary-9",
+   "in":
+   {"link": "about:blank",
+    "id": "ffffffff-ffff-ffff-ffff-ffffffffffff",
+    "d": "0"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"link": "https://example.org/a",
+     "id": "00000000-0000-0000-0000-000000000000",
+     "d": "0"},
+    "tag": "Texted"},
+   "next": null,
+   "name": "boundary-10",
+   "in":
+   {"link": "https://example.org/a",
+    "id": "00000000-0000-0000-0000-000000000000",
+    "d": "0"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"link": "urn:x:1", "id": "00000000-0000-0000-0000-000000000000", "d": "0"},
+    "tag": "Texted"},
+   "next": null,
+   "name": "boundary-11",
+   "in":
+   {"link": "urn:x:1", "id": "00000000-0000-0000-0000-000000000000", "d": "0"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"link": "urn:x:1",
+     "id": "ffffffff-ffff-ffff-ffff-ffffffffffff",
+     "d": "0.00"},
+    "tag": "Texted"},
+   "next": null,
+   "name": "boundary-12",
+   "in":
+   {"link": "urn:x:1",
+    "id": "ffffffff-ffff-ffff-ffff-ffffffffffff",
+    "d": "0.00"},
+   "edge": null}]}
