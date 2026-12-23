@@ -19,6 +19,7 @@ are in `chthonios-session-work`.
 - **Change a definition before a theorem's statement.** If a proof is hard, the definition is usually what is wrong.
   If a statement must change, record the new one in the README.
 - **Add a dependency only when a proof needs it,** and say why in the README.
+- **A scalar type is a row of `Scalar`:** its test, its JSON both ways, its samples. Add it to the README's table.
 - **An operation is a row in `Flow/Ops.lean`:** its type, its meaning, and its part of `Op.sound`. It is total. Add it to
   the README's table. `Tests/Ops.lean` fails when one is missing there.
 - **Ask Craig before pushing.**

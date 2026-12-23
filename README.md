@@ -95,6 +95,55 @@ To check a file of your own, mount its folder:
 docker run --rm -v "$PWD:/work" chthonios/context-flow-server:local check /work/my-flow.json
 ```
 
+## Types
+
+Every type can be in a node's `in` and `out`, read from JSON and written to it, checked, and compared with `==`.
+
+| Type | Written | In JSON | Worth knowing |
+|---|---|---|---|
+| Boolean | `Bool` | `true`, `false` | |
+| Integer | `Int` | A number. Text, such as `"9007199254740993"`, when it is beyond 2^53 either way | Unbounded. Within 2^53 it must be a number, so each value has one form |
+| Sized integer | `Int8`, `Int16`, `Int32`, `Int64`, `UInt8`, `UInt16`, `UInt32`, `UInt64` | As `Int` | An `Int` within the range. A number outside it is refused when read. A number written in a transform is a sized integer where one is expected and it fits. Arithmetic and `<` are on `Int`: `to_int(x)` gives it, and `to_int8(i)` and its kin give an optional back |
+| Decimal | `Decimal` | Text: `"12.50"` | Exact, with a scale it keeps: `12.50` has scale 2. Never a JSON number, which has no scale. `==` is of the value, scale and all, so `1.0 == 1.00` is false; `<=` and `<` are of the number |
+| Float | `Float32`, `Float64` | A number, or `"NaN"`, `"Infinity"`, `"-Infinity"`, `"-0.0"` | Its bits. A number is rounded to the nearest float, and one too large is refused. `==` is of the bits: a NaN equals itself, and `0` isn't `-0.0`. `<` is the total order. There is no arithmetic |
+| Text | `Text` | Text | Its unit is the Unicode code point |
+| Bytes | `Bytes` | Base64 text, padded | |
+| Date | `Date` | `"2026-12-23"` | A day from `0001-01-01` to `9999-12-31`, in the Gregorian calendar throughout |
+| Time of day | `Time` | `"13:05:00.25"` | Nanoseconds from midnight. No leap second. Zeros at the end of a fraction aren't written |
+| Instant | `Instant` | `"2026-12-23T13:05:00Z"` | Nanoseconds from 1970 in UTC. An offset is read and brought to UTC |
+| Duration | `Duration` | `"PT90S"`, `"-PT0.5S"` | Nanoseconds. Hours, minutes and seconds are read. Seconds are written. No days, months or years, whose length varies |
+| Identifier | `Uuid`, `Uri` | Text | Checked when read. A UUID is written in lower case. A URI has a scheme and no space |
+| List | `List T` | An array | |
+| Optional | `T?` | The value, or `null` | The union of `none` and `some` |
+| Record | `{ a: T, b: U }` | An object | |
+| Union | `\| A T \| B` | `{"tag": "A", "value": …}` | |
+| Map | `Map K V` | An object when `K` is `Text`, `Uuid` or `Uri`. Otherwise an array of `{"key": …, "value": …}` | Its entries in the order of their keys, each key once. Read in any order, written in order. The same key twice is refused. `K` is `Int`, a sized integer, `Text`, `Date`, `Time`, `Instant`, `Duration`, `Uuid` or `Uri` |
+| Set | `Set T` | An array | Its elements in order, each once. `T` as a map's key |
+| Any JSON | `Json` | Itself | Kept as compact text with each object's names in order, so `==` ignores the order of names. `Opaque` is another name for it |
+| Rounding | `Rounding` | `{"tag": "HalfEven", "value": {}}` | The union `HalfEven`, `HalfUp`, `Down`, `Up`, `Floor`, `Ceiling`, for `round` and `divide` |
+
+A value of a scalar type is written in a transform as the type and its JSON text: `Date "2026-12-23"`,
+`Decimal "12.50"`, `Float64 "NaN"`, `Uuid "123e4567-e89b-12d3-a456-426614174000"`. Text that isn't a value of the type
+is a fault, with its line and column.
+
+A flow's own type may have one of these names, other than `Bool`, `Int`, `Text`, `List`, `Opaque`. Its own type is
+then the one meant. `Map` and `Set` are the built-in types wherever a type follows them.
+
+The operators depend on the type of their left operand:
+
+| Operator | Left operand | Right operand | Gives |
+|---|---|---|---|
+| `+`, `-`, `*` | `Int` | `Int` | `Int` |
+| `+`, `-`, `*` | `Decimal` | `Decimal` | `Decimal`, exact. `+` and `-` keep the larger scale, `*` adds the scales |
+| `+`, `-` | `Duration` | `Duration` | `Duration` |
+| `*` | `Duration` | `Int` | `Duration` |
+| `-` | `Instant` | `Instant` | `Duration` |
+| `<`, `<=` | `Int`, `Decimal`, a float, `Date`, `Time`, `Instant`, `Duration` | The same type | `Bool` |
+| `++` | `Text`, `Bytes`, `List T` | The same type | The same type |
+
+An instant and a duration are added with `add_duration`, which gives an optional: the result may be outside the years
+an instant covers.
+
 ## Operations
 
 A transform, a guard, an `ensures`, a `bind` or an `each` can call these. A call is written `name(argument, …)`. Every operation gives a
@@ -499,6 +548,12 @@ Lean proves these things about the language, once, for every flow. They are in [
    answer, and nothing else. `guards_of_claims` says that the `guards` obligations `flow check` lists are all there
    are: a case it lists none for has one edge with no guard.
 
+   A value of a scalar type is one its test, `Scalar.holds`, accepts, and each operation is proved to give such a
+   value: `to_int8` never gives a number outside `Int8`, and `add_days` never a day outside the calendar. A map's
+   entries and a set's elements are in the order of their keys, each once, as part of having the type. `insertK_asc`
+   in [Flow/Theorems/Keys.lean](Flow/Theorems/Keys.lean) proves that `put` and `add` keep that order, so two maps
+   with the same entries are the same value.
+
 6. **Joining what `split` gives, gives the text back.** `Text.join_split`: `join(split(t, d), d) == t` for every text
    and every delimiter. `Text.split_ne_nil`: `split` never gives an empty list.
 
@@ -602,6 +657,26 @@ Recorded as they are made.
 - The operations are part of language 1.0. Nothing read the language before them, so they needed no new version.
   The version is `major.minor`, with no patch: a fix to the program doesn't change the language. A flow needn't
   declare it, and one that names a later version is refused, so an earlier program never misreads a later flow.
+- A scalar type is a row of `Scalar`: its test, its JSON both ways, and its samples. Its values are the values the
+  language already had, a number or text, with the type's test. Only a decimal, a float and bytes have values of
+  their own. So the theorems needed one new case, and an old flow's values are unchanged.
+- Evaluation has no types. So an operation that means two things is told apart by the shape of its argument, as
+  `size` and `slice` are, or has two names: `lookup` for a map and `get` for a list, `add_duration` for an instant,
+  `date_to_text` and its kin where `to_text` of the number beneath would give digits.
+- An operator is typed by its left operand. A flow written before the scalar types is typed exactly as it was.
+- A sized integer has no arithmetic of its own. Each language wraps or traps differently on overflow, so a flow
+  computes in `Int` and comes back through `to_int8` and its kin, which give an optional.
+- A float has no arithmetic. Its results differ between machines and languages in the last bit, and in how a
+  product and a sum are fused. Its bits, its total order and its JSON are exact, and those are built in.
+- Reading a float from a number is exact: Lean's `Float` reads the numeral, and `Flow/Float.lean` checks the
+  neighbours with whole numbers. Nothing else uses `Float`.
+- An integer beyond 2^53 is JSON text, because a JSON reader in most languages gives a double.
+- A date is a count of days, by the standard arithmetic of the proleptic Gregorian calendar. That it and its
+  inverse agree is tested for every day from `0001-01-01` to `9999-12-31`, and not proved.
+- A map is its entries in order, not a tree or a table, so that equal maps are equal values and JSON has one form.
+  A key is a type whose values are whole numbers or text. A `Decimal` isn't, because `1.0` and `1.00` are one number
+  and two values.
+- `Json` is kept as compact text with its names in order. Each operation on it reads the text and takes one step.
 - The fading echo's `fade` counts the pieces it has seen, to know the first. The count of lines can't say, because
   the first piece may be empty.
 - For a node that isn't a function, the search tries every output of the node's type that meets its `ensures`.
