@@ -99,4 +99,31 @@ def runSupplied : IO Unit := do
   expectEq "the body stays when its node leaves the flow" ((← IO.FS.readFile (dir / body)), k3) ("mine\n", 1)
   check "the generated file beside it goes" (!(← (dir / "src/p/bodies/f/__init__.py").pathExists))
 
+def runAnswers : IO Unit := do
+  let corpus ← flowsOf "examples/corpus-check.json"
+  let item := flowIn corpus "check-item"
+  let (runs, _, missing) := Emit.runFixtures corpus item
+  expectEq "no run of check-item is missing" missing.length 0
+  let again := (casesOf runs).map (fun c =>
+    ((runRequest corpus "check-item" (valOf c "in") (some (valOf c "answers"))).toOption.bind (fun j => (j.getObjVal? "rest").toOption)) == some (valOf c "rest"))
+  check "every run, given its own answers again, rests as its fixture says" (again.length > 6 && again.all id)
+  let ends := (casesOf runs).map (fun c => (strOf (valOf c "rest") "ended", strOf (valOf c "rest") "case"))
+  check "the runs reach each case of each effect node"
+    ([("check-claim", "Judged"), ("check-claim", "Failed"), ("check-unit", "Judged"), ("check-unit", "Failed")].all ends.contains)
+  check "and one rests unanswered, as flow run does with no answer"
+    ((casesOf runs).any (fun c => strOf (valOf c "rest") "unanswered" == "check-claim"))
+  let claim := Emit.suppliedFixtures item (nodeIn item "check-claim")
+  check "a node that promises nothing has no case that breaks, and nothing missing"
+    (claim.missing.isEmpty && (casesOf claim.json).all (fun c => valOf c "holds" == .bool true))
+  check "its examples are cases" ((casesOf claim.json).any (fun c => strOf c "why" == "example"))
+  let rel := (loaded relationFlow).toOption.getD []
+  let a := Emit.suppliedFixtures (flowIn rel "f") (nodeIn (flowIn rel "f") "a")
+  check "a relation node has outputs that keep its ensures and outputs that break it"
+    ((casesOf a.json).any (fun c => valOf c "holds" == .bool true) && (casesOf a.json).any (fun c => valOf c "holds" == .bool false))
+  let pkg := (Emit.package (← readFile "examples/corpus-check.json") corpus "check-item" { package := "corpus_check" } "sound").toOption.getD []
+  check "a package with bodies has tests for them, and what a test supplies"
+    (["tests/_given.py", "tests/test_bodies.py"].all (fun p => pkg.any (·.path == p)))
+  check "a run's test supplies the fixture's answers" ((pkg.find? (·.path == "tests/test_check_item.py")).map (fun f => has f.content
+    "rest = check_item.run(codec.INPUT_FROM_JSON[(\"check-item\", \"route-item\")](case[\"in\"]), _given.supplied(\"check-item\", case[\"answers\"]))") == some true)
+
 end Tests.EmitRest

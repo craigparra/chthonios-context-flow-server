@@ -7,6 +7,7 @@ import Emit.Expr
 import Emit.Run
 import Emit.Codec
 import Emit.Boundary
+import Emit.Answers
 import Emit.Fixtures
 import Emit.Package
 import Emit.Write
