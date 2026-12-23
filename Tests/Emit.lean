@@ -265,4 +265,40 @@ def runRun : IO Unit := do
       [edgeJson "each-one" "a" "Go" "g" "it" [("each", .str "in.xs"), ("via", .str "f")]])) "f")
     ["can't yet emit", "flow f"]
 
+def runCodec : IO Unit := do
+  let echo ← flowsOf "examples/fading-echo.json"
+  let codec := (do
+    let (_, nm) ← (do Emit.nameAll echo; for f in echo do let _ ← Emit.flowModule echo f : Emit.M Unit).run {}
+    Emit.codecModule nm echo).toOption.getD ""
+  check "a record reads each field, and an optional one may be left out" (has codec (
+    "def split_text_input_from_json(j: Any, path: str = \"$\") -> SplitTextInput:\n" ++
+    "    o = _object(j, path)\n" ++
+    "    return SplitTextInput(\n" ++
+    "        text=_field(o, \"text\", path, _text),\n" ++
+    "        delimiter=_optional_field(o, \"delimiter\", path, _text),\n" ++
+    "        separator=_optional_field(o, \"separator\", path, _text),\n" ++
+    "    )\n"))
+  check "a record writes each field" (has codec (
+    "def echoed_value_to_json(v: EchoedValue) -> Any:\n" ++
+    "    return {\"full\": v.full, \"seen\": _int_json(v.seen), \"lines\": v.lines}\n"))
+  check "a case is its tag and its value" (has codec (
+    "def echoed_to_json(v: Echoed) -> Any:\n    return {\"tag\": \"Echoed\", \"value\": echoed_value_to_json(v.value)}\n"))
+  check "the tables name each node by its flow" (has codec
+    "    (\"echo-words\", \"silent\"): fade_input_from_json,\n")
+  check "an ending's value has its own writer" (has codec
+    "    (\"echo-text\", \"echo\", \"Spoken\"): spoken_value_to_json,\n")
+  let codecOf := fun (src : String) => do
+    let fs ← loaded src
+    let (_, nm) ← (do Emit.nameAll fs; for f in fs do let _ ← Emit.flowModule fs f : Emit.M Unit).run {}
+    Emit.codecModule nm fs
+  let many := (codecOf (flowOf [fnNode "a" "{ xs: List Int? }" "| Done | More { n: Int }" "if length(in.xs) == 0 then Done else More({ n: 1 })"])).toOption.getD ""
+  check "a union reads by its tag" (has many (
+    "    o = _tagged(j, path, (\"Done\", \"More\",))\n" ++
+    "    match o[\"tag\"]:\n" ++
+    "        case \"Done\":\n" ++
+    "            return done_from_json(j, path)\n"))
+  check "a list of optionals reads each" (has many "xs=_field(o, \"xs\", path, _list_of(_optional(_int))),")
+  check "and writes each" (has many "\"xs\": _list_json(_optional_json(_int_json))(v.xs)")
+  check "a case that carries nothing is its tag alone" (has many "    return {\"tag\": \"Done\"}\n")
+
 end Tests.Emit

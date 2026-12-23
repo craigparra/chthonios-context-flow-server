@@ -5,3 +5,4 @@ import Emit.Types
 import Emit.PyOps
 import Emit.Expr
 import Emit.Run
+import Emit.Codec

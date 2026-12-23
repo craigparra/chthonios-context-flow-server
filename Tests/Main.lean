@@ -38,4 +38,5 @@ unsafe def main : IO UInt32 := do
   Tests.Emit.runNames
   Tests.Emit.runExpr
   Tests.Emit.runRun
+  Tests.Emit.runCodec
   finish
