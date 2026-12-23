@@ -184,4 +184,85 @@ def runExpr : IO Unit := do
   expectError "a scalar literal is refused"
     (pyOf "{ }" "| Done { b: Bool }" "Done({ b: Date \"2026-12-23\" == Date \"2026-12-23\" })") ["can't yet emit", "Date"]
 
+/-- A flow's module, or the refusal. -/
+def moduleOf (flows : List Flow) (flow : String) : Except String String := do
+  let f ← (findFlow flows flow).elim (.error s!"no flow {flow}") .ok
+  let ((text, _), _) ← (do Emit.nameAll flows; Emit.flowModule flows f : Emit.M _).run {}
+  pure text
+
+def edgeJson (name src case dst bind : String) (more : List (String × Lean.Json) := []) : String :=
+  (Lean.Json.mkObj ([("name", .str name), ("from", .str src), ("case", .str case), ("to", .str dst), ("bind", .str bind)] ++ more)).compress
+
+def graph (nodes edges : List String) : String :=
+  "{\"flows\":[{\"name\":\"f\",\"start\":\"a\",\"nodes\":[" ++ ",".intercalate nodes ++ "],\"edges\":["
+    ++ ",".intercalate edges ++ "]}]}"
+
+def runRun : IO Unit := do
+  let echo ← flowsOf "examples/fading-echo.json"
+  let words := (moduleOf echo "echo-words").toOption.getD ""
+  let text := (moduleOf echo "echo-text").toOption.getD ""
+  check "a module imports what it uses, in order" (has words
+    ("from __future__ import annotations\n\nfrom ._runtime import Ended, HandedOff, NoEdge, Rest\n" ++
+     "from .types import Echoed, EchoedValue, FadeInput, JoinInput, Spoken, SpokenValue\n\n\ndef fade("))
+  check "the edges of a case, each behind its guard" (has words (
+    "def _fade_edges(input: FadeInput, output: Echoed) -> list[str]:\n" ++
+    "    edges = []\n" ++
+    "    match output:\n" ++
+    "        case Echoed(out):\n" ++
+    "            if 0 < len(out.lines):\n" ++
+    "                edges.append(\"speak\")\n" ++
+    "            if len(out.lines) <= 0:\n" ++
+    "                edges.append(\"nothing-to-say\")\n" ++
+    "    return edges\n"))
+  check "a node follows the one edge that holds, to a node or to a handoff" (has words (
+    "def _at_fade(input: FadeInput) -> Rest:\n" ++
+    "    output = fade(input)\n" ++
+    "    edges = _fade_edges(input, output)\n" ++
+    "    if edges == [\"speak\"]:\n" ++
+    "        out = output.value\n" ++
+    "        return _at_join(JoinInput(separator=input.separator, lines=out.lines))\n" ++
+    "    if edges == [\"nothing-to-say\"]:\n" ++
+    "        return HandedOff(\"echo-words\", \"silent\", input)\n" ++
+    "    return NoEdge(\"echo-words\", \"fade\", output, edges)\n"))
+  check "a node whose every case ends, ends" (has words (
+    "def _at_join(input: JoinInput) -> Rest:\n" ++
+    "    output = join(input)\n" ++
+    "    return Ended(\"echo-words\", \"join\", \"Spoken\", output.value)\n"))
+  check "run starts at the start" (has words (
+    "def run(input: FadeInput) -> Rest:\n" ++
+    "    \"\"\"Runs echo-words from its start, fade, until the run rests.\"\"\"\n" ++
+    "    return _at_fade(input)\n"))
+  check "a flow node runs the other module, and takes its ending as its own output" (has text (
+    "def _at_echo(input: FadeInput) -> Rest:\n" ++
+    "    rest = echo_words.run(input)\n" ++
+    "    match rest:\n" ++
+    "        case Ended(case=\"Spoken\", value=value):\n" ++
+    "            output = Spoken(value)\n" ++
+    "        case _:\n" ++
+    "            return rest\n" ++
+    "    return Ended(\"echo-text\", \"echo\", \"Spoken\", output.value)\n"))
+  check "and imports it, and the runtime it calls" (has text
+    "from . import echo_words\nfrom ._runtime import Ended, NoEdge, Rest, split\n")
+  check "an edge with no guard holds always" (has text (
+    "        case Pieces():\n" ++
+    "            edges.append(\"say\")\n"))
+  expectEq "a flow that starts at a handoff hands off"
+    ((do moduleOf (← loaded (graph [handoff "a" "Int"] [])) "f").map (fun t => has t
+      "def run(input: int) -> Rest:\n    \"\"\"Runs f from its start, a, until the run rests.\"\"\"\n    return HandedOff(\"f\", \"a\", input)\n")).toOption
+    (some true)
+  let effect := "{\"name\":\"a\",\"kind\":\"effect\",\"in\":\"Int\",\"out\":\"| Done\",\"ends\":[\"Done\"]}"
+  expectError "an effect node is refused by name" (do moduleOf (← loaded (graph [effect] [])) "f")
+    ["can't yet emit", "an effect node", "node a"]
+  let go := fnNode "a" "Int" "| Done | Go" "if in == 0 then Done else Go"
+  expectError "an edge with a bound is refused by name"
+    (do moduleOf (← loaded (graph [go, handoff "h" "Int"]
+      [edgeJson "again" "a" "Go" "a" "in - 1" [("bound", .num 3), ("otherwise", .str "h")]])) "f")
+    ["can't yet emit", "a bound", "edge again"]
+  let many := fnNode "a" "{ xs: List Int }" "| Done | Go" "if length(in.xs) == 0 then Done else Go"
+  let gather := "{\"name\":\"g\",\"kind\":\"effect\",\"in\":\"{ from: { }, results: List (| Done)? }\",\"out\":\"| Done\",\"ends\":[\"Done\"],\"gathers\":\"each-one\"}"
+  expectError "an each edge or its gathering node is refused by name"
+    (do moduleOf (← loaded (graph [many, gather]
+      [edgeJson "each-one" "a" "Go" "g" "it" [("each", .str "in.xs"), ("via", .str "f")]])) "f")
+    ["can't yet emit", "flow f"]
+
 end Tests.Emit

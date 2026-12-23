@@ -19,6 +19,8 @@ structure Scope where
   used : List String
   /-- The functions of `_runtime.py` this code calls. -/
   needs : List String := []
+  /-- The Python names the code read. -/
+  refs : List String := []
   /-- What a record that has no name yet is named after. -/
   hint : String
 
@@ -68,7 +70,9 @@ partial def compile (ctx : Ctx) (t : Ty) (e : Expr) : C Code := do
   | .scalar s _ => unsupported s!"a literal of the type {s.name}"
   | .var x =>
     match (← get).names.lookup x with
-    | some px => pure { expr := px }
+    | some px => do
+      modify (fun sc => { sc with refs := px :: sc.refs })
+      pure { expr := px }
     | none => throw s!"the name {x} isn't bound here"
   | .field r f => do
     let c ← compile ctx (← typed ctx r) r
