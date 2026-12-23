@@ -49,14 +49,18 @@ class Lean:
             bound += ["--proofs", "proofs.json"]
         return self._call("check", [], files, ["--json", *bound], answers=(0, 1))
 
-    def step(self, flows: dict, flow: str, node: str, input: Any) -> dict:
-        return self._call("step", [flow, node], {"flows.json": flows, "input.json": input}, [])
+    def _given(self, command: str, arguments: list[str], files: dict[str, Any], answers: dict | None) -> dict:
+        """A call that may carry answers: what effect nodes and provided interfaces answer, as `flow run` reads them."""
+        if answers is None:
+            return self._call(command, arguments, files, [])
+        return self._call(command, arguments, {**files, "answers.json": answers}, ["--answers", "answers.json"])
+
+    def step(self, flows: dict, flow: str, node: str, input: Any, answers: dict | None = None) -> dict:
+        return self._given("step", [flow, node], {"flows.json": flows, "input.json": input}, answers)
 
     def run(self, flows: dict, flow: str, input: Any, answers: dict | None = None) -> dict:
-        files = {"flows.json": flows, "input.json": input}
-        if answers is None:
-            return self._call("run", [flow], files, [])
-        return self._call("run", [flow], {**files, "answers.json": answers}, ["--answers", "answers.json"])
+        return self._given("run", [flow], {"flows.json": flows, "input.json": input}, answers)
 
-    def judge(self, flows: dict, flow: str, node: str, input: Any, output: Any) -> dict:
-        return self._call("judge", [flow, node], {"flows.json": flows, "input.json": input, "output.json": output}, [])
+    def judge(self, flows: dict, flow: str, node: str, input: Any, output: Any, answers: dict | None = None) -> dict:
+        files = {"flows.json": flows, "input.json": input, "output.json": output}
+        return self._given("judge", [flow, node], files, answers)

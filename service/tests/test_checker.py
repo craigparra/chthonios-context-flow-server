@@ -246,6 +246,17 @@ def test_a_proof_for_a_flow_that_isnt_stored_is_passed_over(echoes, caplog):
     assert "the proof lost is for the flow gone, which isn't stored" in caplog.text
 
 
+def test_what_a_check_left_unchecked_is_logged_and_not_stored(echoes, caplog):
+    class Unchecked(FakeLean):
+        def check(self, flows, proofs=None):
+            return [{**c, "unchecked": ["ask: its examples aren't held to its ensures"]} for c in super().check(flows, proofs)]
+
+    with caplog.at_level("INFO"):
+        Checker(echoes, Unchecked(), "9.9").check_namespace(NS)
+    assert "echo-words: unchecked: ask: its examples aren't held to its ensures" in caplog.text
+    assert "unchecked" not in spec(echoes, "echo-words-check")
+
+
 @pytest.mark.skipif(shutil.which("flow") is None, reason="the program flow isn't on the path")
 def test_the_recorded_answers_are_what_the_program_gives():
     from record import record

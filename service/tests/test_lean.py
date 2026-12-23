@@ -168,3 +168,51 @@ def test_judge(example):
     assert ask({"tag": "Summary", "value": {"passed": 2, "failed": 0}}) == {"ok": True}
     no = ask({"tag": "Summary", "value": {"passed": 2}})
     assert no["ok"] is False and "failed" in no["reason"]
+
+
+# One flow whose node calls a provided interface in its transform, and one whose node promises what it answers.
+CALLS = {"flows": [
+    {"name": "twice", "start": "t", "types": "provided my.twice(n: Int): Int ensures out == n + n",
+     "nodes": [{"name": "t", "kind": "function", "in": "{ n: Int }", "out": "| Done { m: Int }", "ends": ["Done"],
+                "transform": "Done { m: my.twice(in.n) }"}], "edges": []},
+    {"name": "asked", "start": "ask", "types": "provided my.twice(n: Int): Int ensures out == n + n",
+     "nodes": [{"name": "ask", "kind": "effect", "in": "{ n: Int }", "out": "| Said { m: Int }", "ends": ["Said"],
+                "ensures": "match out { Said s => s.m == my.twice(in.n) }"}], "edges": []}]}
+TWICE = {"my.twice": [{"in": {"n": 3}, "out": 6}]}
+LACKS = {"unanswered": "my.twice", "node": "t", "in": {"n": 3}}
+
+
+@real
+def test_run_names_the_call_it_lacks_and_ends_with_its_answer():
+    assert Lean().run(CALLS, "twice", {"n": 3})["rest"] == LACKS
+    assert Lean().run(CALLS, "twice", {"n": 3}, TWICE)["rest"] == {"ended": "t", "case": "Done", "value": {"m": 6}}
+
+
+@real
+def test_step_with_and_without_a_provided_interfaces_answers():
+    assert Lean().step(CALLS, "twice", "t", {"n": 3}) == {"output": None, "edge": None, "rest": LACKS, "next": []}
+    assert Lean().step(CALLS, "twice", "t", {"n": 3}, TWICE)["output"] == {"tag": "Done", "value": {"m": 6}}
+
+
+@real
+def test_judge_with_and_without_a_provided_interfaces_answers():
+    said = {"tag": "Said", "value": {"m": 6}}
+    assert Lean().judge(CALLS, "asked", "ask", {"n": 3}, said, TWICE) == {"ok": True}
+    assert Lean().judge(CALLS, "asked", "ask", {"n": 3}, {"tag": "Said", "value": {"m": 7}}, TWICE)["ok"] is False
+    with pytest.raises(LeanRefused, match="my.twice"):
+        Lean().judge(CALLS, "asked", "ask", {"n": 3}, said)
+
+
+@real
+def test_answers_that_break_a_contract_are_refused():
+    with pytest.raises(LeanRefused, match="answer 0: it breaks the interface's contract"):
+        Lean().run(CALLS, "twice", {"n": 3}, {"my.twice": [{"in": {"n": 3}, "out": 7}]})
+
+
+def test_answers_are_a_file_that_isnt_an_argument_before_the_option(tmp_path):
+    program = fake(tmp_path, """printf '['; for a in "$@"; do printf '"%s", ' "$a"; done; printf '"end"]'""")
+    assert program.step({}, "f", "n", 1, {"a": []}) == [
+        "step", "flows.json", "f", "n", "input.json", "--answers", "answers.json", "end"]
+    assert program.judge({}, "f", "n", 1, 2, {"a": []}) == [
+        "judge", "flows.json", "f", "n", "input.json", "output.json", "--answers", "answers.json", "end"]
+    assert program.step({}, "f", "n", 1) == ["step", "flows.json", "f", "n", "input.json", "end"]

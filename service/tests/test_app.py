@@ -21,14 +21,14 @@ class VerbLean(FakeLean):
         self.calls.append((verb, [f["name"] for f in flows["flows"]], *rest))
         return {"answered": verb, "results": [None]}
 
-    def step(self, flows, flow, node, input):
-        return self._answer("step", flows, flow, node, input)
+    def step(self, flows, flow, node, input, answers=None):
+        return self._answer("step", flows, flow, node, input, answers)
 
     def run(self, flows, flow, input, answers=None):
         return self._answer("run", flows, flow, input, answers)
 
-    def judge(self, flows, flow, node, input, output):
-        return self._answer("judge", flows, flow, node, input, output)
+    def judge(self, flows, flow, node, input, output, answers=None):
+        return self._answer("judge", flows, flow, node, input, output, answers)
 
 
 @pytest.fixture
@@ -59,7 +59,16 @@ def test_step(world):
     _, lean, _, client = world
     r = verb(client, "step", {"node": "check-completion", "input": {"results": [None]}})
     assert (r.status_code, r.json()) == (200, {"answered": "step", "results": [None]})
-    assert lean.calls == [("step", BOTH, "corpus-check", "check-completion", {"results": [None]})]
+    assert lean.calls == [("step", BOTH, "corpus-check", "check-completion", {"results": [None]}, None)]
+
+
+ANSWERS = {"hash.sha256": [{"in": {"data": "YWJj"}, "out": "AA=="}]}
+
+
+def test_step_passes_a_provided_interfaces_answers(world):
+    _, lean, _, client = world
+    assert verb(client, "step", {"node": "n", "input": 1, "answers": ANSWERS}).status_code == 200
+    assert lean.calls == [("step", BOTH, "corpus-check", "n", 1, ANSWERS)]
 
 
 def test_run_with_and_without_answers(world):
@@ -73,7 +82,13 @@ def test_run_with_and_without_answers(world):
 def test_judge(world):
     _, lean, _, client = world
     assert verb(client, "judge", {"node": "summarise-check", "input": 1, "output": None}).status_code == 200
-    assert lean.calls == [("judge", BOTH, "corpus-check", "summarise-check", 1, None)]
+    assert lean.calls == [("judge", BOTH, "corpus-check", "summarise-check", 1, None, None)]
+
+
+def test_judge_passes_a_provided_interfaces_answers(world):
+    _, lean, _, client = world
+    assert verb(client, "judge", {"node": "n", "input": 1, "output": 2, "answers": ANSWERS}).status_code == 200
+    assert lean.calls == [("judge", BOTH, "corpus-check", "n", 1, 2, ANSWERS)]
 
 
 @pytest.mark.parametrize("name,body", [("check", {}), ("step", {"node": "n", "input": 1}), ("run", {"input": 1}),

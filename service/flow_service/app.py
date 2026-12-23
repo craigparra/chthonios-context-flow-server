@@ -60,10 +60,10 @@ def create_app(checker: Checker, debouncer: Debouncer) -> FastAPI:
             return checker.check_flow(ns, name)
         flows, flow, lean = checker.flow_file(ns, name), name.lower(), checker.lean
         if verb == "step":
-            return lean.step(flows, flow, body["node"], body["input"])
+            return lean.step(flows, flow, body["node"], body["input"], body.get("answers"))
         if verb == "run":
             return lean.run(flows, flow, body["input"], body.get("answers"))
-        return lean.judge(flows, flow, body["node"], body["input"], body["output"])
+        return lean.judge(flows, flow, body["node"], body["input"], body["output"], body.get("answers"))
 
     @app.post("/verbs")
     async def verbs(request: Request):

@@ -86,6 +86,9 @@ class Checker:
                     "obligations": [], "unreached": [], **graph}
         for stray in check.get("strays", []):
             log.info("%s: the proof %s isn't used: %s", flow, stray["proof"], stray["reason"].splitlines()[0])
+        # The stored check has no field for these, so the log is where they are kept.
+        for what in check.get("unchecked", []):
+            log.info("%s: unchecked: %s", flow, what)
         return {**{f: check[f] for f in COMPARED if f in check}, **graph}
 
     def _check(self, ns: str, docs: list[dict], flow: str, stored_name: str) -> dict:

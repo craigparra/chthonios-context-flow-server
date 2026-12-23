@@ -607,7 +607,7 @@ result differs from the stored one, and deletes the `FlowCheck` of a flow that i
 | `status` | `sound`, `open` or `unsound`, as [above](#check-a-flow) |
 | `graph` | The SHA-256 of the flow and the flows it runs, as exported. It is absent when they can't be exported |
 | `faults` | Each fault's `subject` and `message`. A graph that can't be exported or loaded has one, whose subject is the flow. So has a check that didn't finish, because the program died or ran out of time: its `status` is `open`, and it has no obligations |
-| `obligations`, `unreached` | What `flow check --json` prints. Each obligation has its statement in Lean, how it was proved, and why each stored proof of it failed |
+| `obligations`, `unreached` | What `flow check --json` prints. Each obligation has its statement in Lean, how it was proved, and why each stored proof of it failed. One that calls a provided interface has `assumes`: each contract its proof may use, as `interface` and `ensures` |
 | `checks`, `computedBy` | The `Flow`, and the service's version with the time |
 
 **A proof is a `Proof` resource in the flow's namespace.** It names the `Flow` it `proves`, the `obligation` by its id,
@@ -640,9 +640,9 @@ ask corpus-check judge '{"node": "summarise-check", "input": {"name": "c1-final"
 | Verb | Replies |
 |---|---|
 | `check` | The `FlowCheck`, checked now. It repairs a lost event |
-| `step` | What [`flow step`](#step-a-node) prints |
+| `step` | What [`flow step`](#step-a-node) prints. `answers` in the body does what `--answers` does |
 | `run` | What [`flow run`](#run-a-flow) prints. `answers` in the body does what `--answers` does |
-| `judge` | What [`flow judge`](#judge-an-output) prints |
+| `judge` | What [`flow judge`](#judge-an-output) prints. `answers` in the body does what `--answers` does |
 
 A verb is refused with a 400 and the reason when its body doesn't fit the verb's schema, when the flow has a fault, or when
 the program refuses the request. A flow that isn't stored is a 404.
