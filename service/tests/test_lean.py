@@ -170,6 +170,20 @@ def test_judge(example):
     assert no["ok"] is False and "failed" in no["reason"]
 
 
+@real
+def test_the_label_is_sound_with_its_proof_and_runs_with_its_answers():
+    label, read = json.loads((EXAMPLES / "label.json").read_text()), lambda n: json.loads((EXAMPLES / n).read_text())  # noqa: E731
+    assert [(c["flow"], c["status"]) for c in Lean().check(label)] == [("label-file", "open")]
+    (proved,) = Lean().check(label, read("label.proofs.json")["proofs"])
+    assert (proved["status"], proved["obligations"][0]["by"]) == ("sound", {"proof": "key-is-64-characters"})
+    assert proved["obligations"][0]["assumes"] == [{"interface": "hash.sha256", "ensures": "size(out) == 32"}]
+    given = read("label-in.json")
+    assert Lean().run(label, "label-file", given)["rest"] == {"unanswered": "hash.sha256", "node": "label", "in": {"data": "YWJj"}}
+    assert Lean().run(label, "label-file", given, read("label-answers.json"))["rest"] == {
+        "case": "Labelled", "ended": "label",
+        "value": {"key": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "image": True}}
+
+
 # One flow whose node calls a provided interface in its transform, and one whose node promises what it answers.
 CALLS = {"flows": [
     {"name": "twice", "start": "t", "types": "provided my.twice(n: Int): Int ensures out == n + n",

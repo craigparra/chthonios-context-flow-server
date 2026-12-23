@@ -167,3 +167,13 @@ example : (flow_goal% "examples/order.json" "order-total" "ensures:total").Holds
       flow_eval
       simp [hplaced, hdate, hlen]
 
+
+/-! Hex has two characters for each byte. The label's proof needs it: a 32-byte hash is 64 characters. -/
+example (bs : List Nat) : Text.size (Bytes.toHex bs) = 2 * bs.length := Bytes.size_toHex bs
+example : Op.toHex.run [.bytes [171, 205]] = some (.text "abcd") := by decide
+
+/-! The type of an answer the world gave, without asking the world again. -/
+example (wd : World) [wd.Fits] (d v : Value) (hd : Scalar.holds .bytes d = true)
+    (hw : wd "hash.sha256" (.cons "data" (.scalar .bytes) .nil) (.scalar .bytes) [d] = some v) :
+    HasType v (.scalar .bytes) :=
+  World.fits_answer (.cons (hasType_scalar.mpr hd) .nil) rfl hw

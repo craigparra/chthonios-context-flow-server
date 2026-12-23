@@ -3,7 +3,7 @@
 #
 #   deploy/e2e.sh [base]          the base defaults to http://127.0.0.1:18080/iac, the demo stack
 #
-# It stores the example flows, the echo's proofs and the order in a namespace of its own, flow-e2e, and deletes the namespace when
+# It stores the example flows, the echo's proofs, the order and the label in a namespace of its own, flow-e2e, and deletes the namespace when
 # it ends. It exits 1
 # at the first thing that differs. It reads the service's log with Docker, so it runs on the machine that has the
 # container, chthonios-agents-flow-1 or the one FLOW_CONTAINER names.
@@ -74,6 +74,7 @@ python3 -I tools/flow_store.py examples/fading-echo.json --namespace "$ns" --pro
 [ "$(wc -l < "$work/proofs.jsonl")" -eq 3 ] || fail "the echo should have three proofs"
 awk 'NR > 1 { print "---" } { print }' "$work/proofs.jsonl" > "$work/proofs.yaml"
 python3 -I tools/flow_store.py examples/order.json --namespace "$ns" --proofs examples/order.proofs.json > "$work/order.yaml"
+python3 -I tools/flow_store.py examples/label.json --namespace "$ns" --proofs examples/label.proofs.json > "$work/label.yaml"
 
 # What fade promises, as the echo's file writes it.
 ensures='length(e.lines) == length(filter(in.words, w => 0 < size(w)))'
@@ -203,6 +204,24 @@ verb order-total run "{\"input\":$(cat examples/order-in.json)}" 200 '"pen":5'
 verb order-total run '{"input":{"id":"123e4567-e89b-12d3-a456-426614174000","placed":"2026-12-23T00:00:00Z","lines":[],"terms":0}}' 200 '"handedOff":"empty-order"'
 verb order-total run '{"input":{"id":"not-a-uuid","placed":"2026-12-23T00:00:00Z","lines":[],"terms":0}}' 400 'Uuid'
 verb order-total run '{"input":{"id":"123e4567-e89b-12d3-a456-426614174000","placed":"2026-12-23T00:00:00Z","lines":[],"terms":256}}' 400 'UInt8'
+
+# The provided interfaces. The label's node calls hash.sha256 and regex.matches. Its promise is proved from the
+# hash's contract, and the check says so. A run or a step needs their answers, and names the one it lacks.
+apply "$work/label.yaml"
+becomes label-file-check sound
+[ "$(field label-file-check obligations.0.by)" = "{'proof': 'key-is-64-characters'}" ] \
+  || fail "the label's promise is settled by $(field label-file-check obligations.0.by)"
+[ "$(field label-file-check obligations.0.assumes.0.interface): $(field label-file-check obligations.0.assumes.0.ensures)" = "hash.sha256: size(out) == 32" ] \
+  || fail "the label's promise assumes $(field label-file-check obligations.0.assumes)"
+pass "the label's promise is proved from the hash's contract, which the check names"
+label_in="$(cat examples/label-in.json)"
+label_answers="$(cat examples/label-answers.json)"
+verb label-file run "{\"input\":$label_in}" 200 '"unanswered":"hash.sha256"'
+verb label-file run "{\"input\":$label_in,\"answers\":$label_answers}" 200 '"key":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"'
+verb label-file run "{\"input\":$label_in,\"answers\":$label_answers}" 200 '"image":true'
+verb label-file step "{\"node\":\"label\",\"input\":$label_in,\"answers\":$label_answers}" 200 '"ended":"label"'
+verb label-file step "{\"node\":\"label\",\"input\":$label_in}" 200 '"output":null'
+verb label-file run "{\"input\":$label_in,\"answers\":{\"hash.sha256\":[{\"in\":{\"data\":\"YWJj\"},\"out\":\"AA==\"}]}}" 400 'contract'
 
 delete "$base/namespaces/$ns/Flow/corpus-check?$flow_api"
 becomes corpus-check-check absent

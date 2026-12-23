@@ -339,6 +339,34 @@ flow hashed: sound
   assumed  hash.sha256: size(out) == 32
 ```
 
+The third example, [examples/label.json](examples/label.json), is one flow, `label-file`. It takes a file's name
+and bytes, and labels it: `key` is the SHA-256 of the bytes in hex, and `image` says whether the name ends in `.png`
+or `.jpg`. It promises that the key has 64 characters. That holds only because `hash.sha256` promises 32 bytes, so
+the proof, in [examples/label.proofs.json](examples/label.proofs.json), uses the contract:
+
+```bash
+docker run --rm chthonios/context-flow-server:local check /examples/label.json --proofs /examples/label.proofs.json
+```
+
+```text
+flow label-file: sound
+  proved   ensures label: for every in, with out the transform's output: match out { Labelled l => size(l.key) == 64 }
+           by the proof key-is-64-characters
+  assumed  hash.sha256: size(out) == 32
+```
+
+A run needs what the two interfaces answer. Without them it names the first call it needs, and with
+[examples/label-answers.json](examples/label-answers.json) it ends:
+
+```bash
+docker run --rm chthonios/context-flow-server:local run /examples/label.json label-file /examples/label-in.json
+docker run --rm chthonios/context-flow-server:local run /examples/label.json label-file /examples/label-in.json \
+  --answers /examples/label-answers.json
+```
+
+The first rests at `{"unanswered": "hash.sha256", "node": "label", "in": {"data": "YWJj"}}`. The second ends at
+`Labelled`, with the key `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad` and `image` true.
+
 ## Prove an obligation
 
 The search can't try every list or every number, so it leaves most obligations `open`. Lean then settles them, in
@@ -421,12 +449,13 @@ The tactics and lemmas a proof can use are in [Flow/Proofs/](Flow/Proofs/):
 | `hasType_map`, `hasType_set`, `ascending_iff`, `insertK_asc`, `length_insertK` | A map as its entries in order, and that `put` and `add` keep the order and add at most one |
 | `Calendar.dateOf_holds` | That the day of an instant is a date |
 | `eval_provided_some` | One step of a call of a provided interface: its arguments' values, and that the world answered |
-| `World.fits_call` | That the world answers a call, with a value of the result type |
+| `World.fits_call`, `World.fits_answer` | That the world answers a call with a value of the result type, and that an answer it gave has that type |
 | `World.meets_call` | What a contract says of an answer, from the hypothesis that the world keeps the contract |
 | `allHave_mem`, `hasType_text`, `hasType_union`, `hasType_opt` and their kin | What a typed value is |
 | `filterVals_eq` | What a `filter` keeps, from a Lean test that agrees with the flow's on every element |
 | `Text.join_split`, `Text.length_split_pos` | That `join` undoes `split`, and that `split` gives at least one piece |
 | `length_takeL`, `length_dropL`, `length_sortL`, `length_distinctL`, `length_filterVals` | The lengths of what the list operations give |
+| `Bytes.size_toHex` | That hex has two characters for each byte |
 
 ### What makes a proof count
 

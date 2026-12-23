@@ -240,7 +240,7 @@ class ProofsTest(unittest.TestCase):
 
 class ToResourcesTest(unittest.TestCase):
     def test_what_is_stored_exports_as_the_file_it_came_from(self):
-        for name in ("corpus-check", "fading-echo", "order"):
+        for name in ("corpus-check", "fading-echo", "order", "label"):
             with self.subTest(name):
                 flows = json.loads((EXAMPLES / f"{name}.json").read_text())
                 back = export(to_resources(flows, "ns"))

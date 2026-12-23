@@ -164,6 +164,14 @@ theorem World.fits_call {w : World} [w.Fits] {name : String} {params : Fields} {
     ∃ v, w name params res args = some v ∧ HasType v res :=
   World.Fits.answers name params res args hargs hres
 
+/-- The type of an answer the world gave: the interface's result type. -/
+theorem World.fits_answer {w : World} [w.Fits] {name : String} {params : Fields} {res : Ty} {args : List Value}
+    {v : Value} (hargs : ParamsHave args params) (hres : res.inhabited = true) (hv : w name params res args = some v) :
+    HasType v res := by
+  obtain ⟨v', hv', ht⟩ := World.fits_call (w := w) (name := name) hargs hres
+  rw [hv] at hv'
+  exact Option.some.inj hv' ▸ ht
+
 /-- What a contract says of an answer: the contract is true of it, with the arguments under their names. -/
 theorem World.meets_call {w : World} {c : Contract} (h : w.Meets c) {args : List Value} {v : Value}
     (hargs : ParamsHave args c.params) (hv : w c.name c.params c.res args = some v) :
@@ -439,6 +447,14 @@ theorem length_filterVals (f : Value → Option Value) : ∀ (vs ws : Values), f
       simp only [Values.length]
       exact Nat.le_succ_of_le (length_filterVals f rest ws' hr)
     · simp at h
+
+theorem Bytes.length_toHexL : ∀ (bs : List Nat), (Bytes.toHexL bs).length = 2 * bs.length
+  | [] => rfl
+  | _ :: rest => by simp only [Bytes.toHexL, List.length_cons, Bytes.length_toHexL rest]; omega
+
+/-- Hex has two characters for each byte. -/
+theorem Bytes.size_toHex (bs : List Nat) : Text.size (Bytes.toHex bs) = 2 * bs.length := by
+  simp [Text.size, Bytes.toHex, Bytes.length_toHexL]
 
 /-- `split` always gives at least one piece. -/
 theorem Text.length_split_pos (t d : String) : 0 < (Text.split t d).length :=

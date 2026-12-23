@@ -1,0 +1,22 @@
+{
+  "flows": [
+    {
+      "name": "label-file",
+      "start": "label",
+      "nodes": [
+        {
+          "name": "label",
+          "kind": "function",
+          "in": "{ name: Text, data: Bytes }",
+          "out": "| Labelled { key: Text, image: Bool }",
+          "ends": [
+            "Labelled"
+          ],
+          "transform": "Labelled {\n  key: to_hex(hash.sha256(in.data)),\n  image: regex.matches(\"[.](png|jpg)$\", in.name)\n}",
+          "ensures": "match out { Labelled l => size(l.key) == 64 }"
+        }
+      ],
+      "edges": []
+    }
+  ]
+}

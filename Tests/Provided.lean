@@ -244,4 +244,24 @@ unsafe def runProve : IO Unit := do
       (← Prove.prove env h.goal ((stored.find? (·.name == "key-is-32-bytes")).map (·.lean)).get!) []
   | _, _ => check "hashed and own have one obligation each" false
 
+  -- The example: a file's label. Its key is the hash in hex, so 64 characters, which only the hash's contract shows.
+  let label ← flowsOf "examples/label.json"
+  let labelChecks := label.map (fun f => checkFlow label f 3 10000)
+  expectEq "the label: no faults" (labelChecks.flatMap (·.faults.map (·.message))) []
+  let (alone, _) ← Prove.settle env label labelChecks []
+  expectEq "the label: open without its proof" (alone.map (fun c => (c.flow, c.status, bys c)))
+    [("label-file", "open", [("ensures:label", "open")])]
+  let (labelled, _) ← Prove.settle env label labelChecks (← Tests.Prove.storedIn "examples/label.proofs.json")
+  expectEq "the label: sound with its proof" (labelled.map (fun c => (c.flow, c.status, bys c)))
+    [("label-file", "sound", [("ensures:label", "key-is-64-characters")])]
+  expectEq "the label: it says which contract that rests on" (labelled.map (·.assumed))
+    [[("hash.sha256", "size(out) == 32")]]
+  let labelIn ← Tests.Review.json "examples/label-in.json"
+  expectEq "the label: with the answers, the key is the hash of abc in hex, and a .png is an image"
+    (Tests.Review.restOf (runRequest label "label-file" labelIn (some (← Tests.Review.json "examples/label-answers.json"))))
+    "{\"case\":\"Labelled\",\"ended\":\"label\",\"value\":{\"image\":true,\"key\":\"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\"}}"
+  expectEq "the label: without them, the run names the hash and its argument"
+    (Tests.Review.restOf (runRequest label "label-file" labelIn none))
+    "{\"in\":{\"data\":\"YWJj\"},\"node\":\"label\",\"unanswered\":\"hash.sha256\"}"
+
 end Tests.Provided

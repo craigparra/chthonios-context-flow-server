@@ -1,0 +1,19 @@
+{
+  "hash.sha256": [
+    {
+      "in": {
+        "data": "YWJj"
+      },
+      "out": "ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0="
+    }
+  ],
+  "regex.matches": [
+    {
+      "in": {
+        "pattern": "[.](png|jpg)$",
+        "text": "photo.png"
+      },
+      "out": true
+    }
+  ]
+}

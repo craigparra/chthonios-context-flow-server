@@ -1,0 +1,10 @@
+{
+ "proofs": [
+  {
+   "name": "key-is-64-characters",
+   "flow": "label-file",
+   "obligation": "ensures:label",
+   "lean": "flow_intro\nrename_i hm o n d hd ho heval\nobtain ⟨r, hr, rfl⟩ := eval_tag_some heval\nobtain ⟨fs, hfs, rfl⟩ := eval_record_some hr\nobtain ⟨k, fs1, hk, hfs1, rfl⟩ := evalFields_cons_some hfs\nobtain ⟨img, fs2, _, hfs2, rfl⟩ := evalFields_cons_some hfs1\nobtain ⟨hs, hhs, hrun⟩ := eval_call_some hk\nobtain ⟨h, ws, hh, hws, rfl⟩ := evalList_cons_some hhs\nobtain ⟨vs, hvs, hw⟩ := eval_provided_some hh\nflow_eval at hvs hws hfs2\nsubst hvs hws hfs2\nhave hargs : ParamsHave [d] (.cons \"data\" (.scalar .bytes) .nil) := .cons (hasType_scalar.mpr hd) .nil\nhave hc := World.meets_call hm hargs hw\nobtain ⟨bs, rfl, hbs⟩ := Scalar.bytes_inv (hasType_scalar.mp (World.fits_answer hargs rfl hw))\nflow_eval at hc hrun\nsimp [Scalar.bytes_of hbs] at hrun\nsubst hrun\nflow_eval\nsimp [Bytes.size_toHex]\nomega"
+  }
+ ]
+}
