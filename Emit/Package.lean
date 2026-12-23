@@ -140,6 +140,12 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   match emitted.find? (fun f => emitted.any (fun g => g.name != f.name && flowModuleName g == flowModuleName f)) with
   | some f => throw s!"the flow {f.name} and another would both be the Python module {flowModuleName f}"
   | none => pure ()
+  -- A flow's name and a node's are parts of a path.
+  let plain := fun (s : String) => !s.isEmpty && !s.startsWith "." && s.toList.all (fun c => c.isAlphanum || c == '-' || c == '_' || c == '.')
+  for f in emitted do
+    if !plain f.name then throw s!"the flow {f.name} has a name that can't be part of a file's path"
+    for n in f.nodes do
+      if !plain n.name then throw s!"flow {f.name}: the node {n.name} has a name that can't be part of a file's path"
   let (modules, nm) ← (do
       nameAll emitted
       emitted.mapM (fun f => do pure (f, ← flowModule flows f)) : M _).run {}

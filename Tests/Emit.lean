@@ -422,4 +422,60 @@ def runPackage : IO Unit := do
     ["Fading-Echo"]
   expectError "nor one Python keeps for itself" (Emit.Binding.read "class.json" none) ["class"]
 
+/-- Every file under `dir`, as a path from it, but Python's caches. -/
+partial def filesUnder (dir : System.FilePath) (before : String := "") : IO (List String) := do
+  let mut out : List String := []
+  for entry in (← dir.readDir).qsort (fun a b => a.fileName < b.fileName) do
+    if entry.fileName == "__pycache__" then continue
+    if ← entry.path.isDir then out := out ++ (← filesUnder entry.path (before ++ entry.fileName ++ "/"))
+    else out := out ++ [before ++ entry.fileName]
+  return out
+
+def runWrite : IO Unit := do
+  let dir : System.FilePath := "/tmp/flow-emit-test"
+  if ← dir.pathExists then IO.FS.removeDirAll dir
+  let a : Emit.File := ⟨"a.py", "one\n"⟩
+  let b : Emit.File := ⟨"deep/b.json", "{}\n"⟩
+  let manifest := fun (paths : List String) => (⟨"flow-manifest.json",
+    (Lean.Json.mkObj [("files", .arr (paths.map (fun p => Lean.Json.mkObj [("path", .str p)])).toArray)]).compress⟩ : Emit.File)
+  expectEq "a first write writes everything" (← Emit.writeOut dir [a, b, manifest ["a.py", "deep/b.json"]]) (3, 0, 0)
+  expectEq "a second writes nothing" (← Emit.writeOut dir [a, b, manifest ["a.py", "deep/b.json"]]) (0, 3, 0)
+  IO.FS.writeFile (dir / "mine.txt") "kept"
+  IO.FS.writeFile (dir / "a.py") "edited by hand\n"
+  expectEq "an edited file is written again, a file no longer listed goes"
+    (← Emit.writeOut dir [a, manifest ["a.py"]]) (2, 0, 1)
+  expectEq "the edit is gone" (← IO.FS.readFile (dir / "a.py")) "one\n"
+  expectEq "the stale file is gone" (← (dir / "deep/b.json").pathExists) false
+  expectEq "a file the generator never wrote stays" (← IO.FS.readFile (dir / "mine.txt")) "kept"
+  -- A manifest that lists a path outside the folder removes nothing there.
+  IO.FS.writeFile "/tmp/flow-emit-outside.txt" "safe"
+  IO.FS.writeFile (dir / "flow-manifest.json") "{\"files\":[{\"path\":\"../flow-emit-outside.txt\"},{\"path\":\"/tmp/flow-emit-outside.txt\"}]}"
+  let _ ← Emit.writeOut dir [a, manifest ["a.py"]]
+  expectEq "a manifest can't make the write remove a file outside the folder"
+    (← IO.FS.readFile "/tmp/flow-emit-outside.txt") "safe"
+  let refused ← (do let _ ← Emit.writeOut dir [⟨"../escape.py", "x"⟩]; pure false) <|> pure true
+  check "a file outside the folder isn't written" (refused && !(← System.FilePath.pathExists "/tmp/escape.py"))
+  expectEq "safe paths" (["a/b.py", "../a", "/a", "a//b", "a/./b", ""].map Emit.safePath) [true, false, false, false, false, false]
+  expectError "a node whose name isn't a file's name is refused"
+    (do
+      let src := graph [fnNode "a" "Int" "| Done" "Done"] []
+      let fs ← loaded (src.replace "\"name\":\"a\"" "\"name\":\"../a\"" |>.replace "\"start\":\"a\"" "\"start\":\"../a\"")
+      Emit.package (parse src) fs "f" { package := "p" } "sound")
+    ["../a", "path"]
+
+def runGolden : IO Unit := do
+  let file ← readFile "examples/fading-echo.json"
+  let echo ← flowsOf "examples/fading-echo.json"
+  let files := (Emit.package file echo "echo-text" echoBinding "sound").toOption.getD []
+  let dir : System.FilePath := "examples/emitted/fading-echo"
+  if !(← dir.pathExists) then
+    check "the golden package examples/emitted/fading-echo is there" false
+    return
+  let mut differs : Option String := none
+  for f in files do
+    let path := dir / f.path
+    if differs.isNone && (!(← path.pathExists) || (← IO.FS.readFile path) != f.content) then differs := some f.path
+  expectEq "the golden package is what flow emit gives: emit it again after a change to the generator" differs none
+  expectEq "and holds no other file" (← filesUnder dir) (files.map (·.path))
+
 end Tests.Emit

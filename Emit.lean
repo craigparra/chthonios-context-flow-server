@@ -9,3 +9,4 @@ import Emit.Codec
 import Emit.Boundary
 import Emit.Fixtures
 import Emit.Package
+import Emit.Write

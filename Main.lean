@@ -1,5 +1,6 @@
 import Flow
 import Prove
+import Emit
 open Flow
 
 def usage : String :=
@@ -9,7 +10,8 @@ def usage : String :=
        flow prove <file.json> <flow> <obligation> <tactics.lean>
        flow run <file.json> <flow> <input.json> [--answers <answers.json>]
        flow step <file.json> <flow> <node> <input.json> [--answers <answers.json>]
-       flow judge <file.json> <flow> <node> <input.json> <output.json> [--answers <answers.json>]"
+       flow judge <file.json> <flow> <node> <input.json> <output.json> [--answers <answers.json>]
+       flow emit <file.json> <flow> [--binding <binding.json>] [--proofs <proofs.json>] [--allow-open] [--out <dir>]"
 
 /-- Reads a file as JSON, or says which file is wrong. -/
 def readJson (path : String) : IO (Except String Lean.Json) := do
@@ -131,6 +133,68 @@ unsafe def checkCommand (args : List String) : IO UInt32 := do
       else IO.println ("\n\n".intercalate (checks.map Check.toText))
       return if checks.any (·.status == "unsound") then 1 else 0
 
+
+structure EmitArgs where
+  names : List String := []
+  binding : Option String := none
+  proofs : Option String := none
+  allowOpen : Bool := false
+  out : Option String := none
+
+def emitArgs : List String → EmitArgs → Except String EmitArgs
+  | [], a => pure a
+  | "--allow-open" :: rest, a => emitArgs rest { a with allowOpen := true }
+  | "--binding" :: path :: rest, a => emitArgs rest { a with binding := some path }
+  | "--proofs" :: path :: rest, a => emitArgs rest { a with proofs := some path }
+  | "--out" :: dir :: rest, a => emitArgs rest { a with out := some dir }
+  | flag :: rest, a =>
+    if ["--binding", "--proofs", "--out"].contains flag then throw s!"{flag} takes a path"
+    else if flag.startsWith "--" then throw s!"unknown option {flag}"
+    else emitArgs rest { a with names := a.names ++ [flag] }
+
+/-- Writes a flow as a package: its files as JSON, or into `--out`. The flow is checked first, with its proofs. One
+that is unsound is refused, and one that is open is refused unless `--allow-open` is given. -/
+unsafe def emitCommand (args : List String) : IO UInt32 := do
+  match emitArgs args {} with
+  | .error e => fail s!"{e}\n{usage}"
+  | .ok { names := [file, flow], binding, proofs, allowOpen, out } =>
+    let stored ← match proofs with
+      | none => pure (.ok [])
+      | some path => do pure ((← readJson path).bind (fun j => (Prove.readProofs j).mapError (fun e => s!"{path}: {e}")))
+    let bindingJson ← match binding with
+      | none => pure (.ok none)
+      | some path => do pure ((← readJson path).map some)
+    match ← readJson file, ← readFlows file, stored, bindingJson with
+    | .error e, _, _, _ | _, .error e, _, _ | _, _, .error e, _ | _, _, _, .error e => fail e
+    | .ok json, .ok flows, .ok stored, .ok bindingJson =>
+      match Emit.Binding.read file bindingJson, findFlow flows flow.toLower with
+      | .error e, _ => fail e
+      | _, none => fail s!"no flow {flow}"
+      | .ok b, some top =>
+        let wanted := (Emit.flowsFor flows top).map (·.name)
+        let checks ← match ← library with
+          | .error e => return ← fail e
+          | .ok env => do pure (← Prove.settle env flows (flows.map (fun f => checkFlow flows f 3 searchCap)) stored {}).1
+        let mine := checks.filter (fun c => wanted.contains c.flow)
+        if let some c := mine.find? (·.status == "unsound") then
+          return ← fail s!"the flow {c.flow} is unsound, so it isn't emitted. flow check says why"
+        let verdict := if mine.all (·.status == "sound") then "sound" else "open"
+        if verdict == "open" && !allowOpen then
+          let which := (mine.filter (·.status != "sound")).map (·.flow)
+          return ← fail s!"the flow {", ".intercalate which} is open, so it isn't emitted. Prove what is open, or give --allow-open"
+        match Emit.package json flows flow b verdict with
+        | .error e => fail e
+        | .ok files =>
+          match out with
+          | none =>
+            IO.println (Emit.reply json flow b files).pretty
+            return 0
+          | some dir =>
+            let (written, unchanged, removed) ← Emit.writeOut dir files
+            IO.println s!"{written} written, {unchanged} unchanged, {removed} removed"
+            return 0
+  | .ok _ => fail usage
+
 /-- The goal of an obligation, or of `never:<edge>`, with the contracts a proof of it may assume. -/
 def goalOf (flows : List Flow.Flow) (flow id : String) : Except String (Goal × List Contract) := do
   let f ← (findFlow flows flow.toLower).elim (.error s!"no flow {flow}") .ok
@@ -174,6 +238,7 @@ unsafe def main (args : List String) : IO UInt32 := do
   | ["goal", file, flow, id] => goalCommand file flow id
   | ["prove", file, flow, id, tactics] => proveCommand file flow id tactics
   | ["library"] => libraryCommand
+  | "emit" :: rest => emitCommand rest
   | ["run", file, flow, input] => runCommand file flow input none
   | ["run", file, flow, input, "--answers", answers] => runCommand file flow input (some answers)
   | ["step", file, flow, node, input] => stepCommand file flow node input none

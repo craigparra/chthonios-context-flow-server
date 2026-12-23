@@ -578,6 +578,68 @@ Both commands exit with 0 when they have an answer, and with 2 when they refuse:
 such flow or node, or the input isn't of the node's type. `step` refuses a node that isn't a `function`, and `judge`
 refuses a handoff.
 
+## Emit a flow as software
+
+```bash
+docker run --rm -v "$PWD:/w" chthonios/context-flow-server:local \
+  emit /examples/fading-echo.json echo-text --proofs /examples/fading-echo.proofs.json --out /w/out/fading-echo
+cd out/fading-echo && python3.12 -m unittest discover -s tests
+```
+
+This writes the flow, and every flow it runs, as a Python library, and prints how many files it wrote, left
+unchanged and removed. Run it again and it writes nothing: the same flow file, binding and generator version give
+the same bytes.
+
+| File | Holds |
+|---|---|
+| `src/<package>/types.py` | A frozen dataclass for each record and each case. A case wraps what it carries: `Echoed(value)` |
+| `src/<package>/<flow>.py` | A function for each `function` node, and `run`, which follows the graph and returns how the run rests: `Ended`, `HandedOff` or `NoEdge` |
+| `src/<package>/codec.py` | Each type from and to the JSON that `flow run` reads and prints |
+| `src/<package>/_runtime.py` | The rests, and the built-in operations this package calls and no others |
+| `tests/fixtures/<flow>/nodes/<node>.json` | Inputs of the node, each with the output and the edge the evaluator gives |
+| `tests/fixtures/<flow>/run.json` | Inputs of the flow, each with how the evaluator says the run rests |
+| `tests/test_<flow>.py` | One `unittest` test for each fixture, by name |
+| `flow-manifest.json` | The generator's version, the graph's digest, every file with its SHA-256, and each fixture that couldn't be computed, with the reason |
+
+The package imports only Python's standard library, and needs Python 3.12.
+
+- **The flow is checked first,** with `--proofs`. A flow that is `unsound` isn't emitted. One that is `open` isn't
+  emitted unless `--allow-open` is given, and the manifest records which it was.
+- **Without `--out`,** the command prints JSON: `files`, each with its `path` and `content`, and the `digest`, the
+  `generator`, the `flow` and the `binding`.
+- **With `--out`,** a file whose bytes are the same is left alone, and a file the last manifest listed and this
+  package doesn't have is removed. Nothing else in the folder is touched. Don't edit a generated file: change the
+  flow or the binding, and emit again.
+- **`--binding FILE`** names the `language`, the `component` and the `package`. Only `python` and `library` exist
+  yet. Without it the package is named after the flow file.
+- **The digest** is the SHA-256 of the flow file's JSON, compact, with each object's keys in order.
+
+**Fixtures are computed, not sampled.** For each function node they are the node's examples, the values at the
+edges of its input type, and an input that takes each outgoing edge. For text those values are the empty text, one
+character, a text outside ASCII, and, for each text literal `L` in the node's transform and edges, `one` `L` `L`
+`two` `L` `three`. A record varies one field at a time. Every expected value is what `flow step` or `flow run` gives.
+A node has at most 24 cases, and the manifest's `cut` lists each file the limit cut short. An edge that no input
+tried takes is in the manifest's `missing`.
+
+**What isn't emitted yet** is refused by name, and no file is written: an effect or relation node, an `each` edge, an
+edge with a `bound`, a gathering node, a call of a provided interface, `match`, `sort_by`, a map, a set, `Json`, any
+scalar type, and every operation but `default`, `size` of a `Text` and `split`.
+
+**What is trusted.** Lean proves nothing about the Python. The fixtures tie it to the evaluator, at the values
+above and no others. The Python for each operation is text in `Emit/PyOps.lean`, and an operation is added there only
+once a package's fixtures exercise it.
+
+`examples/emitted/fading-echo/` is that package, checked in. A test fails when `flow emit` no longer gives exactly
+it, and the image's build emits it again with the packed program and runs its tests. After a change to the
+generator, emit it again and read the difference as the review of that change:
+
+```bash
+./dev.sh lake build flow
+./dev.sh lake env .lake/build/bin/flow emit examples/fading-echo.json echo-text \
+  --proofs examples/fading-echo.proofs.json --out examples/emitted/fading-echo
+tools/test_emitted.sh
+```
+
 ## Check flows stored in Chthonios
 
 A flow is stored in a Chthonios server as `Flow`, `Node` and `Edge` resources of `flow.chthonios.org/v1`. Where each
@@ -873,3 +935,12 @@ Recorded as they are made.
 - `flow step` is the step that `run` takes, with nothing after it. After an `each` edge over an empty list, the
   gathering node is next.
 - `flow run` refuses a file with faults, because the theorems say nothing about one.
+- The generator is a library of its own, `Emit/`, beside `Flow/` and `Prove/`. The theorems and the library that
+  proofs are checked against don't import it.
+- The generator carries each expression's type as the type checker passes it down, because Python needs a class for
+  every record and case. It gives every bound name a Python name nothing else in the function has, so a `let` can be
+  an assignment and a `fold` a loop.
+- A flow keeps the names of its declared types. They don't change what a type is. The generator names a class by
+  them, or else by the first place the type is used.
+- SHA-256 is written in Lean, in `Emit/Sha256.lean`, for the digest and the manifest. It isn't an operation of the
+  flow language, which has `hash.sha256` as a provided interface.
