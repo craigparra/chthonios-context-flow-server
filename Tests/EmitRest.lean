@@ -247,4 +247,70 @@ def runScalars : IO Unit := do
   check "and a package's tests read them" (has (fileOf "tests/test_scalars.py") "with self.assertRaises(ValueError):")
   Tests.Emit.golden "ops" files
 
+def matchRelation : String :=
+  graph ["{\"name\":\"a\",\"kind\":\"relation\",\"in\":\"{ n: Int }\",\"out\":\"| Picked { m: Int } | Passed\",\"ends\":[\"Picked\",\"Passed\"],\"ensures\":\"match out { Picked p => p.m == in.n Passed => in.n == 0 }\"}"] []
+
+def runCollections : IO Unit := do
+  let ops ← flowsOf "examples/emitted/ops.json"
+  let text := (moduleOf ops "ops").toOption.getD ""
+  check "a match on a union is a Python match that binds each arm's name" (has text (
+    "    match input.c:\n" ++
+    "        case Red():\n" ++
+    "            matched = 0\n" ++
+    "        case Green(value=g):\n" ++
+    "            matched = g.n\n" ++
+    "        case Blue(value=b):\n" ++
+    "            matched = len(b.t)\n"))
+  check "a match on an optional asks whether it is None" (has text (
+    "    if input.o is None:\n" ++
+    "        matched_2 = 0 - 1\n" ++
+    "    else:\n" ++
+    "        v = input.o\n" ++
+    "        matched_2 = v + 1\n"))
+  check "sort_by is sorted with a key" (has text "sorted(input.people, key=lambda p: p.age)")
+  check "and a loop for the keys when a key needs a statement" (has text (
+    "    keys = []\n" ++
+    "    for p_7 in input.people:\n" ++
+    "        d = p_7.age * 2\n" ++
+    "        keys.append(0 - d)\n"))
+  let files := (Emit.package (← readFile "examples/emitted/ops.json") ops "ops" { package := "ops" } "sound").toOption.getD []
+  let fileOf := fun (p : String) => ((files.find? (·.path == p)).map (·.content)).getD ""
+  let types := fileOf "src/ops/types.py"
+  check "a map is a dict, a set a frozenset, and Json a class"
+    (has types "    a: dict[str, int]\n" && has types "    a: frozenset[int]\n" && has types "    a: Json\n"
+      && has types "    days: frozenset[Date] | None\n" && has types "    maybe: Json | None\n")
+  let runtime := fileOf "src/ops/_runtime.py"
+  check "the runtime holds Json" (has runtime "class Json:")
+  check "a relation's ensures may match on its output" (
+    ((do moduleOf (← loaded matchRelation) "f").map (fun (py : String) => has py (
+      "    match output:\n" ++
+      "        case Picked(value=p):\n" ++
+      "            matched = p.m == input.n\n" ++
+      "        case Passed():\n" ++
+      "            matched = input.n == 0\n" ++
+      "    return matched\n"))).toOption == some true)
+  let manifest := (Lean.Json.parse (fileOf "flow-manifest.json")).toOption.getD .null
+  -- JSON as a caller might send it, which a fixture never holds: out of order, with an entry twice, with a field gone.
+  let reads := casesOf ((Lean.Json.parse (fileOf "tests/fixtures/reads.json")).toOption.getD .null)
+  let ofNode := fun (node : String) => reads.filter (fun c => strOf c "node" == node)
+  check "a set whose elements are out of order is read, and written in order"
+    ((ofNode "sets").any (fun c => valOf c "refused" == .bool false && (valOf c "json").compress != (valOf c "value").compress))
+  check "a set with an element twice, and a map with a key twice, are refused"
+    ((ofNode "sets").any (fun c => valOf c "refused" == .bool true && (valOf c "json").getObjVal? "a" matches .ok (.arr _))
+      && (ofNode "keyed").any (fun c => valOf c "refused" == .bool true && (valOf c "json").getObjVal? "byNumber" matches .ok (.arr _)))
+  check "a field left out is refused, unless it is optional"
+    ((ofNode "sets").any (fun c => valOf c "refused" == .bool true && ((valOf c "json").getObjVal? "a").toOption.isNone)
+      && (ofNode "keyed").any (fun c => valOf c "refused" == .bool false && ((valOf c "json").getObjVal? "days").toOption.isNone))
+  let opsNodes := (ops.filter (·.name == "ops")).flatMap (·.nodes)
+  check "each is what Lean makes of it" (!reads.isEmpty && reads.all (fun c =>
+    match opsNodes.find? (·.name == strOf c "node") with
+    | none => false
+    | some n =>
+      match Flow.Value.fromJson n.inTy (valOf c "json") with
+      | .ok v => valOf c "refused" == .bool false && (v.toJson n.inTy).compress == (valOf c "value").compress
+      | .error _ => valOf c "refused" == .bool true))
+  check "and a package's tests read them" (has (fileOf "tests/test_reads.py") "codec.INPUT_FROM_JSON[(case[\"flow\"], case[\"node\"])]")
+  expectEq "ops still has nothing missing" (valOf manifest "missing").compress "[]"
+  expectEq "and nothing cut" (valOf manifest "cut").compress "[]"
+
 end Tests.EmitRest

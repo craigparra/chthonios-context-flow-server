@@ -63,8 +63,9 @@ def runNames : IO Unit := do
   expectEq "two types that want one name"
     (classNames (flowWith "type AInput = { z: Int }" (handoff "a" "{ x: { y: Int } }"))).toOption
     (some ["AInput", "AInput2X", "AInput2"])
-  expectError "an optional of Json is refused"
-    (classNames (flowWith "" (handoff "a" "{ x: Json? }"))) ["can't yet emit", "optional"]
+  expectEq "an optional of Json is a Json or None, for JSON's null is a Json"
+    ((do pure (← Emit.Named.build (← loaded (flowWith "" (handoff "a" "{ x: Json? }")))).classes).toOption)
+    (some [["@dataclass(frozen=True)", "class AInput:", "    x: Json | None"]])
   expectEq "a scalar type is a name of the runtime, which the package then holds"
     ((do
       let nm ← Emit.Named.build (← loaded (flowWith "" (handoff "a" "{ x: Decimal, y: Bytes, z: UInt8? }")))
@@ -180,8 +181,12 @@ def runExpr : IO Unit := do
     ("def a(input: AInput) -> Done:\n    len_2 = input.from_\n    class_2 = len_2\n    return Done(DoneValue(len=class_2))")
   expectError "an operation with no Python yet is refused by name"
     (pyOf "{ t: Text }" "| Done { t: Text }" "Done({ t: trim(in.t) })") ["can't yet emit", "the operation trim"]
-  expectError "match is refused" (pyOf "{ t: Text? }" "| Done { t: Text }" "Done({ t: match in.t { none n => \"\" some s => s } })")
-    ["can't yet emit", "match"]
+  expectEq "a match on an optional asks whether it is None, and a name nothing reads isn't bound"
+    (pyOf "{ t: Text? }" "| Done { t: Text }" "Done({ t: match in.t { none n => \"\" some s => s } })").toOption
+    (some "def a(input: AInput) -> Done:\n    if input.t is None:\n        matched = \"\"\n    else:\n        s = input.t\n        matched = s\n    return Done(DoneValue(t=matched))")
+  check "a match on anything but a name holds it first, and a case that carries nothing can still be read"
+    (((pyOf "{ t: Text?, b: Bool }" "| Done { same: Bool }" "Done({ same: match (if in.b then in.t else none) { none n => n == {} some s => false } })").map
+      (fun (py : String) => has py "    subject = input.t if input.b else None\n" && has py "    if subject is None:\n        n = " && has py "        s = subject\n")).toOption == some true)
   expectError "a provided call is refused"
     (pyOf "{ t: Text }" "| Done { b: Bool }" "Done({ b: regex.matches(\"a\", in.t) })") ["can't yet emit", "regex.matches"]
   check "a scalar literal is its type's of"
@@ -371,7 +376,8 @@ def runPackage : IO Unit := do
      "src/fading_echo/codec.py", "src/fading_echo/echo_text.py", "src/fading_echo/echo_words.py",
      "src/fading_echo/types.py", "tests/fixtures/echo-text/nodes/split-text.json", "tests/fixtures/echo-text/run.json",
      "tests/fixtures/echo-words/nodes/fade.json", "tests/fixtures/echo-words/nodes/join.json",
-     "tests/fixtures/echo-words/run.json", "tests/test_echo_text.py", "tests/test_echo_words.py"]
+     "tests/fixtures/echo-words/run.json", "tests/fixtures/reads.json", "tests/test_echo_text.py",
+     "tests/test_echo_words.py", "tests/test_reads.py"]
   let manifest := (files.find? (·.path == "flow-manifest.json")).map (fun f => (Lean.Json.parse f.content).toOption.getD .null) |>.getD .null
   let listed := ((manifest.getObjValAs? (Array Lean.Json) "files").toOption.getD #[]).toList.map (fun j => (strOf j "path", strOf j "sha256"))
   expectEq "the manifest lists every other file with the hash of its content" listed
@@ -505,8 +511,6 @@ def runReview : IO Unit := do
   expectError "a refused operation names its node"
     (do moduleOf (← loaded (flowOf [fnNode "a" "{ t: Text }" "| Done { t: Text }" "Done({ t: trim(in.t) })"])) "f")
     ["the operation trim", "flow f, node a"]
-  expectError "a refused type names its node"
-    (classNames (flowWith "" (handoff "a" "{ x: Json? }"))) ["optional", "flow f, node a"]
   expectError "a refused guard names its edge"
     (do moduleOf (← loaded (graph [fnNode "a" "{ t: Text }" "| Done | Go" "if size(in.t) == 0 then Done else Go", handoff "h" "Int"]
       [edgeJson "g" "a" "Go" "h" "0" [("guard", .str "trim(in.t) == in.t")]])) "f")

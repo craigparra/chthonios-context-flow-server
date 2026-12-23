@@ -90,6 +90,58 @@ def scalarFixtures (scalars : List Scalar) : Json :=
     Json.mkObj ([("name", .str s!"{s.name}-{i}"), ("type", .str s.name), ("json", asRead)] ++ more)))
   Json.mkObj [("cases", .arr cases.toArray)]
 
+/-- Every array of `j` changed by `f`, the inner ones first. -/
+partial def mapArrays (f : Array Json → Array Json) : Json → Json
+  | .arr xs => .arr (f (xs.map (mapArrays f)))
+  | .obj kvs => Json.mkObj (kvs.toList.map (fun (k, v) => (k, mapArrays f v)))
+  | j => j
+
+/-- The array of `j` that is met at `target`, counting from the outside in, changed by `f`. -/
+partial def mapArrayAt (target : Nat) (f : Array Json → Array Json) : Json → StateM Nat Json
+  | .arr xs => do
+    let i ← get
+    set (i + 1)
+    let inner ← xs.mapM (mapArrayAt target f)
+    pure (.arr (if i == target then f inner else inner))
+  | .obj kvs => do pure (Json.mkObj (← kvs.toList.mapM (fun (k, v) => do pure (k, ← mapArrayAt target f v))))
+  | j => pure j
+
+/-- JSON for a type as a caller might send it and no other fixture holds it: the longest of `values` with every array
+turned round, and for each of its first arrays, with the array's first element given twice and with that element's
+last field gone. Then with each of its own first fields gone, and `null`. One array is changed at a time, so that
+each refusal has one cause. -/
+def readCandidates (t : Ty) (values : List Value) : List Json :=
+  let longest := (values.map (fun v => v.toJson t)).foldl (fun (best : Option Json) j =>
+    match best with
+    | some b => if j.compress.length > b.compress.length then some j else some b
+    | none => some j) none
+  match longest with
+  | none => []
+  | some j =>
+    let dropped := match j with
+      | .obj kvs => ((kvs.toList.map (·.1)).take 6).map (fun k => Json.mkObj (kvs.toList.filter (·.1 != k)))
+      | _ => []
+    let twice := fun (xs : Array Json) => match xs[0]? with
+      | some x => xs.push x
+      | none => xs
+    let short := fun (xs : Array Json) => match xs[0]? with
+      | some (Json.obj kvs) => xs.set! 0 (Json.mkObj kvs.toList.dropLast)
+      | _ => xs
+    let each := (List.range 6).flatMap (fun i => [((mapArrayAt i twice j).run 0).1, ((mapArrayAt i short j).run 0).1])
+    let all := [mapArrays Array.reverse j] ++ each ++ dropped ++ [Json.null]
+    (all.map (·.compress)).eraseDups.filter (· != j.compress) |>.filterMap (fun text => (Json.parse text).toOption)
+
+/-- For each node of the flows, JSON for its input with what Lean makes of it: the value as Lean writes it again, or
+that Lean refuses it. -/
+def readFixtures (flows : List Flow) : Json :=
+  let cases := flows.flatMap (fun f => f.nodes.flatMap (fun n =>
+    (readCandidates n.inTy (n.examples.map (·.1) ++ boundary [] n.inTy)).mapIdx (fun i j =>
+      let more := match Value.fromJson n.inTy j with
+        | .ok v => [("refused", Json.bool false), ("value", v.toJson n.inTy)]
+        | .error _ => [("refused", Json.bool true)]
+      Json.mkObj ([("name", .str s!"{f.name}-{n.name}-{i}"), ("flow", .str f.name), ("node", .str n.name), ("json", j)] ++ more))))
+  Json.mkObj [("cases", .arr cases.toArray)]
+
 /-- A node's fixtures: the JSON, the inputs it holds, whether the cap cut them short, and what is missing. -/
 structure NodeFixtures where
   json : Json

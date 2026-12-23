@@ -51,4 +51,5 @@ unsafe def main : IO UInt32 := do
   Tests.EmitRest.runEach
   Tests.EmitRest.runMidReview
   Tests.EmitRest.runScalars
+  Tests.EmitRest.runCollections
   finish

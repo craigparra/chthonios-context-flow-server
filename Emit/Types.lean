@@ -18,6 +18,8 @@ structure Named where
     "ContractBroken", "NoAnswer", "Some", "Json", "run", "bodies", "Held"] ++ scalarNames
   /-- The scalar types the package holds, in the order they were met. -/
   scalars : List Scalar := []
+  /-- The other types of `_runtime.py` the package holds: `Json`. -/
+  extras : List String := []
   records : List (Fields × String) := []
   /-- A case and what it carries, to its class. -/
   cases : List ((String × Ty) × String) := []
@@ -54,8 +56,9 @@ def pyField (fs : Fields) (f : String) : String := ((pyFields fs).lookup f).getD
 def located (place : String) (m : M α) : M α := fun s =>
   (m s).mapError (fun e => if (e.splitOn ": flow ").length > 1 then e else s!"{e}: {place}")
 
-/-- Whether a value of the type can be Python's `None`, so that `T | None` would lose which it is. -/
-def noneable (t : Ty) : Bool := t.optOf?.isSome || t == .opaque
+/-- Whether a value of the type can be Python's `None`, so that `T | None` would lose which it is. A `Json` can't:
+JSON's null is `Json("null")`. -/
+def noneable (t : Ty) : Bool := t.optOf?.isSome
 
 mutual
 /-- The Python type for `t`. A record, case or union not yet named is named after `hint`. -/
@@ -78,7 +81,7 @@ partial def tyName (hint : String) (t : Ty) : M String := do
   | .union cs =>
     match t.optOf? with
     | some inner =>
-      if noneable inner then refuse s!"an optional of an optional or of Json, {t.show}"
+      if noneable inner then refuse s!"an optional of an optional, {t.show}"
       else do pure s!"{← tyName hint inner} | None"
     | none =>
       match (← get).unions.lookup cs with
@@ -96,7 +99,11 @@ partial def tyName (hint : String) (t : Ty) : M String := do
   | .scalar s => do
     modify (fun nm => if nm.scalars.contains s then nm else { nm with scalars := nm.scalars ++ [s] })
     pure (scalarName s)
-  | other => refuse s!"the type {other.show}"
+  | .opaque => do
+    modify (fun nm => if nm.extras.contains "Json" then nm else { nm with extras := nm.extras ++ ["Json"] })
+    pure "Json"
+  | .map k v => do pure s!"dict[{← tyName (hint ++ "Key") k}, {← tyName (hint ++ "Value") v}]"
+  | .set et => do pure s!"frozenset[{← tyName (hint ++ "Item") et}]"
 /-- The class of a case that carries `ct`. -/
 partial def caseClass (c : String) (ct : Ty) : M String := do
   match (← get).cases.lookup (c, ct) with
@@ -135,9 +142,9 @@ def nameAll (flows : List Flow) : M Unit := do
 
 def Named.build (flows : List Flow) : Except String Named := (·.2) <$> (nameAll flows).run {}
 
-/-- The scalar types that are names of `_runtime.py`, in order of name. `bytes` is Python's own. -/
+/-- The scalar types and `Json`, which are names of `_runtime.py`, in order of name. `bytes` is Python's own. -/
 def Named.scalarNames (nm : Named) : List String :=
-  (((nm.scalars.filter (· != .bytes)).map scalarName).toArray.qsort (· < ·)).toList
+  ((((nm.scalars.filter (· != .bytes)).map scalarName) ++ nm.extras).toArray.qsort (· < ·)).toList
 
 /-- Every name `types.py` gives: the classes, the aliases, and the scalar types it passes on from `_runtime.py`. -/
 def Named.typeNames (nm : Named) : List String :=

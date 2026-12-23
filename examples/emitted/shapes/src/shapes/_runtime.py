@@ -119,6 +119,11 @@ def is_a(value: Any, kind: Any) -> bool:
     if origin is typing.Annotated:
         of, *held = typing.get_args(kind)
         return is_a(value, of) and all(check.holds(value) for check in held)
+    if origin is dict:
+        key, of = typing.get_args(kind)
+        return isinstance(value, dict) and all(is_a(k, key) and is_a(v, of) for k, v in value.items())
+    if origin is frozenset:
+        return isinstance(value, frozenset) and all(is_a(item, typing.get_args(kind)[0]) for item in value)
     if origin is list:
         return isinstance(value, list) and all(is_a(item, typing.get_args(kind)[0]) for item in value)
     if kind is type(None):

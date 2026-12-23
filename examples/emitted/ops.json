@@ -405,6 +405,323 @@
        }
       }
      ]
+    },
+    {
+     "name": "jsons",
+     "kind": "function",
+     "in": "{ a: Json, b: Json }",
+     "out": "| Jsons { same: Bool, a: Json, both: List Json, maybe: Json? }",
+     "ends": [
+      "Jsons"
+     ],
+     "transform": "Jsons({ same: in.a == in.b, a: in.a, both: [in.a, in.b], maybe: some(in.b) })",
+     "examples": [
+      {
+       "in": {
+        "a": {
+         "b": [
+          1,
+          2.5,
+          100.0
+         ],
+         "a": null
+        },
+        "b": {
+         "a": null,
+         "b": [
+          1,
+          2.5,
+          100
+         ]
+        }
+       },
+       "out": {
+        "value": {
+         "same": true,
+         "maybe": {
+          "b": [
+           1,
+           2.5,
+           100
+          ],
+          "a": null
+         },
+         "both": [
+          {
+           "b": [
+            1,
+            2.5,
+            100
+           ],
+           "a": null
+          },
+          {
+           "b": [
+            1,
+            2.5,
+            100
+           ],
+           "a": null
+          }
+         ],
+         "a": {
+          "b": [
+           1,
+           2.5,
+           100
+          ],
+          "a": null
+         }
+        },
+        "tag": "Jsons"
+       }
+      }
+     ]
+    },
+    {
+     "name": "maps",
+     "kind": "function",
+     "in": "{ a: Map Text Int, b: Map Text Int }",
+     "out": "| Maps { same: Bool, a: Map Text Int }",
+     "ends": [
+      "Maps"
+     ],
+     "transform": "Maps({ same: in.a == in.b, a: in.a })",
+     "examples": [
+      {
+       "in": {
+        "a": {
+         "b": 2,
+         "a": 1,
+         "é": 3,
+         "B": 4
+        },
+        "b": {
+         "a": 1,
+         "b": 2,
+         "B": 4,
+         "é": 3
+        }
+       },
+       "out": {
+        "value": {
+         "same": true,
+         "a": {
+          "é": 3,
+          "b": 2,
+          "a": 1,
+          "B": 4
+         }
+        },
+        "tag": "Maps"
+       }
+      }
+     ]
+    },
+    {
+     "name": "keyed",
+     "kind": "function",
+     "in": "{ byNumber: Map Int Text, byDay: Map Date Bool, ids: Set Uuid, days: (Set Date)? }",
+     "out": "| Keyed { byNumber: Map Int Text, byDay: Map Date Bool, ids: Set Uuid, days: (Set Date)?, bare: Bool }",
+     "ends": [
+      "Keyed"
+     ],
+     "transform": "Keyed({ byNumber: in.byNumber, byDay: in.byDay, ids: in.ids, days: in.days, bare: in.days == none })",
+     "examples": [
+      {
+       "in": {
+        "byNumber": [
+         {
+          "key": 10,
+          "value": "ten"
+         },
+         {
+          "key": -2,
+          "value": "minus two"
+         },
+         {
+          "key": 9,
+          "value": "nine"
+         }
+        ],
+        "byDay": [
+         {
+          "key": "2024-02-29",
+          "value": true
+         },
+         {
+          "key": "1999-12-31",
+          "value": false
+         }
+        ],
+        "ids": [
+         "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF",
+         "123e4567-e89b-12d3-a456-426614174000"
+        ],
+        "days": [
+         "2024-02-29",
+         "1999-12-31",
+         "2000-01-01"
+        ]
+       },
+       "out": {
+        "value": {
+         "ids": [
+          "123e4567-e89b-12d3-a456-426614174000",
+          "ffffffff-ffff-ffff-ffff-ffffffffffff"
+         ],
+         "days": [
+          "1999-12-31",
+          "2000-01-01",
+          "2024-02-29"
+         ],
+         "byNumber": [
+          {
+           "value": "minus two",
+           "key": -2
+          },
+          {
+           "value": "nine",
+           "key": 9
+          },
+          {
+           "value": "ten",
+           "key": 10
+          }
+         ],
+         "byDay": [
+          {
+           "value": false,
+           "key": "1999-12-31"
+          },
+          {
+           "value": true,
+           "key": "2024-02-29"
+          }
+         ],
+         "bare": false
+        },
+        "tag": "Keyed"
+       }
+      }
+     ]
+    },
+    {
+     "name": "sets",
+     "kind": "function",
+     "in": "{ a: Set Int, b: Set Int }",
+     "out": "| Sets { same: Bool, a: Set Int }",
+     "ends": [
+      "Sets"
+     ],
+     "transform": "Sets({ same: in.a == in.b, a: in.a })",
+     "examples": [
+      {
+       "in": {
+        "a": [
+         3,
+         1,
+         2,
+         -10
+        ],
+        "b": [
+         1,
+         2,
+         3,
+         -10
+        ]
+       },
+       "out": {
+        "value": {
+         "same": true,
+         "a": [
+          -10,
+          1,
+          2,
+          3
+         ]
+        },
+        "tag": "Sets"
+       }
+      }
+     ]
+    },
+    {
+     "name": "matching",
+     "kind": "function",
+     "in": "{ c: | Red | Green { n: Int } | Blue { t: Text }, o: Int? }",
+     "out": "| Matching { n: Int, o: Int, label: Text }",
+     "ends": [
+      "Matching"
+     ],
+     "transform": "Matching({ n: match in.c { Red => 0 Green g => g.n Blue b => size(b.t) }, o: match in.o { none => 0 - 1 some v => v + 1 }, label: match in.c { Red r => \"red\" Green g => let twice = g.n * 2 in if twice < 0 then \"low\" else \"green\" Blue b => b.t } })"
+    },
+    {
+     "name": "sorting",
+     "kind": "function",
+     "in": "{ people: List { name: Text, age: Int, paid: Decimal } }",
+     "out": "| Sorting { byAge: List Text, byName: List Text, byPaid: List Text, byDouble: List Text }",
+     "ends": [
+      "Sorting"
+     ],
+     "transform": "Sorting({ byAge: map(sort_by(in.people, p => p.age), p => p.name), byName: map(sort_by(in.people, p => p.name), p => p.name), byPaid: map(sort_by(in.people, p => p.paid), p => p.name), byDouble: map(sort_by(in.people, p => let d = p.age * 2 in 0 - d), p => p.name) })",
+     "examples": [
+      {
+       "in": {
+        "people": [
+         {
+          "name": "b",
+          "age": 2,
+          "paid": "1.00"
+         },
+         {
+          "name": "a",
+          "age": 2,
+          "paid": "1.0"
+         },
+         {
+          "name": "é",
+          "age": 1,
+          "paid": "-3"
+         },
+         {
+          "name": "B",
+          "age": 30,
+          "paid": "0.5"
+         }
+        ]
+       },
+       "out": {
+        "value": {
+         "byPaid": [
+          "é",
+          "B",
+          "b",
+          "a"
+         ],
+         "byName": [
+          "B",
+          "a",
+          "b",
+          "é"
+         ],
+         "byDouble": [
+          "B",
+          "b",
+          "a",
+          "é"
+         ],
+         "byAge": [
+          "é",
+          "b",
+          "a",
+          "B"
+         ]
+        },
+        "tag": "Sorting"
+       }
+      }
+     ]
     }
    ],
    "edges": []

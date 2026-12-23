@@ -1,5 +1,6 @@
 import Flow.Graph
 import Flow.Scalar
+import Flow.Json
 /-!
 The values at the edges of a type, for fixtures: the empty, the one, the many, and the text where languages'
 strings differ. The order is fixed, so the same type gives the same list every time.
@@ -67,8 +68,19 @@ partial def boundary (literals : List String) (t : Ty) (ints : List Int := []) :
     | none =>
       let per := cs.toList.map (fun (c, ct) => (boundary literals ct ints).map (Value.tag c))
       (per.filterMap (·.head?) ++ (per.headD []).drop 1 ++ ((per.drop 1).map (·.drop 1)).flatten).eraseDups
+  | .opaque => (["null", "true", "0", "1.5", "1e2", "9007199254740993", "\"é\"", "[]", "{}", "{\"b\":1,\"a\":[true,null,\"\"]}"].filterMap
+      (fun text => (Lean.Json.parse text).toOption.map (fun j => Value.opaque j.compress))).eraseDups
+  | .map kt vt =>
+    let ks := (boundary literals kt ints).eraseDups
+    let vs := boundary literals vt ints
+    if ks.isEmpty || vs.isEmpty then [Value.listOf []]
+    else
+      let entries := fun (n : Nat) => insertAll ((ks.take n).mapIdx (fun i k => Value.entry k (vs.getD (i % vs.length) Value.unit))) []
+      ([Value.listOf [], Value.listOf (entries 1)] ++ (if ks.length > 1 then [Value.listOf (entries 3)] else [])).eraseDups
+  | .set et =>
+    let es := (boundary literals et ints).eraseDups
+    ([Value.listOf [], Value.listOf (es.take 1)] ++ (if es.length > 1 then [Value.listOf (insertAll (es.take 3) [])] else [])).eraseDups
   -- The edges of a scalar type, and none of the small values beside them: two fields of one would be cut.
   | .scalar s => s.samples 0
-  | _ => []
 
 end Emit

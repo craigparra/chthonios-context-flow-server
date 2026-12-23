@@ -515,10 +515,50 @@ def is_uri(text: str) -> bool:
 Uri = typing.Annotated[str, Held(is_uri)]
 "# }
 
-/-- The blocks for the scalar types, each after what it uses. -/
+def jsonBlock : Block := { name := "Json", source := r#"
+@dataclass(frozen=True)
+class Json:
+    """Any JSON, held as its compact text, an object's names in order. Two are equal when their texts are."""
+
+    text: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.text, str) or Json.of(self.text).text != self.text:
+            raise ValueError(f"not compact JSON, which Json.of makes: {self.text!r}")
+
+    @staticmethod
+    def _made(text: str) -> Json:
+        made = object.__new__(Json)
+        object.__setattr__(made, "text", text)
+        return made
+
+    @staticmethod
+    def of(text: str) -> Json:
+        """The JSON a text holds, made compact. Text that isn't JSON is refused."""
+        return Json._made(dumps(loads(text)))
+
+    @staticmethod
+    def parse(text: str) -> Json | None:
+        try:
+            return Json.of(text)
+        except ValueError:
+            return None
+
+    @staticmethod
+    def from_json(j: Any) -> Json:
+        return Json._made(dumps(j))
+
+    def to_json(self) -> Any:
+        return loads(self.text)
+
+    def __str__(self) -> str:
+        return self.text
+"# }
+
+/-- The blocks for the scalar types and for `Json`, each after what it uses. -/
 def scalarBlocks : List Block :=
   [decimalBlock, floatBlock, float32Block, float64Block, calendarBlock, dateBlock, timeBlock, durationBlock, instantBlock,
-   heldBlock] ++ (Scalar.all.filter (·.sized)).map sizedBlock ++ [uuidBlock, uriBlock]
+   heldBlock] ++ (Scalar.all.filter (·.sized)).map sizedBlock ++ [uuidBlock, uriBlock, jsonBlock]
 
 /-- The names with every block they use, to any depth. -/
 partial def withDeps (blocks : List Block) (names : List String) : List String :=

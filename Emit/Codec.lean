@@ -110,6 +110,56 @@ def _of(kind: Any) -> Callable[[Any, str], Any]:
 
     return read
 "#),
+  ("_map_of", r#"
+def _map_of(key: Callable[[Any, str], Any], value: Callable[[Any, str], Any], named: bool) -> Callable[[Any, str], dict]:
+    """Reads a map: an object when its keys are text, or else an array of keys and values. No key comes twice."""
+
+    def read(j: Any, path: str = "$") -> dict:
+        found: dict = {}
+        if named:
+            pairs = [(key(name, f"{path}.{name}"), value(of, f"{path}.{name}")) for name, of in _object(j, path).items()]
+        elif isinstance(j, list):
+            pairs = []
+            for i, entry in enumerate(j):
+                if not isinstance(entry, dict) or "key" not in entry or "value" not in entry:
+                    raise _wrong(f"{path}[{i}]", "an object with a key and a value", entry)
+                pairs.append((key(entry["key"], f"{path}[{i}].key"), value(entry["value"], f"{path}[{i}].value")))
+        else:
+            raise _wrong(path, "an array of keys and values", j)
+        for k, v in pairs:
+            if k in found:
+                raise ValueError(f"{path}: the key {k} appears twice")
+            found[k] = v
+        return found
+
+    return read
+"#),
+  ("_map_json", r#"
+def _map_json(key: Callable[[Any], Any], value: Callable[[Any], Any], named: bool) -> Callable[[dict], Any]:
+    """Writes a map in the order of its keys."""
+    if named:
+        return lambda m: {key(k): value(m[k]) for k in sorted(m)}
+    return lambda m: [{"key": key(k), "value": value(m[k])} for k in sorted(m)]
+"#),
+  ("_set_of", r#"
+def _set_of(item: Callable[[Any, str], Any]) -> Callable[[Any, str], frozenset]:
+    """Reads a set from an array in any order. No element comes twice."""
+
+    def read(j: Any, path: str = "$") -> frozenset:
+        if not isinstance(j, list):
+            raise _wrong(path, "an array", j)
+        found = [item(x, f"{path}[{i}]") for i, x in enumerate(j)]
+        if len(set(found)) != len(found):
+            raise ValueError(f"{path}: an element appears twice")
+        return frozenset(found)
+
+    return read
+"#),
+  ("_set_json", r#"
+def _set_json(item: Callable[[Any], Any]) -> Callable[[frozenset], Any]:
+    """Writes a set in the order of its elements."""
+    return lambda s: [item(v) for v in sorted(s)]
+"#),
   ("_to_json", r#"
 def _to_json(v: Any) -> Any:
     return v.to_json()
@@ -197,6 +247,11 @@ partial def codecFor (nm : Named) (write : Bool) (t : Ty) : Except String String
   | .int => pure (if write then "_int_json" else "_int")
   | .text => pure (if write then "_same" else "_text")
   | .scalar s => pure (scalarCodec s write)
+  | .opaque => pure (if write then "_to_json" else "_of(Json)")
+  | .map kt vt => do
+    let named := if kt.textKey then "True" else "False"
+    pure s!"{if write then "_map_json" else "_map_of"}({← codecFor nm write kt}, {← codecFor nm write vt}, {named})"
+  | .set et => do pure s!"{if write then "_set_json" else "_set_of"}({← codecFor nm write et})"
   | .list et => do
     let inner ← codecFor nm write et
     pure (if write then (if inner == "_same" then "_same" else s!"_list_json({inner})") else s!"_list_of({inner})")

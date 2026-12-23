@@ -18,6 +18,16 @@ structure Binding where
   package : String
   deriving Repr, BEq
 
+/-- Whether two values of the type can have one JSON. An optional `Json` can: a `Json` that is `null` and no `Json`
+at all are both written `null`, in Lean as here, and read back as none. A test of such a type compares what is
+written, not what is read. -/
+partial def jsonLoses : Ty → Bool
+  | .list t | .set t => jsonLoses t
+  | .map k v => jsonLoses k || jsonLoses v
+  | .record fs => fs.toList.any (fun (_, t) => jsonLoses t)
+  | .union cs => Ty.optOf? (.union cs) == some .opaque || cs.toList.any (fun (_, t) => jsonLoses t)
+  | _ => false
+
 def Binding.toJson (b : Binding) : Json :=
   Json.mkObj [("language", .str b.language), ("component", .str b.component), ("package", .str b.package)]
 
@@ -137,6 +147,11 @@ def runtimeHead : List String := [
   "    if origin is typing.Annotated:",
   "        of, *held = typing.get_args(kind)",
   "        return is_a(value, of) and all(check.holds(value) for check in held)",
+  "    if origin is dict:",
+  "        key, of = typing.get_args(kind)",
+  "        return isinstance(value, dict) and all(is_a(k, key) and is_a(v, of) for k, v in value.items())",
+  "    if origin is frozenset:",
+  "        return isinstance(value, frozenset) and all(is_a(item, typing.get_args(kind)[0]) for item in value)",
   "    if origin is list:",
   "        return isinstance(value, list) and all(is_a(item, typing.get_args(kind)[0]) for item in value)",
   "    if kind is type(None):", "        return value is None",
@@ -316,7 +331,9 @@ def testModule (flows : List Flow) (b : Binding) (f : Flow) (nodes : List (Node 
        s!"    self.same(codec.INPUT_TO_JSON[{key n.name}](input), case[\"in\"])",
        s!"    output = {m}.{nodeFn n}(input)",
        s!"    self.same(codec.OUTPUT_TO_JSON[{key n.name}](output), case[\"out\"])",
-       s!"    self.assertEqual(codec.OUTPUT_FROM_JSON[{key n.name}](case[\"out\"]), output)",
+       (if jsonLoses (.union n.outW) then
+          s!"    self.same(codec.OUTPUT_TO_JSON[{key n.name}](codec.OUTPUT_FROM_JSON[{key n.name}](case[\"out\"])), case[\"out\"])"
+        else s!"    self.assertEqual(codec.OUTPUT_FROM_JSON[{key n.name}](case[\"out\"]), output)"),
        s!"    edges = {m}.{edgesFn n}(input, output)",
        "    if case[\"edge\"] is None:",
        "        self.assertNotEqual(len(edges), 1)",
@@ -400,7 +417,9 @@ def bodiesTestModule (b : Binding) (emitted : List Flow) (fixtures : List (Flow 
        "        self.skipTest(\"no body yet\")",
        "    if output is None:",
        "        return  # no answer",
-       s!"    self.assertEqual(codec.OUTPUT_FROM_JSON[{key}](codec.OUTPUT_TO_JSON[{key}](output)), output)",
+       (if jsonLoses (.union n.outW) then
+          s!"    self.assertEqual(codec.OUTPUT_TO_JSON[{key}](codec.OUTPUT_FROM_JSON[{key}](codec.OUTPUT_TO_JSON[{key}](output))), codec.OUTPUT_TO_JSON[{key}](output))"
+        else s!"    self.assertEqual(codec.OUTPUT_FROM_JSON[{key}](codec.OUTPUT_TO_JSON[{key}](output)), output)"),
        s!"    self.assertTrue({flowModuleName f}.{ensuresFn n}(input, output))"]
       (caseNames fx))
   "\n".intercalate head ++ "\n\n\n" ++ "\n\n\n".intercalate (classes.map (fun c => "\n".intercalate c))
@@ -428,6 +447,28 @@ def scalarsTestModule (b : Binding) (fixtures : Json) : String :=
      "    self.same(codec.SCALAR_TO_JSON[case[\"type\"]](value), case[\"value\"])",
      "    if hasattr(value, \"parse\"):",
      "        self.assertEqual(type(value).parse(str(value)), value)"]
+    (caseNames fixtures)
+  "\n".intercalate head ++ "\n\n\n" ++ "\n".intercalate cls ++ "\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+
+def readsTestModule (b : Binding) (fixtures : Json) : String :=
+  let head := ["import sys", "import unittest", "from pathlib import Path", "",
+    "sys.path.insert(0, str(Path(__file__).resolve().parents[1] / \"src\"))", "",
+    s!"from {b.package} import codec  # noqa: E402", "",
+    "FIXTURES = Path(__file__).parent / \"fixtures\"", "", "",
+    "def _cases(path: str) -> dict:",
+    "    text = (FIXTURES / path).read_text(encoding=\"utf-8\")",
+    "    return {case[\"name\"]: case for case in codec.loads(text)[\"cases\"]}"]
+  let cls := testClass "ReadTest" "A node's input as a caller might send it: what Lean reads is read to the same value, and what Lean refuses is refused."
+    ["cases = _cases(\"reads.json\")", "",
+     "def check(self, name: str) -> None:",
+     "    case = self.cases[name]",
+     "    read = codec.INPUT_FROM_JSON[(case[\"flow\"], case[\"node\"])]",
+     "    if case[\"refused\"]:",
+     "        with self.assertRaises(ValueError):",
+     "            read(case[\"json\"])",
+     "        return",
+     "    value = read(case[\"json\"])",
+     "    self.same(codec.INPUT_TO_JSON[(case[\"flow\"], case[\"node\"])](value), case[\"value\"])"]
     (caseNames fixtures)
   "\n".intercalate head ++ "\n\n\n" ++ "\n".intercalate cls ++ "\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
 
@@ -460,7 +501,7 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   let needs := sortedNames (modules.flatMap (·.2.2))
   let py := fun (text : String) => headerLine digest ++ "\n" ++ text
   let src := s!"src/{b.package}"
-  let runtime := runtimeModule (needs ++ nm.scalars.map scalarName)
+  let runtime := runtimeModule (needs ++ nm.scalars.map scalarName ++ nm.extras)
   let typeNames := sortedNames nm.typeNames
   let moduleNames := sortedNames (["codec"] ++ emitted.map flowModuleName)
   let rests := ["ContractBroken", "Ended", "HandedOff", "NoAnswer", "NoEdge", "Rest", "Unanswered", "UnansweredCall", "Waiting"]
@@ -513,6 +554,8 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   if !nm.scalars.isEmpty then
     let fx := scalarFixtures nm.scalars
     files := files ++ [⟨"tests/fixtures/scalars.json", jsonFile digest fx⟩, ⟨"tests/test_scalars.py", py (scalarsTestModule b fx)⟩]
+  let reads := readFixtures emitted
+  files := files ++ [⟨"tests/fixtures/reads.json", jsonFile digest reads⟩, ⟨"tests/test_reads.py", py (readsTestModule b reads)⟩]
   if !bodyFixtures.isEmpty then
     files := files ++ [⟨"tests/_given.py", py (givenModule flows b emitted)⟩,
       ⟨"tests/test_bodies.py", py (bodiesTestModule b emitted bodyFixtures)⟩]

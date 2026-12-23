@@ -1,0 +1,81 @@
+{"node": "sorting",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "eaddc1769d5023e3034bfb2e0c857f3fd2c328c03f18b2021be4fb2572b8c1ff",
+  "generator": "0.2.0",
+  "by": "flow emit"},
+ "flow": "ops",
+ "cut": false,
+ "cases":
+ [{"why": "example",
+   "out":
+   {"value":
+    {"byPaid": ["é", "B", "b", "a"],
+     "byName": ["B", "a", "b", "é"],
+     "byDouble": ["B", "b", "a", "é"],
+     "byAge": ["é", "b", "a", "B"]},
+    "tag": "Sorting"},
+   "next": null,
+   "name": "example-0",
+   "in":
+   {"people":
+    [{"paid": "1.00", "name": "b", "age": 2},
+     {"paid": "1.0", "name": "a", "age": 2},
+     {"paid": "-3", "name": "é", "age": 1},
+     {"paid": "0.5", "name": "B", "age": 30}]},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value": {"byPaid": [], "byName": [], "byDouble": [], "byAge": []},
+    "tag": "Sorting"},
+   "next": null,
+   "name": "boundary-0",
+   "in": {"people": []},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value": {"byPaid": [""], "byName": [""], "byDouble": [""], "byAge": [""]},
+    "tag": "Sorting"},
+   "next": null,
+   "name": "boundary-1",
+   "in": {"people": [{"paid": "0", "name": "", "age": 0}]},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"byPaid": ["", "a", "é ☃"],
+     "byName": ["", "a", "é ☃"],
+     "byDouble": ["", "a", "é ☃"],
+     "byAge": ["", "a", "é ☃"]},
+    "tag": "Sorting"},
+   "next": null,
+   "name": "boundary-2",
+   "in":
+   {"people":
+    [{"paid": "0", "name": "", "age": 0},
+     {"paid": "0", "name": "a", "age": 0},
+     {"paid": "0", "name": "é ☃", "age": 0}]},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"byPaid": ["", "", "", "", "", "é ☃", "", "", "", ""],
+     "byName": ["", "", "", "", "", "", "", "", "", "é ☃"],
+     "byDouble": ["", "", "", "", "", "", "", "", "", "é ☃"],
+     "byAge": ["", "é ☃", "", "", "", "", "", "", "", ""]},
+    "tag": "Sorting"},
+   "next": null,
+   "name": "boundary-3",
+   "in":
+   {"people":
+    [{"paid": "0", "name": "", "age": 1},
+     {"paid": "0", "name": "", "age": -1},
+     {"paid": "1", "name": "", "age": 0},
+     {"paid": "-1", "name": "", "age": 0},
+     {"paid": "0.5", "name": "", "age": 0},
+     {"paid": "-0.5", "name": "", "age": 0},
+     {"paid": "2.50", "name": "", "age": 0},
+     {"paid": "0.01", "name": "", "age": 0},
+     {"paid": "0.00", "name": "", "age": 0},
+     {"paid": "0.00", "name": "é ☃", "age": -1}]},
+   "edge": null}]}

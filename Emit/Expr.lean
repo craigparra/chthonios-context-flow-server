@@ -56,6 +56,10 @@ def exprsList : Exprs → List Expr
   | .nil => []
   | .cons e rest => e :: exprsList rest
 
+def armsList : Arms → List (String × String × Expr)
+  | .nil => []
+  | .cons tag x body rest => (tag, x, body) :: armsList rest
+
 def binary (l : Code) (op : String) (r : Code) (prec left right : Nat) : Code :=
   { stmts := l.stmts ++ r.stmts, expr := s!"{l.at left} {op} {r.at right}", prec }
 
@@ -130,7 +134,54 @@ partial def compile (ctx : Ctx) (t : Ty) (e : Expr) : C Code := do
       pure { stmts := cc.stmts ++ [s!"if {cc.expr}:"] ++ indent (ca.stmts ++ [s!"{r} = {ca.expr}"])
                ++ ["else:"] ++ indent (cb.stmts ++ [s!"{r} = {cb.expr}"]),
              expr := r }
-  | .matchOn _ _ => unsupported "match"
+  | .matchOn subject arms => do
+    let ts ← typed ctx subject
+    let cs ← compile ctx ts subject
+    let r ← freshName "matched"
+    -- One arm: the statements that bind its name and give the result.
+    let arm := fun (x : String) (ct : Ty) (bind : String → List String) (body : Expr) => do
+      if x == "_" then do
+        let cb ← compile ctx t body
+        pure ("", cb.stmts ++ [s!"{r} = {cb.expr}"])
+      else withVar x (fun px => do
+        let before := (← get).refs
+        modify (fun sc => { sc with refs := [] })
+        let cb ← compile ((x, ct) :: ctx) t body
+        let read := (← get).refs.contains px
+        modify (fun sc => { sc with refs := sc.refs ++ before })
+        -- A case that carries nothing binds its name only where the arm reads it.
+        let binding ← if ct != Ty.unit then pure (bind px)
+          else if read then do pure [s!"{px} = {(← compile ctx Ty.unit (.record .nil)).expr}"]
+          else pure []
+        pure (px, binding ++ cb.stmts ++ [s!"{r} = {cb.expr}"]))
+    match ts.optOf?, ts with
+    | some inner, _ => do
+      -- An optional is asked whether it is None. It is read twice, so anything but a name is held first.
+      let plain := cs.stmts.isEmpty && cs.expr.all (fun ch => ch.isAlphanum || ch == '_' || ch == '.')
+      let held ← if plain then pure cs.expr else freshName "subject"
+      let before := if plain then cs.stmts else cs.stmts ++ [s!"{held} = {cs.expr}"]
+      let noneArm ← match armsList arms |>.find? (·.1 == "none") with
+        | some (_, x, body) => arm x Ty.unit (fun _ => []) body
+        | none => throw "a match on an optional with no arm for none"
+      let someArm ← match armsList arms |>.find? (·.1 == "some") with
+        | some (_, x, body) => arm x inner (fun px => [s!"{px} = {held}"]) body
+        | none => throw "a match on an optional with no arm for some"
+      pure { stmts := before ++ [s!"if {held} is None:"] ++ indent noneArm.2 ++ ["else:"] ++ indent someArm.2, expr := r }
+    | none, .union cases => do
+      let mut lines : List String := []
+      for (tag, x, body) in armsList arms do
+        match cases.find? tag with
+        | none => throw s!"{ts.show} has no case {tag}"
+        | some ct => do
+          let cls ← caseClass tag ct
+          if ct == Ty.unit then
+            let (_, stmts) ← arm x ct (fun _ => []) body
+            lines := lines ++ [s!"case {cls}():"] ++ indent stmts
+          else
+            let (px, stmts) ← arm x ct (fun _ => []) body
+            lines := lines ++ [if px == "" then s!"case {cls}():" else s!"case {cls}(value={px}):"] ++ indent stmts
+      pure { stmts := cs.stmts ++ [s!"match {cs.expr}:"] ++ indent lines, expr := r }
+    | none, other => throw s!"a match on {other.show}"
   | .letIn x v body => do
     let tv ← typed ctx v
     let cv ← compile ctx tv v
@@ -204,7 +255,18 @@ partial def compile (ctx : Ctx) (t : Ty) (e : Expr) : C Code := do
           let joined := if op == .all then s!"{r} = {r} and {cb.at 4}" else s!"{r} = {r} or {cb.at 3}"
           pure { stmts := cxs.stmts ++ [s!"{r} = {if op == .all then "True" else "False"}", s!"for {px} in {cxs.expr}:"]
                    ++ indent (cb.stmts ++ [joined]), expr := r }
-      | .sortBy => unsupported "sort_by")
+      | .sortBy => do
+        -- Python's sort keeps the order of equal keys, as Lean's does, and asks only `<` of a key.
+        let kt ← typed inner body
+        let cb ← compile inner kt body
+        if cb.stmts.isEmpty then
+          pure { stmts := cxs.stmts, expr := s!"sorted({cxs.expr}, key=lambda {px}: {cb.expr})" }
+        else do
+          let keys ← freshName "keys"
+          let pair ← freshName "pair"
+          pure { stmts := cxs.stmts ++ [s!"{keys} = []", s!"for {px} in {cxs.expr}:"]
+                   ++ indent (cb.stmts ++ [s!"{keys}.append({cb.expr})"]),
+                 expr := s!"[{pair}[1] for {pair} in sorted(zip({keys}, {cxs.expr}), key=lambda {pair}: {pair}[0])]" })
   | .length xs => do
     let c ← compile ctx (← typed ctx xs) xs
     pure { c with expr := s!"len({c.expr})", prec := 15 }
