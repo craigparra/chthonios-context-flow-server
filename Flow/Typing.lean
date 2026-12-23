@@ -20,6 +20,8 @@ inductive HasType : Value → Ty → Prop where
   | text : HasType (.text s) .text
   | opaque : HasType (.opaque j) .opaque
   | scalar : s.holds v = true → HasType v (.scalar s)
+  | map : AllHave vs (Ty.entry k v) → ascending vs.toList = true → HasType (.list vs) (.map k v)
+  | set : AllHave vs t → ascending vs.toList = true → HasType (.list vs) (.set t)
   | list : AllHave vs t → HasType (.list vs) (.list t)
   | record : FieldsHave fs ts → HasType (.record fs) (.record ts)
   | tag : cs.find? n = some ct → HasType p ct → HasType (.tag n p) (.union cs)
@@ -39,6 +41,8 @@ def hasType : Value → Ty → Bool
   | .text _, .text => true
   | .opaque _, .opaque => true
   | v, .scalar s => s.holds v
+  | .list vs, .map k v => allHave vs (Ty.entry k v) && ascending vs.toList
+  | .list vs, .set t => allHave vs t && ascending vs.toList
   | .list vs, .list t => allHave vs t
   | .record fs, .record ts => fieldsHave fs ts
   | .tag n p, .union cs =>

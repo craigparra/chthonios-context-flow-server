@@ -39,6 +39,22 @@ def enumerate (t : Ty) (size cap : Nat) : List Value × Bool :=
   | .text => capped cap ([Value.text "", .text "a", .text "b"].take (size + 1))
   | .opaque => ([.opaque "null"], false)
   | .scalar s => capped cap (s.samples size)
+  | .map k v =>
+    -- The empty map, each key with each value, and one map of two entries.
+    let (ks, cutK) := enumerate k size cap
+    let (vs, cutV) := enumerate v (size - 1) cap
+    let ones := (ks.take (size + 1)).flatMap (fun kv => (vs.take (size + 1)).map (fun vv => [Value.entry kv vv]))
+    let two := match ks, vs with
+      | k1 :: k2 :: _, v1 :: _ => [insertAll [Value.entry k1 v1, Value.entry k2 (vs.getLastD v1)] []]
+      | _, _ => []
+    let (all, cut) := capped cap ((([] : List Value) :: ones ++ two).map Value.listOf)
+    (all, cut || cutK || cutV)
+  | .set t =>
+    let (es, cutE) := enumerate t size cap
+    let ones := (es.take (size + 1)).map (fun x => [x])
+    let more := (List.range (size + 1)).filterMap (fun n => if n < 2 then none else some (insertAll (es.take n) []))
+    let (all, cut) := capped cap ((([] : List Value) :: ones ++ more).map Value.listOf)
+    (all, cut || cutE)
   | .list et =>
     let (elems, cutE) := enumerate et (size - 1) cap
     let all := (List.range (size + 1)).flatMap (fun len => (listsOfLength elems cap len).map Value.list)

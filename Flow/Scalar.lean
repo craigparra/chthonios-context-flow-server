@@ -143,6 +143,48 @@ def floatKey (double : Bool) (bits : Nat) : Int :=
   let sign : Nat := if double then 9223372036854775808 else 2147483648
   if bits < sign then (bits : Int) else -((bits - sign : Nat) : Int) - 1
 
+/-! ## The order of keys -/
+
+/-- The order of a map's keys and a set's elements: whole numbers as numbers, text by code point. Values of two
+shapes, or of any other, aren't in order. -/
+def keyLt : Value → Value → Bool
+  | .int a, .int b => decide (a < b)
+  | .text a, .text b => decide (a < b)
+  | _, _ => false
+
+/-- What an element is ordered by: an entry's key, or the element itself. -/
+def entryKey : Value → Value
+  | .record (.cons _ k _) => k
+  | v => v
+
+def entryValue : Value → Value
+  | .record (.cons _ _ (.cons _ v _)) => v
+  | v => v
+
+/-- Whether each element's key is below the next one's. Then no key is there twice. -/
+def ascending : List Value → Bool
+  | [] => true
+  | [_] => true
+  | a :: b :: rest => keyLt (entryKey a) (entryKey b) && ascending (b :: rest)
+
+/-- Whether `x` is below the first of the list, if it has one. -/
+def belowFirst (x : Value) : List Value → Bool
+  | [] => true
+  | z :: _ => keyLt (entryKey x) (entryKey z)
+
+/-- Puts `x` in its place among elements in order. An element with the same key gives way to it. Keys of one type
+are either in order or the same, so the last line is never reached for a map or a set. -/
+def insertK (x : Value) : List Value → List Value
+  | [] => [x]
+  | y :: ys =>
+    if keyLt (entryKey x) (entryKey y) then x :: y :: ys
+    else if keyLt (entryKey y) (entryKey x) then y :: insertK x ys
+    else if belowFirst x ys then x :: ys
+    else y :: ys
+
+/-- Each of `xs` put in its place among `acc`, the first of them first. -/
+def insertAll (xs acc : List Value) : List Value := xs.foldl (fun acc x => insertK x acc) acc
+
 /-- The values the search tries: the edges first, then small ones out to `size`. Each is a value of the type. -/
 def Scalar.samples (s : Scalar) (size : Nat) : List Value :=
   let edges : List Value :=

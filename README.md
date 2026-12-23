@@ -113,7 +113,7 @@ Text is a sequence of Unicode code points, and every count and index is in code 
 | Operation | Gives | At the edges |
 |---|---|---|
 | `default(x: T?, d: T)` | `T`: what `x` holds, or `d` | |
-| `size(t: Text)`, `size(b: Bytes)` | `Int`: the number of code points, or of bytes | |
+| `size(t: Text)`, `size(b: Bytes)`, `size(m: Map K V)`, `size(s: Set T)` | `Int`: the number of code points, bytes, entries or elements | The length of a list is `length` |
 | `split(t: Text, d: Text)` | `List Text`: the pieces between each `d`, left to right | Two `d` together, or one at either end, give an empty piece. Never an empty list: `split("", d)` is `[""]`. An empty `d` gives `[t]` |
 | `join(l: List Text, d: Text)` | `Text`: the pieces with `d` between them | `join(split(t, d), d) == t`, for every `t` and `d` |
 | `trim(t: Text)` | `Text` without spaces, tabs, carriage returns and newlines at either end | No other white space is removed |
@@ -161,6 +161,19 @@ Text is a sequence of Unicode code points, and every count and index is in code 
 | `parse_instant(t: Text)` | `Instant?`, from `2026-12-23T13:05:00Z` | An offset, `+02:00`, is read and brought to UTC. `none` without `Z` or an offset |
 | `parse_duration(t: Text)` | `Duration?`, from `PT90S`, `PT1M30S`, `PT1H`, `-PT0.5S` | Hours, minutes and seconds only: a day isn't a fixed length |
 | `date_to_text(d: Date)`, `time_to_text(t: Time)`, `instant_to_text(i: Instant)`, `duration_to_text(d: Duration)` | `Text`, as JSON holds it | A fraction is written only when it isn't zero, without zeros at its end. A duration is written in seconds |
+| `lookup(m: Map K V, k: K)` | `V?`: the value at `k` | `none` when `k` isn't a key. `get` is for a list, by index |
+| `has_key(m: Map K V, k: K)` | `Bool` | |
+| `put(m: Map K V, k: K, v: V)` | `Map K V` with `v` at `k` | A key that is there has its value replaced |
+| `remove(m: Map K V, k: K)`, `remove(s: Set T, x: T)` | The map without the key, or the set without the element | Unchanged when it isn't there |
+| `keys(m: Map K V)` | `List K`, in order | |
+| `values(m: Map K V)` | `List V`, in the order of their keys | |
+| `entries(m: Map K V)` | `List { key: K, value: V }`, in the order of their keys | |
+| `to_map(l: List { key: K, value: V })` | `Map K V` | The last entry of a key is kept. `to_map([])` is the empty map, where a map is expected |
+| `has(s: Set T, x: T)` | `Bool` | |
+| `add(s: Set T, x: T)` | `Set T` with `x` | Unchanged when `x` is there |
+| `union(a: Set T, b: Set T)`, `intersect(a: Set T, b: Set T)` | `Set T` | |
+| `to_list(s: Set T)` | `List T`, in order | |
+| `to_set(l: List T)` | `Set T`: one of each element, in order | `to_set([])` is the empty set, where a set is expected |
 | `parse_uuid(t: Text)` | `Uuid?`, from the 8-4-4-4-12 form in either case | The value is lower case, so two UUIDs are `==` however they were written |
 | `parse_uri(t: Text)` | `Uri?` | `none` without a scheme and a colon, or with a space or a control character. Nothing else is checked |
 | `to_hex(b: Bytes)` | `Text`: two lower-case hex digits a byte | |

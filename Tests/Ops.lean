@@ -384,6 +384,65 @@ def idOps : IO Unit := do
   expectError "a UUID isn't text" (tyOf [] none "Uuid \"123e4567-e89b-12d3-a456-426614174000\" ++ \"x\"") ["Uuid"]
   expectError "UUIDs have no order by <" (tyOf [] none "Uuid \"123e4567-e89b-12d3-a456-426614174000\" < Uuid \"123e4567-e89b-12d3-a456-426614174000\"") ["<", "Uuid"]
 
+def mapOps : IO Unit := do
+  let json (t src : String) : Option String := (value t src).map (fun v => (v.toJson (ty t)).compress)
+  -- `e`, `d` and `n` are empty: `to_map([])` and `to_set([])` have a type only where one is expected.
+  let ctx : Ctx := [("m", ty "Map Text Int"), ("s", ty "Set Int"), ("e", ty "Map Text Int"), ("d", ty "Map Date Int"), ("n", ty "Set Int")]
+  let env : Env := [("m", Tests.Eval.val (ty "Map Text Int") "{\"a\":1,\"c\":3}"), ("s", Tests.Eval.val (ty "Set Int") "[1,3]"),
+    ("e", Value.listOf []), ("d", Value.listOf []), ("n", Value.listOf [])]
+  let on (t src : String) : Option String := (evalOf ctx env (some (ty t)) src).map (fun v => (v.toJson (ty t)).compress)
+  expectEq "an empty map" (json "Map Text Int" "to_map([])") (some "{}")
+  expectError "an empty map has a type only where one is expected" (tyOf [] none "keys(to_map([]))") ["empty list"]
+  expectEq "a fold starts from an empty map where the result's type is known"
+    (json "Map Text Int" "fold([\"b\", \"a\", \"b\"], to_map([]), acc, w => put(acc, w, default(lookup(acc, w), 0) + 1))") (some "{\"a\":1,\"b\":2}")
+  expectEq "to_map puts entries in order" (json "Map Text Int" "to_map([{ key: \"b\", value: 2 }, { key: \"a\", value: 1 }])") (some "{\"a\":1,\"b\":2}")
+  expectEq "to_map keeps the last of a key" (json "Map Text Int" "to_map([{ key: \"a\", value: 1 }, { key: \"a\", value: 9 }])") (some "{\"a\":9}")
+  expectEq "lookup" (on "Int?" "lookup(m, \"c\")") (some "3")
+  expectEq "lookup of a key that isn't there is absent" (on "Int?" "lookup(m, \"b\")") (some "null")
+  expectEq "has_key" (on "Bool" "has_key(m, \"a\") and not has_key(m, \"b\")") (some "true")
+  expectEq "put adds a key in its place" (on "Map Text Int" "put(m, \"b\", 2)") (some "{\"a\":1,\"b\":2,\"c\":3}")
+  expectEq "put before every key" (on "Map Text Int" "put(m, \"\", 0)") (some "{\"\":0,\"a\":1,\"c\":3}")
+  expectEq "put after every key" (on "Map Text Int" "put(m, \"z\", 26)") (some "{\"a\":1,\"c\":3,\"z\":26}")
+  expectEq "put of a key that is there replaces its value" (on "Map Text Int" "put(m, \"a\", 9)") (some "{\"a\":9,\"c\":3}")
+  expectEq "remove" (on "Map Text Int" "remove(m, \"a\")") (some "{\"c\":3}")
+  expectEq "remove of a key that isn't there changes nothing" (on "Bool" "remove(m, \"b\") == m") (some "true")
+  expectEq "keys are in order" (on "List Text" "keys(put(put(e, \"b\", 2), \"a\", 1))") (some "[\"a\",\"b\"]")
+  expectEq "values are in the order of their keys" (on "List Int" "values(put(put(e, \"b\", 2), \"a\", 1))") (some "[1,2]")
+  expectEq "entries" (on "List { key: Text, value: Int }" "entries(m)") (some "[{\"key\":\"a\",\"value\":1},{\"key\":\"c\",\"value\":3}]")
+  expectEq "size of a map" (on "Int" "size(m) + size(e) + size(remove(m, \"a\"))") (some "3")
+  expectEq "two maps built in different orders are equal"
+    (on "Bool" "put(put(e, \"a\", 1), \"c\", 3) == m and put(put(e, \"c\", 3), \"a\", 1) == m") (some "true")
+  expectEq "to_map of a map's entries is the map" (on "Bool" "to_map(entries(m)) == m") (some "true")
+  expectEq "a map by number keeps its keys in the order of the numbers"
+    (json "Map Int Text" "put(put(put(to_map([]), 10, \"ten\"), 9, \"nine\"), 0 - 1, \"minus\")")
+    (some "[{\"key\":-1,\"value\":\"minus\"},{\"key\":9,\"value\":\"nine\"},{\"key\":10,\"value\":\"ten\"}]")
+  expectEq "a map by date" (on "List Date" "keys(put(put(d, Date \"2026-12-23\", 1), Date \"1999-01-01\", 2))")
+    (some "[\"1999-01-01\",\"2026-12-23\"]")
+  expectError "put of a value of the wrong type" (tyOf ctx none "put(m, \"a\", \"x\")") ["put"]
+  expectError "lookup by a key of the wrong type" (tyOf ctx none "lookup(m, 1)") ["lookup"]
+  expectError "to_map of entries whose key isn't a key type" (tyOf [] none "to_map([{ key: true, value: 1 }])") ["to_map"]
+  expectError "a list isn't indexed by lookup" (tyOf [] none "lookup([1, 2], 0)") ["lookup"]
+  expectEq "get still indexes a list of entries" (on "Int?" "get(map(entries(m), e => e.value), 1)") (some "3")
+  -- Sets
+  expectEq "to_set puts elements in order and keeps one of each" (json "Set Int" "to_set([3, 1, 3])") (some "[1,3]")
+  expectEq "an empty set" (json "Set Text" "to_set([])") (some "[]")
+  expectEq "has" (on "Bool" "has(s, 3) and not has(s, 2)") (some "true")
+  expectEq "add puts an element in its place" (on "Set Int" "add(s, 2)") (some "[1,2,3]")
+  expectEq "add of an element that is there changes nothing" (on "Bool" "add(s, 3) == s") (some "true")
+  expectEq "add at either end" (on "Set Int" "add(add(s, 0 - 5), 9)") (some "[-5,1,3,9]")
+  expectEq "remove from a set" (on "Set Int" "remove(s, 1)") (some "[3]")
+  expectEq "union keeps one of each" (on "Set Int" "union(s, to_set([3, 2, 0]))") (some "[0,1,2,3]")
+  expectEq "union with an empty set" (on "Bool" "union(s, n) == s and union(n, s) == s") (some "true")
+  expectEq "intersect" (on "Set Int" "intersect(s, to_set([3, 2, 0]))") (some "[3]")
+  expectEq "intersect with nothing in common" (on "Set Int" "intersect(s, to_set([2]))") (some "[]")
+  expectEq "size of a set" (on "Int" "size(s) + size(n)") (some "2")
+  expectEq "to_list" (on "List Int" "to_list(add(s, 2))") (some "[1,2,3]")
+  expectEq "a set of text is in the order of its code points" (json "Set Text" "to_set([\"b\", \"B\", \"a\"])") (some "[\"B\",\"a\",\"b\"]")
+  expectEq "two sets built in different orders are equal" (on "Bool" "to_set([3, 1]) == s") (some "true")
+  expectError "to_set of what can't be put in order" (tyOf [] none "to_set([true])") ["to_set"]
+  expectError "union of sets of different types" (tyOf ctx none "union(s, to_set([\"a\"]))") ["union"]
+  expectError "has on a list" (tyOf [] none "has([1], 1)") ["has"]
+
 /-- Every operation is in the README's table, so that a writer of flows can find it. -/
 def documented : IO Unit := do
   let readme ← IO.FS.readFile "README.md"
@@ -404,6 +463,7 @@ def run : IO Unit := do
   bytesOps
   timeOps
   idOps
+  mapOps
   documented
 
 end Tests.Ops

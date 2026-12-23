@@ -13,6 +13,8 @@ Values to and from JSON, directed by a type.
 - A union value is `{"tag": "Summarise", "value": …}`. `value` is left out when the case carries nothing.
 - An optional is `null` or the value itself.
 - An opaque value is any JSON.
+- A map whose key is text is an object. Any other map is an array of `{"key": …, "value": …}`. A set is an array.
+  Each is written in the order of its keys, and read in any order. The same key twice is refused.
 - A whole number is a JSON number. Beyond 2^53 either way, where a JSON number stops being exact in many languages,
   it is written as text, and read as text or as a number.
 - A scalar is read and written by its type. `Scalar.toJson` and `Scalar.fromJson` say how.
@@ -60,6 +62,14 @@ def Value.toJson (t : Ty) (v : Value) : Json :=
   | .text, .text s => .str s
   | .opaque, .opaque s => (Json.parse s).toOption.getD (.str s)
   | .list t, .list vs => .arr (Values.toJson t vs).toArray
+  | .set t, .list vs => .arr (Values.toJson t vs).toArray
+  | .map k v, .list vs =>
+    let pairs := Values.pairsToJson k v vs
+    if k.textKey then
+      Json.mkObj (pairs.map (fun (kj, vj) => (match kj with
+        | .str s => s
+        | other => other.compress, vj)))
+    else .arr (pairs.map (fun (kj, vj) => Json.mkObj [("key", kj), ("value", vj)])).toArray
   | .record fs, .record vs => Json.mkObj (VFields.toJson fs vs)
   | .union cs, .tag name payload =>
     match Ty.optOf? (.union cs), name with
@@ -71,6 +81,11 @@ def Value.toJson (t : Ty) (v : Value) : Json :=
       | some ct => Json.mkObj [("tag", .str name), ("value", payload.toJson ct)]
       | none => Json.mkObj [("tag", .str name)]
   | _, _ => .null
+/-- Each entry's key and value. -/
+def Values.pairsToJson (k v : Ty) : Values → List (Json × Json)
+  | .nil => []
+  | .cons (.record (.cons _ kv (.cons _ vv .nil))) rest => (kv.toJson k, vv.toJson v) :: Values.pairsToJson k v rest
+  | .cons _ rest => Values.pairsToJson k v rest
 def Values.toJson (t : Ty) : Values → List Json
   | .nil => []
   | .cons v rest => v.toJson t :: Values.toJson t rest
@@ -201,6 +216,33 @@ def Scalar.ofLiteral (s : Scalar) (text : String) : Except String Value :=
     | .error _ => throw s!"expected {s.describe}, got \"{text}\""
   else s.fromJson (.str text)
 
+/-- Puts the elements in the order of their keys, and refuses a key that is there twice. -/
+def inOrder (what : String) (showKey : Value → String) (xs : List Value) : Except String Values := do
+  let mut acc : List Value := []
+  for x in xs do
+    if acc.any (fun y => entryKey y == entryKey x) then throw s!"{what} {showKey (entryKey x)} appears twice"
+    acc := insertK x acc
+  pure (Values.ofList acc)
+
+/-- Reads each field of an object as an entry. -/
+def entriesFromObject (readKey : String → Except String Value) (readValue : Json → Except String Value) :
+    List (String × Json) → Except String (List Value)
+  | [] => pure []
+  | (n, j) :: rest => do
+    let k ← readKey n
+    let v ← (readValue j).mapError (fun e => s!"key {n}: {e}")
+    pure (Value.entry k v :: (← entriesFromObject readKey readValue rest))
+
+/-- Reads each `{"key": …, "value": …}` of an array as an entry. -/
+def entriesFromArray (readKey readValue : Json → Except String Value) : List Json → Nat → Except String (List Value)
+  | [], _ => pure []
+  | j :: rest, i => do
+    let kj ← (j.getObjVal? "key").mapError (fun _ => s!"item {i}: expected an object with a key and a value, got {describe j}")
+    let vj ← (j.getObjVal? "value").mapError (fun _ => s!"item {i}: the value is missing")
+    let k ← (readKey kj).mapError (fun e => s!"item {i}: key: {e}")
+    let v ← (readValue vj).mapError (fun e => s!"item {i}: value: {e}")
+    pure (Value.entry k v :: (← entriesFromArray readKey readValue rest (i + 1)))
+
 mutual
 def Value.fromJson (t : Ty) (j : Json) : Except String Value :=
   match t with
@@ -226,6 +268,26 @@ def Value.fromJson (t : Ty) (j : Json) : Except String Value :=
     match j with
     | .arr js => do pure (.list (← listFromJson (Value.fromJson et) js.toList 0))
     | _ => throw s!"expected a list, got {describe j}"
+  | .set et =>
+    match j with
+    | .arr js => do
+      let vs ← listFromJson (Value.fromJson et) js.toList 0
+      pure (.list (← inOrder "the element" (fun x => (x.toJson et).compress) vs.toList))
+    | _ => throw s!"expected {(Ty.set et).show} as an array, got {describe j}"
+  | .map k v =>
+    if k.textKey then
+      match j with
+      | .obj kvs => do
+        let es ← entriesFromObject (fun n => (Value.fromJson k (.str n)).mapError (fun e => s!"key {n}: {e}"))
+          (Value.fromJson v) kvs.toList
+        pure (.list (← inOrder "the key" (fun x => (x.toJson k).compress) es))
+      | _ => throw s!"expected {(Ty.map k v).show} as an object, got {describe j}"
+    else
+      match j with
+      | .arr js => do
+        let es ← entriesFromArray (Value.fromJson k) (Value.fromJson v) js.toList 0
+        pure (.list (← inOrder "the key" (fun x => (x.toJson k).compress) es))
+      | _ => throw s!"expected {(Ty.map k v).show} as an array of keys and values, got {describe j}"
   | .record fs =>
     match j with
     | .obj _ => do pure (.record (← VFields.fromJson fs j))

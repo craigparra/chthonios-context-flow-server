@@ -102,3 +102,12 @@ example {v : Value} (h : HasType v (.scalar .time)) : ∃ i, v = .int i ∧ 0 �
   (Scalar.holds_bounds rfl).mp (hasType_scalar.mp h)
 example {v : Value} (h : HasType v (.scalar .duration)) : ∃ n, v = .int n :=
   Scalar.holds_duration.mp (hasType_scalar.mp h)
+
+/-! A map is taken apart into its entries and their order. Putting a key keeps the order. -/
+example {m : Value} (h : HasType m (.map .text .int)) :
+    ∃ vs, m = .list vs ∧ AllHave vs (Ty.entry .text .int) ∧ ascending vs.toList = true := hasType_map.mp h
+example {vs : Values} (h : ascending vs.toList = true) (k v : Value) :
+    ascending (insertK (Value.entry k v) vs.toList) = true :=
+  ascending_iff.mpr (insertK_asc (ascending_iff.mp h))
+example : Op.run .lookup [Value.listOf [Value.entry (.text "a") (.int 1)], .text "a"] = some (Value.some (.int 1)) := by
+  decide

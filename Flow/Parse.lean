@@ -128,6 +128,8 @@ inductive RawTy where
   | bool | int | text | opaque
   | named (n : String) (line col : Nat)
   | list (t : RawTy)
+  | map (k v : RawTy) (line col : Nat)
+  | set (t : RawTy) (line col : Nat)
   | opt (t : RawTy) (line col : Nat)
   | record (fields : List (String × RawTy)) (line col : Nat)
   | union (cases : List (String × Option RawTy)) (line col : Nat)
@@ -161,6 +163,16 @@ partial def rawPostfix : P RawTy := do
   if tk.tok == .upper "List" then
     advance
     return .list (← rawPostfix)
+  -- `Map K V` and `Set T`. A flow's own type of either name is that type where no type follows it.
+  if tk.tok == .upper "Map" || tk.tok == .upper "Set" then
+    let s ← get
+    advance
+    if startsType (← peek).tok then
+      if tk.tok == .upper "Map" then
+        let k ← rawPostfix
+        return .map k (← rawPostfix) tk.line tk.col
+      else return .set (← rawPostfix) tk.line tk.col
+    else set s
   let mut t ← rawAtom
   repeat
     let q ← peek
@@ -212,6 +224,17 @@ partial def resolve (lookup : String → Nat → Nat → Except String Ty) : Raw
     | .error _, some s => pure (.scalar s)
     | .error e, none => if n == "Rounding" then pure Ty.rounding else throw e
   | .list t => do pure (.list (← resolve lookup t))
+  | .map k v line col => do
+    let kt ← resolve lookup k
+    let vt ← resolve lookup v
+    if !kt.isKey then
+      throw s!"line {line}, column {col}: a Map's key is an integer, Text, a Date, a Time, an Instant, a Duration, a Uuid or a Uri, found {kt.show}"
+    pure (.map kt vt)
+  | .set t line col => do
+    let et ← resolve lookup t
+    if !et.isKey then
+      throw s!"line {line}, column {col}: a Set's element is an integer, Text, a Date, a Time, an Instant, a Duration, a Uuid or a Uri, found {et.show}"
+    pure (.set et)
   | .opt t line col => do
     let inner ← resolve lookup t
     if (Ty.optOf? inner).isSome then

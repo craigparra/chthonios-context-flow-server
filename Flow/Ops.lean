@@ -160,6 +160,20 @@ def Op.name : Op → String
   | .timeToText => "time_to_text"
   | .instantToText => "instant_to_text"
   | .durationToText => "duration_to_text"
+  | .lookup => "lookup"
+  | .hasKey => "has_key"
+  | .put => "put"
+  | .remove => "remove"
+  | .keys => "keys"
+  | .values => "values"
+  | .entries => "entries"
+  | .toMap => "to_map"
+  | .has => "has"
+  | .add => "add"
+  | .union => "union"
+  | .intersect => "intersect"
+  | .toList => "to_list"
+  | .toSet => "to_set"
   | .parseUuid => "parse_uuid"
   | .parseUri => "parse_uri"
   | .toHex => "to_hex"
@@ -189,6 +203,7 @@ def Op.name : Op → String
 def Op.all : List Op := [.default, .size, .split, .join, .trim, .contains, .startsWith, .endsWith, .replace, .slice, .indexOf, .chars, .upper, .lower, .toText, .parseInt, .get, .first, .last, .take, .drop, .reverse, .sort, .range, .sum, .flatten, .distinct,
   .addDays, .daysBetween, .year, .month, .day, .weekday, .hour, .minute, .second, .nanosecond, .dateOf, .timeOf, .instant,
   .addDuration, .seconds, .nanoseconds, .toSeconds, .toNanoseconds, .parseDate, .parseTime, .parseInstant, .parseDuration, .dateToText, .timeToText, .instantToText, .durationToText,
+  .lookup, .hasKey, .put, .remove, .keys, .values, .entries, .toMap, .has, .add, .union, .intersect, .toList, .toSet,
   .parseUuid, .parseUri,
   .toHex, .fromHex, .toBase64, .fromBase64,
   .round, .divide, .toDecimal, .parseDecimal, .scale,
@@ -363,7 +378,16 @@ def Op.takes (op : Op) : String :=
   | none, none =>
     match op with
     | .default => "(T?, T)"
-    | .size => "(Text) or (Bytes)"
+    | .size => "(Text), (Bytes), (Map K V) or (Set T)"
+    | .lookup | .hasKey => "(Map K V, K)"
+    | .put => "(Map K V, K, V)"
+    | .remove => "(Map K V, K) or (Set T, T)"
+    | .keys | .values | .entries => "(Map K V)"
+    | .toMap => "(List { key: K, value: V }), K being a type a key can have"
+    | .has | .add => "(Set T, T)"
+    | .union | .intersect => "(Set T, Set T)"
+    | .toList => "(Set T)"
+    | .toSet => "(List T), T being a type whose values have an order"
     | .slice => "(Text, Int, Int) or (Bytes, Int, Int)"
     | .toText => "(Int), (Bool), (a sized integer), (Decimal), (Uuid) or (Uri)"
     | .contains | .indexOf => "(Text, Text) or (List T, T)"
@@ -385,6 +409,11 @@ def BinOp.scalar? : BinOp → Scalar → Option (Ty × Ty)
   | .lt, s | .le, s => if s.ordered then some (.scalar s, .bool) else none
   | _, _ => none
 
+/-- The key and value types, if the type is an entry's. -/
+def Ty.entryOf? : Ty → Option (Ty × Ty)
+  | .record (.cons n k (.cons m v .nil)) => if n = "key" ∧ m = "value" then some (k, v) else none
+  | _ => none
+
 def Op.wrong (op : Op) (found : List Ty) : String :=
   s!"{op.name} takes {op.takes}, found ({", ".intercalate (found.map Ty.show)})"
 
@@ -404,7 +433,25 @@ def Op.sig (op : Op) (args : List Ty) : Except String Ty :=
         match x.optOf? with
         | some t => if d = t then .ok t else .error (op.wrong args)
         | none => .error (op.wrong args)
-      | .size, [.text] | .size, [.scalar .bytes] => .ok .int
+      | .size, [.text] | .size, [.scalar .bytes] | .size, [.map _ _] | .size, [.set _] => .ok .int
+      | .lookup, [.map k v, x] => if x = k then .ok (Ty.opt v) else .error (op.wrong args)
+      | .hasKey, [.map k _, x] => if x = k then .ok .bool else .error (op.wrong args)
+      | .put, [.map k v, x, y] => if x = k ∧ y = v then .ok (.map k v) else .error (op.wrong args)
+      | .remove, [.map k v, x] => if x = k then .ok (.map k v) else .error (op.wrong args)
+      | .remove, [.set t, x] => if x = t then .ok (.set t) else .error (op.wrong args)
+      | .keys, [.map k _] => .ok (.list k)
+      | .values, [.map _ v] => .ok (.list v)
+      | .entries, [.map k v] => .ok (.list (Ty.entry k v))
+      | .toMap, [.list et] =>
+        match et.entryOf? with
+        | some (k, v) => if k.isKey then .ok (.map k v) else .error (op.wrong args)
+        | none => .error (op.wrong args)
+      | .has, [.set t, x] => if x = t then .ok .bool else .error (op.wrong args)
+      | .add, [.set t, x] => if x = t then .ok (.set t) else .error (op.wrong args)
+      | .union, [.set t, .set u] => if u = t then .ok (.set t) else .error (op.wrong args)
+      | .intersect, [.set t, .set u] => if u = t then .ok (.set t) else .error (op.wrong args)
+      | .toList, [.set t] => .ok (.list t)
+      | .toSet, [.list t] => if t.isKey then .ok (.set t) else .error (op.wrong args)
       | .slice, [.text, .int, .int] => .ok .text
       | .slice, [.scalar .bytes, .int, .int] => .ok (.scalar .bytes)
       | .toText, [.int] | .toText, [.bool] => .ok .text
@@ -430,6 +477,19 @@ def Op.expects (op : Op) (expect : Option Ty) (before : List Ty) : Option Ty :=
     | none =>
       match op, before with
       | .slice, [_] | .slice, [_, _] => some .int
+      | .put, [] | .remove, [] | .add, [] | .union, [] | .intersect, [] => expect
+      | .lookup, [.map k _] | .hasKey, [.map k _] | .put, [.map k _] | .remove, [.map k _] => some k
+      | .put, [.map _ v, _] => some v
+      | .remove, [.set t] | .has, [.set t] | .add, [.set t] => some t
+      | .union, [.set t] | .intersect, [.set t] => some (.set t)
+      | .toMap, [] =>
+        match expect with
+        | some (.map k v) => some (.list (Ty.entry k v))
+        | _ => none
+      | .toSet, [] =>
+        match expect with
+        | some (.set t) => some (.list t)
+        | _ => none
       | .default, [] => expect.map Ty.opt
       | .default, [x] => x.optOf?
       | .contains, [.list t] | .indexOf, [.list t] => some t
@@ -449,6 +509,21 @@ def Op.run (op : Op) (args : List Value) : Option Value :=
       | .default, [.tag n p, d] => if n = "none" then some d else some p
       | .size, [.text s] => some (.int (Text.size s))
       | .size, [.bytes bs] => some (.int bs.length)
+      | .size, [.list vs] => some (.int vs.toList.length)
+      | .lookup, [.list vs, x] => some (optValue ((vs.toList.find? (fun e => entryKey e == x)).map entryValue))
+      | .hasKey, [.list vs, x] => some (.bool (vs.toList.any (fun e => entryKey e == x)))
+      | .put, [.list vs, x, y] => some (Value.listOf (insertK (Value.entry x y) vs.toList))
+      | .remove, [.list vs, x] => some (Value.listOf (vs.toList.filter (fun e => entryKey e != x)))
+      | .keys, [.list vs] => some (Value.listOf (vs.toList.map entryKey))
+      | .values, [.list vs] => some (Value.listOf (vs.toList.map entryValue))
+      | .entries, [.list vs] => some (.list vs)
+      | .toMap, [.list vs] => some (Value.listOf (insertAll vs.toList []))
+      | .has, [.list vs, x] => some (.bool (vs.toList.contains x))
+      | .add, [.list vs, x] => some (Value.listOf (insertK x vs.toList))
+      | .union, [.list a, .list b] => some (Value.listOf (insertAll b.toList a.toList))
+      | .intersect, [.list a, .list b] => some (Value.listOf (a.toList.filter (fun x => b.toList.contains x)))
+      | .toList, [.list vs] => some (.list vs)
+      | .toSet, [.list vs] => some (Value.listOf (insertAll vs.toList []))
       | .slice, [.text s, .int a, .int b] => some (.text (Text.slice s a b))
       | .slice, [.bytes bs, .int a, .int b] =>
         some (.bytes ((bs.take (Text.clamp b bs.length)).drop (Text.clamp a bs.length)))

@@ -1,5 +1,6 @@
 import Flow.Typing
 import Flow.Eval
+import Flow.Theorems.Keys
 /-! A call that passes the type checker has a value of its type: what theorem 1 needs of the operations. -/
 namespace Flow
 
@@ -74,6 +75,38 @@ theorem ArgsHave.three {vs : List Value} {x y z : Ty} (h : ArgsHave vs [x, y, z]
     ∃ a b c, vs = [a, b, c] ∧ HasType a x ∧ HasType b y ∧ HasType c z := by
   cases h with
   | cons ha rest => obtain ⟨b, c, rfl, hb, hc⟩ := rest.two; exact ⟨_, b, c, rfl, ha, hb, hc⟩
+
+theorem entryOf_eq {et k v : Ty} (h : et.entryOf? = some (k, v)) : et = Ty.entry k v := by
+  unfold Ty.entryOf? at h
+  split at h
+  · split at h
+    · rename_i hn
+      simp at h
+      obtain ⟨rfl, rfl⟩ := h
+      obtain ⟨rfl, rfl⟩ := hn
+      rfl
+    · simp at h
+  · simp at h
+
+theorem entry_has {kv vv : Value} {k v : Ty} (hk : HasType kv k) (hv : HasType vv v) :
+    HasType (Value.entry kv vv) (Ty.entry k v) := .record (.cons hk (.cons hv .nil))
+
+theorem entry_inv {e : Value} {k v : Ty} (h : HasType e (Ty.entry k v)) :
+    ∃ kv vv, e = Value.entry kv vv ∧ HasType kv k ∧ HasType vv v := by
+  cases h with
+  | record hf =>
+    cases hf with
+    | cons hk hr =>
+      cases hr with
+      | cons hv hn => cases hn; exact ⟨_, _, rfl, hk, hv⟩
+
+theorem entryKey_has {e : Value} {k v : Ty} (h : HasType e (Ty.entry k v)) : HasType (entryKey e) k := by
+  obtain ⟨kv, vv, rfl, hk, _⟩ := entry_inv h
+  exact hk
+
+theorem entryValue_has {e : Value} {k v : Ty} (h : HasType e (Ty.entry k v)) : HasType (entryValue e) v := by
+  obtain ⟨kv, vv, rfl, _, hv⟩ := entry_inv h
+  exact hv
 
 theorem optOf_eq {x t : Ty} (h : x.optOf? = some t) : x = Ty.opt t := by
   unfold Ty.optOf? at h
@@ -210,6 +243,25 @@ theorem ofList_have {t : Ty} : ∀ {l : List Value}, (∀ v ∈ l, HasType v t) 
 
 theorem listOf_has {t : Ty} {l : List Value} (h : ∀ v ∈ l, HasType v t) : HasType (Value.listOf l) (.list t) :=
   .list (ofList_have h)
+
+/-- Typed entries in order are a map. -/
+theorem map_has {l : List Value} {k v : Ty} (h : ∀ e ∈ l, HasType e (Ty.entry k v)) (ha : Asc l) :
+    HasType (Value.listOf l) (.map k v) :=
+  .map (ofList_have h) (ascending_iff.mpr (by rw [toList_ofList]; exact ha))
+
+theorem set_has {l : List Value} {t : Ty} (h : ∀ e ∈ l, HasType e t) (ha : Asc l) :
+    HasType (Value.listOf l) (.set t) :=
+  .set (ofList_have h) (ascending_iff.mpr (by rw [toList_ofList]; exact ha))
+
+theorem map_inv {m : Value} {k v : Ty} (h : HasType m (.map k v)) :
+    ∃ vs, m = .list vs ∧ AllHave vs (Ty.entry k v) ∧ (∀ e ∈ vs.toList, HasType e (Ty.entry k v)) ∧ Asc vs.toList := by
+  cases h with
+  | map hvs ha => exact ⟨_, rfl, hvs, toList_have hvs, ascending_iff.mp ha⟩
+
+theorem set_inv {m : Value} {t : Ty} (h : HasType m (.set t)) :
+    ∃ vs, m = .list vs ∧ AllHave vs t ∧ (∀ e ∈ vs.toList, HasType e t) ∧ Asc vs.toList := by
+  cases h with
+  | set hvs ha => exact ⟨_, rfl, hvs, toList_have hvs, ascending_iff.mp ha⟩
 
 theorem optValue_has {t : Ty} : ∀ {o : Option Value}, (∀ v, o = some v → HasType v t) → HasType (optValue o) (Ty.opt t)
   | none, _ => none_has t
@@ -404,6 +456,14 @@ theorem Op.sound {op : Op} {tys : List Ty} {t : Ty} {vs : List Value}
           | scalar hh =>
             obtain ⟨bs, rfl, _⟩ := Scalar.bytes_inv hh
             exact ⟨.int _, rfl, .int⟩
+        | map k v =>
+          simp at hs; subst hs
+          obtain ⟨vs, rfl, _⟩ := map_inv ha
+          exact ⟨.int _, rfl, .int⟩
+        | set et =>
+          simp at hs; subst hs
+          obtain ⟨vs, rfl, _⟩ := set_inv ha
+          exact ⟨.int _, rfl, .int⟩
         | _ => simp at hs
       · simp at hs
     case slice =>
@@ -542,6 +602,242 @@ theorem Op.sound {op : Op} {tys : List Ty} {t : Ty} {vs : List Value}
               obtain ⟨i, rfl⟩ := Scalar.sized_int hz hh
               exact ⟨.int i, rfl, .int⟩
           · simp [hz] at hs
+        | _ => simp at hs
+      · simp at hs
+
+    case lookup =>
+      rcases tys with _ | ⟨x, _ | ⟨y, _ | ⟨_, _⟩⟩⟩
+      · simp at hs
+      · simp at hs
+      · obtain ⟨a, b, rfl, ha, hb⟩ := hv.two
+        cases x with
+        | map k v =>
+          by_cases hy : y = k
+          · subst hy
+            simp at hs; subst hs
+            obtain ⟨vs, rfl, _, hall, _⟩ := map_inv ha
+            refine ⟨_, rfl, optValue_has fun w hw => ?_⟩
+            obtain ⟨e, he, rfl⟩ := Option.map_eq_some_iff.mp hw
+            exact entryValue_has (hall e (List.mem_of_find?_eq_some he))
+          · simp [hy] at hs
+        | _ => simp at hs
+      · simp at hs
+    case hasKey =>
+      rcases tys with _ | ⟨x, _ | ⟨y, _ | ⟨_, _⟩⟩⟩
+      · simp at hs
+      · simp at hs
+      · obtain ⟨a, b, rfl, ha, hb⟩ := hv.two
+        cases x with
+        | map k v =>
+          by_cases hy : y = k
+          · subst hy
+            simp at hs; subst hs
+            obtain ⟨vs, rfl, _⟩ := map_inv ha
+            exact ⟨.bool _, rfl, .bool⟩
+          · simp [hy] at hs
+        | _ => simp at hs
+      · simp at hs
+    case put =>
+      rcases tys with _ | ⟨x, _ | ⟨y, _ | ⟨z, _ | ⟨_, _⟩⟩⟩⟩
+      · simp at hs
+      · simp at hs
+      · simp at hs
+      · obtain ⟨a, b, c, rfl, ha, hb, hc⟩ := hv.three
+        cases x with
+        | map k v =>
+          by_cases hy : y = k ∧ z = v
+          · obtain ⟨rfl, rfl⟩ := hy
+            simp at hs; subst hs
+            obtain ⟨vs, rfl, _, hall, hasc⟩ := map_inv ha
+            refine ⟨_, rfl, map_has (fun e he => ?_) (insertK_asc hasc)⟩
+            rcases insertK_mem he with rfl | he
+            · exact entry_has hb hc
+            · exact hall e he
+          · simp [hy] at hs
+        | _ => simp at hs
+      · simp at hs
+    case remove =>
+      rcases tys with _ | ⟨x, _ | ⟨y, _ | ⟨_, _⟩⟩⟩
+      · simp at hs
+      · simp at hs
+      · obtain ⟨a, b, rfl, ha, hb⟩ := hv.two
+        cases x with
+        | map k v =>
+          by_cases hy : y = k
+          · subst hy
+            simp at hs; subst hs
+            obtain ⟨vs, rfl, _, hall, hasc⟩ := map_inv ha
+            exact ⟨_, rfl, map_has (fun e he => hall e (List.mem_filter.mp he).1) (hasc.filter _)⟩
+          · simp [hy] at hs
+        | set et =>
+          by_cases hy : y = et
+          · subst hy
+            simp at hs; subst hs
+            obtain ⟨vs, rfl, _, hall, hasc⟩ := set_inv ha
+            exact ⟨_, rfl, set_has (fun e he => hall e (List.mem_filter.mp he).1) (hasc.filter _)⟩
+          · simp [hy] at hs
+        | _ => simp at hs
+      · simp at hs
+    case keys =>
+      rcases tys with _ | ⟨x, _ | ⟨_, _⟩⟩
+      · simp at hs
+      · obtain ⟨a, rfl, ha⟩ := hv.one
+        cases x with
+        | map k v =>
+          simp at hs; subst hs
+          obtain ⟨vs, rfl, _, hall, _⟩ := map_inv ha
+          refine ⟨_, rfl, listOf_has fun w hw => ?_⟩
+          obtain ⟨e, he, rfl⟩ := List.mem_map.mp hw
+          exact entryKey_has (hall e he)
+        | _ => simp at hs
+      · simp at hs
+    case values =>
+      rcases tys with _ | ⟨x, _ | ⟨_, _⟩⟩
+      · simp at hs
+      · obtain ⟨a, rfl, ha⟩ := hv.one
+        cases x with
+        | map k v =>
+          simp at hs; subst hs
+          obtain ⟨vs, rfl, _, hall, _⟩ := map_inv ha
+          refine ⟨_, rfl, listOf_has fun w hw => ?_⟩
+          obtain ⟨e, he, rfl⟩ := List.mem_map.mp hw
+          exact entryValue_has (hall e he)
+        | _ => simp at hs
+      · simp at hs
+    case entries =>
+      rcases tys with _ | ⟨x, _ | ⟨_, _⟩⟩
+      · simp at hs
+      · obtain ⟨a, rfl, ha⟩ := hv.one
+        cases x with
+        | map k v =>
+          simp at hs; subst hs
+          obtain ⟨vs, rfl, hvs, _⟩ := map_inv ha
+          exact ⟨_, rfl, .list hvs⟩
+        | _ => simp at hs
+      · simp at hs
+    case toMap =>
+      rcases tys with _ | ⟨x, _ | ⟨_, _⟩⟩
+      · simp at hs
+      · obtain ⟨a, rfl, ha⟩ := hv.one
+        cases x with
+        | list et =>
+          simp only at hs
+          split at hs
+          · rename_i k v hent
+            have := entryOf_eq hent
+            subst this
+            split at hs
+            · simp at hs; subst hs
+              cases ha with
+              | list hvs =>
+                refine ⟨_, rfl, map_has (fun e he => ?_) (insertAll_asc (by simp [Asc]))⟩
+                rcases insertAll_mem he with he | he
+                · exact toList_have hvs e he
+                · simp at he
+            · simp at hs
+          · simp at hs
+        | _ => simp at hs
+      · simp at hs
+    case has =>
+      rcases tys with _ | ⟨x, _ | ⟨y, _ | ⟨_, _⟩⟩⟩
+      · simp at hs
+      · simp at hs
+      · obtain ⟨a, b, rfl, ha, hb⟩ := hv.two
+        cases x with
+        | set et =>
+          by_cases hy : y = et
+          · subst hy
+            simp at hs; subst hs
+            obtain ⟨vs, rfl, _⟩ := set_inv ha
+            exact ⟨.bool _, rfl, .bool⟩
+          · simp [hy] at hs
+        | _ => simp at hs
+      · simp at hs
+    case add =>
+      rcases tys with _ | ⟨x, _ | ⟨y, _ | ⟨_, _⟩⟩⟩
+      · simp at hs
+      · simp at hs
+      · obtain ⟨a, b, rfl, ha, hb⟩ := hv.two
+        cases x with
+        | set et =>
+          by_cases hy : y = et
+          · subst hy
+            simp at hs; subst hs
+            obtain ⟨vs, rfl, _, hall, hasc⟩ := set_inv ha
+            refine ⟨_, rfl, set_has (fun e he => ?_) (insertK_asc hasc)⟩
+            rcases insertK_mem he with rfl | he
+            · exact hb
+            · exact hall e he
+          · simp [hy] at hs
+        | _ => simp at hs
+      · simp at hs
+    case union =>
+      rcases tys with _ | ⟨x, _ | ⟨y, _ | ⟨_, _⟩⟩⟩
+      · simp at hs
+      · simp at hs
+      · obtain ⟨a, b, rfl, ha, hb⟩ := hv.two
+        cases x with
+        | set et =>
+          cases y with
+          | set eu =>
+            by_cases hy : eu = et
+            · subst hy
+              simp at hs; subst hs
+              obtain ⟨vs, rfl, _, hall, hasc⟩ := set_inv ha
+              obtain ⟨ws, rfl, _, hallw, _⟩ := set_inv hb
+              refine ⟨_, rfl, set_has (fun e he => ?_) (insertAll_asc hasc)⟩
+              rcases insertAll_mem he with he | he
+              · exact hallw e he
+              · exact hall e he
+            · simp [hy] at hs
+          | _ => simp at hs
+        | _ => simp at hs
+      · simp at hs
+    case intersect =>
+      rcases tys with _ | ⟨x, _ | ⟨y, _ | ⟨_, _⟩⟩⟩
+      · simp at hs
+      · simp at hs
+      · obtain ⟨a, b, rfl, ha, hb⟩ := hv.two
+        cases x with
+        | set et =>
+          cases y with
+          | set eu =>
+            by_cases hy : eu = et
+            · subst hy
+              simp at hs; subst hs
+              obtain ⟨vs, rfl, _, hall, hasc⟩ := set_inv ha
+              obtain ⟨ws, rfl, _⟩ := set_inv hb
+              exact ⟨_, rfl, set_has (fun e he => hall e (List.mem_filter.mp he).1) (hasc.filter _)⟩
+            · simp [hy] at hs
+          | _ => simp at hs
+        | _ => simp at hs
+      · simp at hs
+    case toList =>
+      rcases tys with _ | ⟨x, _ | ⟨_, _⟩⟩
+      · simp at hs
+      · obtain ⟨a, rfl, ha⟩ := hv.one
+        cases x with
+        | set et =>
+          simp at hs; subst hs
+          obtain ⟨vs, rfl, hvs, _⟩ := set_inv ha
+          exact ⟨_, rfl, .list hvs⟩
+        | _ => simp at hs
+      · simp at hs
+    case toSet =>
+      rcases tys with _ | ⟨x, _ | ⟨_, _⟩⟩
+      · simp at hs
+      · obtain ⟨a, rfl, ha⟩ := hv.one
+        cases x with
+        | list et =>
+          by_cases hk : et.isKey = true
+          · simp [hk] at hs; subst hs
+            cases ha with
+            | list hvs =>
+              refine ⟨_, rfl, set_has (fun e he => ?_) (insertAll_asc (by simp [Asc]))⟩
+              rcases insertAll_mem he with he | he
+              · exact toList_have hvs e he
+              · simp at he
+          · simp [hk] at hs
         | _ => simp at hs
       · simp at hs
 

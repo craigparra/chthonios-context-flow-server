@@ -50,6 +50,10 @@ mutual
 inductive Ty where
   | bool | int | text | opaque
   | scalar (s : Scalar)
+  /-- A map: its entries, `{ key, value }`, in the order of their keys, each key once. -/
+  | map (k v : Ty)
+  /-- A set: its elements in order, each once. -/
+  | set (t : Ty)
   | list (t : Ty)
   | record (fields : Fields)
   | union (cases : Fields)
@@ -156,6 +160,8 @@ inductive Op where
   | addDays | daysBetween | year | month | day | weekday | hour | minute | second | nanosecond | dateOf | timeOf | instant
   | addDuration | seconds | nanoseconds | toSeconds | toNanoseconds | parseDate | parseTime | parseInstant | parseDuration | dateToText | timeToText | instantToText | durationToText
   | parseUuid | parseUri
+  | lookup | hasKey | put | remove | keys | values | entries | toMap
+  | has | add | union | intersect | toList | toSet
   | toHex | fromHex | toBase64 | fromBase64
   | round | divide | toDecimal | parseDecimal | scale
   | toInt8 | toInt16 | toInt32 | toInt64 | toUInt8 | toUInt16 | toUInt32 | toUInt64
@@ -204,6 +210,22 @@ inductive Arms where
   deriving DecidableEq, Repr, Lean.ToExpr
 end
 
+/-- An entry of a map. -/
+def Ty.entry (k v : Ty) : Ty := .record (.cons "key" k (.cons "value" v .nil))
+def Value.entry (k v : Value) : Value := .record (.cons "key" k (.cons "value" v .nil))
+
+/-- Whether the type can be a map's key or a set's element: its values are whole numbers or text, so they have one
+order. A `Decimal` isn't, because `1.0` and `1.00` are one number and two values. -/
+def Ty.isKey : Ty → Bool
+  | .int | .text => true
+  | .scalar s => s.sized || s == .date || s == .time || s == .instant || s == .duration || s == .uuid || s == .uri
+  | _ => false
+
+/-- Whether a map with this key is a JSON object: the key's values are text. -/
+def Ty.textKey : Ty → Bool
+  | .text | .scalar .uuid | .scalar .uri => true
+  | _ => false
+
 /-- The union the language defines for `round` and `divide`. -/
 def Ty.rounding : Ty :=
   .union (.cons "HalfEven" Ty.unit (.cons "HalfUp" Ty.unit (.cons "Down" Ty.unit (.cons "Up" Ty.unit
@@ -219,6 +241,8 @@ mutual
 def Ty.show : Ty → String
   | .bool => "Bool" | .int => "Int" | .text => "Text" | .opaque => "Opaque"
   | .scalar s => s.name
+  | .map k v => "Map " ++ k.show ++ " " ++ v.show
+  | .set t => "Set " ++ t.show
   | .list t => "List " ++ t.show
   | .record fs => "{" ++ Fields.showFields fs ++ "}"
   | .union (.cons "none" (.record .nil) (.cons "some" t .nil)) => "(" ++ t.show ++ ")?"

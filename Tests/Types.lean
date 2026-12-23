@@ -238,7 +238,70 @@ def identifiers : IO Unit := do
       check s!"the search's values of {t} are of it, and there are two or more" (vs.all (fun v => hasType v ty) && vs.length > 1)
     | .error _ => check s!"{t} parses" false
 
+def maps : IO Unit := do
+  expectEq "a map is a type" ((tyE "Map Text Int").map Ty.show).toOption (some "Map Text Int")
+  expectEq "a map of lists" ((tyE "Map Date List Text?").map Ty.show).toOption (some "Map Date List (Text)?")
+  expectEq "a map in a record" ((tyE "{ units: Map Text Int, tags: Set Text }").map Ty.show).toOption
+    (some "{units: Map Text Int, tags: Set Text}")
+  expectEq "a set is a type" ((tyE "Set Int").map Ty.show).toOption (some "Set Int")
+  expectError "a record isn't a key" (tyE "Map { a: Int } Int") ["line 1", "key", "{a: Int}"]
+  expectError "a Bool isn't a key" (tyE "Map Bool Int") ["key", "Bool"]
+  expectError "a Decimal isn't a key, since 1.0 and 1.00 are the same number" (tyE "Map Decimal Int") ["key", "Decimal"]
+  expectError "a list isn't an element of a set" (tyE "Set List Int") ["Set", "List Int"]
+  for k in ["Int", "Int8", "UInt64", "Text", "Date", "Time", "Instant", "Duration", "Uuid", "Uri"] do
+    check s!"{k} is a key" (tyE s!"Map {k} Bool").toOption.isSome
+  -- A map whose key is text is a JSON object.
+  same "a map by text" "Map Text Int" "{\"a\":1,\"b\":2}"
+  same "an empty map" "Map Text Int" "{}"
+  expectEq "its value is its entries in the order of their keys" (read "Map Text Int" "{\"b\":2,\"a\":1}")
+    (some (.list (.cons (.record (.cons "key" (.text "a") (.cons "value" (.int 1) .nil)))
+      (.cons (.record (.cons "key" (.text "b") (.cons "value" (.int 2) .nil))) .nil))))
+  expectEq "keys out of order are put in order" (round "Map Text Int" "{\"b\":2,\"a\":1,\"c\":0}").toOption
+    (some "{\"a\":1,\"b\":2,\"c\":0}")
+  expectEq "text keys are in the order of their code points" (round "Map Text Int" "{\"b\":1,\"B\":2,\"a\":3,\"\":4}").toOption
+    (some "{\"\":4,\"B\":2,\"a\":3,\"b\":1}")
+  same "a map by UUID is an object" "Map Uuid Bool" "{\"123e4567-e89b-12d3-a456-426614174000\":true}"
+  expectError "two UUID keys that differ only in case are the same key"
+    (round "Map Uuid Bool" "{\"123e4567-e89b-12d3-a456-426614174000\":true,\"123E4567-e89b-12d3-a456-426614174000\":false}") ["twice"]
+  expectError "a key that isn't of the key type" (round "Map Uuid Bool" "{\"x\":true}") ["key", "Uuid"]
+  expectError "a value that isn't of the value type" (round "Map Text Int" "{\"a\":\"x\"}") ["a", "Int"]
+  expectError "a map by text isn't an array" (round "Map Text Int" "[]") ["Map Text Int", "object"]
+  -- A map with any other key is an array of pairs.
+  same "a map by number" "Map Int Text" "[{\"key\":-1,\"value\":\"a\"},{\"key\":10,\"value\":\"b\"}]"
+  same "an empty map by number" "Map Int Text" "[]"
+  expectEq "pairs out of order are put in order, as numbers" (round "Map Int Text" "[{\"key\":10,\"value\":\"b\"},{\"key\":9,\"value\":\"a\"}]").toOption
+    (some "[{\"key\":9,\"value\":\"a\"},{\"key\":10,\"value\":\"b\"}]")
+  same "a map by date" "Map Date Int" "[{\"key\":\"1999-12-31\",\"value\":1},{\"key\":\"2000-01-01\",\"value\":2}]"
+  expectError "the same key twice is refused" (round "Map Int Text" "[{\"key\":1,\"value\":\"a\"},{\"key\":1,\"value\":\"b\"}]") ["twice", "1"]
+  expectError "a pair without its value" (round "Map Int Text" "[{\"key\":1}]") ["value"]
+  expectError "a map by number isn't an object" (round "Map Int Text" "{}") ["Map Int Text", "array"]
+  -- Sets
+  same "a set" "Set Int" "[-1,2,10]"
+  same "an empty set" "Set Text" "[]"
+  expectEq "a set out of order is put in order" (round "Set Int" "[10,2,-1]").toOption (some "[-1,2,10]")
+  expectError "the same element twice is refused" (round "Set Text" "[\"a\",\"b\",\"a\"]") ["twice", "a"]
+  expectError "an element of the wrong type" (round "Set Int" "[1,\"a\"]") ["Int"]
+  -- The test of the type
+  let entry (k v : Value) : Value := .record (.cons "key" k (.cons "value" v .nil))
+  let mapTy := Ty.map .text .int
+  check "entries in order are a map" (hasType (Value.listOf [entry (.text "a") (.int 1), entry (.text "b") (.int 2)]) mapTy)
+  check "entries out of order aren't" (!hasType (Value.listOf [entry (.text "b") (.int 1), entry (.text "a") (.int 2)]) mapTy)
+  check "nor the same key twice" (!hasType (Value.listOf [entry (.text "a") (.int 1), entry (.text "a") (.int 2)]) mapTy)
+  check "nor a value of the wrong type" (!hasType (Value.listOf [entry (.text "a") (.text "x")]) mapTy)
+  check "a set in order is a set" (hasType (Value.listOf [.int 1, .int 2]) (.set .int) && !hasType (Value.listOf [.int 2, .int 1]) (.set .int)
+    && !hasType (Value.listOf [.int 1, .int 1]) (.set .int))
+  for t in ["Map Text Int", "Map Int8 Bool", "Set Int", "Set Text", "Map Date Set Uuid"] do
+    match tyE t with
+    | .ok ty =>
+      let (vs, _) := enumerate ty 3 200
+      check s!"the search's values of {t} are of it" (vs.all (fun v => hasType v ty))
+      check s!"and include the empty one, one entry and two" ([0, 1, 2].all (fun n => vs.any (fun v => match v with
+        | .list l => l.toList.length == n
+        | _ => false)))
+    | .error _ => check s!"{t} parses" false
+
 def run : IO Unit := do
+  maps
   identifiers
   calendar
   sized

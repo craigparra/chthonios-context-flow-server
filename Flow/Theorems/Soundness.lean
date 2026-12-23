@@ -19,8 +19,10 @@ theorem hasType_sound : ∀ (v : Value) (t : Ty), hasType v t = true → HasType
   | .bytes _, t, h => by cases t <;> simp [hasType] at h; exact .scalar h
   | .list vs, t, h => by
     cases t <;> simp [hasType] at h
-    · exact .scalar h
-    exact .list (allHave_sound vs _ h)
+    case scalar => exact .scalar h
+    case map => exact .map (allHave_sound vs _ h.1) h.2
+    case set => exact .set (allHave_sound vs _ h.1) h.2
+    case list => exact .list (allHave_sound vs _ h)
   | .record fs, t, h => by
     cases t <;> simp [hasType] at h
     · exact .scalar h
@@ -57,6 +59,8 @@ theorem hasType_complete : ∀ (v : Value) (t : Ty), HasType v t → hasType v t
   | .list vs, _, h => by
     cases h with
     | list h => simp [hasType, allHave_complete vs _ h]
+    | map h ha => simp [hasType, allHave_complete vs _ h, ha]
+    | set h ha => simp [hasType, allHave_complete vs _ h, ha]
     | scalar h => simp [hasType, h]
   | .record fs, _, h => by
     cases h with

@@ -1,4 +1,5 @@
 import Flow.Exec
+import Flow.Theorems.Keys
 /-!
 Theorem 4: the order of the branches doesn't matter. At an `each` edge, the place a branch fills depends only on
 that branch's own element. Running the elements in another order fills the same places in that other order, and
@@ -25,10 +26,6 @@ def place (run : Value → Option Run) (it : Value) : Value :=
     match r.rest with
     | .ended _ tag p => Value.some (.tag tag p)
     | _ => Value.none
-
-theorem toList_ofList : ∀ (l : List Value), (Values.ofList l).toList = l
-  | [] => rfl
-  | v :: rest => by simp [Values.ofList, Values.toList, toList_ofList rest]
 
 /-- When no branch halts, each place is its own element's place, in the elements' order. -/
 theorem places_filled (run : Value → Option Run) : ∀ (elems : Values),

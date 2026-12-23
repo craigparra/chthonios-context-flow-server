@@ -198,6 +198,16 @@ theorem hasType_opt {v : Value} {t : Ty} :
     · exact none_has t
     · exact some_has hp
 
+/-- A map is its entries, each a `{ key, value }` of the map's types, in the order of their keys. -/
+theorem hasType_map {m : Value} {k v : Ty} :
+    HasType m (.map k v) ↔ ∃ vs, m = .list vs ∧ AllHave vs (Ty.entry k v) ∧ ascending vs.toList = true :=
+  ⟨fun h => by cases h with | map hvs ha => exact ⟨_, rfl, hvs, ha⟩, fun ⟨_, h, hvs, ha⟩ => h ▸ .map hvs ha⟩
+
+/-- A set is its elements in order. -/
+theorem hasType_set {m : Value} {t : Ty} :
+    HasType m (.set t) ↔ ∃ vs, m = .list vs ∧ AllHave vs t ∧ ascending vs.toList = true :=
+  ⟨fun h => by cases h with | set hvs ha => exact ⟨_, rfl, hvs, ha⟩, fun ⟨_, h, hvs, ha⟩ => h ▸ .set hvs ha⟩
+
 /-- A value of a scalar type is one its test accepts. `flow_intro` uses it, and then the test says what the value
 is: for a sized integer, a number within the range. -/
 theorem hasType_scalar {v : Value} {s : Scalar} : HasType v (.scalar s) ↔ s.holds v = true :=
