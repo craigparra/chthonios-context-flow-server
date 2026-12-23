@@ -4,6 +4,8 @@ import Flow.Theorems.Ops
 /-! Theorem 1: an expression that passes the type checker evaluates to a value of its type. -/
 namespace Flow
 
+variable {wd : World}
+
 /-- Every name the context gives a type has a value of that type in the environment. -/
 def EnvHasType (env : Env) (ctx : Ctx) : Prop :=
   ∀ x t, ctx.lookup x = some t → ∃ v, env.lookup x = some v ∧ HasType v t
@@ -206,9 +208,9 @@ local macro "bad" h:ident : tactic =>
   `(tactic| simp [throw, throwThe, MonadExceptOf.throw, pure, Except.pure] at $h:ident)
 
 /-- What `typeOf` promises: the expected type is the type found, and evaluation gives a value of it. -/
-abbrev Sound (ctx : Ctx) (expect : Option Ty) (e : Expr) (t : Ty) : Prop :=
+abbrev Sound (wd : World) (ctx : Ctx) (expect : Option Ty) (e : Expr) (t : Ty) : Prop :=
   (∀ w, expect = some w → t = w) ∧
-    ∀ env, EnvHasType env ctx → ∃ v, eval env e = some v ∧ HasType v t
+    ∀ env, EnvHasType env ctx → ∃ v, eval wd env e = some v ∧ HasType v t
 
 theorem find_names : ∀ (cs : Fields) (n : String) (ct : Ty), cs.find? n = some ct → n ∈ cs.names
   | .nil, _, _, h => by simp [Fields.find?] at h
@@ -246,9 +248,9 @@ theorem leftInt_ok {first : Except String Ty} {arith : Bool} {again : Unit → E
     · exact .inr h
 
 theorem bin_sound {ctx : Ctx} {expect : Option Ty} {l r : Expr} {op : BinOp} {t : Ty}
-    (hl : ∀ ex t, typeOf ctx ex l = .ok t → Sound ctx ex l t)
-    (hr : ∀ ex t, typeOf ctx ex r = .ok t → Sound ctx ex r t)
-    (h : typeOf ctx expect (.bin op l r) = .ok t) : Sound ctx expect (.bin op l r) t := by
+    (hl : ∀ ex t, typeOf ctx ex l = .ok t → Sound wd ctx ex l t)
+    (hr : ∀ ex t, typeOf ctx ex r = .ok t → Sound wd ctx ex r t)
+    (h : typeOf ctx expect (.bin op l r) = .ok t) : Sound wd ctx expect (.bin op l r) t := by
   -- The left operand is a scalar: the operator is typed by `BinOp.scalar?`.
   have scalar : ∀ {s : Scalar}, typeOf ctx none l = .ok (.scalar s) →
       (match op.scalar? s with
@@ -256,7 +258,7 @@ theorem bin_sound {ctx : Ctx} {expect : Option Ty} {l r : Expr} {op : BinOp} {t 
           let _ ← typeOf ctx (some rt) r
           agree expect t
         | none => throw (s!"{op.show} isn't for {s.name}" ++ (if s.sized then ": use to_int(x)" else ""))) = .ok t →
-      Sound ctx expect (.bin op l r) t := by
+      Sound wd ctx expect (.bin op l r) t := by
     intro s hl' h
     split at h
     · rename_i rt t' hsig
@@ -369,9 +371,9 @@ theorem bin_sound {ctx : Ctx} {expect : Option Ty} {l r : Expr} {op : BinOp} {t 
        exact ⟨_, rfl, .bool⟩)
 
 theorem listOp_sound {ctx : Ctx} {expect : Option Ty} {xs body : Expr} {x : String} {op : ListOp} {t : Ty}
-    (hxs : ∀ ex t, typeOf ctx ex xs = .ok t → Sound ctx ex xs t)
-    (hbody : ∀ ctx' ex t, typeOf ctx' ex body = .ok t → Sound ctx' ex body t)
-    (h : typeOf ctx expect (.listOp op xs x body) = .ok t) : Sound ctx expect (.listOp op xs x body) t := by
+    (hxs : ∀ ex t, typeOf ctx ex xs = .ok t → Sound wd ctx ex xs t)
+    (hbody : ∀ ctx' ex t, typeOf ctx' ex body = .ok t → Sound wd ctx' ex body t)
+    (h : typeOf ctx expect (.listOp op xs x body) = .ok t) : Sound wd ctx expect (.listOp op xs x body) t := by
   simp only [typeOf] at h
   obtain ⟨tx, hx, h⟩ := bind_ok h
   split at h
@@ -383,7 +385,7 @@ theorem listOp_sound {ctx : Ctx} {expect : Option Ty} {xs body : Expr} {x : Stri
       refine ⟨hw, fun env henv => ?_⟩
       obtain ⟨v, hv, hvt⟩ := (hxs _ _ hx).2 env henv
       obtain ⟨vs, rfl, hvs⟩ := list_inv hvt
-      obtain ⟨ws, hws, hwst⟩ := mapVals_sound (f := fun v => eval ((x, v) :: env) body)
+      obtain ⟨ws, hws, hwst⟩ := mapVals_sound (f := fun v => eval wd ((x, v) :: env) body)
         (fun v hv => (hbody _ _ _ hb).2 _ (env_extend henv hv)) vs hvs
       exact ⟨.list ws, by simp [eval, hv, hws], .list hwst⟩
     case filter =>
@@ -394,7 +396,7 @@ theorem listOp_sound {ctx : Ctx} {expect : Option Ty} {xs body : Expr} {x : Stri
       refine ⟨hw, fun env henv => ?_⟩
       obtain ⟨v, hv, hvt⟩ := (hxs _ _ hx).2 env henv
       obtain ⟨vs, rfl, hvs⟩ := list_inv hvt
-      obtain ⟨ws, hws, hwst⟩ := filterVals_sound (f := fun v => eval ((x, v) :: env) body)
+      obtain ⟨ws, hws, hwst⟩ := filterVals_sound (f := fun v => eval wd ((x, v) :: env) body)
         (fun v hv => (hbody _ _ _ hb).2 _ (env_extend henv hv)) vs hvs
       exact ⟨.list ws, by simp [eval, hv, hws], .list hwst⟩
     case all =>
@@ -405,7 +407,7 @@ theorem listOp_sound {ctx : Ctx} {expect : Option Ty} {xs body : Expr} {x : Stri
       refine ⟨hw, fun env henv => ?_⟩
       obtain ⟨v, hv, hvt⟩ := (hxs _ _ hx).2 env henv
       obtain ⟨vs, rfl, hvs⟩ := list_inv hvt
-      obtain ⟨b, hb'⟩ := allVals_sound (f := fun v => eval ((x, v) :: env) body)
+      obtain ⟨b, hb'⟩ := allVals_sound (f := fun v => eval wd ((x, v) :: env) body)
         (fun v hv => (hbody _ _ _ hb).2 _ (env_extend henv hv)) vs hvs
       exact ⟨.bool b, by simp [eval, hv, hb'], .bool⟩
     case any =>
@@ -416,7 +418,7 @@ theorem listOp_sound {ctx : Ctx} {expect : Option Ty} {xs body : Expr} {x : Stri
       refine ⟨hw, fun env henv => ?_⟩
       obtain ⟨v, hv, hvt⟩ := (hxs _ _ hx).2 env henv
       obtain ⟨vs, rfl, hvs⟩ := list_inv hvt
-      obtain ⟨b, hb'⟩ := anyVals_sound (f := fun v => eval ((x, v) :: env) body)
+      obtain ⟨b, hb'⟩ := anyVals_sound (f := fun v => eval wd ((x, v) :: env) body)
         (fun v hv => (hbody _ _ _ hb).2 _ (env_extend henv hv)) vs hvs
       exact ⟨.bool b, by simp [eval, hv, hb'], .bool⟩
     case sortBy =>
@@ -427,7 +429,7 @@ theorem listOp_sound {ctx : Ctx} {expect : Option Ty} {xs body : Expr} {x : Stri
         refine ⟨hw, fun env henv => ?_⟩
         obtain ⟨v, hv, hvt⟩ := (hxs _ _ hx).2 env henv
         obtain ⟨vs, rfl, hvs⟩ := list_inv hvt
-        obtain ⟨keys, hkeys, hkeyst⟩ := mapVals_sound (f := fun v => eval ((x, v) :: env) body)
+        obtain ⟨keys, hkeys, hkeyst⟩ := mapVals_sound (f := fun v => eval wd ((x, v) :: env) body)
           (fun v hv => (hbody _ _ _ hb).2 _ (env_extend henv hv)) vs hvs
         exact ⟨Value.listOf (sortByKeys keys vs.toList), by simp [eval, hv, hkeys],
           listOf_has fun w hw => toList_have hvs w (mem_sortedPairs _ hw)⟩
@@ -436,7 +438,7 @@ theorem listOp_sound {ctx : Ctx} {expect : Option Ty} {xs body : Expr} {x : Stri
 
 mutual
 theorem sound_expr : ∀ (e : Expr) (ctx : Ctx) (expect : Option Ty) (t : Ty),
-    typeOf ctx expect e = .ok t → Sound ctx expect e t
+    typeOf ctx expect e = .ok t → Sound wd ctx expect e t
   | .lit v, ctx, expect, t, h => by
     cases v <;> simp only [typeOf] at h
     · obtain ⟨rfl, hw⟩ := agree_ok h; exact ⟨hw, fun _ _ => ⟨_, rfl, .bool⟩⟩
@@ -537,7 +539,7 @@ theorem sound_expr : ∀ (e : Expr) (ctx : Ctx) (expect : Option Ty) (t : Ty),
           obtain ⟨ot, harms, h⟩ := bind_ok h
           obtain ⟨hexp, hrun⟩ := sound_arms arms ctx cs expect ot harms
           have covered : ∀ env, EnvHasType env ctx →
-              ∃ n p ct, eval env e = some (.tag n p) ∧ cs.find? n = some ct ∧ HasType p ct ∧ n ∈ arms.tags := by
+              ∃ n p ct, eval wd env e = some (.tag n p) ∧ cs.find? n = some ct ∧ HasType p ct ∧ n ∈ arms.tags := by
             intro env henv
             obtain ⟨v, hv, hvt⟩ := (sound_expr e ctx none _ he).2 env henv
             obtain ⟨n, p, ct, rfl, hf, hp⟩ := union_inv hvt
@@ -609,7 +611,7 @@ theorem sound_expr : ∀ (e : Expr) (ctx : Ctx) (expect : Option Ty) (t : Ty),
       obtain ⟨v, hv, hvt⟩ := (sound_expr xs ctx _ _ hx).2 env henv
       obtain ⟨vs, rfl, hvs⟩ := list_inv hvt
       obtain ⟨iv, hiv, hivt⟩ := (sound_expr init ctx _ _ hi).2 env henv
-      obtain ⟨r, hr, hrt⟩ := foldVals_sound (f := fun a v => eval ((x, v) :: (acc, a) :: env) body)
+      obtain ⟨r, hr, hrt⟩ := foldVals_sound (f := fun a v => eval wd ((x, v) :: (acc, a) :: env) body)
         (fun a v ha hv => (sound_expr body _ _ _ hb).2 _ (env_extend (env_extend henv ha) hv)) vs iv hvs hivt
       exact ⟨r, by simp [eval, hv, hiv, hr], hrt⟩
     · bad h
@@ -646,7 +648,7 @@ theorem sound_expr : ∀ (e : Expr) (ctx : Ctx) (expect : Option Ty) (t : Ty),
     exact ⟨v, by simp [eval, hvs, hv], hvt⟩
 theorem sound_args : ∀ (es : Exprs) (ctx : Ctx) (op : Op) (expect : Option Ty) (before ts : List Ty),
     typeArgs ctx op expect before es = .ok ts →
-    ∀ env, EnvHasType env ctx → ∃ vs, evalList env es = some vs ∧ ArgsHave vs.toList ts
+    ∀ env, EnvHasType env ctx → ∃ vs, evalList wd env es = some vs ∧ ArgsHave vs.toList ts
   | .nil, ctx, op, expect, before, ts, h => by
     simp only [typeArgs] at h
     bad h
@@ -664,7 +666,7 @@ theorem sound_args : ∀ (es : Exprs) (ctx : Ctx) (op : Op) (expect : Option Ty)
     exact ⟨.cons v vs, by simp [evalList, hv, hvs], .cons hvt hvst⟩
 theorem sound_fields : ∀ (efs : EFields) (ctx : Ctx) (hint : Fields) (fs : Fields),
     typeFields ctx hint efs = .ok fs →
-    ∀ env, EnvHasType env ctx → ∃ vs, evalFields env efs = some vs ∧ FieldsHave vs fs
+    ∀ env, EnvHasType env ctx → ∃ vs, evalFields wd env efs = some vs ∧ FieldsHave vs fs
   | .nil, ctx, hint, fs, h => by
     simp only [typeFields] at h
     bad h
@@ -682,7 +684,7 @@ theorem sound_fields : ∀ (efs : EFields) (ctx : Ctx) (hint : Fields) (fs : Fie
     exact ⟨.cons n v vs, by simp [evalFields, hv, hvs], .cons hvt hvst⟩
 theorem sound_elems : ∀ (es : Exprs) (ctx : Ctx) (et : Ty),
     typeElems ctx et es = .ok () →
-    ∀ env, EnvHasType env ctx → ∃ vs, evalList env es = some vs ∧ AllHave vs et
+    ∀ env, EnvHasType env ctx → ∃ vs, evalList wd env es = some vs ∧ AllHave vs et
   | .nil, ctx, et, h => fun _ _ => ⟨.nil, rfl, .nil⟩
   | .cons e rest, ctx, et, h => by
     simp only [typeElems] at h
@@ -697,7 +699,7 @@ theorem sound_arms : ∀ (arms : Arms) (ctx : Ctx) (cs : Fields) (expect : Optio
     typeArms ctx cs expect arms = .ok ot →
     (∀ w, expect = some w → ∀ t, ot = some t → t = w) ∧
     ∀ env n ct p, EnvHasType env ctx → cs.find? n = some ct → HasType p ct → n ∈ arms.tags →
-      ∃ t v, ot = some t ∧ evalArms env n p arms = some v ∧ HasType v t
+      ∃ t v, ot = some t ∧ evalArms wd env n p arms = some v ∧ HasType v t
   | .nil, ctx, cs, expect, ot, h => by
     simp only [typeArms] at h
     bad h
@@ -737,7 +739,7 @@ theorem sound_arms : ∀ (arms : Arms) (ctx : Ctx) (cs : Fields) (expect : Optio
 end
 
 theorem eval_sound {ctx : Ctx} {env : Env} {e : Expr} {expect : Option Ty} {t : Ty} :
-    typeOf ctx expect e = .ok t → EnvHasType env ctx → ∃ v, eval env e = some v ∧ HasType v t :=
+    typeOf ctx expect e = .ok t → EnvHasType env ctx → ∃ v, eval wd env e = some v ∧ HasType v t :=
   fun h henv => (sound_expr e ctx expect t h).2 env henv
 
 end Flow

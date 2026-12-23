@@ -1,4 +1,5 @@
 import Flow.Syntax
+import Flow.World
 import Flow.Typing
 /-!
 The evaluator. It is total: every expression gives a value, or `none` when it is stuck, and a well-typed
@@ -79,83 +80,83 @@ def evalBin (op : BinOp) (a b : Value) : Option Value :=
 
 mutual
 /-- The value of `e` under `env`, or `none` when it is stuck. -/
-def eval (env : Env) (e : Expr) : Option Value :=
+def eval (wd : World) (env : Env) (e : Expr) : Option Value :=
   match e with
   | .lit v => some v
   | .scalar _ v => some v
   | .var x => env.lookup x
   | .field e f =>
-    match eval env e with
+    match eval wd env e with
     | some (.record fs) => fs.find? f
     | _ => none
-  | .record efs => (evalFields env efs).map .record
-  | .tag n p => (eval env p).map (.tag n)
+  | .record efs => (evalFields wd env efs).map .record
+  | .tag n p => (eval wd env p).map (.tag n)
   | .ite c t e =>
-    match eval env c with
-    | some (.bool true) => eval env t
-    | some (.bool false) => eval env e
+    match eval wd env c with
+    | some (.bool true) => eval wd env t
+    | some (.bool false) => eval wd env e
     | _ => none
   | .matchOn e arms =>
-    match eval env e with
-    | some (.tag n p) => evalArms env n p arms
+    match eval wd env e with
+    | some (.tag n p) => evalArms wd env n p arms
     | _ => none
   | .letIn x e body =>
-    match eval env e with
-    | some v => eval ((x, v) :: env) body
+    match eval wd env e with
+    | some v => eval wd ((x, v) :: env) body
     | none => none
   | .bin op l r =>
-    match eval env l, eval env r with
+    match eval wd env l, eval wd env r with
     | some a, some b => evalBin op a b
     | _, _ => none
   | .not e =>
-    match eval env e with
+    match eval wd env e with
     | some (.bool b) => some (.bool (!b))
     | _ => none
   | .listOp op xs x body =>
-    match eval env xs with
+    match eval wd env xs with
     | some (.list vs) =>
       match op with
-      | .map => (mapVals (fun v => eval ((x, v) :: env) body) vs).map .list
-      | .filter => (filterVals (fun v => eval ((x, v) :: env) body) vs).map .list
-      | .all => (allVals (fun v => eval ((x, v) :: env) body) vs).map .bool
-      | .any => (anyVals (fun v => eval ((x, v) :: env) body) vs).map .bool
+      | .map => (mapVals (fun v => eval wd ((x, v) :: env) body) vs).map .list
+      | .filter => (filterVals (fun v => eval wd ((x, v) :: env) body) vs).map .list
+      | .all => (allVals (fun v => eval wd ((x, v) :: env) body) vs).map .bool
+      | .any => (anyVals (fun v => eval wd ((x, v) :: env) body) vs).map .bool
       | .sortBy =>
-        match mapVals (fun v => eval ((x, v) :: env) body) vs with
+        match mapVals (fun v => eval wd ((x, v) :: env) body) vs with
         | some keys => some (Value.listOf (sortByKeys keys vs.toList))
         | none => none
     | _ => none
   | .length xs =>
-    match eval env xs with
+    match eval wd env xs with
     | some (.list vs) => some (.int vs.length)
     | _ => none
   | .fold xs init acc x body =>
-    match eval env xs, eval env init with
-    | some (.list vs), some i => foldVals (fun a v => eval ((x, v) :: (acc, a) :: env) body) i vs
+    match eval wd env xs, eval wd env init with
+    | some (.list vs), some i => foldVals (fun a v => eval wd ((x, v) :: (acc, a) :: env) body) i vs
     | _, _ => none
-  | .listLit es => (evalList env es).map .list
+  | .listLit es => (evalList wd env es).map .list
   | .call op args =>
-    match evalList env args with
+    match evalList wd env args with
     | some vs => op.run vs.toList
     | none => none
-def evalFields (env : Env) (efs : EFields) : Option VFields :=
+def evalFields (wd : World) (env : Env) (efs : EFields) : Option VFields :=
   match efs with
   | .nil => some .nil
   | .cons n e rest =>
-    match eval env e, evalFields env rest with
+    match eval wd env e, evalFields wd env rest with
     | some v, some vs => some (.cons n v vs)
     | _, _ => none
-def evalList (env : Env) (es : Exprs) : Option Values :=
+def evalList (wd : World) (env : Env) (es : Exprs) : Option Values :=
   match es with
   | .nil => some .nil
   | .cons e rest =>
-    match eval env e, evalList env rest with
+    match eval wd env e, evalList wd env rest with
     | some v, some vs => some (.cons v vs)
     | _, _ => none
 /-- Takes the first arm for the case `n`, with the payload `p` bound to the arm's name. -/
-def evalArms (env : Env) (n : String) (p : Value) (arms : Arms) : Option Value :=
+def evalArms (wd : World) (env : Env) (n : String) (p : Value) (arms : Arms) : Option Value :=
   match arms with
   | .nil => none
-  | .cons t x body rest => if t = n then eval ((x, p) :: env) body else evalArms env n p rest
+  | .cons t x body rest => if t = n then eval wd ((x, p) :: env) body else evalArms wd env n p rest
 end
 
 end Flow

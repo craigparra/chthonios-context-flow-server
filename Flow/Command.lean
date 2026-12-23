@@ -9,7 +9,7 @@ def readAnswer (n : Node) (pair : Json) : Except String (Value × Value) := do
   let oj ← (pair.getObjVal? "out").mapError (fun _ => "out is missing")
   let i ← (Value.fromJson n.inTy ij).mapError (fun e => s!"in: {e}")
   let o ← (Value.fromJson (.union n.out) oj).mapError (fun e => s!"out: {e}")
-  if ensuresHolds n i o then pure (i, o) else throw "it breaks the node's ensures"
+  if ensuresHolds World.none n i o then pure (i, o) else throw "it breaks the node's ensures"
 
 /-- Answers from a file: an object from a node's name to a list of `in` and `out` pairs. Every answer must be for a
 node that exists, be of its types and keep its `ensures`. A mistake is refused, not passed over. -/
@@ -71,7 +71,7 @@ def runRequest (flows : List Flow) (flowName : String) (input : Json) (answers :
   let ans ← match answers with
     | none => pure (exampleAnswers flows)
     | some j => readAnswers flows j
-  pure (Run.toJson flows (exec flows f ans v (fuel flows f)))
+  pure (Run.toJson flows (exec World.none flows f ans v (fuel flows f)))
 
 /-- One step of a function node: its output, the edge it takes, and each node that starts next with its input.
 
@@ -85,11 +85,11 @@ def stepRequest (flows : List Flow) (flowName nodeName : String) (input : Json) 
     | .function, some tr => pure tr
     | _, _ => throw s!"the node {n.name} isn't a function, so it can't be stepped"
   let i ← readInput n input
-  let v ← match eval [("in", i)] tr with
+  let v ← match eval World.none [("in", i)] tr with
     | some v => pure v
     | none => throw s!"the node {n.name}: the transform is stuck"
   let goes (flow node : String) (w : Value) : Run := ⟨[⟨flow, node, w, none, none⟩], .handedOff node w⟩
-  let r := follow flows (fun g w => goes g.name g.start w) (fun dst w _ => goes f.name dst w)
+  let r := follow World.none flows (fun g w => goes g.name g.start w) (fun dst w _ => goes f.name dst w)
     f n n.name i (fullBudget f) v []
   let edge := r.visits.head?.bind (·.edge)
   let after := r.visits.drop 1
@@ -116,7 +116,7 @@ def judgeRequest (flows : List Flow) (flowName nodeName : String) (input output 
   match Value.fromJson (.union n.outW) output with
   | .error e => pure (no s!"the output isn't of the node's type: {e}")
   | .ok o =>
-    if ensuresHolds n i o then pure (Json.mkObj [("ok", .bool true)])
+    if ensuresHolds World.none n i o then pure (Json.mkObj [("ok", .bool true)])
     else pure (no s!"the output breaks the node's ensures: {n.ensuresText}")
 
 end Flow

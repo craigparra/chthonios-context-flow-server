@@ -172,10 +172,10 @@ def edgeOkWith (r : List (String × Nat)) (flows : List Flow) (f : Flow) (e : Ed
 def edgeOk (flows : List Flow) (f : Flow) (e : Edge) : Bool := edgeOkWith (ranks f) flows f e
 
 /-- Whether an output keeps the node's `ensures`, for an input. A node without one promises nothing. -/
-def ensuresHolds (n : Node) (i o : Value) : Bool :=
+def ensuresHolds (wd : World) (n : Node) (i o : Value) : Bool :=
   match n.ensures with
   | none => true
-  | some ens => eval [("out", o), ("in", i)] ens == some (.bool true)
+  | some ens => eval wd [("out", o), ("in", i)] ens == some (.bool true)
 
 def need (ok : Bool) (subject message : String) : List Fault :=
   if ok then [] else [⟨subject, message⟩]
@@ -350,7 +350,7 @@ def promiseFaults (n : Node) : List Fault :=
   need (n.kind != .flow || n.ensures.isNone) n.name
     "a flow node takes no ensures: what it gives is what its flow ends with, so write ensures on that flow's nodes"
   ++ n.examples.zipIdx.flatMap (fun (ex, i) =>
-      need (ensuresHolds n ex.1 ex.2) n.name s!"example {i} breaks the node's ensures")
+      need (ensuresHolds World.none n ex.1 ex.2) n.name s!"example {i} breaks the node's ensures")
 
 def nodeFaults (flows : List Flow) (f : Flow) (n : Node) : List Fault :=
   let detail := nodeDetail flows f n ++ promiseFaults n

@@ -6,6 +6,8 @@ takes. This file also turns "the checker found no faults" into the facts the oth
 -/
 namespace Flow
 
+variable {wd : World}
+
 /-- Every flow in the file passes the structural checker. -/
 def Checked (flows : List Flow) : Prop := ∀ f ∈ flows, faultsOf flows f = []
 
@@ -209,11 +211,11 @@ theorem checked_bind {flows : List Flow} (hc : Checked flows) {f : Flow} (hf : f
     (he : e ∈ f.edges) (hnone : e.each = none) {n : Node} {ct : Ty} (hn : f.node? e.src = some n)
     (hct : n.out.find? e.onCase = some ct) {payload input : Value} (hp : HasType payload ct)
     (hi : HasType input n.inTy) :
-    ∃ d w, f.node? e.dst = some d ∧ eval [("out", payload), ("in", input)] e.bind = some w ∧ HasType w d.inTy := by
+    ∃ d w, f.node? e.dst = some d ∧ eval wd [("out", payload), ("in", input)] e.bind = some w ∧ HasType w d.inTy := by
   obtain ⟨d, t, hd, ht, _⟩ := edge_plain (edge_ok hc hf he) hnone hn hct
-  have htd : t = d.inTy := (sound_expr _ _ _ _ ht).1 _ rfl
+  have htd : t = d.inTy := (sound_expr (wd := wd) _ _ _ _ ht).1 _ rfl
   subst htd
-  obtain ⟨w, hw, hwt⟩ := eval_sound ht (edge_env hp hi)
+  obtain ⟨w, hw, hwt⟩ := eval_sound (wd := wd) ht (edge_env hp hi)
   exact ⟨d, w, hd, hw, hwt⟩
 
 end Flow

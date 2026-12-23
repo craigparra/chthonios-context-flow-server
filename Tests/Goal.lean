@@ -28,7 +28,7 @@ def refutes (path flow id : String) : IO Unit := do
       let i := (j.getObjVal? "in").bind (Value.fromJson n.inTy)
       let out := (j.getObjVal? "out").bind (Value.fromJson (.union n.outW))
       match i, out with
-      | .ok i, .ok out => expectEq s!"{path}: the counterexample of {id} fails its goal" (o.goal.fails i out) (some true)
+      | .ok i, .ok out => expectEq s!"{path}: the counterexample of {id} fails its goal" (o.goal.fails World.none i out) (some true)
       | _, _ => check s!"{path}: the counterexample of {id} reads back" false
     | _ => check s!"{path}: {id} is refuted" false
   | _, _ => check s!"{path}: has {id}" false
@@ -76,9 +76,9 @@ def run : IO Unit := do
 
   -- What the search skips, it skips because the goal isn't about it.
   let g : Goal := .guards .bool (.anyOutput (Fields.ofList [("A", .bool), ("B", .bool)]) none) "A" [none]
-  expectEq "fails: another case isn't in scope" (g.fails (.bool true) (.tag "B" (.bool true))) none
-  expectEq "fails: one edge with no guard always accepts" (g.fails (.bool true) (.tag "A" (.bool true))) (some false)
+  expectEq "fails: another case isn't in scope" (g.fails World.none (.bool true) (.tag "B" (.bool true))) none
+  expectEq "fails: one edge with no guard always accepts" (g.fails World.none (.bool true) (.tag "A" (.bool true))) (some false)
   let dead : Goal := .never .bool (.anyOutput (Fields.ofList [("A", .bool)]) none) "A" (exprOf "out and not out")
-  expectEq "fails: a guard that never holds" ((dead.fails (.bool true) (.tag "A" (.bool true)), dead.fails (.bool true) (.tag "A" (.bool false)))) (some false, some false)
+  expectEq "fails: a guard that never holds" ((dead.fails World.none (.bool true) (.tag "A" (.bool true)), dead.fails World.none (.bool true) (.tag "A" (.bool false)))) (some false, some false)
 
 end Tests.Goal

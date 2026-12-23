@@ -32,22 +32,22 @@ inductive Goal where
   deriving DecidableEq, Repr, Lean.ToExpr
 
 /-- Whether an expression gives `true`. -/
-def givesTrue (env : Env) (e : Expr) : Bool := eval env e == some (.bool true)
+def givesTrue (wd : World) (env : Env) (e : Expr) : Bool := eval wd env e == some (.bool true)
 
 /-- Whether an edge with this guard accepts. An edge with no guard always does. -/
-def accepts (env : Env) : Option Expr → Bool
+def accepts (wd : World) (env : Env) : Option Expr → Bool
   | none => true
-  | some g => givesTrue env g
+  | some g => givesTrue wd env g
 
 /-- What a guard sees: the output's payload as `out`, and the node's input as `in`. -/
 def guardEnv (i p : Value) : Env := [("out", p), ("in", i)]
 
 /-- The node may give the output `o` for the input `i`. -/
-def Source.gives (s : Source) (i o : Value) : Prop :=
+def Source.gives (s : Source) (wd : World) (i o : Value) : Prop :=
   match s with
-  | .transform tr out => eval [("in", i)] tr = some o ∧ HasType o (.union out)
+  | .transform tr out => eval wd [("in", i)] tr = some o ∧ HasType o (.union out)
   | .anyOutput out none => HasType o (.union out)
-  | .anyOutput out (some ens) => HasType o (.union out) ∧ givesTrue [("out", o), ("in", i)] ens = true
+  | .anyOutput out (some ens) => HasType o (.union out) ∧ givesTrue wd [("out", o), ("in", i)] ens = true
 
 /-- Every place of a gathering node's input is filled. -/
 def filled (i : Value) : Bool :=
@@ -58,15 +58,19 @@ def filled (i : Value) : Bool :=
     | _ => false
   | _ => false
 
-def Goal.Holds : Goal → Prop
+/-- What a goal says in one world. -/
+def Goal.HoldsIn (wd : World) : Goal → Prop
   | .guards inTy s tag gs =>
-    ∀ i p, HasType i inTy → s.gives i (.tag tag p) → (gs.filter (accepts (guardEnv i p))).length = 1
+    ∀ i p, HasType i inTy → s.gives wd i (.tag tag p) → (gs.filter (accepts wd (guardEnv i p))).length = 1
   | .never inTy s tag g =>
-    ∀ i p, HasType i inTy → s.gives i (.tag tag p) → givesTrue (guardEnv i p) g = false
+    ∀ i p, HasType i inTy → s.gives wd i (.tag tag p) → givesTrue wd (guardEnv i p) g = false
   | .gather inTy s =>
-    ∀ i p, HasType i inTy → filled i = true → ¬ s.gives i (.tag "Wait" p)
+    ∀ i p, HasType i inTy → filled i = true → ¬ s.gives wd i (.tag "Wait" p)
   | .ensures inTy s ens =>
-    ∀ i o, HasType i inTy → s.gives i o → givesTrue [("out", o), ("in", i)] ens = true
+    ∀ i o, HasType i inTy → s.gives wd i o → givesTrue wd [("out", o), ("in", i)] ens = true
+
+/-- What a proof proves. -/
+def Goal.Holds (g : Goal) : Prop := g.HoldsIn World.none
 
 def Goal.inTy : Goal → Ty
   | .guards t _ _ _ | .never t _ _ _ | .gather t _ | .ensures t _ _ => t
@@ -77,12 +81,12 @@ def Goal.source : Goal → Source
 
 /-- What the search tries: whether the pair of an input and an output the node may give for it breaks the goal.
 `none` when the goal isn't about the pair. -/
-def Goal.fails (g : Goal) (i o : Value) : Option Bool :=
+def Goal.fails (g : Goal) (wd : World) (i o : Value) : Option Bool :=
   match g, o with
-  | .guards _ _ tag gs, .tag t p => if t == tag then some ((gs.filter (accepts (guardEnv i p))).length != 1) else none
-  | .never _ _ tag guard, .tag t p => if t == tag then some (givesTrue (guardEnv i p) guard) else none
+  | .guards _ _ tag gs, .tag t p => if t == tag then some ((gs.filter (accepts wd (guardEnv i p))).length != 1) else none
+  | .never _ _ tag guard, .tag t p => if t == tag then some (givesTrue wd (guardEnv i p) guard) else none
   | .gather _ _, .tag t _ => if filled i then some (t == "Wait") else none
-  | .ensures _ _ ens, o => some (!givesTrue [("out", o), ("in", i)] ens)
+  | .ensures _ _ ens, o => some (!givesTrue wd [("out", o), ("in", i)] ens)
   | _, _ => none
 
 /-- Where a node's outputs come from. A flow node takes no `ensures`: what it gives is what its flow ends with. -/

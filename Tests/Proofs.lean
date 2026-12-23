@@ -81,7 +81,7 @@ example : (flow_goal% "examples/fading-echo.json" "echo-words" "ensures:join").H
   flow_eval
 
 /-- `flow_eval` sees through a call of an operation. -/
-example (d : Int) : Flow.eval [("x", Flow.Value.none)]
+example (d : Int) : Flow.eval Flow.World.none [("x", Flow.Value.none)]
     (.call .default (.cons (.var "x") (.cons (.lit (.int d)) .nil))) = some (.int d) := by
   flow_eval
 

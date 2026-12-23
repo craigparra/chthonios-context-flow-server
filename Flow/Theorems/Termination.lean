@@ -7,6 +7,8 @@ or stops where no single edge accepts an output, which is the one thing the stru
 -/
 namespace Flow
 
+variable {wd : World}
+
 /-- A rest that a checked flow may come to. An ending carries a value of the type the flow declares for that case.
 `gaps` says whether the run may stop where no single edge accepts an output: the structure can't rule that out, and
 the guards obligations can (`exec_no_gap`). -/
@@ -119,20 +121,20 @@ theorem spend_lt (b : Budget) : ∀ (es : List Edge) (e : Edge), e ∈ es → b 
       omega
 
 theorem guard_holds {ctx : Ctx} {env : Env} {e : Edge} (h : guardOk ctx e.guard = true) (henv : EnvHasType env ctx) :
-    ∃ b, guardHolds env e = some b := by
+    ∃ b, guardHolds wd env e = some b := by
   unfold guardHolds
   unfold guardOk at h
   split at h
   · rename_i hg; simp [hg]
   · rename_i g hg
     obtain ⟨t, ht⟩ := isOk_ok h
-    have htb : t = .bool := (sound_expr _ _ _ _ ht).1 _ rfl
+    have htb : t = .bool := (sound_expr (wd := wd) _ _ _ _ ht).1 _ rfl
     subst htb
-    obtain ⟨v, hv, hvt⟩ := eval_sound ht henv
+    obtain ⟨v, hv, hvt⟩ := eval_sound (wd := wd) ht henv
     obtain ⟨b, rfl⟩ := bool_inv hvt
     exact ⟨b, by simp [hg, hv]⟩
 
-theorem pick_one {env : Env} {es : List Edge} {e : Edge} (h : pick env es = .one e) : e ∈ es := by
+theorem pick_one {env : Env} {es : List Edge} {e : Edge} (h : pick wd env es = .one e) : e ∈ es := by
   unfold pick at h
   split at h
   · simp at h
@@ -140,12 +142,12 @@ theorem pick_one {env : Env} {es : List Edge} {e : Edge} (h : pick env es = .one
     · rename_i e' hfilter
       simp at h
       subst h
-      have : e' ∈ es.filter (fun e => guardHolds env e == some true) := by simp [hfilter]
+      have : e' ∈ es.filter (fun e => guardHolds wd env e == some true) := by simp [hfilter]
       exact (List.mem_filter.mp this).1
     · simp at h
 
-theorem pick_not_stuck {env : Env} {es : List Edge} (h : ∀ e ∈ es, ∃ b, guardHolds env e = some b) (en : String) :
-    pick env es ≠ .stuck en := by
+theorem pick_not_stuck {env : Env} {es : List Edge} (h : ∀ e ∈ es, ∃ b, guardHolds wd env e = some b) (en : String) :
+    pick wd env es ≠ .stuck en := by
   unfold pick
   split
   · rename_i e hfind
@@ -209,16 +211,16 @@ abbrev SubFine (gaps : Bool) (flows : List Flow) (f : Flow) (sub : Flow → Valu
 theorem produce_fine {gaps : Bool} {flows : List Flow} {answers : Answers} {sub : Flow → Value → Run} {f : Flow}
     {n : Node} {name : String} {input : Value} (hc : Checked flows) (hw : WellTyped flows answers) (hf : f ∈ flows)
     (hn : f.node? name = some n) (hi : HasType input n.inTy) (hsub : SubFine gaps flows f sub) :
-    match produce flows answers sub f n name input with
+    match produce wd flows answers sub f n name input with
     | .stop r => Fine gaps f r.rest
     | .out v _ => HasType v (.union n.outW) := by
   have hok := node_ok hc hf hn
   have answered : n.kind ≠ .function → n.kind ≠ .flow →
-      match produce flows answers sub f n name input with
+      match produce wd flows answers sub f n name input with
       | .stop r => Fine gaps f r.rest
       | .out v _ => HasType v (.union n.outW) := by
     intro h1 h2
-    have hprod : produce flows answers sub f n name input =
+    have hprod : produce wd flows answers sub f n name input =
         match answers f.name name input with
         | some v => .out v []
         | none => .stop ⟨[], .unanswered name input⟩ := by
@@ -231,10 +233,10 @@ theorem produce_fine {gaps : Bool} {flows : List Flow} {answers : Answers} {sub 
   cases hk : n.kind with
   | function =>
     obtain ⟨tr, t, htr, ht⟩ := node_function hok hk
-    have htt : t = .union n.outW := (sound_expr _ _ _ _ ht).1 _ rfl
+    have htt : t = .union n.outW := (sound_expr (wd := wd) _ _ _ _ ht).1 _ rfl
     subst htt
     have henv : EnvHasType [("in", input)] (nodeCtx n) := env_extend (fun _ _ h => by simp at h) hi
-    obtain ⟨v, hv, hvt⟩ := eval_sound ht henv
+    obtain ⟨v, hv, hvt⟩ := eval_sound (wd := wd) ht henv
     simp only [produce, hk, htr, hv]
     exact hvt
   | flow =>
@@ -273,12 +275,12 @@ theorem follow_fine {gaps : Bool} {flows : List Flow} {sub : Flow → Value → 
     (hv : HasType v (.union n.outW)) (hsub : SubFine gaps flows f sub)
     (hgap : gaps = false → ∀ tag payload ct matching, v = .tag tag payload → n.out.find? tag = some ct →
       HasType payload ct → ¬ n.ends.contains tag = true →
-      pick [("out", payload), ("in", input)] (f.edges.filter (fun e => e.src == name && e.onCase == tag))
+      pick wd [("out", payload), ("in", input)] (f.edges.filter (fun e => e.src == name && e.onCase == tag))
         ≠ .notOne matching)
     (hcont : ∀ dst d w b', f.node? dst = some d → HasType w d.inTy →
       budgetSum f b' * (maxRank f + 1) + rankOf f dst < budgetSum f budget * (maxRank f + 1) + rankOf f name →
       Fine gaps f (cont dst w b').rest) :
-    Fine gaps f (follow flows sub cont f n name input budget v inner).rest := by
+    Fine gaps f (follow wd flows sub cont f n name input budget v inner).rest := by
   have hok := node_ok hc hf hn
   obtain ⟨tag, payload, ct0, rfl, _, _⟩ := union_inv hv
   unfold follow
@@ -324,9 +326,9 @@ theorem follow_fine {gaps : Bool} {flows : List Flow} {sub : Flow → Value → 
         split
         · rename_i hnone
           obtain ⟨d, t, hd, ht, halt⟩ := edge_plain heok hnone hsrc hcase
-          have htd : t = d.inTy := (sound_expr _ _ _ _ ht).1 _ rfl
+          have htd : t = d.inTy := (sound_expr (wd := wd) _ _ _ _ ht).1 _ rfl
           subst htd
-          obtain ⟨w, hw, hwt⟩ := eval_sound ht henv
+          obtain ⟨w, hw, hwt⟩ := eval_sound (wd := wd) ht henv
           simp only [hw]
           rcases halt with ⟨hb, hr⟩ | ⟨b, o, on, hb, ho, hon, hin, hr⟩
           · simp only [hb]
@@ -345,18 +347,18 @@ theorem follow_fine {gaps : Bool} {flows : List Flow} {sub : Flow → Value → 
         · rename_i ex hsome
           obtain ⟨d, et, gname, g, s, t, hd, hty, hvia, hg, hstart, hrank, hbt, hin, hr⟩ :=
             edge_each heok hsome hsrc hcase
-          obtain ⟨lv, hlv, hlvt⟩ := eval_sound hty henv
+          obtain ⟨lv, hlv, hlvt⟩ := eval_sound (wd := wd) hty henv
           obtain ⟨elems, rfl, helems⟩ := list_inv hlvt
-          have hts : t = s.inTy := (sound_expr _ _ _ _ hbt).1 _ rfl
+          have hts : t = s.inTy := (sound_expr (wd := wd) _ _ _ _ hbt).1 _ rfl
           subst hts
           simp only [hlv, hvia, Option.bind, hg]
           have hpl := places_cases (g := g) (et := et)
             (run := fun it =>
-              match eval [("it", it), ("out", payload), ("in", input)] e.bind with
+              match eval wd [("it", it), ("out", payload), ("in", input)] e.bind with
               | some w => some (sub g w)
               | none => none)
             (fun it hit => by
-              obtain ⟨w, hw, hwt⟩ := eval_sound hbt (env_extend henv hit)
+              obtain ⟨w, hw, hwt⟩ := eval_sound (wd := wd) hbt (env_extend henv hit)
               exact ⟨sub g w, by simp [hw], hsub g s w (findFlow_mem hg).1 hrank hstart hwt⟩)
             elems helems
           split
@@ -370,24 +372,24 @@ theorem follow_fine {gaps : Bool} {flows : List Flow} {sub : Flow → Value → 
 
 /-- What rules a gap out: whenever a node gives an output of a case that isn't an ending, exactly one edge accepts
 it. `Flow.Theorems.Guards` shows this from the guards obligations. -/
-abbrev NoGap (flows : List Flow) (answers : Answers) : Prop :=
+abbrev NoGap (wd : World) (flows : List Flow) (answers : Answers) : Prop :=
   ∀ f ∈ flows, ∀ (sub : Flow → Value → Run) name n input tag payload inner ct matching,
     f.node? name = some n → HasType input n.inTy →
-    produce flows answers sub f n name input = .out (.tag tag payload) inner →
+    produce wd flows answers sub f n name input = .out (.tag tag payload) inner →
     n.out.find? tag = some ct → HasType payload ct → ¬ n.ends.contains tag = true →
-    pick [("out", payload), ("in", input)] (f.edges.filter (fun e => e.src == name && e.onCase == tag))
+    pick wd [("out", payload), ("in", input)] (f.edges.filter (fun e => e.src == name && e.onCase == tag))
       ≠ .notOne matching
 
 /-- A run from any node of a checked flow, given enough fuel, rests well. -/
 theorem runNode_fine {gaps : Bool} {flows : List Flow} {answers : Answers} (hc : Checked flows)
-    (hw : WellTyped flows answers) (hgap : gaps = false → NoGap flows answers) :
+    (hw : WellTyped flows answers) (hgap : gaps = false → NoGap wd flows answers) :
     ∀ (fuel : Nat) (f : Flow) (name : String) (n : Node) (input : Value) (budget : Budget),
       f ∈ flows → f.node? name = some n → HasType input n.inTy →
       flowRankOf flows f.name * maxCap flows + budgetSum f budget * (maxRank f + 1) + rankOf f name + 1 ≤ fuel →
-      Fine gaps f (runNode flows answers fuel f name input budget).rest
+      Fine gaps f (runNode wd flows answers fuel f name input budget).rest
   | 0, _, _, _, _, _, _, _, _, hfuel => by omega
   | k + 1, f, name, n, input, budget, hf, hn, hi, hfuel => by
-    have hsub : SubFine gaps flows f (fun g v => runNode flows answers k g g.start v (fullBudget g)) := by
+    have hsub : SubFine gaps flows f (fun g v => runNode wd flows answers k g g.start v (fullBudget g)) := by
       intro g s v hg hrank hstart hv
       refine runNode_fine hc hw hgap k g g.start s v (fullBudget g) hg hstart hv ?_
       have h1 := Nat.mul_le_mul_right (maxCap flows) (Nat.succ_le_of_lt hrank)
@@ -400,7 +402,7 @@ theorem runNode_fine {gaps : Bool} {flows : List Flow} {answers : Answers} (hc :
     simp only [hn]
     split
     · simp [Fine]
-    · have hp := produce_fine (sub := fun g v => runNode flows answers k g g.start v (fullBudget g))
+    · have hp := produce_fine (wd := wd) (sub := fun g v => runNode wd flows answers k g g.start v (fullBudget g))
         hc hw hf hn hi hsub
       split
       · rename_i r hprod
@@ -416,9 +418,9 @@ theorem runNode_fine {gaps : Bool} {flows : List Flow} {answers : Answers} (hc :
 
 /-- A checked flow, run from its start with the fuel the checker works out, rests well. -/
 theorem exec_fine {gaps : Bool} {flows : List Flow} {answers : Answers} {f : Flow} {s : Node} {input : Value}
-    (hc : Checked flows) (hw : WellTyped flows answers) (hgap : gaps = false → NoGap flows answers) (hf : f ∈ flows)
+    (hc : Checked flows) (hw : WellTyped flows answers) (hgap : gaps = false → NoGap wd flows answers) (hf : f ∈ flows)
     (hs : f.node? f.start = some s) (hi : HasType input s.inTy) :
-    Fine gaps f (exec flows f answers input (fuel flows f)).rest := by
+    Fine gaps f (exec wd flows f answers input (fuel flows f)).rest := by
   unfold exec
   refine runNode_fine hc hw hgap _ f f.start s input (fullBudget f) hf hs hi ?_
   have := rank_le_max f f.start
@@ -430,9 +432,9 @@ input of its type and with answers of the right types, comes to rest: it never r
 theorem exec_rests {flows : List Flow} {answers : Answers} {f : Flow} {s : Node} {input : Value}
     (hc : Checked flows) (hw : WellTyped flows answers) (hf : f ∈ flows) (hs : f.node? f.start = some s)
     (hi : HasType input s.inTy) :
-    (exec flows f answers input (fuel flows f)).rest ≠ .outOfFuel ∧
-      ∀ node why, (exec flows f answers input (fuel flows f)).rest ≠ .broken node why := by
-  have h := exec_fine (gaps := true) hc hw (fun h => by simp at h) hf hs hi
+    (exec wd flows f answers input (fuel flows f)).rest ≠ .outOfFuel ∧
+      ∀ node why, (exec wd flows f answers input (fuel flows f)).rest ≠ .broken node why := by
+  have h := exec_fine (wd := wd) (gaps := true) hc hw (fun h => by simp at h) hf hs hi
   constructor
   · intro heq; simp [heq, Fine] at h
   · intro node why heq; simp [heq, Fine] at h

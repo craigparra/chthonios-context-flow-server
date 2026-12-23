@@ -68,13 +68,13 @@ def pairsOf (n : Node) (bound cap : Nat) : Pairs :=
   let (ins, cutI) := candidates n.inTy bound cap
   match n.kind, n.transform with
   | .function, some tr =>
-    ⟨ins.filterMap (fun i => (eval [("in", i)] tr).map (fun o => (i, o))), cutI, n.inTy.finite⟩
+    ⟨ins.filterMap (fun i => (eval World.none [("in", i)] tr).map (fun o => (i, o))), cutI, n.inTy.finite⟩
   | _, _ =>
     let (outs, cutO) := candidates (.union n.out) bound cap
     let perOut := max 1 (cap / max 1 outs.length)
     let fewer := ins.take perOut
     let (ps, cut) := capped cap (outs.flatMap (fun o => fewer.map (fun i => (i, o))))
-    ⟨ps.filter (fun (i, o) => ensuresHolds n i o), cut || cutI || cutO || fewer.length < ins.length,
+    ⟨ps.filter (fun (i, o) => ensuresHolds World.none n i o), cut || cutI || cutO || fewer.length < ins.length,
       n.inTy.finite && (Ty.union n.out).finite⟩
 
 def counterexample (n : Node) (i o : Value) : Json :=
@@ -82,7 +82,7 @@ def counterexample (n : Node) (i o : Value) : Json :=
 
 /-- Tries the goal on each pair it is about. -/
 def settle (n : Node) (ps : Pairs) (g : Goal) : Status :=
-  let tried := ps.pairs.filterMap (fun (i, o) => (g.fails i o).map (fun bad => (i, o, bad)))
+  let tried := ps.pairs.filterMap (fun (i, o) => (g.fails World.none i o).map (fun bad => (i, o, bad)))
   match tried.find? (fun (_, _, bad) => bad) with
   | some (i, o, _) => .refuted (counterexample n i o)
   | none => if ps.all && !ps.cutShort then .proved .tried else .unsettled tried.length ps.cutShort

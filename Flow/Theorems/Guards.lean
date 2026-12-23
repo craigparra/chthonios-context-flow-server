@@ -7,27 +7,29 @@ answer, and nothing else.
 -/
 namespace Flow
 
+variable {wd : World}
+
 /-- Every answer an effect or relation node gives keeps the node's `ensures`. -/
-def KeepsEnsures (flows : List Flow) (answers : Answers) : Prop :=
+def KeepsEnsures (wd : World) (flows : List Flow) (answers : Answers) : Prop :=
   ∀ f ∈ flows, ∀ name n input v, f.node? name = some n → answers f.name name input = some v →
-    ensuresHolds n input v = true
+    ensuresHolds wd n input v = true
 
 /-- For each case of each node that doesn't end the run, exactly one edge accepts each output of the case. -/
-def GuardsProved (flows : List Flow) : Prop :=
-  ∀ f ∈ flows, ∀ n ∈ f.nodes, ∀ tag, tag ∈ n.out.names → ¬ n.ends.contains tag = true → (guardGoal f n tag).Holds
+def GuardsProved (wd : World) (flows : List Flow) : Prop :=
+  ∀ f ∈ flows, ∀ n ∈ f.nodes, ∀ tag, tag ∈ n.out.names → ¬ n.ends.contains tag = true → (guardGoal f n tag).HoldsIn wd
 
 /-- The run's test of a guard and the goal's are one test. -/
-theorem guardHolds_true (env : Env) (e : Edge) : (guardHolds env e == some true) = accepts env e.guard := by
+theorem guardHolds_true (env : Env) (e : Edge) : (guardHolds wd env e == some true) = accepts wd env e.guard := by
   unfold guardHolds accepts givesTrue
   cases e.guard with
   | none => simp
   | some g =>
     simp only
-    rcases eval env g with _ | (b | _ | _ | _ | _ | _ | _) <;> simp
+    rcases eval wd env g with _ | (b | _ | _ | _ | _ | _ | _) <;> simp
     cases b <;> simp
 
 theorem filter_guards (env : Env) (es : List Edge) :
-    ((es.map (·.guard)).filter (accepts env)).length = (es.filter (fun e => guardHolds env e == some true)).length := by
+    ((es.map (·.guard)).filter (accepts wd env)).length = (es.filter (fun e => guardHolds wd env e == some true)).length := by
   induction es with
   | nil => rfl
   | cons e rest ih =>
@@ -35,8 +37,8 @@ theorem filter_guards (env : Env) (es : List Edge) :
     split <;> simp [ih, guardHolds_true]
 
 /-- When exactly one guard accepts, the run doesn't stop for want of an edge. -/
-theorem pick_of_one {env : Env} {es : List Edge} (h : ((es.map (·.guard)).filter (accepts env)).length = 1)
-    (matching : List String) : pick env es ≠ .notOne matching := by
+theorem pick_of_one {env : Env} {es : List Edge} (h : ((es.map (·.guard)).filter (accepts wd env)).length = 1)
+    (matching : List String) : pick wd env es ≠ .notOne matching := by
   rw [filter_guards] at h
   unfold pick
   split
@@ -45,19 +47,19 @@ theorem pick_of_one {env : Env} {es : List Edge} (h : ((es.map (·.guard)).filte
     · simp
     · rename_i hne
       exfalso
-      match hf : es.filter (fun e => guardHolds env e == some true) with
+      match hf : es.filter (fun e => guardHolds wd env e == some true) with
       | [e] => exact hne e hf
       | [] => simp [hf] at h
       | _ :: _ :: _ => simp [hf] at h
 
 /-- What a node gives in a run is an output its goals range over. -/
 theorem produce_gives {flows : List Flow} {answers : Answers} {sub : Flow → Value → Run} {f : Flow} {n : Node}
-    {name : String} {input v : Value} {inner : List Visit} (hke : KeepsEnsures flows answers) (hf : f ∈ flows)
-    (hn : f.node? name = some n) (hprod : produce flows answers sub f n name input = .out v inner)
-    (hv : HasType v (.union n.out)) : (sourceOf n).gives input v := by
+    {name : String} {input v : Value} {inner : List Visit} (hke : KeepsEnsures wd flows answers) (hf : f ∈ flows)
+    (hn : f.node? name = some n) (hprod : produce wd flows answers sub f n name input = .out v inner)
+    (hv : HasType v (.union n.out)) : (sourceOf n).gives wd input v := by
   unfold produce at hprod
   have answered : n.kind ≠ .function → n.kind ≠ .flow → sourceOf n = .anyOutput n.out n.ensures →
-      answers f.name name input = some v → (sourceOf n).gives input v := by
+      answers f.name name input = some v → (sourceOf n).gives wd input v := by
     intro _ _ hs ha
     have hk := hke f hf name n input v hn ha
     unfold ensuresHolds at hk
@@ -74,7 +76,7 @@ theorem produce_gives {flows : List Flow} {answers : Answers} {sub : Flow → Va
     | none => simp [htr] at hprod
     | some tr =>
       simp only [htr] at hprod
-      cases hev : eval [("in", input)] tr with
+      cases hev : eval wd [("in", input)] tr with
       | none => simp [hev] at hprod
       | some w =>
         simp only [hev, Step.out.injEq] at hprod
@@ -106,13 +108,13 @@ theorem produce_gives {flows : List Flow} {answers : Answers} {sub : Flow → Va
       simp only [ha, Step.out.injEq] at hprod
       exact answered (by simp [hk]) (by simp [hk]) (by simp [sourceOf, hk]) (hprod.1 ▸ ha)
 
-theorem noGap_of_guards {flows : List Flow} {answers : Answers} (hke : KeepsEnsures flows answers)
-    (hg : GuardsProved flows) : NoGap flows answers := by
+theorem noGap_of_guards {flows : List Flow} {answers : Answers} (hke : KeepsEnsures wd flows answers)
+    (hg : GuardsProved wd flows) : NoGap wd flows answers := by
   intro f hf sub name n input tag payload inner ct matching hn hi hprod hct hp hne
   have hgives := produce_gives hke hf hn hprod (.tag hct hp)
   obtain ⟨hmem, hname⟩ := node?_mem hn
   have h := hg f hf n hmem tag (find_names _ _ _ hct) hne
-  simp only [guardGoal, Goal.Holds] at h
+  simp only [guardGoal, Goal.HoldsIn] at h
   have h1 := h input payload hi hgives
   subst hname
   exact pick_of_one h1 matching
@@ -120,23 +122,23 @@ theorem noGap_of_guards {flows : List Flow} {answers : Answers} (hke : KeepsEnsu
 /-- Theorem 5. In a checked file where every guards obligation holds, a flow run from its start, with answers of
 the right types that keep each node's `ensures`, never stops where no single edge accepts an output. -/
 theorem exec_no_gap {flows : List Flow} {answers : Answers} {f : Flow} {s : Node} {input : Value}
-    (hc : Checked flows) (hw : WellTyped flows answers) (hke : KeepsEnsures flows answers) (hg : GuardsProved flows)
+    (hc : Checked flows) (hw : WellTyped flows answers) (hke : KeepsEnsures wd flows answers) (hg : GuardsProved wd flows)
     (hf : f ∈ flows) (hs : f.node? f.start = some s) (hi : HasType input s.inTy) :
-    ∀ node out matching, (exec flows f answers input (fuel flows f)).rest ≠ .noEdge node out matching := by
-  have h := exec_fine (gaps := false) hc hw (fun _ => noGap_of_guards hke hg) hf hs hi
+    ∀ node out matching, (exec wd flows f answers input (fuel flows f)).rest ≠ .noEdge node out matching := by
+  have h := exec_fine (wd := wd) (gaps := false) hc hw (fun _ => noGap_of_guards hke hg) hf hs hi
   intro node out matching heq
   simp [heq, Fine] at h
 
 /-- A case with one edge and no guard: the edge accepts every output. -/
 theorem guardGoal_single {f : Flow} {n : Node} {tag : String} (h : (edgesOn f n tag).map (·.guard) = [none]) :
-    (guardGoal f n tag).Holds := by
-  simp only [guardGoal, Goal.Holds, h]
+    (guardGoal f n tag).HoldsIn wd := by
+  simp only [guardGoal, Goal.HoldsIn, h]
   intro i p _ _
   simp [List.filter, accepts]
 
 /-- The guards obligations that `flow check` lists are all there are to prove. -/
 theorem guards_of_claims {flows : List Flow}
-    (h : ∀ f ∈ flows, ∀ c ∈ claims f, c.kind = "guards" → c.goal.Holds) : GuardsProved flows := by
+    (h : ∀ f ∈ flows, ∀ c ∈ claims f, c.kind = "guards" → c.goal.HoldsIn wd) : GuardsProved wd flows := by
   intro f hf n hn tag htag hend
   by_cases hone : (edgesOn f n tag).map (·.guard) = [none]
   · exact guardGoal_single hone

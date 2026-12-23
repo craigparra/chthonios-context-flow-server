@@ -8,6 +8,8 @@ give, in terms of Lean's own lists. `flow_intro` and `flow_eval` use them.
 -/
 namespace Flow
 
+variable {wd : World}
+
 theorem hasType_bool {v : Value} : HasType v .bool ↔ ∃ b, v = .bool b :=
   ⟨bool_inv, fun ⟨_, h⟩ => h ▸ .bool⟩
 theorem hasType_int {v : Value} : HasType v .int ↔ ∃ i, v = .int i :=
@@ -107,8 +109,8 @@ end Flow
 namespace Flow
 
 /-- A counterexample the search finds is one: the goal doesn't hold. So `refuted` is never wrong. -/
-theorem fails_refutes {g : Goal} {i o : Value} (hi : HasType i g.inTy) (ho : g.source.gives i o)
-    (h : g.fails i o = some true) : ¬ g.Holds := by
+theorem fails_refutes {g : Goal} {i o : Value} (hi : HasType i g.inTy) (ho : g.source.gives wd i o)
+    (h : g.fails wd i o = some true) : ¬ g.HoldsIn wd := by
   intro hh
   cases g with
   | guards inTy s tag gs =>
@@ -157,33 +159,33 @@ end Flow
 namespace Flow
 
 /-- What a case evaluates to, one step at a time: the payload gave `p`, and the case is `n` of it. -/
-theorem eval_tag_some {env : Env} {n : String} {e : Expr} {o : Value} (h : eval env (.tag n e) = some o) :
-    ∃ p, eval env e = some p ∧ o = .tag n p := by
+theorem eval_tag_some {env : Env} {n : String} {e : Expr} {o : Value} (h : eval wd env (.tag n e) = some o) :
+    ∃ p, eval wd env e = some p ∧ o = .tag n p := by
   simp only [eval, Option.map_eq_some_iff] at h
   obtain ⟨p, hp, rfl⟩ := h
   exact ⟨p, hp, rfl⟩
 
 /-- An `if` whose condition is false is its `else`. -/
-theorem eval_ite_false {env : Env} {c t e : Expr} (hc : eval env c = some (.bool false)) :
-    eval env (.ite c t e) = eval env e := by
+theorem eval_ite_false {env : Env} {c t e : Expr} (hc : eval wd env c = some (.bool false)) :
+    eval wd env (.ite c t e) = eval wd env e := by
   simp only [eval, hc]
 
 /-- An `if` whose condition is true is its `then`. -/
-theorem eval_ite_true {env : Env} {c t e : Expr} (hc : eval env c = some (.bool true)) :
-    eval env (.ite c t e) = eval env t := by
+theorem eval_ite_true {env : Env} {c t e : Expr} (hc : eval wd env c = some (.bool true)) :
+    eval wd env (.ite c t e) = eval wd env t := by
   simp only [eval, hc]
 
 /-- What a record evaluates to, one step at a time: its fields gave `fs`. -/
-theorem eval_record_some {env : Env} {efs : EFields} {r : Value} (h : eval env (.record efs) = some r) :
-    ∃ fs, evalFields env efs = some fs ∧ r = .record fs := by
+theorem eval_record_some {env : Env} {efs : EFields} {r : Value} (h : eval wd env (.record efs) = some r) :
+    ∃ fs, evalFields wd env efs = some fs ∧ r = .record fs := by
   simp only [eval, Option.map_eq_some_iff] at h
   obtain ⟨fs, hfs, rfl⟩ := h
   exact ⟨fs, hfs, rfl⟩
 
 /-- A record's first field gave `v` and the rest gave `vs`. -/
 theorem evalFields_cons_some {env : Env} {n : String} {e : Expr} {rest : EFields} {fs : VFields}
-    (h : evalFields env (.cons n e rest) = some fs) :
-    ∃ v vs, eval env e = some v ∧ evalFields env rest = some vs ∧ fs = .cons n v vs := by
+    (h : evalFields wd env (.cons n e rest) = some fs) :
+    ∃ v vs, eval wd env e = some v ∧ evalFields wd env rest = some vs ∧ fs = .cons n v vs := by
   simp only [evalFields] at h
   split at h
   · next v vs hv hvs =>
@@ -192,8 +194,8 @@ theorem evalFields_cons_some {env : Env} {n : String} {e : Expr} {rest : EFields
   · simp at h
 
 /-- What a call evaluates to, one step at a time: its arguments gave `vs`, and the operation gave `r` of them. -/
-theorem eval_call_some {env : Env} {op : Op} {args : Exprs} {r : Value} (h : eval env (.call op args) = some r) :
-    ∃ vs, evalList env args = some vs ∧ op.run vs.toList = some r := by
+theorem eval_call_some {env : Env} {op : Op} {args : Exprs} {r : Value} (h : eval wd env (.call op args) = some r) :
+    ∃ vs, evalList wd env args = some vs ∧ op.run vs.toList = some r := by
   simp only [eval] at h
   split at h
   · next vs hvs => exact ⟨vs, hvs, h⟩
@@ -201,8 +203,8 @@ theorem eval_call_some {env : Env} {op : Op} {args : Exprs} {r : Value} (h : eva
 
 /-- A call's first argument gave `v` and the rest gave `ws`. -/
 theorem evalList_cons_some {env : Env} {e : Expr} {rest : Exprs} {vs : Values}
-    (h : evalList env (.cons e rest) = some vs) :
-    ∃ v ws, eval env e = some v ∧ evalList env rest = some ws ∧ vs = .cons v ws := by
+    (h : evalList wd env (.cons e rest) = some vs) :
+    ∃ v ws, eval wd env e = some v ∧ evalList wd env rest = some ws ∧ vs = .cons v ws := by
   simp only [evalList] at h
   split at h
   · next v ws hv hws =>
@@ -213,11 +215,11 @@ theorem evalList_cons_some {env : Env} {e : Expr} {rest : Exprs} {vs : Values}
 /-- `foldVals_invariant` for a `fold` expression: say what the list and the starting value are, give an invariant
 that holds at the start and that the body keeps, and it holds of the result. -/
 theorem eval_fold_invariant {env : Env} {xs init body : Expr} {acc x : String} {vs : Values} {i r : Value}
-    (I : List Value → Value → Prop) (hxs : eval env xs = some (.list vs)) (hi : eval env init = some i)
+    (I : List Value → Value → Prop) (hxs : eval wd env xs = some (.list vs)) (hi : eval wd env init = some i)
     (h0 : I [] i)
-    (hstep : ∀ done a v a', v ∈ vs.toList → I done a → eval ((x, v) :: (acc, a) :: env) body = some a' →
+    (hstep : ∀ done a v a', v ∈ vs.toList → I done a → eval wd ((x, v) :: (acc, a) :: env) body = some a' →
       I (done ++ [v]) a')
-    (h : eval env (.fold xs init acc x body) = some r) : I vs.toList r := by
+    (h : eval wd env (.fold xs init acc x body) = some r) : I vs.toList r := by
   simp only [eval, hxs, hi] at h
   simpa using foldVals_invariant I vs [] i r h0 hstep h
 

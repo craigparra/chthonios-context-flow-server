@@ -29,7 +29,7 @@ def restName : Rest → String
 
 def go (flows : List Flow.Flow) (flow : String) (answers : Answers) (input : String) : Run :=
   match findFlow flows flow with
-  | some f => exec flows f answers (inputOf flows flow input) (fuel flows f)
+  | some f => exec World.none flows f answers (inputOf flows flow input) (fuel flows f)
   | none => ⟨[], .broken flow "no such flow"⟩
 
 def visitsOf (r : Run) (node : String) : List Visit := r.visits.filter (·.node == node)
@@ -102,12 +102,12 @@ def run : IO Unit := do
     | none => check "check-completion exists" false
     | some cc =>
       let waitIn := val cc.inTy "{\"from\": {\"check\": \"c1\", \"items\": []}, \"results\": [null]}"
-      expectEq "stepNode: a gathering node with an empty place waits" (stepNode f "check-completion" waitIn)
+      expectEq "stepNode: a gathering node with an empty place waits" (stepNode World.none f "check-completion" waitIn)
         (some (Value.tag0 "Wait", none))
       let fullIn := val cc.inTy "{\"from\": {\"check\": \"c1\", \"items\": []}, \"results\": []}"
-      expectEq "stepNode: with every place filled it takes its edge" (stepNode f "check-completion" fullIn)
+      expectEq "stepNode: with every place filled it takes its edge" (stepNode World.none f "check-completion" fullIn)
         (some (.tag "Summarise" (Value.recordOf [("name", .text "c1-final")]), some "summarise"))
-      expectEq "stepNode refuses a node that isn't a function" (stepNode f "check-corpus" (.bool true)) none
+      expectEq "stepNode refuses a node that isn't a function" (stepNode World.none f "check-corpus" (.bool true)) none
 
   let listed (items : String) : Answers := fun f n i =>
     if n == "check-corpus" then
@@ -142,7 +142,7 @@ def run : IO Unit := do
     (some "{\"waiting\":\"check-completion\"}")
 
   let low := match findFlow flows "corpus-check" with
-    | some f => exec flows f ex (inputOf flows "corpus-check" "{\"corpus\": \"handbook\"}") 2
+    | some f => exec World.none flows f ex (inputOf flows "corpus-check" "{\"corpus\": \"handbook\"}") 2
     | none => ⟨[], .outOfFuel⟩
   expectEq "too little fuel is reported, not hidden" (restName low.rest) "outOfFuel"
 

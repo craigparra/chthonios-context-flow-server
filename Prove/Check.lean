@@ -60,10 +60,11 @@ def coreContext (limits : Limits) (tk : Option IO.CancelToken) : Core.Context :=
 def shorten (text : String) (most : Nat := 2000) : String :=
   if text.length > most then (text.take most).toString ++ " …" else text
 
-/-- The statement as Lean prints it, with `Goal.Holds` unfolded once. -/
+/-- The statement as Lean prints it, with `Goal.Holds` unfolded to what it says. -/
 def showStatement (env : Environment) (goal : Flow.Goal) : IO String := do
   let act : CoreM Format := (do
     let e := statement goal
+    let e := (← unfoldDefinition? e).getD e
     let e := (← unfoldDefinition? e).getD e
     ppExpr (← whnfCore e)).run'
   try

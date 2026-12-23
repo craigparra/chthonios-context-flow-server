@@ -27,7 +27,7 @@ def tyOf (ctx : Ctx) (expect : Option Ty) (src : String) : Except String Ty :=
 /-- Checks `src`, evaluates it, and checks the value has the type that was found. -/
 def evalOf (ctx : Ctx) (env : Env) (expect : Option Ty) (src : String) : Option Value :=
   match (parseExpr src).bind (fun e => (typeOf ctx expect e).map (fun t => (e, t))) with
-  | .ok (e, t) => (eval env e).filter (fun v => hasType v t)
+  | .ok (e, t) => (eval World.none env e).filter (fun v => hasType v t)
   | .error _ => none
 
 def inVal (task : String) (results : String) : Value :=
@@ -82,6 +82,6 @@ def run : IO Unit := do
   expectEq "!= on records" (evalOf [] [] none "{ a: 1 } != { a: 2 }") (some (.bool true))
   expectEq "and, or, not" (evalOf [] [] none "not (true and false) or false") (some (.bool true))
   expectEq "a record and its field" (evalOf [] [] none "{ a: 1, b: \"x\" }.b") (some (.text "x"))
-  expectEq "eval is stuck on an unbound name" (eval [] (.var "x")) none
+  expectEq "eval is stuck on an unbound name" (eval World.none [] (.var "x")) none
 
 end Tests.Eval
