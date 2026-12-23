@@ -263,7 +263,7 @@ partial def codecFor (nm : Named) (write : Bool) (t : Ty) : Except String String
     | none =>
       match typeNameOf nm t with
       | some name => pure (named name)
-      | none => throw s!"flow emit can't yet emit the type {t.show}"
+      | none => throw s!"flow emit has no codec for the type {t.show}, which it never named: a fault in the generator"
 
 /-- The text of `codec.py`, without its header. -/
 def codecModule (nm : Named) (flows : List Flow) (ds : List Provided := []) : Except String String := do

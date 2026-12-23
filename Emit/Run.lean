@@ -20,10 +20,7 @@ def subModule (g : Flow) : String := s!"_{flowModuleName g}"
 def atFn (n : Node) : String := s!"_at_{nodeFn n}"
 
 def refuseNode (f : Flow) (n : Node) (what : String) : M α :=
-  throw s!"flow emit can't yet emit {what}: flow {f.name}, node {n.name}"
-
-def refuseEdge (f : Flow) (e : Edge) (what : String) : M α :=
-  throw s!"flow emit can't yet emit {what}: flow {f.name}, edge {e.name}"
+  throw s!"flow emit has no Python for {what}, which the checker never lets through: a fault in the generator: flow {f.name}, node {n.name}"
 
 /-- What a flow's run carries from node to node. -/
 structure FlowNeeds where

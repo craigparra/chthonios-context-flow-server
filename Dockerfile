@@ -60,20 +60,21 @@ FROM service AS tested
 RUN pip install --no-cache-dir "/src/service[test]"
 COPY service/tests /src/service/tests
 RUN cd /src/service && FLOW_EXAMPLES=/examples pytest -q -p no:cacheprovider
-# The packed program emits the echo's package again, byte for byte, and the package's own tests pass. Their expected
-# answers are what Lean's evaluator gave.
-RUN flow emit /examples/fading-echo.json echo-text --proofs /examples/fading-echo.proofs.json --out /tmp/emitted \
-    && diff -r /tmp/emitted /examples/emitted/fading-echo \
-    && (cd /tmp/emitted && python -B -m unittest discover -s tests) \
-    && flow emit /examples/emitted/shapes.json json --out /tmp/shapes \
-    && diff -r /tmp/shapes /examples/emitted/shapes \
-    && (cd /tmp/shapes && python -B -m unittest discover -s tests) \
-    && flow emit /examples/corpus-check.json corpus-check --out /tmp/corpus-check \
-    && diff -r /tmp/corpus-check /examples/emitted/corpus-check \
-    && (cd /tmp/corpus-check && python -B -m unittest discover -s tests) \
-    && flow emit /examples/emitted/ops.json ops --out /tmp/ops \
-    && diff -r /tmp/ops /examples/emitted/ops \
-    && (cd /tmp/ops && python -B -m unittest discover -s tests) && touch /tested
+# The packed program emits each checked-in package again, byte for byte, and each package's own tests pass. Their
+# expected answers are what Lean's evaluator gave. The shapes are emitted open: one of their guards calls a provided
+# interface, and nothing proves the two guards apart.
+RUN set -e; \
+    again() { name="$1"; shift; \
+      flow emit "$@" --out "/tmp/emitted/$name"; \
+      diff -r "/tmp/emitted/$name" "/examples/emitted/$name"; \
+      (cd "/tmp/emitted/$name" && python -B -m unittest discover -s tests); }; \
+    again fading-echo /examples/fading-echo.json echo-text --proofs /examples/fading-echo.proofs.json; \
+    again shapes /examples/emitted/shapes.json json --allow-open; \
+    again corpus-check /examples/corpus-check.json corpus-check; \
+    again ops /examples/emitted/ops.json ops; \
+    again order /examples/order.json order-total --proofs /examples/order.proofs.json; \
+    again label /examples/label.json label-file --proofs /examples/label.proofs.json; \
+    touch /tested
 
 FROM service
 # Docker builds only what the last stage needs, so this is what makes a failing test stop the build.

@@ -587,19 +587,23 @@ cd out/fading-echo && python3.12 -m unittest discover -s tests
 ```
 
 This writes the flow, and every flow it runs, as a Python library, and prints how many files it wrote, left
-unchanged and removed. Run it again and it writes nothing: the same flow file, binding and generator version give
-the same bytes.
+unchanged, removed and kept. Run it again and it writes nothing: the same flow file, binding and generator version
+give the same bytes.
 
 | File | Holds |
 |---|---|
-| `src/<package>/types.py` | A frozen dataclass for each record and each case. A case wraps what it carries: `Echoed(value)` |
-| `src/<package>/<flow>.py` | A function for each `function` node, and `run`, which follows the graph and returns how the run rests: `Ended`, `HandedOff` or `NoEdge` |
+| `src/<package>/types.py` | A class or an alias for each type |
+| `src/<package>/<flow>.py` | A function for each `function` node, and `run`, which follows the graph and returns how the run rests |
+| `src/<package>/bodies/<flow>/<node>.py` | The body of an `effect` or `relation` node. It is made once, and it is yours |
+| `src/<package>/provided.py` | `Provided` and `Standard`, when a flow calls a [provided interface](#provided-interfaces) |
 | `src/<package>/codec.py` | Each type from and to the JSON that `flow run` reads and prints |
-| `src/<package>/_runtime.py` | The rests, and the built-in operations this package calls and no others |
+| `src/<package>/_runtime.py` | The rests, and the scalar classes and operations this package uses and no others |
 | `tests/fixtures/<flow>/nodes/<node>.json` | Inputs of the node, each with the output and the edge the evaluator gives, and what the edge's bind gives the next node |
-| `tests/fixtures/<flow>/run.json` | Inputs of the flow, each with how the evaluator says the run rests |
-| `tests/test_<flow>.py` | One `unittest` test for each fixture, by name |
-| `flow-manifest.json` | The generator's version, the graph's digest, every file with its SHA-256, and each fixture that couldn't be computed, with the reason |
+| `tests/fixtures/<flow>/run.json` | Inputs of the flow, each with how the evaluator says the run rests, and the answers the run used |
+| `tests/fixtures/reads.json`, `scalars.json` | JSON a caller might send, each with what Lean reads it as, or that Lean refuses it |
+| `tests/fixtures/provided/<interface>.json` | Arguments to try `Standard` on, and results Lean judged against the contract |
+| `tests/test_*.py` | One `unittest` test for each fixture, by name |
+| `flow-manifest.json` | The generator's version, the graph's digest, the verdict, every file with its SHA-256, each provided interface with its default, and each fixture that couldn't be computed, with the reason |
 
 The package imports only Python's standard library, and needs Python 3.12.
 
@@ -614,31 +618,128 @@ The package imports only Python's standard library, and needs Python 3.12.
   yet. Without it the package is named after the flow file.
 - **The digest** is the SHA-256 of the flow file's JSON, compact, with each object's keys in order.
 
-**Fixtures are computed, not sampled.** For each function node they are the node's examples, the values at the
-edges of its input type, and an input that takes each outgoing edge and one that gives each case. For text those values are the empty text, one
-character, a text outside ASCII, and, for each text literal `L` in the node's transform and edges, `one` `L` `L`
-`two` `L` `three`. A record varies one field at a time. Every expected value is what `flow step` or `flow run` gives.
-A flow's runs start from the same values, and from the inputs its start node's fixtures found. A node has at most
-24 cases from its examples and those values, a flow twice as many, and the manifest's `cut` lists each file the
-limit cut short. An edge that no input tried takes, and a case none gives, are in the manifest's `missing`.
+**Nothing in a checked flow is refused.** Every type, operation and kind of node and edge has Python. Only a name
+is refused, with both names in the message: two nodes or two edges of one flow, two flows, or two provided
+interfaces whose Python names would be the same, an interface that two flows of one package declare differently, a
+flow or node whose name can't be part of a path, and a package named as a module of Python's own library.
+
+### What each type becomes
+
+| Type | In Python |
+|---|---|
+| `Bool`, `Int`, `Text` | `bool`, `int`, `str` |
+| `List T` | `list[T]` |
+| A record | A frozen dataclass, with the fields in the flow's order |
+| A union | A frozen dataclass for each case, and an alias for the union. A case wraps what it carries: `Echoed(value)`. A case that carries nothing has no field |
+| `T?` | `T \| None` |
+| `(T?)?`, which only an expression gives | `Some[T] \| None`, so that the `some` of `none` isn't `None` |
+| `Map K V`, `Set T` | `dict[K, V]`, `frozenset[T]`. No code relies on the order one was filled in: JSON is written in the order of the keys |
+| `Json` | `Json`, which holds the compact text Lean holds. `Json.of` takes JSON text, `Json.from_json` a parsed value, and `to_json` gives one back |
+| `Decimal` | `Decimal(unscaled, scale)`. `1.0` and `1.00` are two values, as they are in the flow language |
+| `Float32`, `Float64` | `Float32`, `Float64`, each held as its bits, so that `NaN` equals itself and `-0.0` isn't `0.0`. `value` is Python's `float` |
+| `Bytes` | `bytes` |
+| `Date`, `Time`, `Instant`, `Duration` | A class of that name that holds one whole number: `days` for a date, `nanos` for the others |
+| `Int8` to `UInt64` | `int`, under an alias of that name that holds the range |
+| `Uuid`, `Uri` | `str`, under an alias of that name that holds the form |
 
 A name Python can't take is changed, and the JSON keeps the flow's own: `class` is `class_`, a node called `run` is
-`run_`, a flow called `json` is the module `json_flow`. Two nodes, or two edges, of one flow whose Python names would
-be the same are refused, as is a package named as a module of Python's own library.
+`run_`, a flow called `json` is the module `json_flow`.
 
-**What isn't emitted yet** is refused by name, and no file is written: an effect or relation node, an `each` edge, an
-edge with a `bound`, a gathering node, a call of a provided interface, `match`, `sort_by`, a map, a set, `Json`, any
-scalar type, and every operation but `default`, `size` of a `Text` and `split`.
+### What each node and edge becomes
+
+| In the flow | In Python |
+|---|---|
+| A `function` node | `def <node>(input)`, which returns one of the node's cases |
+| An `effect` or `relation` node | A field of the flow's `Supplied`: a function from the input to a case, or to `None` for no answer. `_ensures_<node>(input, output)` is its `ensures` as a check |
+| A `flow` node | A call of that flow's `run`, whose ending becomes the node's case |
+| A `handoff` node | Nothing to call. The run rests there |
+| An edge | `_bind_<edge>(input, output)`, which gives the next node's input. `_edges_of_<node>` gives the edges whose guards hold |
+| An edge with a `bound` | A budget in the run's state. When it is spent the run goes to the edge's `otherwise` |
+| An `each` edge | `_each_<edge>` gives the elements, and the run runs the edge's flow once for each and passes the results to the gathering node |
+| A call of a provided interface | `provided.<group>_<name>(…)`, a statement of its own where Lean makes the call |
+
+`run(input, supplied=None, provided=None)` follows the graph in a loop, so a bound of thousands needs no deep
+stack. It takes `supplied` only when the flow, or a flow it runs, has an effect or relation node, and `provided` only
+when one calls a provided interface. It returns how the run rests, as `flow run` prints it:
+
+| Rest | When |
+|---|---|
+| `Ended(flow, node, case, value)` | A node gave a case that ends the run |
+| `HandedOff(flow, node, input)` | The run reached a handoff node |
+| `Waiting(flow, node)` | A gathering node answered `Wait` |
+| `Unanswered(flow, node, input)` | A supplied function returned `None` |
+| `UnansweredCall(flow, node, interface, arguments)` | A provided interface raised `NoAnswer` |
+| `NoEdge(flow, node, output, matching)` | No edge, or more than one, accepts the output. A sound flow never gives this |
+
+`codec.rest_to_json` writes one as `flow run` does.
+
+### What you supply
+
+**Bodies.** Each effect or relation node has a file under `bodies/`, with a function that raises
+`NotImplementedError`. Write the body there. `flow emit` makes the file once and never writes it again, and `--out`
+counts it as kept. Without `supplied`, `run` calls the body files. `tests/test_bodies.py` holds each body to its
+node's types and `ensures` on the node's fixture inputs, and skips one that isn't written.
+
+**`run` checks every answer.** An answer that isn't one of the node's cases, or that breaks the node's `ensures`,
+raises `ContractBroken`. The proofs assume the contract, so nothing proved covers a run past a broken one.
+
+**Provided interfaces.** `Provided` is a `Protocol` with a typed method for each interface the package's flows call.
+`Standard` is what `run` uses when it is given no other:
+
+| Interface | `Standard` answers with | Where it has no answer, or chooses |
+|---|---|---|
+| `regex.matches`, `regex.replace` | `re` | A pattern `re` can't read has no answer. The syntax is Python's |
+| `float.add`, `sub`, `mul`, `div`, `sqrt`, `of_decimal`, `to_decimal` | Python's `float`, which is IEEE 754 binary64 | Dividing by zero and the root of a negative give an infinity or `NaN`, where Python alone would raise |
+| `hash.sha256` | `hashlib` | |
+| `zone.to_local`, `zone.to_instant` | `zoneinfo`, with the system's time zone data | An unknown zone gives `none`. A local time the clocks skip gives `none`, and one that comes twice gives the earlier instant |
+| `compress.deflate`, `compress.inflate` | `zlib`, as raw DEFLATE | `deflate` uses level 9. `inflate` gives `none` for bytes that aren't one whole stream |
+| `locale.upper`, `locale.lower`, `locale.compare` | Nothing | Python's library has no locale data of its own. Each raises `NoAnswer` until you supply it |
+| An interface a flow declares | Nothing | It raises `NoAnswer` until you supply it |
+
+A default is the binding's choice, and nothing is proved of it. `tests/test_provided.py` holds each to its
+interface's type, and to its contract where it has one, on arguments at the edges of the parameters' types. It holds
+`hash.sha256` to digests Lean computes, and each contract's check to results Lean judged. `run` doesn't check a
+provided answer against its contract.
+
+### What the fixtures hold
+
+**Fixtures are computed, not sampled.** For each function node they are the node's examples, the values at the
+edges of its input type, and an input that takes each outgoing edge and one that gives each case. For text those
+values are the empty text, one character, a text outside ASCII, and, for each text literal `L` in the node's
+transform and edges, `one` `L` `L` `two` `L` `three`. A record varies one field at a time. Every expected value is
+what `flow step` or `flow run` gives. A flow's runs start from the same values, and from the inputs its start node's
+fixtures found. A node has at most 24 cases from its examples and those values, a flow twice as many, and the
+manifest's `cut` lists each file the limit cut short. An edge that no input tried takes, and a case none gives, are
+in the manifest's `missing`.
+
+- **An effect or relation node** has pairs of an input and an output, each with whether the output keeps `ensures`.
+- **A run through one** is computed under fixed policies: a node answers with its example for that input, or with
+  an output at the edges of its type that keeps `ensures`. One policy prefers each case of each node, and in one a
+  node gives no answer. One run has an answer that breaks `ensures`, and must raise. Each run carries the answers
+  it used, and its test supplies them.
+- **Lean doesn't know what a provided interface answers,** so a fixture makes the answers up, and carries them under
+  `provided`, in the form `flow run --answers` reads. An answer is a value at the edges of the result's type that
+  keeps the contract, and the values are taken in turn. For `hash.sha256` it is the digest. One run has no answers,
+  and one is one answer short: each must rest at the call it lacks. A fixture never calls a default.
+- **JSON a caller might send** is in `reads.json` and `scalars.json`: a key twice, an element twice, a field left
+  out, a number just outside a range. Each is read as Lean reads it, or refused as Lean refuses it.
 
 **What is trusted.** Lean proves nothing about the Python. The fixtures tie it to the evaluator, at the values
-above and no others. The Python for each operation is text in `Emit/PyOps.lean`, and an operation is added there only
-once a package's fixtures exercise it.
+above and no others. The Python for each operation is text in `Emit/PyOps.lean`, and for each default in
+`Emit/PyProvided.lean`. One is added only with a checked-in package whose fixtures exercise it.
 
-`examples/emitted/fading-echo/` is that package, checked in. `examples/emitted/shapes/` is the package of
-`examples/emitted/shapes.json`, a flow of awkward names and shapes: a node called `run`, a flow called `json`, fields
-Python keeps for itself, an input that is a bare `Text`. A test fails when `flow emit` no longer gives exactly these,
-and the image's build emits them again with the packed program and runs their tests. After a change to the
-generator, emit them again and read the difference as the review of that change:
+Six packages are checked in under `examples/emitted/`:
+
+| Package | Of |
+|---|---|
+| `fading-echo/` | The fading echo |
+| `order/`, `label/`, `corpus-check/` | The order's total, the file's label, and the corpus check, whose four bodies aren't written |
+| `ops/` | `examples/emitted/ops.json`, whose nodes call every operation and every standard provided interface |
+| `shapes/` | `examples/emitted/shapes.json`: awkward names, bounded loops, effect and relation nodes, `each`, and guards, binds and an `ensures` that call provided interfaces. It is emitted with `--allow-open`: nothing proves apart two guards that call one |
+
+A test fails when `flow emit` no longer gives exactly these, and the image's build emits them again with the packed
+program and runs their tests. After a change to the generator, emit them again and read the difference as the
+review of that change:
 
 ```bash
 ./dev.sh lake build flow
@@ -950,3 +1051,19 @@ Recorded as they are made.
   them, or else by the first place the type is used.
 - SHA-256 is written in Lean, in `Emit/Sha256.lean`, for the digest and the manifest. It isn't an operation of the
   flow language, which has `hash.sha256` as a provided interface.
+- A scalar that Python's library can't hold exactly is a small class of the package: Lean compares values by their
+  structure, so `Decimal` `1.0` isn't `1.00`, a `NaN` equals itself and `-0.0` isn't `0.0`. Python's `decimal` and
+  `float` say otherwise.
+- What the caller supplies is one object for each flow, `Supplied`, with a function for each effect or relation node
+  and the `Supplied` of each flow it runs. One object passes down, and two flows may each have a node of one name.
+- `run` checks every supplied answer against the node's `ensures` and raises `ContractBroken` when it fails. The
+  proofs assume the contract, so a run past a broken one is covered by nothing.
+- `run` is a loop: a node's `_at_<node>` returns a rest or the next node with its input. A bound of 5,000 would
+  otherwise pass Python's limit of 1,000 frames.
+- A call of a provided interface is a statement of its own in the Python, where Lean makes the call. `and` and `or`
+  evaluate every part in Lean and stop early in Python, so a call written inside one would be skipped, and the two
+  would rest at different calls.
+- A fixture makes up what a provided interface answers, taking the values at the edges of its result's type in
+  turn. With the first value alone a guard that calls an interface would never go the other way.
+- A fixture's digest for `hash.sha256` is the real one, from `Emit/Sha256.lean`: no value at the edges of `Bytes` is
+  32 bytes long, so nothing else keeps the contract.

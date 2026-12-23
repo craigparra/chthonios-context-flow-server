@@ -27,7 +27,9 @@ structure Scope where
 
 abbrev C := StateT Scope M
 
-def unsupported (what : String) : C α := throw s!"flow emit can't yet emit {what}"
+/-- What a checked flow never holds. Nothing is refused: this says the generator itself is at fault. -/
+def unsupported (what : String) : C α :=
+  throw s!"flow emit has no Python for {what}, which the checker never lets through: a fault in the generator"
 
 /-- A Python name nothing in the function has. -/
 def freshName (wanted : String) : C String := do

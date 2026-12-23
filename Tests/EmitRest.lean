@@ -453,4 +453,37 @@ def runProvided : IO Unit := do
   check "a relation node whose ensures calls is answered once the call is"
     ((casesOf runs).any (fun c => has (valOf c "rest").compress "\"ended\":\"ask\""))
 
+/-- A refusal that is about a name alone: two things that would share one Python name, or a name that can't be part
+of a path. -/
+def nameAlone (e : String) : Bool :=
+  has e "would both be the Python" || has e "can't be part of a file's path" || has e "has two signatures"
+
+def runNothingRefused : IO Unit := do
+  let mut refused : List String := []
+  let mut emitted := 0
+  let mut files := 0
+  for dir in ["examples", "examples/emitted", "examples/broken", "Tests/data"] do
+    for entry in (← System.FilePath.readDir dir).qsort (fun a b => a.fileName < b.fileName) do
+      if !entry.fileName.endsWith ".json" || (← entry.path.isDir) then continue
+      let file := parse (← IO.FS.readFile entry.path)
+      match Flow.loadFlows file with
+      | .error _ => continue  -- answers, proofs and inputs, and files that are broken on purpose
+      | .ok flows =>
+        if flows.isEmpty then continue
+        files := files + 1
+        for f in flows do
+          -- A flow with faults in its structure isn't one the generator is given.
+          if !(Flow.faultsOf flows f).isEmpty then continue
+          if (Emit.flowsFor flows f).any (fun g => !(Flow.faultsOf flows g).isEmpty) then continue
+          match Emit.package file flows f.name { package := "p" } "sound" with
+          | .ok _ => emitted := emitted + 1
+          | .error e => if !nameAlone e then refused := refused ++ [s!"{entry.path}, {f.name}: {e}"]
+  expectEq "every flow that passes the checker's structure emits, or is refused for a name alone" refused []
+  check "and there are many of them" (files > 15 && emitted > 60)
+  let said := match ((Emit.unsupported "x" : Emit.C Unit).run { names := [], used := [], hint := "" }).run {} with
+    | .error e => e
+    | .ok _ => ""
+  check "no message says can't yet: what is left is a fault in the generator, and says so"
+    (!has said "can't yet" && has said "a fault in the generator")
+
 end Tests.EmitRest

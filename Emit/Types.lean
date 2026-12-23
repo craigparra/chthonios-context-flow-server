@@ -31,7 +31,8 @@ structure Named where
 
 abbrev M := StateT Named (Except String)
 
-def refuse (what : String) : M α := throw s!"flow emit can't yet emit {what}"
+def refuse (what : String) : M α :=
+  throw s!"flow emit has no Python for {what}, which the checker never lets through: a fault in the generator"
 
 /-- A name nothing else has: the one wanted, or that with a number after it. -/
 def fresh (wanted : String) : M String := do
