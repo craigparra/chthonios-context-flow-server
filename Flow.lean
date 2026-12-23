@@ -20,3 +20,5 @@ import Flow.Proofs.Lemmas
 import Flow.Proofs.Tactics
 import Flow.Theorems.Guards
 import Flow.Theorems.Ops
+import Flow.Text
+import Flow.Theorems.Text

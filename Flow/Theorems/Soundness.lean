@@ -68,6 +68,12 @@ theorem bind_ok {ε α β : Type} {x : Except ε α} {f : α → Except ε β} {
   | error e => simp [bind, Except.bind] at h
   | ok a => exact ⟨a, rfl, h⟩
 
+theorem mapError_ok {ε ε' α : Type} {x : Except ε α} {f : ε → ε'} {a : α}
+    (h : x.mapError f = .ok a) : x = .ok a := by
+  cases x with
+  | error e => simp [Except.mapError] at h
+  | ok b => simpa [Except.mapError] using h
+
 theorem agree_ok {expect : Option Ty} {t t' : Ty} (h : agree expect t = .ok t') :
     t' = t ∧ ∀ w, expect = some w → t' = w := by
   cases expect with
@@ -502,7 +508,7 @@ theorem sound_expr : ∀ (e : Expr) (ctx : Ctx) (expect : Option Ty) (t : Ty),
     obtain ⟨t', hsig, h⟩ := bind_ok h
     obtain ⟨rfl, hw⟩ := agree_ok h
     refine ⟨hw, fun env henv => ?_⟩
-    obtain ⟨vs, hvs, hvst⟩ := sound_args args ctx op expect [] ts hts env henv
+    obtain ⟨vs, hvs, hvst⟩ := sound_args args ctx op expect [] ts (mapError_ok hts) env henv
     obtain ⟨v, hv, hvt⟩ := Op.sound hsig hvst
     exact ⟨v, by simp [eval, hvs, hv], hvt⟩
 theorem sound_args : ∀ (es : Exprs) (ctx : Ctx) (op : Op) (expect : Option Ty) (before ts : List Ty),

@@ -107,6 +107,7 @@ inductive BinOp where
 /-- A built-in operation, called by name with its arguments. `Flow/Ops.lean` says what each takes and computes. -/
 inductive Op where
   | default
+  | size | split | join | trim | contains | startsWith | endsWith | replace | slice | indexOf | chars | upper | lower | toText | parseInt
   deriving DecidableEq, Repr, Lean.ToExpr
 
 inductive ListOp where

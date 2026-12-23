@@ -133,8 +133,8 @@ theorem Op.sound {op : Op} {tys : List Ty} {t : Ty} {vs : List Value}
     · simp at hs
   | none =>
     simp only [hm] at hs ⊢
-    cases op with
-    | default =>
+    cases op <;> first | (simp [Op.mono?] at hm; done) | skip
+    case default =>
       rcases tys with _ | ⟨x, _ | ⟨d, _ | ⟨_, _⟩⟩⟩
       · simp at hs
       · simp at hs
@@ -153,6 +153,12 @@ theorem Op.sound {op : Op} {tys : List Ty} {t : Ty} {vs : List Value}
             · exact ⟨_, by simp [hn], hp⟩
           · simp at hs
         · simp at hs
+      · simp at hs
+    case toText =>
+      rcases tys with _ | ⟨x, _ | ⟨_, _⟩⟩
+      · simp at hs
+      · obtain ⟨a, rfl, ha⟩ := hv.one
+        cases x <;> simp at hs <;> subst hs <;> cases ha <;> exact ⟨.text _, rfl, .text⟩
       · simp at hs
 
 end Flow

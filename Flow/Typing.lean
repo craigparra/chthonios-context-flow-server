@@ -197,7 +197,7 @@ def typeOf (ctx : Ctx) (expect : Option Ty) (e : Expr) : Except String Ty :=
         typeElems ctx et rest
         pure (.list et)
   | .call op args => do
-    let ts ← typeArgs ctx op expect [] args
+    let ts ← (typeArgs ctx op expect [] args).mapError (fun e => s!"in {op.name}{op.takes}: {e}")
     let t ← op.sig ts
     agree expect t
 /-- The types of a call's arguments. Each is checked against what the operation expects next, given those before. -/

@@ -1,4 +1,5 @@
 import Flow.Syntax
+import Flow.Text
 /-!
 The built-in operations. Each is a row here: its name, what it takes and gives, and what it computes.
 
@@ -76,14 +77,43 @@ def applyFn : (args : List Base) → (res : Base) → Fn args res → List Value
 
 def Op.name : Op → String
   | .default => "default"
+  | .size => "size"
+  | .split => "split"
+  | .join => "join"
+  | .trim => "trim"
+  | .contains => "contains"
+  | .startsWith => "starts_with"
+  | .endsWith => "ends_with"
+  | .replace => "replace"
+  | .slice => "slice"
+  | .indexOf => "index_of"
+  | .chars => "chars"
+  | .upper => "upper"
+  | .lower => "lower"
+  | .toText => "to_text"
+  | .parseInt => "parse_int"
 
-def Op.all : List Op := [.default]
+def Op.all : List Op := [.default, .size, .split, .join, .trim, .contains, .startsWith, .endsWith, .replace, .slice, .indexOf, .chars, .upper, .lower, .toText, .parseInt]
 
 def Op.ofName? (name : String) : Option Op := Op.all.find? (fun op => op.name == name)
 
 /-- The operation as a function of plain types, when it is one. -/
 def Op.mono? : Op → Option Mono
-  | .default => none
+  | .size => some ⟨[.text], .int, Text.size⟩
+  | .split => some ⟨[.text, .text], .texts, Text.split⟩
+  | .join => some ⟨[.texts, .text], .text, Text.join⟩
+  | .trim => some ⟨[.text], .text, Text.trim⟩
+  | .contains => some ⟨[.text, .text], .bool, Text.contains⟩
+  | .startsWith => some ⟨[.text, .text], .bool, Text.startsWith⟩
+  | .endsWith => some ⟨[.text, .text], .bool, Text.endsWith⟩
+  | .replace => some ⟨[.text, .text, .text], .text, Text.replace⟩
+  | .slice => some ⟨[.text, .int, .int], .text, Text.slice⟩
+  | .indexOf => some ⟨[.text, .text], .intOpt, Text.indexOf⟩
+  | .chars => some ⟨[.text], .texts, Text.chars⟩
+  | .upper => some ⟨[.text], .text, Text.upper⟩
+  | .lower => some ⟨[.text], .text, Text.lower⟩
+  | .parseInt => some ⟨[.text], .intOpt, Text.parseInt⟩
+  | .default | .toText => none
 
 /-- What the operation takes, for a fault's message. -/
 def Op.takes (op : Op) : String :=
@@ -92,6 +122,8 @@ def Op.takes (op : Op) : String :=
   | none =>
     match op with
     | .default => "(T?, T)"
+    | .toText => "(Int) or (Bool)"
+    | _ => ""
 
 def Op.wrong (op : Op) (found : List Ty) : String :=
   s!"{op.name} takes {op.takes}, found ({", ".intercalate (found.map Ty.show)})"
@@ -106,6 +138,7 @@ def Op.sig (op : Op) (args : List Ty) : Except String Ty :=
       match x.optOf? with
       | some t => if d = t then .ok t else .error (op.wrong args)
       | none => .error (op.wrong args)
+    | .toText, [.int] | .toText, [.bool] => .ok .text
     | _, _ => .error (op.wrong args)
 
 /-- What the next argument is expected to be, given the call's own expected type and the arguments before it. It
@@ -125,6 +158,8 @@ def Op.run (op : Op) (args : List Value) : Option Value :=
   | none =>
     match op, args with
     | .default, [.tag n p, d] => if n = "none" then some d else some p
+    | .toText, [.int i] => some (.text (toString i))
+    | .toText, [.bool b] => some (.text (if b then "true" else "false"))
     | _, _ => none
 
 end Flow
