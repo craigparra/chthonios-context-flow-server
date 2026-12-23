@@ -218,11 +218,11 @@ partial def resolve (lookup : String → Nat → Nat → Except String Ty) : Raw
   | .text => pure .text
   | .opaque => pure .opaque
   | .named n line col =>
-    -- A type the flow defines keeps its name. Otherwise the name may be a scalar's.
+    -- A type the flow defines keeps its name. Otherwise the name may be a scalar's, `Rounding`, or `Json`.
     match lookup n line col, Scalar.ofName? n with
     | .ok t, _ => pure t
     | .error _, some s => pure (.scalar s)
-    | .error e, none => if n == "Rounding" then pure Ty.rounding else throw e
+    | .error e, none => if n == "Rounding" then pure Ty.rounding else if n == "Json" then pure .opaque else throw e
   | .list t => do pure (.list (← resolve lookup t))
   | .map k v line col => do
     let kt ← resolve lookup k

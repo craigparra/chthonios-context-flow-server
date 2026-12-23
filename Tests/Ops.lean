@@ -1,5 +1,6 @@
 import Tests.Harness
 import Tests.Eval
+import Tests.Types
 import Flow.Graph
 open Tests Flow
 
@@ -443,6 +444,70 @@ def mapOps : IO Unit := do
   expectError "union of sets of different types" (tyOf ctx none "union(s, to_set([\"a\"]))") ["union"]
   expectError "has on a list" (tyOf [] none "has([1], 1)") ["has"]
 
+def jsonOps : IO Unit := do
+  expectEq "Json and Opaque are one type" (Tests.Types.tyE "Json").toOption (Tests.Types.tyE "Opaque").toOption
+  expectEq "it is shown as Json" ((Tests.Types.tyE "{ a: Opaque }").map Ty.show).toOption (some "{a: Json}")
+  let ctx : Ctx := [("j", ty "Json")]
+  let on (json t src : String) : Option String :=
+    (evalOf ctx [("j", Tests.Eval.val (ty "Json") json)] (some (ty t)) src).map (fun v => (v.toJson (ty t)).compress)
+  let doc := "{\"name\":\"Ada\",\"age\":36,\"ok\":true,\"tags\":[\"a\",2,null],\"ratio\":1.5,\"whole\":1.0,\"nothing\":null}"
+  expectEq "get by name" (on doc "Json?" "get(j, \"name\")") (some "\"Ada\"")
+  expectEq "get of a name that isn't there is absent" (on doc "Json?" "get(j, \"missing\")") (some "null")
+  expectEq "get of a name whose value is null is null, not absent" (on doc "Bool" "get(j, \"nothing\") == none") (some "false")
+  expectEq "get on an array is absent" (on "[1,2]" "Json?" "get(j, \"0\")") (some "null")
+  expectEq "get on a list still indexes it" (on doc "Int?" "get([10, 20], 1)") (some "20")
+  expectEq "at" (on "[10,20,30]" "Json?" "at(j, 2)") (some "30")
+  expectEq "at past the end is absent" (on "[10,20,30]" "Json?" "at(j, 3)") (some "null")
+  expectEq "at below zero is absent" (on "[10,20,30]" "Json?" "at(j, 0 - 1)") (some "null")
+  expectEq "at on an object is absent" (on doc "Json?" "at(j, 0)") (some "null")
+  expectEq "as_text" (on "\"hi\"" "Text?" "as_text(j)") (some "\"hi\"")
+  expectEq "as_text of a number is absent" (on "5" "Text?" "as_text(j)") (some "null")
+  expectEq "as_int" (on "-5" "Int?" "as_int(j)") (some "-5")
+  expectEq "as_int of 1.5 is absent" (on "1.5" "Int?" "as_int(j)") (some "null")
+  expectEq "as_int of 1.0 is 1" (on "1.0" "Int?" "as_int(j)") (some "1")
+  expectEq "as_int of text is absent" (on "\"5\"" "Int?" "as_int(j)") (some "null")
+  expectEq "as_bool" (on "true" "Bool?" "as_bool(j)") (some "true")
+  expectEq "as_bool of null is absent" (on "null" "Bool?" "as_bool(j)") (some "null")
+  expectEq "as_list" (on "[1,\"a\",null]" "(List Json)?" "as_list(j)") (some "[1,\"a\",null]")
+  expectEq "as_list of an object is absent" (on doc "Bool" "as_list(j) == none") (some "true")
+  expectEq "through an object, a list and a text"
+    (on doc "Text?" "as_text(default(at(default(get(j, \"tags\"), j), 0), j))") (some "\"a\"")
+  expectEq "to_json reads text" (on doc "Json?" "to_json(\" { \\\"b\\\" : 1 , \\\"a\\\" : [ ] } \")") (some "{\"a\":[],\"b\":1}")
+  expectEq "to_json of what isn't JSON is absent" (on doc "Json?" "to_json(\"{\")") (some "null")
+  expectEq "to_text of JSON is its compact text, keys in order" (on "{\"b\":1,\"a\":[true,null]}" "Text" "to_text(j)") (some "\"{\\\"a\\\":[true,null],\\\"b\\\":1}\"")
+  expectEq "two JSON values are equal whatever the order of their keys"
+    (on "{\"b\":1,\"a\":2}" "Bool" "to_json(\"{\\\"a\\\":2,\\\"b\\\":1}\") == some(j)") (some "true")
+  expectError "get on JSON by a number" (tyOf ctx none "get(j, 0)") ["get"]
+  expectError "as_text of text" (tyOf ctx none "as_text(\"x\")") ["as_text"]
+
+def restOps : IO Unit := do
+  let json (t src : String) : Option String := (value t src).map (fun v => (v.toJson (ty t)).compress)
+  expectEq "zip pairs the elements" (json "List { first: Int, second: Text }" "zip([1, 2], [\"a\", \"b\"])")
+    (some "[{\"first\":1,\"second\":\"a\"},{\"first\":2,\"second\":\"b\"}]")
+  expectEq "zip is as long as the shorter" (int "length(zip([1, 2, 3], [\"a\"])) + length(zip([1], [\"a\", \"b\"]))") (i 2)
+  expectEq "zip with an empty list is empty" (int "length(zip([1, 2], filter([1], x => false)))") (i 0)
+  expectEq "the parts of a pair" (int "fold(zip([1, 2], [10, 20]), 0, acc, p => acc + p.first * p.second)") (i 50)
+  expectError "zip of a list and a number" (tyOf [] none "zip([1], 2)") ["zip"]
+  expectEq "sort of dates" (json "List Date" "sort([Date \"2026-12-23\", Date \"1999-01-01\", Date \"2024-02-29\"])")
+    (some "[\"1999-01-01\",\"2024-02-29\",\"2026-12-23\"]")
+  expectEq "sort of decimals is by number, and keeps equal numbers in their order"
+    (json "List Decimal" "sort([Decimal \"2.5\", Decimal \"1.00\", Decimal \"-3\", Decimal \"1.0\"])") (some "[\"-3\",\"1.00\",\"1.0\",\"2.5\"]")
+  expectEq "sort of floats is by the total order"
+    (json "List Float64" "sort([Float64 \"NaN\", Float64 \"1.5\", Float64 \"-Infinity\", Float64 \"0\", Float64 \"-0.0\"])")
+    (some "[\"-Infinity\",\"-0.0\",0,1.5,\"NaN\"]")
+  expectEq "sort of durations" (json "List Duration" "sort([seconds(5), seconds(0 - 1), seconds(0)])") (some "[\"-PT1S\",\"PT0S\",\"PT5S\"]")
+  expectEq "sort of sized integers" (evalOf [("xs", ty "List Int8")] [("xs", Value.listOf [.int 5, .int (-128), .int 0])] (some (ty "List Int8")) "sort(xs)")
+    (some (Value.listOf [.int (-128), .int 0, .int 5]))
+  expectEq "sort of numbers, as before" (json "List Int" "sort([3, 1, 2])") (some "[1,2,3]")
+  expectEq "sort of text, as before" (json "List Text" "sort([\"b\", \"B\", \"a\"])") (some "[\"B\",\"a\",\"b\"]")
+  expectError "sort of what has no order" (tyOf [] none "sort([true, false])") ["sort"]
+  expectError "sort of records" (tyOf [] none "sort([{ a: 1 }])") ["sort"]
+  expectEq "sort_by a date" (json "List { d: Date, n: Int }" "sort_by([{ d: Date \"2026-01-02\", n: 1 }, { d: Date \"2026-01-01\", n: 2 }], r => r.d)")
+    (some "[{\"d\":\"2026-01-01\",\"n\":2},{\"d\":\"2026-01-02\",\"n\":1}]")
+  expectEq "sort_by a decimal" (json "List { p: Decimal }" "sort_by([{ p: Decimal \"2.5\" }, { p: Decimal \"1.25\" }], r => r.p)")
+    (some "[{\"p\":\"1.25\"},{\"p\":\"2.5\"}]")
+  expectError "sort_by a Bool" (tyOf [] none "sort_by([1], x => true)") ["sort_by", "Bool"]
+
 /-- Every operation is in the README's table, so that a writer of flows can find it. -/
 def documented : IO Unit := do
   let readme ← IO.FS.readFile "README.md"
@@ -464,6 +529,8 @@ def run : IO Unit := do
   timeOps
   idOps
   mapOps
+  jsonOps
+  restOps
   documented
 
 end Tests.Ops

@@ -4,6 +4,7 @@ import Flow.Scalar
 import Flow.Decimal
 import Flow.Bytes
 import Flow.Calendar
+import Flow.JsonText
 /-!
 The built-in operations. Each is a row here: its name, what it takes and gives, and what it computes.
 
@@ -174,6 +175,13 @@ def Op.name : Op → String
   | .intersect => "intersect"
   | .toList => "to_list"
   | .toSet => "to_set"
+  | .jsonAt => "at"
+  | .asText => "as_text"
+  | .asInt => "as_int"
+  | .asBool => "as_bool"
+  | .asList => "as_list"
+  | .toJson => "to_json"
+  | .zip => "zip"
   | .parseUuid => "parse_uuid"
   | .parseUri => "parse_uri"
   | .toHex => "to_hex"
@@ -204,6 +212,7 @@ def Op.all : List Op := [.default, .size, .split, .join, .trim, .contains, .star
   .addDays, .daysBetween, .year, .month, .day, .weekday, .hour, .minute, .second, .nanosecond, .dateOf, .timeOf, .instant,
   .addDuration, .seconds, .nanoseconds, .toSeconds, .toNanoseconds, .parseDate, .parseTime, .parseInstant, .parseDuration, .dateToText, .timeToText, .instantToText, .durationToText,
   .lookup, .hasKey, .put, .remove, .keys, .values, .entries, .toMap, .has, .add, .union, .intersect, .toList, .toSet,
+  .jsonAt, .asText, .asInt, .asBool, .asList, .toJson, .zip,
   .parseUuid, .parseUri,
   .toHex, .fromHex, .toBase64, .fromBase64,
   .round, .divide, .toDecimal, .parseDecimal, .scale,
@@ -253,6 +262,12 @@ def Op.mono? : Op → Option Mono
   | .timeToText => some ⟨[.scalar .time], .text, Calendar.timeText⟩
   | .instantToText => some ⟨[.scalar .instant], .text, Calendar.instantText⟩
   | .durationToText => some ⟨[.scalar .duration], .text, Calendar.durationText⟩
+  | .jsonAt => some ⟨[.json, .int], .opt .json, JsonText.item⟩
+  | .asText => some ⟨[.json], .opt .text, JsonText.asText⟩
+  | .asInt => some ⟨[.json], .opt .int, JsonText.asInt⟩
+  | .asBool => some ⟨[.json], .opt .bool, JsonText.asBool⟩
+  | .asList => some ⟨[.json], .opt (.list .json), JsonText.asList⟩
+  | .toJson => some ⟨[.text], .opt .json, JsonText.ofText⟩
   | .parseUuid => some ⟨[.text], .opt (.scalar .uuid), uuidOf⟩
   | .parseUri => some ⟨[.text], .opt (.scalar .uri), fun t => if isUri t then some t else none⟩
   | .toHex => some ⟨[.scalar .bytes], .text, Bytes.toHex⟩
@@ -301,7 +316,6 @@ def takeL (l : List Value) (n : Int) : List Value := l.take (Text.clamp n l.leng
 def dropL (l : List Value) (n : Int) : List Value := l.drop (Text.clamp n l.length)
 
 def Op.gen? : Op → Option Gen
-  | .get => some (.pickN (fun l i => if i < 0 then none else l[i.toNat]?))
   | .first => some (.pick List.head?)
   | .last => some (.pick List.getLast?)
   | .take => some (.subN takeL)
@@ -352,12 +366,19 @@ def intLe (a b : Int) : Bool := decide (a ≤ b)
 /-- Text in the order of its code points. -/
 def textLe (a b : String) : Bool := decide (a ≤ b)
 
-/-- The values in the order of their keys, `keys` and `vs` being as long as each other. Stuck unless every key is an
-`Int` or every key is `Text`. -/
-def sortByKeys (keys : Values) (vs : List Value) : Option (List Value) :=
-  match intsOf keys with
-  | some ks => some ((sortL (fun a b => intLe a.1 b.1) (ks.zip vs)).map (·.2))
-  | none => (textsOf keys).map (fun ks => (sortL (fun a b => textLe a.1 b.1) (ks.zip vs)).map (·.2))
+/-- The order `sort` and `sort_by` use: whole numbers as numbers, text by code point, a decimal by its number, a float
+in the total order of its bits. Values of two shapes, or of any other, are left as they are. -/
+def sortLe : Value → Value → Bool
+  | .int a, .int b => decide (a ≤ b)
+  | .text a, .text b => decide (a ≤ b)
+  | .decimal a s, .decimal b t => Decimal.le (a, s) (b, t)
+  | .float d a, .float _ b => decide (floatKey d a ≤ floatKey d b)
+  | _, _ => true
+
+/-- The values in the order of their keys, `keys` and `vs` being as long as each other. Equal keys keep their
+order. -/
+def sortByKeys (keys : Values) (vs : List Value) : List Value :=
+  (sortL (fun a b => sortLe a.1 b.1) (keys.toList.zip vs)).map (·.2)
 
 /-- The elements of each list in turn. Stuck if an element isn't a list. -/
 def flattenVals : Values → Option (List Value)
@@ -378,6 +399,8 @@ def Op.takes (op : Op) : String :=
   | none, none =>
     match op with
     | .default => "(T?, T)"
+    | .get => "(List T, Int) or (Json, Text)"
+    | .zip => "(List A, List B)"
     | .size => "(Text), (Bytes), (Map K V) or (Set T)"
     | .lookup | .hasKey => "(Map K V, K)"
     | .put => "(Map K V, K, V)"
@@ -389,10 +412,10 @@ def Op.takes (op : Op) : String :=
     | .toList => "(Set T)"
     | .toSet => "(List T), T being a type whose values have an order"
     | .slice => "(Text, Int, Int) or (Bytes, Int, Int)"
-    | .toText => "(Int), (Bool), (a sized integer), (Decimal), (Uuid) or (Uri)"
+    | .toText => "(Int), (Bool), (a sized integer), (Decimal), (Uuid), (Uri) or (Json)"
     | .contains | .indexOf => "(Text, Text) or (List T, T)"
     | .flatten => "(List List T)"
-    | .sort => "(List Int) or (List Text)"
+    | .sort => "(List T), T being a type whose values have an order"
     | .toInt => "(a sized integer)"
     | _ => ""
 
@@ -454,15 +477,17 @@ def Op.sig (op : Op) (args : List Ty) : Except String Ty :=
       | .toSet, [.list t] => if t.isKey then .ok (.set t) else .error (op.wrong args)
       | .slice, [.text, .int, .int] => .ok .text
       | .slice, [.scalar .bytes, .int, .int] => .ok (.scalar .bytes)
-      | .toText, [.int] | .toText, [.bool] => .ok .text
+      | .toText, [.int] | .toText, [.bool] | .toText, [.opaque] => .ok .text
+      | .get, [.list t, .int] => .ok (Ty.opt t)
+      | .get, [.opaque, .text] => .ok (Ty.opt .opaque)
+      | .zip, [.list a, .list b] => .ok (.list (Ty.pair a b))
       | .toText, [.scalar s] => if s.texted then .ok .text else .error (op.wrong args)
       | .contains, [.text, .text] => .ok .bool
       | .contains, [.list t, x] => if x = t then .ok .bool else .error (op.wrong args)
       | .indexOf, [.text, .text] => .ok (Ty.opt .int)
       | .indexOf, [.list t, x] => if x = t then .ok (Ty.opt .int) else .error (op.wrong args)
       | .flatten, [.list (.list t)] => .ok (.list t)
-      | .sort, [.list .int] => .ok (.list .int)
-      | .sort, [.list .text] => .ok (.list .text)
+      | .sort, [.list t] => if t.sortable then .ok (.list t) else .error (op.wrong args)
       | .toInt, [.scalar s] => if s.sized then .ok .int else .error (op.wrong args)
       | _, _ => .error (op.wrong args)
 
@@ -496,6 +521,18 @@ def Op.expects (op : Op) (expect : Option Ty) (before : List Ty) : Option Ty :=
       | .contains, [.text] | .indexOf, [.text] => some .text
       | .flatten, [] => expect.map .list
       | .sort, [] => expect
+      -- A list is expected first, unless the result is JSON: then the first argument may be JSON itself.
+      | .get, [] => (expect.bind Ty.optOf?).bind (fun t => if t = .opaque then none else some (.list t))
+      | .get, [.list _] => some .int
+      | .get, [.opaque] => some .text
+      | .zip, [] =>
+        match expect with
+        | some (.list (.record (.cons "first" a (.cons "second" _ .nil)))) => some (.list a)
+        | _ => none
+      | .zip, [_] =>
+        match expect with
+        | some (.list (.record (.cons "first" _ (.cons "second" b .nil)))) => some (.list b)
+        | _ => none
       | _, _ => none
 
 def Op.run (op : Op) (args : List Value) : Option Value :=
@@ -536,10 +573,11 @@ def Op.run (op : Op) (args : List Value) : Option Value :=
       | .indexOf, [.text a, .text b] => some (Base.put (.opt .int) (Text.indexOf a b))
       | .indexOf, [.list vs, x] => some (Base.put (.opt .int) (indexIn x 0 vs.toList))
       | .flatten, [.list vss] => (flattenVals vss).map Value.listOf
-      | .sort, [.list vs] =>
-        match intsOf vs with
-        | some l => some (Base.put (.list .int) (sortL intLe l))
-        | none => (textsOf vs).map (fun l => Base.put (.list .text) (sortL textLe l))
+      | .sort, [.list vs] => some (Value.listOf (sortL sortLe vs.toList))
+      | .get, [.list vs, .int i] => some (optValue (if i < 0 then none else vs.toList[i.toNat]?))
+      | .get, [.opaque j, .text n] => some (optValue ((JsonText.get j n).map Value.opaque))
+      | .zip, [.list a, .list b] => some (Value.listOf (List.zipWith Value.pair a.toList b.toList))
+      | .toText, [.opaque j] => some (.text j)
       | .toInt, [.int i] => some (.int i)
       | _, _ => none
 

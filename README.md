@@ -127,14 +127,21 @@ Text is a sequence of Unicode code points, and every count and index is in code 
 | `index_of(l: List T, x: T)` | `Int?`: where `x` first is | `none` when it isn't there |
 | `chars(t: Text)` | `List Text`: one text for each code point | |
 | `upper(t: Text)`, `lower(t: Text)` | `Text` | Only the letters `a` to `z` and `A` to `Z` change, so every language gives the same answer |
-| `to_text(x)` | `Text`, from an `Int`, a `Bool`, a sized integer, a `Decimal`, a `Uuid` or a `Uri`: `-42`, `true`, `12.50` | A decimal keeps its scale. A date, a time, an instant and a duration have `date_to_text` and its kin |
+| `to_text(x)` | `Text`, from an `Int`, a `Bool`, a sized integer, a `Decimal`, a `Uuid`, a `Uri` or `Json`: `-42`, `true`, `12.50` | A decimal keeps its scale. JSON gives its compact text. A date, a time, an instant and a duration have `date_to_text` and its kin |
 | `parse_int(t: Text)` | `Int?` | Digits `0` to `9` with an optional `-` before them, of any length. Anything else, a `+`, a space or no digits, is `none` |
 | `get(l: List T, i: Int)` | `T?` | `none` outside the list |
+| `get(j: Json, name: Text)` | `Json?`: the value of an object's name | `none` when the name isn't there, or `j` isn't an object. A name whose value is `null` gives `null` |
+| `at(j: Json, i: Int)` | `Json?`: the element of an array, counted from 0 | `none` outside the array, or when `j` isn't an array |
+| `as_text(j: Json)`, `as_bool(j: Json)` | `Text?`, `Bool?` | `none` when `j` is another kind of JSON |
+| `as_int(j: Json)` | `Int?` | A whole number however it is written: `1.0` is 1. `none` for `1.5` |
+| `as_list(j: Json)` | `(List Json)?` | `none` when `j` isn't an array |
+| `to_json(t: Text)` | `Json?`: the JSON the text holds | `none` when the text isn't JSON |
+| `zip(a: List A, b: List B)` | `List { first: A, second: B }` | As long as the shorter list |
 | `first(l: List T)`, `last(l: List T)` | `T?` | `none` for an empty list |
 | `take(l: List T, n: Int)`, `drop(l: List T, n: Int)` | `List T`: the first `n`, or the rest | `n` is brought into the list |
 | `reverse(l: List T)` | `List T` | |
-| `sort(l: List Int)`, `sort(l: List Text)` | The list in order | Text is ordered by code point. Equal elements keep their order |
-| `sort_by(l, x => key)` | `List T` in the order of each element's key, an `Int` or a `Text` | Equal keys keep their order |
+| `sort(l: List T)` | The list in order. `T` is `Int`, `Text`, or a scalar type other than `Bytes` | Text is ordered by code point, a decimal by its number, a float by its total order: `-0.0` before `0`, `NaN` last. Equal elements keep their order |
+| `sort_by(l, x => key)` | `List T` in the order of each element's key, of a type `sort` takes | Equal keys keep their order |
 | `range(from: Int, to: Int)` | `List Int`: `from` up to, not including, `to` | Empty when `to <= from` |
 | `sum(l: List Int)` | `Int` | 0 for an empty list |
 | `flatten(l: List List T)` | `List T` | |

@@ -309,19 +309,14 @@ theorem mem_sortedPairs {α : Type} (le : α × Value → α × Value → Bool) 
   obtain ⟨⟨k, w⟩, hp, rfl⟩ := List.mem_map.mp h
   exact (List.of_mem_zip (mem_sortL le hp)).2
 
-/-- Sorting by keys that are all numbers, or all text, gives the same values in some order. -/
-theorem sortByKeys_sound {keys : Values} {kt : Ty} (hk : AllHave keys kt) (hkt : kt = .int ∨ kt = .text)
-    (vs : List Value) : ∃ l, sortByKeys keys vs = some l ∧ ∀ v ∈ l, v ∈ vs := by
-  unfold sortByKeys
-  cases hi : intsOf keys with
-  | some ks => exact ⟨_, rfl, fun v hv => mem_sortedPairs _ hv⟩
-  | none =>
-    rcases hkt with rfl | rfl
-    · obtain ⟨l, hl⟩ := intsOf_of hk
-      rw [hl] at hi
-      cases hi
-    · obtain ⟨l, hl⟩ := textsOf_of hk
-      exact ⟨(sortL (fun a b => textLe a.1 b.1) (l.zip vs)).map (·.2), by simp [hl], fun v hv => mem_sortedPairs _ hv⟩
+theorem zip_has {a b : Ty} : ∀ {xs ys : List Value}, (∀ x ∈ xs, HasType x a) → (∀ y ∈ ys, HasType y b) →
+    ∀ v ∈ List.zipWith Value.pair xs ys, HasType v (Ty.pair a b)
+  | [], _, _, _, v, h => by simp at h
+  | _ :: _, [], _, _, v, h => by simp at h
+  | x :: xs, y :: ys, hx, hy, v, h => by
+    rcases List.mem_cons.mp h with rfl | h
+    · exact .record (.cons (hx x (by simp)) (.cons (hy y (by simp)) .nil))
+    · exact zip_has (fun x' hx' => hx x' (by simp [hx'])) (fun y' hy' => hy y' (by simp [hy'])) v h
 
 theorem flattenVals_sound {t : Ty} : ∀ {vss : Values}, AllHave vss (.list t) →
     ∃ l, flattenVals vss = some l ∧ ∀ v ∈ l, HasType v t
@@ -355,11 +350,6 @@ def Gen.Keeps : Gen → Prop
 
 theorem Op.gen_keeps {op : Op} {g : Gen} (h : op.gen? = some g) : g.Keeps := by
   cases op <;> simp [Op.gen?] at h <;> subst h <;> simp only [Gen.Keeps]
-  case get =>
-    intro l n v hv
-    split at hv
-    · simp at hv
-    · exact List.mem_of_getElem? hv
   case first =>
     intro l v hv
     cases l with
@@ -494,6 +484,7 @@ theorem Op.sound {op : Op} {tys : List Ty} {t : Ty} {vs : List Value}
         cases x with
         | int => simp at hs; subst hs; cases ha; exact ⟨.text _, rfl, .text⟩
         | bool => simp at hs; subst hs; cases ha; exact ⟨.text _, rfl, .text⟩
+        | «opaque» => simp at hs; subst hs; cases ha; exact ⟨.text _, rfl, .text⟩
         | scalar sc =>
           by_cases hx : sc.texted = true
           · simp [hx] at hs
@@ -566,28 +557,59 @@ theorem Op.sound {op : Op} {tys : List Ty} {t : Ty} {vs : List Value}
       · obtain ⟨a, rfl, ha⟩ := hv.one
         cases x with
         | list it =>
-          cases it with
+          by_cases hk : it.sortable = true
+          · simp [hk] at hs; subst hs
+            cases ha with
+            | list hvs => exact ⟨_, rfl, listOf_has fun w hw => toList_have hvs w (mem_sortL _ hw)⟩
+          · simp [hk] at hs
+        | _ => simp at hs
+      · simp at hs
+    case get =>
+      rcases tys with _ | ⟨x, _ | ⟨y, _ | ⟨_, _⟩⟩⟩
+      · simp at hs
+      · simp at hs
+      · obtain ⟨a, b, rfl, ha, hb⟩ := hv.two
+        cases x with
+        | list et =>
+          cases y with
           | int =>
             simp at hs; subst hs
+            cases hb
             cases ha with
             | list hvs =>
-              obtain ⟨l, hl⟩ := intsOf_of hvs
-              exact ⟨_, by simp only [hl]; rfl, Base.put_has (.list .int) _⟩
+              refine ⟨_, rfl, optValue_has fun w hw => toList_have hvs w ?_⟩
+              split at hw
+              · simp at hw
+              · exact List.mem_of_getElem? hw
+          | _ => simp at hs
+        | «opaque» =>
+          cases y with
           | text =>
             simp at hs; subst hs
-            cases ha with
-            | list hvs =>
-              obtain ⟨l, hl⟩ := textsOf_of hvs
-              cases hi : intsOf _ with
-              | some is =>
-                have := intsOf_text hvs hi
-                subst this
-                exact ⟨_, by simp only [hi]; rfl, .list .nil⟩
-              | none => exact ⟨_, by simp only [hi, hl]; rfl, Base.put_has (.list .text) _⟩
+            cases ha; cases hb
+            refine ⟨_, rfl, optValue_has fun w hw => ?_⟩
+            obtain ⟨j, _, rfl⟩ := Option.map_eq_some_iff.mp hw
+            exact .opaque
           | _ => simp at hs
         | _ => simp at hs
       · simp at hs
-
+    case zip =>
+      rcases tys with _ | ⟨x, _ | ⟨y, _ | ⟨_, _⟩⟩⟩
+      · simp at hs
+      · simp at hs
+      · obtain ⟨a, b, rfl, ha, hb⟩ := hv.two
+        cases x with
+        | list at' =>
+          cases y with
+          | list bt =>
+            simp at hs; subst hs
+            cases ha with
+            | list hxs =>
+              cases hb with
+              | list hys => exact ⟨_, rfl, listOf_has (zip_has (toList_have hxs) (toList_have hys))⟩
+          | _ => simp at hs
+        | _ => simp at hs
+      · simp at hs
     case toInt =>
       rcases tys with _ | ⟨x, _ | ⟨_, _⟩⟩
       · simp at hs

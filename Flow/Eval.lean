@@ -121,7 +121,7 @@ def eval (env : Env) (e : Expr) : Option Value :=
       | .any => (anyVals (fun v => eval ((x, v) :: env) body) vs).map .bool
       | .sortBy =>
         match mapVals (fun v => eval ((x, v) :: env) body) vs with
-        | some keys => (sortByKeys keys vs.toList).map Value.listOf
+        | some keys => some (Value.listOf (sortByKeys keys vs.toList))
         | none => none
     | _ => none
   | .length xs =>

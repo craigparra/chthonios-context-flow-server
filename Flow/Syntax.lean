@@ -162,6 +162,7 @@ inductive Op where
   | parseUuid | parseUri
   | lookup | hasKey | put | remove | keys | values | entries | toMap
   | has | add | union | intersect | toList | toSet
+  | jsonAt | asText | asInt | asBool | asList | toJson | zip
   | toHex | fromHex | toBase64 | fromBase64
   | round | divide | toDecimal | parseDecimal | scale
   | toInt8 | toInt16 | toInt32 | toInt64 | toUInt8 | toUInt16 | toUInt32 | toUInt64
@@ -214,6 +215,16 @@ end
 def Ty.entry (k v : Ty) : Ty := .record (.cons "key" k (.cons "value" v .nil))
 def Value.entry (k v : Value) : Value := .record (.cons "key" k (.cons "value" v .nil))
 
+/-- An element of `zip`'s result. -/
+def Ty.pair (a b : Ty) : Ty := .record (.cons "first" a (.cons "second" b .nil))
+def Value.pair (a b : Value) : Value := .record (.cons "first" a (.cons "second" b .nil))
+
+/-- Whether `sort` and `sort_by` take the type: its values have an order. -/
+def Ty.sortable : Ty → Bool
+  | .int | .text => true
+  | .scalar s => s != .bytes
+  | _ => false
+
 /-- Whether the type can be a map's key or a set's element: its values are whole numbers or text, so they have one
 order. A `Decimal` isn't, because `1.0` and `1.00` are one number and two values. -/
 def Ty.isKey : Ty → Bool
@@ -239,7 +250,7 @@ def BinOp.show : BinOp → String
 mutual
 /-- A type as it is written in the flow language. -/
 def Ty.show : Ty → String
-  | .bool => "Bool" | .int => "Int" | .text => "Text" | .opaque => "Opaque"
+  | .bool => "Bool" | .int => "Int" | .text => "Text" | .opaque => "Json"
   | .scalar s => s.name
   | .map k v => "Map " ++ k.show ++ " " ++ v.show
   | .set t => "Set " ++ t.show

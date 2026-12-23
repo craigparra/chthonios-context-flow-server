@@ -401,8 +401,8 @@ theorem listOp_sound {ctx : Ctx} {expect : Option Ty} {xs body : Expr} {x : Stri
         obtain ⟨vs, rfl, hvs⟩ := list_inv hvt
         obtain ⟨keys, hkeys, hkeyst⟩ := mapVals_sound (f := fun v => eval ((x, v) :: env) body)
           (fun v hv => (hbody _ _ _ hb).2 _ (env_extend henv hv)) vs hvs
-        obtain ⟨l, hl, hlt⟩ := sortByKeys_sound hkeyst hkt vs.toList
-        exact ⟨Value.listOf l, by simp [eval, hv, hkeys, hl], listOf_has fun w hw => toList_have hvs w (hlt w hw)⟩
+        exact ⟨Value.listOf (sortByKeys keys vs.toList), by simp [eval, hv, hkeys],
+          listOf_has fun w hw => toList_have hvs w (mem_sortedPairs _ hw)⟩
       · bad h
   · bad h
 
