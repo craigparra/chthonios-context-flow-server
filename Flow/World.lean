@@ -68,4 +68,10 @@ def Arms.calls : Arms → List String
   | .cons _ _ body rest => body.calls ++ rest.calls
 end
 
+/-- The world that answers what a table holds, and nothing else. A row is an interface's name and signature, the
+arguments, and the answer. -/
+def World.ofTable (table : List (String × Fields × Ty × List Value × Value)) : World :=
+  fun name params res args =>
+    table.findSome? (fun (n, ps, r, given, v) => if n = name ∧ ps = params ∧ r = res ∧ given = args then some v else Option.none)
+
 end Flow

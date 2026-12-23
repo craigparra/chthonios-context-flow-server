@@ -7,7 +7,8 @@ gathers if and only if the first order did.
 -/
 namespace Flow
 
-/-- A branch whose run stops the whole run: it broke, ran out of fuel, or found no single edge. -/
+/-- A branch whose run stops the whole run: it broke, ran out of fuel, lacked an answer from a provided interface, or
+found no single edge. -/
 def halts (run : Value → Option Run) (it : Value) : Bool :=
   match run it with
   | none => true
@@ -15,6 +16,7 @@ def halts (run : Value → Option Run) (it : Value) : Bool :=
     match r.rest with
     | .outOfFuel => true
     | .broken _ _ => true
+    | .unansweredCall _ _ _ _ => true
     | .noEdge _ _ _ => true
     | _ => false
 
@@ -43,6 +45,7 @@ theorem places_filled (run : Value → Option Run) : ∀ (elems : Values),
       cases hrest : r.rest with
       | outOfFuel => simp [hrest] at hit
       | broken a b => simp [hrest] at hit
+      | unansweredCall a b c d => simp [hrest] at hit
       | noEdge a b c => simp [hrest] at hit
       | ended nd tag p =>
         exact ⟨_, _, by simp only [places, hr, hrest, hps]; rfl,

@@ -20,6 +20,9 @@ inductive Rest where
   | waiting (node : String)
   /-- An effect node gave no answer. -/
   | unanswered (node : String) (input : Value)
+  /-- A provided interface has no answer for a call the node needed: the interface, its parameters and the
+  arguments. A run in a world that fits never gives this. -/
+  | unansweredCall (node interface : String) (params : Fields) (arguments : List Value)
   /-- No edge, or more than one, accepts the node's output. `matching` names the edges whose guards hold. -/
   | noEdge (node : String) (output : Value) (matching : List String)
   /-- The flow is malformed. A flow that passes the checker never gives this. -/
@@ -66,6 +69,13 @@ def guardHolds (wd : World) (env : Env) (e : Edge) : Option Bool :=
     | some (.bool b) => some b
     | _ => none
 
+/-- How a run rests where an expression gave no value: for want of an answer, when that is why, and otherwise
+broken. -/
+def stuckAt (wd : World) (node : String) (env : Env) (e : Expr) (why : String) : Rest :=
+  match firstUnanswered wd env e with
+  | some (interface, params, arguments) => .unansweredCall node interface params arguments
+  | none => .broken node why
+
 inductive Pick where
   | one (e : Edge)
   | notOne (matching : List String)
@@ -94,6 +104,7 @@ def places (run : Value → Option Run) : Values → Places
       match r.rest with
       | .outOfFuel => .stop r
       | .broken _ _ => .stop r
+      | .unansweredCall _ _ _ _ => .stop r
       | .noEdge _ _ _ => .stop r
       | .ended _ tag p =>
         match places run rest with
@@ -121,7 +132,7 @@ def produce (wd : World) (flows : List Flow) (answers : Answers) (sub : Flow →
     | some tr =>
       match eval wd [("in", input)] tr with
       | some v => .out v []
-      | none => .stop ⟨[], .broken name "the transform is stuck"⟩
+      | none => .stop ⟨[], stuckAt wd name [("in", input)] tr "the transform is stuck"⟩
     | none => .stop ⟨[], .broken name "a function node without a transform"⟩
   | .flow =>
     match n.sub.bind (findFlow flows) with
@@ -146,13 +157,19 @@ def follow (wd : World) (flows : List Flow) (sub : Flow → Value → Run) (cont
     else if n.ends.contains tag then ⟨seen none [], .ended name tag payload⟩
     else
       match pick wd [("out", payload), ("in", input)] (f.edges.filter (fun e => e.src == name && e.onCase == tag)) with
-      | .stuck en => ⟨seen none [], .broken name s!"the guard of {en} is stuck"⟩
+      | .stuck en =>
+        ⟨seen none [],
+          match (f.edges.find? (fun e => e.name == en)).bind (·.guard) with
+          | some g => stuckAt wd name [("out", payload), ("in", input)] g s!"the guard of {en} is stuck"
+          | none => .broken name s!"the guard of {en} is stuck"⟩
       | .notOne matching => ⟨seen none [], .noEdge name v matching⟩
       | .one e =>
         match e.each with
         | none =>
           match eval wd [("out", payload), ("in", input)] e.bind with
-          | none => ⟨seen (some e.name) [], .broken name s!"the bind of {e.name} is stuck"⟩
+          | none =>
+            ⟨seen (some e.name) [],
+              stuckAt wd name [("out", payload), ("in", input)] e.bind s!"the bind of {e.name} is stuck"⟩
           | some w =>
             match e.bound with
             | none => ⟨seen (some e.name) (cont e.dst w budget).visits, (cont e.dst w budget).rest⟩
@@ -170,12 +187,16 @@ def follow (wd : World) (flows : List Flow) (sub : Flow → Value → Run) (cont
             match places (fun it =>
                 match eval wd [("it", it), ("out", payload), ("in", input)] e.bind with
                 | some w => some (sub g w)
-                | none => none) elems with
+                | none =>
+                  (firstUnanswered wd [("it", it), ("out", payload), ("in", input)] e.bind).map
+                    (fun (interface, params, arguments) => ⟨[], .unansweredCall name interface params arguments⟩)) elems with
             | .stop r => ⟨seen (some e.name) r.visits, r.rest⟩
             | .filled ps vs =>
               ⟨seen (some e.name) (vs ++ (cont e.dst (gatherInput payload ps) budget).visits),
                 (cont e.dst (gatherInput payload ps) budget).rest⟩
-          | _, _ => ⟨seen (some e.name) [], .broken name s!"the each of {e.name} is stuck, or its flow doesn't exist"⟩
+          | _, _ =>
+            ⟨seen (some e.name) [],
+              stuckAt wd name [("out", payload), ("in", input)] ex s!"the each of {e.name} is stuck, or its flow doesn't exist"⟩
   | _ => ⟨seen none [], .broken name "the output isn't a case"⟩
 
 /-- Runs from the node `name` of `f` until the run rests. -/

@@ -472,6 +472,26 @@ JSON. The effect nodes answer from the examples written on them. To give other a
 be for a node that exists, be of its types and keep its `ensures`, or the command says which one isn't and exits
 with 2. It also exits with 2, and runs nothing, when the file has a fault: check it first.
 
+The same file gives what each provided interface answers. Its name maps to a list of answers, where `in` is an
+object from each parameter's name to its argument:
+
+```json
+{ "hash.sha256": [ { "in": { "data": "YWJj" }, "out": "ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=" } ] }
+```
+
+An answer must be of the interface's types and keep its contract. Two answers for the same arguments must agree. A
+name that is both a node and an interface is refused, because its answers could be for either. Where two flows
+declare one name with different signatures, an answer is read by each signature it fits.
+
+A run that needs an answer it wasn't given rests there and says which:
+
+```json
+{ "unanswered": "hash.sha256", "node": "label", "in": { "data": "YWJj" } }
+```
+
+Add an answer with that `in` under that interface's name, and run again. The run names the first call it needs, so
+each run goes one call further. With no `--answers`, no interface has an answer.
+
 A run rests in one of these ways:
 
 | Rest | Meaning |
@@ -479,7 +499,7 @@ A run rests in one of these ways:
 | `ended` | A node gave a case that ends the run |
 | `handedOff` | The run reached a handoff node, which a person or another system takes from here |
 | `waiting` | A gathering node is waiting for places to be filled |
-| `unanswered` | A node that isn't a function had no answer for its input |
+| `unanswered` | A node that isn't a function had no answer for its input. With `node` and `in`: a provided interface had no answer for a call that node needed |
 | `noEdge` | No single edge accepted an output. A `guards` obligation that is proved rules this out |
 | `broken`, `outOfFuel` | Never happen in a flow that passes the check. Theorem 3 proves it |
 
@@ -503,6 +523,10 @@ After an `each` edge, `next` has the start node of the `via` flow once for each 
 when they finish, so it is in `next` only when the list is empty. A step doesn't know how often an edge was taken
 before, so whoever steps a flow counts the uses of an edge that has a `bound`.
 
+`--answers FILE` gives what the provided interfaces answer, as for `run`. A step that needs an answer it wasn't
+given rests `unanswered`, with the call to add, and `next` is empty. `output` is `null` when the transform needed
+it, and the node's output when a guard or a bind did.
+
 ## Judge an output
 
 ```bash
@@ -514,6 +538,9 @@ docker run --rm chthonios/context-flow-server:local \
 This says whether the output is one that the node may give for the input: it has the node's type and keeps the
 node's `ensures`. It prints `{"ok": true}`, or `{"ok": false, "reason": …}`. It doesn't compare the output with a
 `function` node's transform: `step` gives that.
+
+`--answers FILE` gives what the provided interfaces answer, as for `run`. When the node's `ensures` needs an answer
+it wasn't given, nothing is judged: the command exits with 2 and prints the call to add.
 
 Both commands exit with 0 when they have an answer, and with 2 when they refuse: the file has a fault, there is no
 such flow or node, or the input isn't of the node's type. `step` refuses a node that isn't a `function`, and `judge`
@@ -645,7 +672,10 @@ interface whose result type has no value.
    of the next node's input type, whatever well-typed output and input it is given.
 3. **A checked flow comes to rest.** `exec_rests`: in a world that fits, in a checked file, a flow run from its
    start on an input of its type, with answers of the right types, and with the fuel `fuel flows f`, never rests at
-   `outOfFuel` and never rests at `broken`. The proof also shows that a run that ends carries a value of the type the flow declares.
+   `outOfFuel`, never rests at `broken`, and never rests for want of a provided interface's answer. A run given a
+   file of answers is in a world that answers only what the file holds, which doesn't fit, so such a run may rest
+   `unanswered`. It still never rests at `broken` or takes a wrong edge for want of an answer: `flow run` names the
+   call. That last part is tested and not proved. The proof also shows that a run that ends carries a value of the type the flow declares.
 4. **The order of the branches doesn't matter.** `exec_places`: at an `each` edge, when the branches gather, each
    place holds what its own element's run gave, in the elements' order. No place depends on another element or on
    when its run finished. `exec_order`: for the same elements in another order, the branches gather exactly when

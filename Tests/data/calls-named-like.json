@@ -1,0 +1,21 @@
+{
+ "flows": [
+  {
+   "name": "named-like",
+   "start": "my.even",
+   "types": "provided my.twice(n: Int): Int ensures out == n + n\nprovided my.even(n: Int): Bool\nprovided my.upto(n: Int): List Int",
+   "nodes": [
+    {
+     "name": "my.even",
+     "kind": "effect",
+     "in": "{ n: Int }",
+     "out": "| Said { m: Int }",
+     "ends": [
+      "Said"
+     ]
+    }
+   ],
+   "edges": []
+  }
+ ]
+}

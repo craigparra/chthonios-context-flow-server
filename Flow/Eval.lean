@@ -163,4 +163,115 @@ def evalArms (wd : World) (env : Env) (n : String) (p : Value) (arms : Arms) : O
   | .cons t x body rest => if t = n then eval wd ((x, p) :: env) body else evalArms wd env n p rest
 end
 
+/-- The first element, in order, for which `probe` finds something. -/
+def firstOver {α : Type} (probe : Value → Option α) : Values → Option α
+  | .nil => none
+  | .cons v rest =>
+    match probe v with
+    | some found => some found
+    | none => firstOver probe rest
+
+/-- As `firstOver`, through a fold: `step` gives the value so far for the next element. -/
+def firstInFold {α : Type} (probe : Value → Value → Option α) (step : Value → Value → Option Value) (init : Value) :
+    Values → Option α
+  | .nil => none
+  | .cons v rest =>
+    match probe init v with
+    | some found => some found
+    | none =>
+      match step init v with
+      | some next => firstInFold probe step next rest
+      | none => none
+
+mutual
+/-- The first call of a provided interface, in the order `eval` meets them, that the world doesn't answer: its name,
+its parameters and its arguments' values. `none` when every call that is reached is answered, and when the
+expression is stuck before it reaches one. It is what a run that stops for want of an answer says it needs. Nothing
+is proved about it: a checked flow in a world that fits is never stuck. -/
+def firstUnanswered (wd : World) (env : Env) (e : Expr) : Option (String × Fields × List Value) :=
+  match e with
+  | .lit _ => none
+  | .scalar _ _ => none
+  | .var _ => none
+  | .field e _ => firstUnanswered wd env e
+  | .record efs => firstUnansweredFields wd env efs
+  | .tag _ p => firstUnanswered wd env p
+  | .ite c t e =>
+    match firstUnanswered wd env c with
+    | some found => some found
+    | none =>
+      match eval wd env c with
+      | some (.bool true) => firstUnanswered wd env t
+      | some (.bool false) => firstUnanswered wd env e
+      | _ => none
+  | .matchOn e arms =>
+    match firstUnanswered wd env e with
+    | some found => some found
+    | none =>
+      match eval wd env e with
+      | some (.tag n p) => firstUnansweredArms wd env n p arms
+      | _ => none
+  | .letIn x e body =>
+    match firstUnanswered wd env e with
+    | some found => some found
+    | none =>
+      match eval wd env e with
+      | some v => firstUnanswered wd ((x, v) :: env) body
+      | none => none
+  | .bin _ l r =>
+    match firstUnanswered wd env l with
+    | some found => some found
+    | none => firstUnanswered wd env r
+  | .not e => firstUnanswered wd env e
+  | .listOp _ xs x body =>
+    match firstUnanswered wd env xs with
+    | some found => some found
+    | none =>
+      match eval wd env xs with
+      | some (.list vs) => firstOver (fun v => firstUnanswered wd ((x, v) :: env) body) vs
+      | _ => none
+  | .length xs => firstUnanswered wd env xs
+  | .fold xs init acc x body =>
+    match firstUnanswered wd env xs with
+    | some found => some found
+    | none =>
+      match firstUnanswered wd env init with
+      | some found => some found
+      | none =>
+        match eval wd env xs, eval wd env init with
+        | some (.list vs), some i =>
+          firstInFold (fun a v => firstUnanswered wd ((x, v) :: (acc, a) :: env) body)
+            (fun a v => eval wd ((x, v) :: (acc, a) :: env) body) i vs
+        | _, _ => none
+  | .listLit es => firstUnansweredList wd env es
+  | .call _ args => firstUnansweredList wd env args
+  | .provided name params res args =>
+    match firstUnansweredList wd env args with
+    | some found => some found
+    | none =>
+      match evalList wd env args with
+      | some vs => if (wd name params res vs.toList).isNone then some (name, params, vs.toList) else none
+      | none => none
+def firstUnansweredFields (wd : World) (env : Env) (efs : EFields) : Option (String × Fields × List Value) :=
+  match efs with
+  | .nil => none
+  | .cons _ e rest =>
+    match firstUnanswered wd env e with
+    | some found => some found
+    | none => firstUnansweredFields wd env rest
+def firstUnansweredList (wd : World) (env : Env) (es : Exprs) : Option (String × Fields × List Value) :=
+  match es with
+  | .nil => none
+  | .cons e rest =>
+    match firstUnanswered wd env e with
+    | some found => some found
+    | none => firstUnansweredList wd env rest
+def firstUnansweredArms (wd : World) (env : Env) (n : String) (p : Value) (arms : Arms) :
+    Option (String × Fields × List Value) :=
+  match arms with
+  | .nil => none
+  | .cons t x body rest =>
+    if t = n then firstUnanswered wd ((x, p) :: env) body else firstUnansweredArms wd env n p rest
+end
+
 end Flow

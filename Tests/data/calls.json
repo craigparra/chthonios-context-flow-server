@@ -1,0 +1,336 @@
+{
+ "flows": [
+  {
+   "name": "in-transform",
+   "start": "t",
+   "types": "provided my.twice(n: Int): Int ensures out == n + n\nprovided my.even(n: Int): Bool\nprovided my.upto(n: Int): List Int",
+   "nodes": [
+    {
+     "name": "t",
+     "kind": "function",
+     "in": "{ n: Int }",
+     "out": "| Done { m: Int }",
+     "transform": "Done { m: my.twice(in.n) }",
+     "ends": [
+      "Done"
+     ]
+    }
+   ],
+   "edges": []
+  },
+  {
+   "name": "two-calls",
+   "start": "t",
+   "types": "provided my.twice(n: Int): Int ensures out == n + n\nprovided my.even(n: Int): Bool\nprovided my.upto(n: Int): List Int",
+   "nodes": [
+    {
+     "name": "t",
+     "kind": "function",
+     "in": "{ n: Int }",
+     "out": "| Done { m: Int }",
+     "transform": "Done { m: my.twice(in.n) + my.twice(in.n + 1) }",
+     "ends": [
+      "Done"
+     ]
+    }
+   ],
+   "edges": []
+  },
+  {
+   "name": "in-guard",
+   "start": "look",
+   "types": "provided my.twice(n: Int): Int ensures out == n + n\nprovided my.even(n: Int): Bool\nprovided my.upto(n: Int): List Int",
+   "nodes": [
+    {
+     "name": "look",
+     "kind": "function",
+     "in": "{ n: Int }",
+     "out": "| Seen { n: Int }",
+     "transform": "Seen { n: in.n }"
+    },
+    {
+     "name": "even",
+     "kind": "handoff",
+     "in": "{ n: Int }"
+    },
+    {
+     "name": "odd",
+     "kind": "handoff",
+     "in": "{ n: Int }"
+    }
+   ],
+   "edges": [
+    {
+     "name": "is-even",
+     "from": "look",
+     "case": "Seen",
+     "to": "even",
+     "bind": "out",
+     "guard": "my.even(out.n)"
+    },
+    {
+     "name": "is-odd",
+     "from": "look",
+     "case": "Seen",
+     "to": "odd",
+     "bind": "out",
+     "guard": "not my.even(out.n)"
+    }
+   ]
+  },
+  {
+   "name": "in-bind",
+   "start": "look",
+   "types": "provided my.twice(n: Int): Int ensures out == n + n\nprovided my.even(n: Int): Bool\nprovided my.upto(n: Int): List Int",
+   "nodes": [
+    {
+     "name": "look",
+     "kind": "function",
+     "in": "{ n: Int }",
+     "out": "| Seen { n: Int }",
+     "transform": "Seen { n: in.n }"
+    },
+    {
+     "name": "done",
+     "kind": "handoff",
+     "in": "{ n: Int }"
+    }
+   ],
+   "edges": [
+    {
+     "name": "go",
+     "from": "look",
+     "case": "Seen",
+     "to": "done",
+     "bind": "{ n: my.twice(out.n) }"
+    }
+   ]
+  },
+  {
+   "name": "one",
+   "start": "look",
+   "types": "provided my.twice(n: Int): Int ensures out == n + n\nprovided my.even(n: Int): Bool\nprovided my.upto(n: Int): List Int",
+   "nodes": [
+    {
+     "name": "look",
+     "kind": "function",
+     "in": "{ n: Int }",
+     "out": "| Seen { n: Int }",
+     "transform": "Seen { n: in.n }",
+     "ends": [
+      "Seen"
+     ]
+    }
+   ],
+   "edges": []
+  },
+  {
+   "name": "in-each",
+   "start": "split",
+   "types": "provided my.twice(n: Int): Int ensures out == n + n\nprovided my.even(n: Int): Bool\nprovided my.upto(n: Int): List Int",
+   "nodes": [
+    {
+     "name": "split",
+     "kind": "function",
+     "in": "{ n: Int }",
+     "out": "| Many { n: Int }",
+     "transform": "Many { n: in.n }"
+    },
+    {
+     "name": "meet",
+     "kind": "function",
+     "in": "{ from: { n: Int }, results: List (| Seen { n: Int })? }",
+     "out": "| Done",
+     "transform": "if any(in.results, r => r == none) then Wait else Done",
+     "ends": [
+      "Done"
+     ],
+     "gathers": "fan"
+    }
+   ],
+   "edges": [
+    {
+     "name": "fan",
+     "from": "split",
+     "case": "Many",
+     "to": "meet",
+     "bind": "{ n: it }",
+     "each": "my.upto(out.n)",
+     "via": "one"
+    }
+   ]
+  },
+  {
+   "name": "in-each-bind",
+   "start": "split",
+   "types": "provided my.twice(n: Int): Int ensures out == n + n\nprovided my.even(n: Int): Bool\nprovided my.upto(n: Int): List Int",
+   "nodes": [
+    {
+     "name": "split",
+     "kind": "function",
+     "in": "{ xs: List Int }",
+     "out": "| Many { xs: List Int }",
+     "transform": "Many { xs: in.xs }"
+    },
+    {
+     "name": "meet",
+     "kind": "function",
+     "in": "{ from: { xs: List Int }, results: List (| Seen { n: Int })? }",
+     "out": "| Done",
+     "transform": "if any(in.results, r => r == none) then Wait else Done",
+     "ends": [
+      "Done"
+     ],
+     "gathers": "fan"
+    }
+   ],
+   "edges": [
+    {
+     "name": "fan",
+     "from": "split",
+     "case": "Many",
+     "to": "meet",
+     "bind": "{ n: my.twice(it) }",
+     "each": "out.xs",
+     "via": "one"
+    }
+   ]
+  },
+  {
+   "name": "in-gather",
+   "start": "split",
+   "types": "provided my.twice(n: Int): Int ensures out == n + n\nprovided my.even(n: Int): Bool\nprovided my.upto(n: Int): List Int",
+   "nodes": [
+    {
+     "name": "split",
+     "kind": "function",
+     "in": "{ xs: List Int }",
+     "out": "| Many { xs: List Int }",
+     "transform": "Many { xs: in.xs }"
+    },
+    {
+     "name": "meet",
+     "kind": "function",
+     "in": "{ from: { xs: List Int }, results: List (| Seen { n: Int })? }",
+     "out": "| Done { even: Bool }",
+     "transform": "if any(in.results, r => r == none) then Wait else Done { even: my.even(length(in.results)) }",
+     "ends": [
+      "Done"
+     ],
+     "gathers": "fan"
+    }
+   ],
+   "edges": [
+    {
+     "name": "fan",
+     "from": "split",
+     "case": "Many",
+     "to": "meet",
+     "bind": "{ n: it }",
+     "each": "out.xs",
+     "via": "one"
+    }
+   ]
+  },
+  {
+   "name": "in-filter",
+   "start": "t",
+   "types": "provided my.twice(n: Int): Int ensures out == n + n\nprovided my.even(n: Int): Bool\nprovided my.upto(n: Int): List Int",
+   "nodes": [
+    {
+     "name": "t",
+     "kind": "function",
+     "in": "{ xs: List Int }",
+     "out": "| Done { m: Int }",
+     "transform": "Done { m: length(filter(in.xs, x => my.even(x))) }",
+     "ends": [
+      "Done"
+     ]
+    }
+   ],
+   "edges": []
+  },
+  {
+   "name": "in-fold",
+   "start": "t",
+   "types": "provided my.twice(n: Int): Int ensures out == n + n\nprovided my.even(n: Int): Bool\nprovided my.upto(n: Int): List Int",
+   "nodes": [
+    {
+     "name": "t",
+     "kind": "function",
+     "in": "{ xs: List Int }",
+     "out": "| Done { m: Int }",
+     "transform": "Done { m: fold(in.xs, 0, acc, x => my.twice(acc) + x) }",
+     "ends": [
+      "Done"
+     ]
+    }
+   ],
+   "edges": []
+  },
+  {
+   "name": "in-sub",
+   "start": "call",
+   "types": "provided my.twice(n: Int): Int ensures out == n + n\nprovided my.even(n: Int): Bool\nprovided my.upto(n: Int): List Int",
+   "nodes": [
+    {
+     "name": "call",
+     "kind": "flow",
+     "flow": "in-transform",
+     "in": "{ n: Int }",
+     "out": "| Done { m: Int }"
+    },
+    {
+     "name": "show",
+     "kind": "handoff",
+     "in": "{ m: Int }"
+    }
+   ],
+   "edges": [
+    {
+     "name": "shown",
+     "from": "call",
+     "case": "Done",
+     "to": "show",
+     "bind": "out"
+    }
+   ]
+  },
+  {
+   "name": "in-ensures",
+   "start": "ask",
+   "types": "provided my.twice(n: Int): Int ensures out == n + n\nprovided my.even(n: Int): Bool\nprovided my.upto(n: Int): List Int",
+   "nodes": [
+    {
+     "name": "ask",
+     "kind": "effect",
+     "in": "{ n: Int }",
+     "out": "| Said { m: Int }",
+     "ends": [
+      "Said"
+     ],
+     "ensures": "match out { Said s => s.m == my.twice(in.n) }"
+    }
+   ],
+   "edges": []
+  },
+  {
+   "name": "other-sig",
+   "start": "t",
+   "types": "provided my.twice(n: Text): Text",
+   "nodes": [
+    {
+     "name": "t",
+     "kind": "function",
+     "in": "{ n: Text }",
+     "out": "| Done { m: Text }",
+     "transform": "Done { m: my.twice(in.n) }",
+     "ends": [
+      "Done"
+     ]
+    }
+   ],
+   "edges": []
+  }
+ ]
+}

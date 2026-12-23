@@ -15,6 +15,7 @@ the guards obligations can (`exec_no_gap`). -/
 def Fine (gaps : Bool) (f : Flow) : Rest → Prop
   | .outOfFuel => False
   | .broken _ _ => False
+  | .unansweredCall _ _ _ _ => False
   | .noEdge _ _ _ => gaps = true
   | .ended _ tag p => ∃ ty, (results f).find? tag = some ty ∧ HasType p ty
   | _ => True
@@ -175,6 +176,7 @@ theorem places_fine {gaps : Bool} {run : Value → Option Run} {et : Ty} {g : Fl
       cases hrest' : r.rest with
       | outOfFuel => simp [hrest', Fine] at hfine
       | broken a b => simp [hrest', Fine] at hfine
+      | unansweredCall a b c d => simp [hrest', Fine] at hfine
       | noEdge a b c => exact ⟨⟨a, b, c, hrest'⟩, by simpa [hrest', Fine] using hfine⟩
       | ended nd tag p =>
         simp only [hrest', Fine] at hfine
@@ -250,6 +252,7 @@ theorem produce_fine [wd.Fits] {gaps : Bool} {flows : List Flow} {answers : Answ
       exact hasType_outW (.tag (hall tag ty hty) hp)
     | outOfFuel => simp [hrest, Fine] at hfine
     | broken a b => simp [hrest, Fine] at hfine
+    | unansweredCall a b c d => simp [hrest, Fine] at hfine
     | handedOff a b => simp [hrest, Fine]
     | waiting a => simp [hrest, Fine]
     | unanswered a b => simp [hrest, Fine]
@@ -356,7 +359,9 @@ theorem follow_fine [wd.Fits] {gaps : Bool} {flows : List Flow} {sub : Flow → 
             (run := fun it =>
               match eval wd [("it", it), ("out", payload), ("in", input)] e.bind with
               | some w => some (sub g w)
-              | none => none)
+              | none =>
+                (firstUnanswered wd [("it", it), ("out", payload), ("in", input)] e.bind).map
+                  (fun (interface, params, arguments) => ⟨[], .unansweredCall name interface params arguments⟩))
             (fun it hit => by
               obtain ⟨w, hw, hwt⟩ := eval_sound (wd := wd) hbt (env_extend henv hit)
               exact ⟨sub g w, by simp [hw], hsub g s w (findFlow_mem hg).1 hrank hstart hwt⟩)
@@ -427,17 +432,21 @@ theorem exec_fine [wd.Fits] {gaps : Bool} {flows : List Flow} {answers : Answers
   unfold fuel cap
   omega
 
-/-- Theorem 3. A flow that passes the checker, run from its start with the fuel the checker works out, on an
-input of its type and with answers of the right types, comes to rest: it never runs out of fuel and never breaks. -/
+/-- Theorem 3. In a world that fits, a flow that passes the checker, run from its start with the fuel the checker
+works out, on an input of its type and with answers of the right types, comes to rest: it never runs out of fuel,
+never breaks, and never lacks an answer from a provided interface. -/
 theorem exec_rests [wd.Fits] {flows : List Flow} {answers : Answers} {f : Flow} {s : Node} {input : Value}
     (hc : Checked flows) (hw : WellTyped flows answers) (hf : f ∈ flows) (hs : f.node? f.start = some s)
     (hi : HasType input s.inTy) :
     (exec wd flows f answers input (fuel flows f)).rest ≠ .outOfFuel ∧
-      ∀ node why, (exec wd flows f answers input (fuel flows f)).rest ≠ .broken node why := by
+      (∀ node why, (exec wd flows f answers input (fuel flows f)).rest ≠ .broken node why) ∧
+      ∀ node interface params arguments,
+        (exec wd flows f answers input (fuel flows f)).rest ≠ .unansweredCall node interface params arguments := by
   have h := exec_fine (wd := wd) (gaps := true) hc hw (fun h => by simp at h) hf hs hi
-  constructor
+  refine ⟨?_, ?_, ?_⟩
   · intro heq; simp [heq, Fine] at h
   · intro node why heq; simp [heq, Fine] at h
+  · intro node interface params arguments heq; simp [heq, Fine] at h
 
 /-- A checked flow has a start node, so `exec_rests` applies to every flow in a checked file. -/
 theorem checked_start {flows : List Flow} (hc : Checked flows) {f : Flow} (hf : f ∈ flows) :

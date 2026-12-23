@@ -8,8 +8,8 @@ def usage : String :=
        flow goal <file.json> <flow> <obligation>
        flow prove <file.json> <flow> <obligation> <tactics.lean>
        flow run <file.json> <flow> <input.json> [--answers <answers.json>]
-       flow step <file.json> <flow> <node> <input.json>
-       flow judge <file.json> <flow> <node> <input.json> <output.json>"
+       flow step <file.json> <flow> <node> <input.json> [--answers <answers.json>]
+       flow judge <file.json> <flow> <node> <input.json> <output.json> [--answers <answers.json>]"
 
 /-- Reads a file as JSON, or says which file is wrong. -/
 def readJson (path : String) : IO (Except String Lean.Json) := do
@@ -26,10 +26,14 @@ def fail (message : String) : IO UInt32 := do
   IO.eprintln message
   return 2
 
+/-- The answers file, when one is named. -/
+def readAnswersFile (answersFile : Option String) : IO (Except String (Option Lean.Json)) := do
+  match answersFile with
+  | none => pure (.ok none)
+  | some path => do pure ((← readJson path).map some)
+
 def runCommand (file flow inputFile : String) (answersFile : Option String) : IO UInt32 := do
-  let answers ← match answersFile with
-    | none => pure (.ok none)
-    | some path => do pure ((← readJson path).map some)
+  let answers ← readAnswersFile answersFile
   match ← readFlows file, ← readJson inputFile, answers with
   | .error e, _, _ | _, .error e, _ | _, _, .error e => fail e
   | .ok flows, .ok input, .ok answers =>
@@ -47,16 +51,18 @@ def answer (r : Except String Lean.Json) : IO UInt32 := do
     IO.println j.pretty
     return 0
 
-def stepCommand (file flow node inputFile : String) : IO UInt32 := do
+def stepCommand (file flow node inputFile : String) (answersFile : Option String) : IO UInt32 := do
   let flows ← readFlows file
   let input ← readJson inputFile
-  answer (do stepRequest (← flows) flow node (← input))
+  let answers ← readAnswersFile answersFile
+  answer (do stepRequest (← flows) flow node (← input) (← answers))
 
-def judgeCommand (file flow node inputFile outputFile : String) : IO UInt32 := do
+def judgeCommand (file flow node inputFile outputFile : String) (answersFile : Option String) : IO UInt32 := do
   let flows ← readFlows file
   let input ← readJson inputFile
   let output ← readJson outputFile
-  answer (do judgeRequest (← flows) flow node (← input) (← output))
+  let answers ← readAnswersFile answersFile
+  answer (do judgeRequest (← flows) flow node (← input) (← output) (← answers))
 
 /-- The cap on the values tried for one obligation. -/
 def searchCap : Nat := 10000
@@ -170,8 +176,11 @@ unsafe def main (args : List String) : IO UInt32 := do
   | ["library"] => libraryCommand
   | ["run", file, flow, input] => runCommand file flow input none
   | ["run", file, flow, input, "--answers", answers] => runCommand file flow input (some answers)
-  | ["step", file, flow, node, input] => stepCommand file flow node input
-  | ["judge", file, flow, node, input, output] => judgeCommand file flow node input output
+  | ["step", file, flow, node, input] => stepCommand file flow node input none
+  | ["step", file, flow, node, input, "--answers", answers] => stepCommand file flow node input (some answers)
+  | ["judge", file, flow, node, input, output] => judgeCommand file flow node input output none
+  | ["judge", file, flow, node, input, output, "--answers", answers] =>
+    judgeCommand file flow node input output (some answers)
   | _ =>
     IO.println usage
     return 2

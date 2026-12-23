@@ -19,8 +19,12 @@ def Visit.toJson (flows : List Flow) (v : Visit) : Json :=
           | some e => [("edge", Json.str e)]
           | none => []))
 
+/-- A call's arguments, each under its parameter's name: what an answers file gives as `in`. -/
+def argumentsJson (params : Fields) (arguments : List Value) : Json :=
+  Json.mkObj ((params.toList.zip arguments).map (fun ((name, ty), v) => (name, v.toJson ty)))
+
 def Rest.node : Rest → Option String
-  | .ended n _ _ | .handedOff n _ | .waiting n | .unanswered n _ | .noEdge n _ _ | .broken n _ => some n
+  | .ended n _ _ | .handedOff n _ | .waiting n | .unanswered n _ | .unansweredCall n _ _ _ | .noEdge n _ _ | .broken n _ => some n
   | .outOfFuel => none
 
 /-- Where a run rests. Values are printed by the types of the node the run rests at, in the flow `flow`. -/
@@ -44,6 +48,8 @@ def Rest.toJson (flows : List Flow) (flow : String) (r : Rest) : Json :=
       ++ (match node? node with
           | some n => [("input", input.toJson n.inTy)]
           | none => []))
+  | .unansweredCall node interface params arguments =>
+    Json.mkObj [("unanswered", .str interface), ("node", .str node), ("in", argumentsJson params arguments)]
   | .noEdge node output matching =>
     Json.mkObj ([("noEdge", Json.str node), ("matching", Json.arr (matching.map Json.str).toArray)]
       ++ (match node? node with

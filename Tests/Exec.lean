@@ -23,6 +23,7 @@ def restName : Rest → String
   | .handedOff n _ => s!"handedOff {n}"
   | .waiting n => s!"waiting {n}"
   | .unanswered n _ => s!"unanswered {n}"
+  | .unansweredCall n interface _ _ => s!"unanswered {interface} at {n}"
   | .noEdge n _ _ => s!"noEdge {n}"
   | .broken n why => s!"broken {n}: {why}"
   | .outOfFuel => "outOfFuel"
