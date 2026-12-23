@@ -1,5 +1,6 @@
 import Flow.Typing
 import Flow.Eval
+import Flow.Theorems.Ops
 /-! Theorem 1: an expression that passes the type checker evaluates to a value of its type. -/
 namespace Flow
 
@@ -495,6 +496,33 @@ theorem sound_expr : ∀ (e : Expr) (ctx : Ctx) (expect : Option Ty) (t : Ty),
         obtain ⟨v, hv, hvt⟩ := (sound_expr e ctx _ _ he).2 env henv
         obtain ⟨vs, hvs, hvst⟩ := sound_elems rest ctx et hrest env henv
         exact ⟨.list (.cons v vs), by simp [eval, evalList, hv, hvs], .list (.cons hvt hvst)⟩
+  | .call op args, ctx, expect, t, h => by
+    simp only [typeOf] at h
+    obtain ⟨ts, hts, h⟩ := bind_ok h
+    obtain ⟨t', hsig, h⟩ := bind_ok h
+    obtain ⟨rfl, hw⟩ := agree_ok h
+    refine ⟨hw, fun env henv => ?_⟩
+    obtain ⟨vs, hvs, hvst⟩ := sound_args args ctx op expect [] ts hts env henv
+    obtain ⟨v, hv, hvt⟩ := Op.sound hsig hvst
+    exact ⟨v, by simp [eval, hvs, hv], hvt⟩
+theorem sound_args : ∀ (es : Exprs) (ctx : Ctx) (op : Op) (expect : Option Ty) (before ts : List Ty),
+    typeArgs ctx op expect before es = .ok ts →
+    ∀ env, EnvHasType env ctx → ∃ vs, evalList env es = some vs ∧ ArgsHave vs.toList ts
+  | .nil, ctx, op, expect, before, ts, h => by
+    simp only [typeArgs] at h
+    bad h
+    subst h
+    exact fun _ _ => ⟨.nil, rfl, .nil⟩
+  | .cons e rest, ctx, op, expect, before, ts, h => by
+    simp only [typeArgs] at h
+    obtain ⟨t, ht, h⟩ := bind_ok h
+    obtain ⟨ts', hts, h⟩ := bind_ok h
+    bad h
+    subst h
+    intro env henv
+    obtain ⟨v, hv, hvt⟩ := (sound_expr e ctx _ _ ht).2 env henv
+    obtain ⟨vs, hvs, hvst⟩ := sound_args rest ctx op expect _ ts' hts env henv
+    exact ⟨.cons v vs, by simp [evalList, hv, hvs], .cons hvt hvst⟩
 theorem sound_fields : ∀ (efs : EFields) (ctx : Ctx) (hint : Fields) (fs : Fields),
     typeFields ctx hint efs = .ok fs →
     ∀ env, EnvHasType env ctx → ∃ vs, evalFields env efs = some vs ∧ FieldsHave vs fs

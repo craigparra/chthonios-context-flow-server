@@ -1,4 +1,5 @@
 import Flow.Syntax
+import Flow.Ops
 import Flow.Json
 import Flow.Enumerate
 import Flow.Parse
@@ -18,3 +19,4 @@ import Flow.Command
 import Flow.Proofs.Lemmas
 import Flow.Proofs.Tactics
 import Flow.Theorems.Guards
+import Flow.Theorems.Ops

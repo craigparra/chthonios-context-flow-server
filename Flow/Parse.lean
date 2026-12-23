@@ -1,4 +1,5 @@
 import Flow.Syntax
+import Flow.Ops
 /-!
 Text to types and expressions. A hand-written lexer and recursive-descent parser, with no library.
 
@@ -88,6 +89,10 @@ abbrev P := ReaderT (Array Token) (StateT Nat (Except String))
 
 def peek : P Token := do return (← read)[← get]!
 def advance : P Unit := modify (· + 1)
+/-- The token after the next. The last token is the end of the text, and the one after it is too. -/
+def peekNext : P Token := do
+  let toks ← read
+  return toks[min ((← get) + 1) (toks.size - 1)]!
 
 def failAt (tk : Token) (expected : String) : P α :=
   throw s!"line {tk.line}, column {tk.col}: expected {expected}, found {tk.tok.show}"
@@ -235,7 +240,19 @@ def parseTy (env : TyEnv) (src : String) : Except String Ty := do
     | some t => pure t
     | none => throw s!"line {line}, column {col}: no type is called {n}") raw
 
-def typeDefs : P (List (String × RawTy × Nat × Nat)) := do
+/-- The language a flow is written in: 1 unless its declarations begin with `language 2`. -/
+def languageDecl : P Nat := do
+  if (← peek).tok == .ident "language" then
+    advance
+    let tk ← peek
+    match tk.tok with
+    | .int 2 => advance; return 2
+    | .int 1 => advance; return 1
+    | _ => throw s!"line {tk.line}, column {tk.col}: language {tk.tok.show} isn't known. This program reads language 1 and language 2"
+  else return 1
+
+def typeDefs : P (Nat × List (String × RawTy × Nat × Nat)) := do
+  let language ← languageDecl
   let mut defs := []
   repeat
     let tk ← peek
@@ -248,11 +265,11 @@ def typeDefs : P (List (String × RawTy × Nat × Nat)) := do
       expectSym "="
       defs := defs ++ [(n, ← rawTy, nt.line, nt.col)]
     | _ => failAt nt "the name of a type, starting with a capital letter"
-  return defs
+  return (language, defs)
 
 /-- A flow's type definitions, each with its names replaced. A type may not refer to itself. -/
-def parseTypes (src : String) : Except String TyEnv := do
-  let defs ← runP typeDefs src
+def parseDecls (src : String) : Except String (Nat × TyEnv) := do
+  let (language, defs) ← runP typeDefs src
   if let some n := firstRepeat (defs.map (·.1)) then
     throw s!"the type {n} is defined twice"
   let rec expand (path : List String) (fuel : Nat) (n : String) (line col : Nat) : Except String Ty :=
@@ -263,7 +280,10 @@ def parseTypes (src : String) : Except String TyEnv := do
       else match defs.find? (·.1 == n) with
         | some (_, raw, _, _) => resolve (expand (n :: path) fuel) raw
         | none => throw s!"line {line}, column {col}: no type is called {n}"
-  defs.mapM (fun (n, _, line, col) => do pure (n, ← expand [] (defs.length + 1) n line col))
+  let types ← defs.mapM (fun (n, _, line, col) => do pure (n, ← expand [] (defs.length + 1) n line col))
+  pure (language, types)
+
+def parseTypes (src : String) : Except String TyEnv := (parseDecls src).map (·.2)
 
 def unitExpr : Expr := .record .nil
 
@@ -437,7 +457,22 @@ partial def primary : P Expr := do
       let body ← expr
       expectSym ")"
       return .listOp op xs x body
-    | none => return .var (← name "an expression")
+    | none =>
+      -- A name with a bracket after it calls an operation. Without one it is a name, as it always was.
+      if (← peekNext).tok == .sym "(" then
+        match Op.ofName? w with
+        | none => throw s!"line {tk.line}, column {tk.col}: no operation is called {w}"
+        | some op =>
+          advance
+          advance
+          let mut args : List Expr := []
+          if !(← isSym ")") then
+            repeat
+              args := args ++ [← expr]
+              if !(← trySym ",") then break
+          expectSym ")"
+          return .call op (args.foldr .cons .nil)
+      else return .var (← name "an expression")
   | _ => failAt tk "an expression"
 end
 

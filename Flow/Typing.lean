@@ -1,4 +1,5 @@
 import Flow.Syntax
+import Flow.Ops
 /-!
 The type checker, and what it means for a value to have a type.
 
@@ -9,26 +10,6 @@ namespace Flow
 
 abbrev Ctx := List (String × Ty)
 abbrev Env := List (String × Value)
-
-mutual
-/-- A type as it is written in the flow language. -/
-def Ty.show : Ty → String
-  | .bool => "Bool" | .int => "Int" | .text => "Text" | .opaque => "Opaque"
-  | .list t => "List " ++ t.show
-  | .record fs => "{" ++ Fields.showFields fs ++ "}"
-  | .union (.cons "none" (.record .nil) (.cons "some" t .nil)) => "(" ++ t.show ++ ")?"
-  | .union cs => "(" ++ Fields.showCases cs ++ ")"
-def Fields.showFields : Fields → String
-  | .nil => ""
-  | .cons n t .nil => n ++ ": " ++ t.show
-  | .cons n t rest => n ++ ": " ++ t.show ++ ", " ++ rest.showFields
-def Fields.showCases : Fields → String
-  | .nil => "|"
-  | .cons n (.record .nil) .nil => "| " ++ n
-  | .cons n t .nil => "| " ++ n ++ " " ++ t.show
-  | .cons n (.record .nil) rest => "| " ++ n ++ " " ++ rest.showCases
-  | .cons n t rest => "| " ++ n ++ " " ++ t.show ++ " " ++ rest.showCases
-end
 
 mutual
 /-- A value has a type. A record has its type's fields, by name and in order. -/
@@ -215,6 +196,18 @@ def typeOf (ctx : Ctx) (expect : Option Ty) (e : Expr) : Except String Ty :=
         let et ← typeOf ctx none e
         typeElems ctx et rest
         pure (.list et)
+  | .call op args => do
+    let ts ← typeArgs ctx op expect [] args
+    let t ← op.sig ts
+    agree expect t
+/-- The types of a call's arguments. Each is checked against what the operation expects next, given those before. -/
+def typeArgs (ctx : Ctx) (op : Op) (expect : Option Ty) (before : List Ty) (es : Exprs) : Except String (List Ty) :=
+  match es with
+  | .nil => pure []
+  | .cons e rest => do
+    let t ← typeOf ctx (op.expects expect before) e
+    let ts ← typeArgs ctx op expect (before ++ [t]) rest
+    pure (t :: ts)
 /-- The types of a record's fields, in the order written. `hint` is what each field is expected to be. -/
 def typeFields (ctx : Ctx) (hint : Fields) (efs : EFields) : Except String Fields :=
   match efs with

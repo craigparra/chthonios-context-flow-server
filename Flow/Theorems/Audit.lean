@@ -22,3 +22,4 @@ import Flow.Theorems.Guards
 #print axioms Flow.exec_no_gap
 #print axioms Flow.guards_of_claims
 #print axioms Flow.eval_fold_invariant
+#print axioms Flow.Op.sound

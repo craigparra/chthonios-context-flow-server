@@ -66,3 +66,8 @@ example : (flow_goal% "examples/fading-echo.json" "fading-echo" "ensures:join").
   flow_eval
 
 end Tests.Proofs
+
+/-- `flow_eval` sees through a call of an operation. -/
+example (d : Int) : Flow.eval [("x", Flow.Value.none)]
+    (.call .default (.cons (.var "x") (.cons (.lit (.int d)) .nil))) = some (.int d) := by
+  flow_eval

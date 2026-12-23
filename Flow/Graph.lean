@@ -183,11 +183,17 @@ def loadFlow (j : Json) : Except String Flow := do
   (do
     onlyFields j "a flow" ["name", "start", "types", "nodes", "edges"]
     let start := (← reqStr j "start").toLower
-    let types ← match ← optStr j "types" with
-      | some src => (parseTypes src).mapError (fun e => s!"field types: {e}")
-      | none => pure []
+    let (language, types) ← match ← optStr j "types" with
+      | some src => (parseDecls src).mapError (fun e => s!"field types: {e}")
+      | none => pure (1, [])
     let nodes ← (← optArr j "nodes").mapM (loadNode types)
     let edges ← (← optArr j "edges").mapM loadEdge
+    if language < 2 then
+      let calls := fun (what name : String) (es : List (Option Expr)) =>
+        if es.any (fun e => (e.map Expr.hasCall).getD false) then
+          throw s!"{what} {name}: calls need `language 2` as the first of the flow's types" else pure ()
+      for n in nodes do calls "node" n.name [n.transform, n.ensures]
+      for e in edges do calls "edge" e.name [e.guard, e.bind, e.each]
     pure { name, start, nodes, edges : Flow }
   ).mapError (fun e => s!"flow {name}, {e}")
 

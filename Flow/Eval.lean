@@ -120,6 +120,10 @@ def eval (env : Env) (e : Expr) : Option Value :=
     | some (.list vs), some i => foldVals (fun a v => eval ((x, v) :: (acc, a) :: env) body) i vs
     | _, _ => none
   | .listLit es => (evalList env es).map .list
+  | .call op args =>
+    match evalList env args with
+    | some vs => op.run vs.toList
+    | none => none
 def evalFields (env : Env) (efs : EFields) : Option VFields :=
   match efs with
   | .nil => some .nil

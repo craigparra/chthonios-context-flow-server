@@ -104,6 +104,11 @@ inductive BinOp where
   | add | sub | mul | eq | ne | lt | le | and | or | concat
   deriving DecidableEq, Repr, Lean.ToExpr
 
+/-- A built-in operation, called by name with its arguments. `Flow/Ops.lean` says what each takes and computes. -/
+inductive Op where
+  | default
+  deriving DecidableEq, Repr, Lean.ToExpr
+
 inductive ListOp where
   | map | filter | all | any
   deriving DecidableEq, Repr, Lean.ToExpr
@@ -128,6 +133,7 @@ inductive Expr where
   /-- `fold(xs, init, acc, x => body)`. -/
   | fold (xs init : Expr) (acc x : String) (body : Expr)
   | listLit (es : Exprs)
+  | call (op : Op) (args : Exprs)
   deriving DecidableEq, Repr, Lean.ToExpr
 inductive EFields where
   | nil
@@ -142,6 +148,54 @@ inductive Arms where
   | nil
   | cons (tag : String) (x : String) (body : Expr) (rest : Arms)
   deriving DecidableEq, Repr, Lean.ToExpr
+end
+
+mutual
+/-- Whether the expression calls a built-in operation anywhere. -/
+def Expr.hasCall : Expr → Bool
+  | .lit _ | .var _ => false
+  | .field e _ => e.hasCall
+  | .record fs => fs.hasCall
+  | .tag _ p => p.hasCall
+  | .ite c t e => c.hasCall || t.hasCall || e.hasCall
+  | .matchOn e arms => e.hasCall || arms.hasCall
+  | .letIn _ e body => e.hasCall || body.hasCall
+  | .bin _ l r => l.hasCall || r.hasCall
+  | .not e => e.hasCall
+  | .listOp _ xs _ body => xs.hasCall || body.hasCall
+  | .length xs => xs.hasCall
+  | .fold xs init _ _ body => xs.hasCall || init.hasCall || body.hasCall
+  | .listLit es => es.hasCall
+  | .call _ _ => true
+def EFields.hasCall : EFields → Bool
+  | .nil => false
+  | .cons _ e rest => e.hasCall || rest.hasCall
+def Exprs.hasCall : Exprs → Bool
+  | .nil => false
+  | .cons e rest => e.hasCall || rest.hasCall
+def Arms.hasCall : Arms → Bool
+  | .nil => false
+  | .cons _ _ body rest => body.hasCall || rest.hasCall
+end
+
+mutual
+/-- A type as it is written in the flow language. -/
+def Ty.show : Ty → String
+  | .bool => "Bool" | .int => "Int" | .text => "Text" | .opaque => "Opaque"
+  | .list t => "List " ++ t.show
+  | .record fs => "{" ++ Fields.showFields fs ++ "}"
+  | .union (.cons "none" (.record .nil) (.cons "some" t .nil)) => "(" ++ t.show ++ ")?"
+  | .union cs => "(" ++ Fields.showCases cs ++ ")"
+def Fields.showFields : Fields → String
+  | .nil => ""
+  | .cons n t .nil => n ++ ": " ++ t.show
+  | .cons n t rest => n ++ ": " ++ t.show ++ ", " ++ rest.showFields
+def Fields.showCases : Fields → String
+  | .nil => "|"
+  | .cons n (.record .nil) .nil => "| " ++ n
+  | .cons n t .nil => "| " ++ n ++ " " ++ t.show
+  | .cons n (.record .nil) rest => "| " ++ n ++ " " ++ rest.showCases
+  | .cons n t rest => "| " ++ n ++ " " ++ t.show ++ " " ++ rest.showCases
 end
 
 end Flow
