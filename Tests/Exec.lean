@@ -51,7 +51,7 @@ def nested : String := "{\"flows\": [
 def run : IO Unit := do
   let text ← IO.FS.readFile "examples/corpus-check.json"
   let flows := loadText text
-  let ex := exampleAnswers flows
+  let ex := exampleAnswers World.none flows
   let r := go flows "corpus-check" ex "{\"corpus\": \"handbook\"}"
   expectEq "the handbook check is handed to report" (restName r.rest) "handedOff report"
   expectEq "check-completion is visited once" (visitsOf r "check-completion").length 1

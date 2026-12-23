@@ -270,7 +270,7 @@ A **provided interface** is a function a flow uses and doesn't define: a pattern
 time zones. A flow calls one inside an expression, as `group.name(arguments)`:
 
 ```text
-Labelled { key: to_hex(hash.sha256(in.data)), image: regex.matches("\\.(png|jpg)$", in.name) }
+Labelled { key: to_hex(hash.sha256(in.data)), image: regex.matches("[.](png|jpg)$", in.name) }
 ```
 
 It is **pure**: the same arguments always give the same answer. Something with an effect, such as a clock, a random
@@ -330,7 +330,8 @@ What `flow check` does with an obligation whose expressions call a provided inte
   every obligation that calls its interface provable. So `flow check` lists each contract a flow's calls rest on,
   as a line of kind `assumed`, and each obligation in `check --json` has them under `assumes`. Read them as you
   would an axiom. A language binding's tests are what hold an implementation to its contract.
-- **An example isn't held to an `ensures` that calls one.** `flow check` says so in a line of kind `unchecked`.
+- **An example isn't held to an `ensures` that calls one.** `flow check` says so in a line of kind `unchecked`, and
+  `flow run` doesn't use such an example as the node's answer.
 
 ```text
 flow hashed: sound
@@ -496,7 +497,9 @@ docker run --rm chthonios/context-flow-server:local run /examples/corpus-check.j
 ```
 
 This runs the flow `corpus-check` on the input and prints every node it visited and where the run came to rest, as
-JSON. The effect nodes answer from the examples written on them. To give other answers, pass
+JSON. The effect nodes answer from the examples written on them. An example whose node's `ensures` calls a provided
+interface isn't used, because nothing has held it to that `ensures`: give the node's answer and the interface's in
+the answers file. To give other answers, pass
 `--answers /examples/answers.json`: a JSON object from a node's name to a list of `{"in", "out"}`. Every answer must
 be for a node that exists, be of its types and keep its `ensures`, or the command says which one isn't and exits
 with 2. It also exits with 2, and runs nothing, when the file has a fault: check it first.

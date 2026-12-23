@@ -109,6 +109,21 @@ def runParse : IO Unit := do
      "exact compress.inflate(data: Bytes): (Bytes)?"]
   check "a contract is kept as an expression too" ((std.find? (·.name == "hash.sha256")).any (·.ensures.isSome))
 
+  -- A comment inside a contract (the review's first finding): the contract is the one written, and so is its text.
+  let contractOf := fun (src : String) => ((parseDecls src).toOption.bind (·.2.head?)).map (fun d => (d.ensures, d.ensuresText))
+  let written := contractOf "provided x.f(a: Int): Int ensures out == a or out == 0"
+  check "a contract on one line is read" ((written.bind (·.1)).isSome)
+  expectEq "a comment inside a contract doesn't cut the contract short"
+    (contractOf "provided x.f(a: Int): Int\n  ensures out == a   -- the usual answer\n    or out == 0") written
+  expectEq "false, a comment, then more: the contract isn't false"
+    ((contractOf "provided x.f(a: Int): Int\n  ensures false -- note\n    or out == a").map (·.2)) (some "false or out == a")
+  expectEq "two dashes inside a text aren't a comment, in the contract or in its text"
+    ((contractOf "provided x.f(a: Text): Int\n  ensures size(\"--\") == 2 -- note\n    and out == size(a)").map (·.2))
+    (some "size(\"--\") == 2 and out == size(a)")
+  check "and that contract is the whole of it"
+    ((contractOf "provided x.f(a: Text): Int\n  ensures size(\"--\") == 2 -- note\n    and out == size(a)").map (·.1)
+      == (contractOf "provided x.f(a: Text): Int ensures size(\"--\") == 2 and out == size(a)").map (·.1))
+
   let readme ← IO.FS.readFile "README.md"
   for d in std do
     check s!"the README's table has {d.name}" ((readme.splitOn s!"`{d.name}(").length > 1)

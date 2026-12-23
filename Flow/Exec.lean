@@ -226,10 +226,12 @@ def fuel (flows : List Flow) (f : Flow) : Nat := flowRankOf flows f.name * maxCa
 def exec (wd : World) (flows : List Flow) (f : Flow) (answers : Answers) (input : Value) (fuel : Nat) : Run :=
   runNode wd flows answers fuel f f.start input (fullBudget f)
 
-/-- Answers each effect node with its first example whose input is the one given. -/
-def exampleAnswers (flows : List Flow) : Answers := fun flow node input =>
+/-- Answers each effect node with its first example whose input is the one given. An example is an answer only when
+it is seen to keep the node's `ensures` in this world: `flow check` doesn't hold an example to an `ensures` that
+calls a provided interface, so a run mustn't take one on trust. -/
+def exampleAnswers (wd : World) (flows : List Flow) : Answers := fun flow node input =>
   ((findFlow flows flow).bind (fun f => f.node? node)).bind (fun n =>
-    (n.examples.find? (fun ex => ex.1 == input)).map (·.2))
+    (n.examples.find? (fun ex => ex.1 == input && ensuresHolds wd n ex.1 ex.2)).map (·.2))
 
 /-- One step of a function node: its output, and the edge it takes. `none` for any other kind of node. -/
 def stepNode (wd : World) (f : Flow) (name : String) (input : Value) : Option (Value × Option String) :=

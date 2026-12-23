@@ -577,16 +577,28 @@ structure RawProvided where
   exact : Bool
   params : List (String × RawTy)
   res : RawTy
-  /-- The contract's place among the tokens: where it starts and where it stops. -/
-  ensures : Option (Nat × Nat)
+  /-- The contract, and its place among the tokens: where it starts and where it stops. -/
+  ensures : Option (Expr × Nat × Nat)
 
-/-- The text from one token up to another. -/
+/-- A line without its comment: `--` to the end, unless it is inside a text, as `lex` reads it. -/
+def withoutComment (line : String) : String :=
+  let rec go (cs : List Char) (inText : Bool) (kept : List Char) : List Char :=
+    match cs, inText with
+    | [], _ => kept
+    | '\\' :: c :: rest, true => go rest true (c :: '\\' :: kept)
+    | '"' :: rest, _ => go rest (!inText) ('"' :: kept)
+    | '-' :: '-' :: _, false => kept
+    | c :: rest, _ => go rest inText (c :: kept)
+  String.ofList (go line.toList false []).reverse
+
+/-- The text from one token up to another, on one line and without comments. It is only shown: nothing reads it
+again. -/
 def textBetween (src : String) (toks : Array Token) (i j : Nat) : String :=
   let lines := src.splitOn "\n"
   let a := toks[i]!
   let b := toks[j]!
   let piece (line : Nat) : String :=
-    let text := lines.getD (line - 1) ""
+    let text := withoutComment (lines.getD (line - 1) "")
     let start := if line == a.line then a.col - 1 else 0
     let stop := if line == b.line then b.col - 1 else text.length
     String.ofList ((text.toList.drop start).take (stop - start))
@@ -627,8 +639,8 @@ def decls : P (List (String × RawTy × Nat × Nat) × List RawProvided) := do
       let ensures ← if (← peek).tok == .ident "ensures" then (do
           advance
           let i ← get
-          let _ ← withReader (fun c => { c with contract := true }) expr
-          pure (some (i, ← get))) else pure none
+          let e ← withReader (fun c => { c with contract := true }) expr
+          pure (some (e, i, ← get))) else pure none
       provided := provided ++ [{ name := group ++ "." ++ last, line := nt.line, col := nt.col, exact, params, res, ensures }]
     else
       if tk.tok != .ident "type" then failAt tk "type or provided"
@@ -674,9 +686,9 @@ def parseDecls (src : String) (before : List Provided := []) : Except String (Ty
     if !res.inhabited then throw s!"{at_}: no value has its result type, {res.show}"
     let (ensures, ensuresText) ← match r.ensures with
       | none => pure (none, "")
-      | some (i, j) =>
+      | some (e, i, j) =>
+        -- The expression is the one parsed where it stands. Reading its text again would read a comment as code.
         let text := textBetween src toks i j
-        let e ← (parseExpr text).mapError (fun e => s!"{at_}, ensures: {e}")
         match typeOf (("out", res) :: params) (some .bool) e with
         | .ok _ => pure (some e, text)
         | .error e => throw s!"{at_}, ensures: it must be a Bool over the parameters and out: {e}"

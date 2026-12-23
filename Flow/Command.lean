@@ -134,7 +134,7 @@ def runRequest (flows : List Flow) (flowName : String) (input : Json) (answers :
     | some s => pure s
     | none => throw s!"flow {f.name}: the start node {f.start} doesn't exist"
   let v ← readInput start input
-  let given ← givenOf flows answers (exampleAnswers flows)
+  let given ← givenOf flows answers (exampleAnswers World.none flows)
   pure (Run.toJson flows (exec given.world flows f given.answers v (fuel flows f)))
 
 /-- One step of a function node: its output, the edge it takes, and each node that starts next with its input.

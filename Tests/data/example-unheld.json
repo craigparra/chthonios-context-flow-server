@@ -1,0 +1,65 @@
+{
+ "flows": [
+  {
+   "name": "c",
+   "start": "ask",
+   "types": "provided my.twice(n: Int): Int\n ensures out == n + n",
+   "nodes": [
+    {
+     "name": "ask",
+     "kind": "effect",
+     "in": "{ n: Int }",
+     "out": "| Said { m: Int }",
+     "ends": [
+      "Said"
+     ],
+     "ensures": "match out { Said s => s.m == my.twice(in.n) }",
+     "examples": [
+      {
+       "in": {
+        "n": 1
+       },
+       "out": {
+        "tag": "Said",
+        "value": {
+         "m": 7
+        }
+       }
+      }
+     ]
+    }
+   ],
+   "edges": []
+  },
+  {
+   "name": "plain",
+   "start": "ask2",
+   "nodes": [
+    {
+     "name": "ask2",
+     "kind": "effect",
+     "in": "{ n: Int }",
+     "out": "| Said { m: Int }",
+     "ends": [
+      "Said"
+     ],
+     "ensures": "match out { Said s => 0 < s.m }",
+     "examples": [
+      {
+       "in": {
+        "n": 1
+       },
+       "out": {
+        "tag": "Said",
+        "value": {
+         "m": 7
+        }
+       }
+      }
+     ]
+    }
+   ],
+   "edges": []
+  }
+ ]
+}

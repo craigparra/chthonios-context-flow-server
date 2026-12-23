@@ -119,6 +119,16 @@ def run : IO Unit := do
     (txt (runRequest flows "in-ensures" (parse "{\"n\":3}") (some (parse ("{" ++ said 6 ++ "}")))))
     ["ask", "answer 0", "my.twice", "{\"n\":3}"]
 
+  -- An example isn't an answer when its node's ensures can't be evaluated (the review's second finding)
+  let unheld ← flowsOf "Tests/data/example-unheld.json"
+  expectEq "with no answers, an example whose ensures calls an interface isn't used: the node is unanswered"
+    (restOf (runRequest unheld "c" (parse "{\"n\":1}") none)) "{\"input\":{\"n\":1},\"unanswered\":\"ask\"}"
+  expectEq "an example of a node that promises nothing an interface answers is still used"
+    (restOf (runRequest unheld "plain" (parse "{\"n\":1}") none)) "{\"case\":\"Said\",\"ended\":\"ask2\",\"value\":{\"m\":7}}"
+  expectError "the same answer in a file is refused, as before"
+    (txt (runRequest unheld "c" (parse "{\"n\":1}") (some (parse "{\"ask\":[{\"in\":{\"n\":1},\"out\":{\"tag\":\"Said\",\"value\":{\"m\":7}}}]}"))))
+    ["ask", "my.twice"]
+
   -- step and judge
   let step := fun (flow node input : String) (answers : Option String) =>
     stepRequest flows flow node (parse input) (answers.map parse)
