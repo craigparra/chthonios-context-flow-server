@@ -1,5 +1,6 @@
 import Flow.Syntax
 import Flow.Text
+import Flow.Scalar
 /-!
 The built-in operations. Each is a row here: its name, what it takes and gives, and what it computes.
 
@@ -15,17 +16,26 @@ namespace Flow
 
 /-- The plain types an operation's arguments and result may have. -/
 inductive Base where
-  | int | text | bool | texts | ints | intOpt
+  | int | text | bool
+  /-- Any JSON, as compact text. -/
+  | json
+  | scalar (s : Scalar)
+  | list (b : Base)
+  | opt (b : Base)
   deriving DecidableEq, Repr
 
 def Base.ty : Base → Ty
-  | .int => .int | .text => .text | .bool => .bool
-  | .texts => .list .text | .ints => .list .int | .intOpt => Ty.opt .int
+  | .int => .int | .text => .text | .bool => .bool | .json => .opaque
+  | .scalar s => .scalar s
+  | .list b => .list b.ty
+  | .opt b => Ty.opt b.ty
 
 /-- What a value of the type is in Lean. -/
 @[reducible] def Base.T : Base → Type
-  | .int => Int | .text => String | .bool => Bool
-  | .texts => List String | .ints => List Int | .intOpt => Option Int
+  | .int => Int | .text => String | .bool => Bool | .json => String
+  | .scalar s => s.Rep
+  | .list b => List b.T
+  | .opt b => Option b.T
 
 def textsOf : Values → Option (List String)
   | .nil => some []
@@ -37,24 +47,36 @@ def intsOf : Values → Option (List Int)
   | .cons (.int i) rest => (intsOf rest).map (i :: ·)
   | .cons _ _ => none
 
+/-- Each value read with `get`, or nothing if one can't be. -/
+def getAll {α : Type} (get : Value → Option α) : Values → Option (List α)
+  | .nil => some []
+  | .cons v rest =>
+    match get v, getAll get rest with
+    | some x, some xs => some (x :: xs)
+    | _, _ => none
+
+def putAll {α : Type} (put : α → Value) : List α → Values
+  | [] => .nil
+  | x :: rest => .cons (put x) (putAll put rest)
+
 def Base.put : (b : Base) → b.T → Value
   | .int, i => .int i
   | .text, s => .text s
   | .bool, x => .bool x
-  | .texts, l => Value.listOf (l.map .text)
-  | .ints, l => Value.listOf (l.map .int)
-  | .intOpt, none => Value.none
-  | .intOpt, some i => Value.some (.int i)
+  | .json, j => .opaque j
+  | .scalar s, x => s.put x
+  | .list b, l => .list (putAll (Base.put b) l)
+  | .opt _, none => Value.none
+  | .opt b, some x => Value.some (Base.put b x)
 
 def Base.get : (b : Base) → Value → Option b.T
   | .int, .int i => some i
   | .text, .text s => some s
   | .bool, .bool x => some x
-  | .texts, .list vs => textsOf vs
-  | .ints, .list vs => intsOf vs
-  | .intOpt, .tag n p => if n = "none" then some none else match p with
-    | .int i => some (some i)
-    | _ => none
+  | .json, .opaque j => some j
+  | .scalar s, v => if s.holds v then s.read v else none
+  | .list b, .list vs => getAll (Base.get b) vs
+  | .opt b, .tag n p => if n = "none" then some none else (Base.get b p).map some
   | _, _ => none
 
 /-- A Lean function from the argument types to the result type. -/
@@ -103,27 +125,55 @@ def Op.name : Op → String
   | .sum => "sum"
   | .flatten => "flatten"
   | .distinct => "distinct"
+  | .div => "div"
+  | .mod => "mod"
+  | .abs => "abs"
+  | .min => "min"
+  | .max => "max"
+  | .toInt => "to_int"
+  | .toInt8 => "to_int8"
+  | .toInt16 => "to_int16"
+  | .toInt32 => "to_int32"
+  | .toInt64 => "to_int64"
+  | .toUInt8 => "to_uint8"
+  | .toUInt16 => "to_uint16"
+  | .toUInt32 => "to_uint32"
+  | .toUInt64 => "to_uint64"
 
-def Op.all : List Op := [.default, .size, .split, .join, .trim, .contains, .startsWith, .endsWith, .replace, .slice, .indexOf, .chars, .upper, .lower, .toText, .parseInt, .get, .first, .last, .take, .drop, .reverse, .sort, .range, .sum, .flatten, .distinct]
+def Op.all : List Op := [.default, .size, .split, .join, .trim, .contains, .startsWith, .endsWith, .replace, .slice, .indexOf, .chars, .upper, .lower, .toText, .parseInt, .get, .first, .last, .take, .drop, .reverse, .sort, .range, .sum, .flatten, .distinct,
+  .div, .mod, .abs, .min, .max, .toInt, .toInt8, .toInt16, .toInt32, .toInt64, .toUInt8, .toUInt16, .toUInt32, .toUInt64]
 
 def Op.ofName? (name : String) : Option Op := Op.all.find? (fun op => op.name == name)
 
 /-- The operation as a function of plain types, when it is one. -/
 def Op.mono? : Op → Option Mono
   | .size => some ⟨[.text], .int, Text.size⟩
-  | .split => some ⟨[.text, .text], .texts, Text.split⟩
-  | .join => some ⟨[.texts, .text], .text, Text.join⟩
+  | .split => some ⟨[.text, .text], .list .text, Text.split⟩
+  | .join => some ⟨[.list .text, .text], .text, Text.join⟩
   | .trim => some ⟨[.text], .text, Text.trim⟩
   | .startsWith => some ⟨[.text, .text], .bool, Text.startsWith⟩
   | .endsWith => some ⟨[.text, .text], .bool, Text.endsWith⟩
   | .replace => some ⟨[.text, .text, .text], .text, Text.replace⟩
   | .slice => some ⟨[.text, .int, .int], .text, Text.slice⟩
-  | .chars => some ⟨[.text], .texts, Text.chars⟩
+  | .chars => some ⟨[.text], .list .text, Text.chars⟩
   | .upper => some ⟨[.text], .text, Text.upper⟩
   | .lower => some ⟨[.text], .text, Text.lower⟩
-  | .parseInt => some ⟨[.text], .intOpt, Text.parseInt⟩
-  | .range => some ⟨[.int, .int], .ints, fun a b => (List.range (b - a).toNat).map (fun (k : Nat) => a + (k : Int))⟩
-  | .sum => some ⟨[.ints], .int, fun l => l.foldl (· + ·) 0⟩
+  | .parseInt => some ⟨[.text], .opt .int, Text.parseInt⟩
+  | .range => some ⟨[.int, .int], .list .int, fun a b => (List.range (b - a).toNat).map (fun (k : Nat) => a + (k : Int))⟩
+  | .sum => some ⟨[.list .int], .int, fun l => l.foldl (· + ·) 0⟩
+  | .div => some ⟨[.int, .int], .opt .int, fun a b => if b = 0 then none else some (Int.fdiv a b)⟩
+  | .mod => some ⟨[.int, .int], .opt .int, fun a b => if b = 0 then none else some (Int.fmod a b)⟩
+  | .abs => some ⟨[.int], .int, fun a => (a.natAbs : Int)⟩
+  | .min => some ⟨[.int, .int], .int, fun a b => if a ≤ b then a else b⟩
+  | .max => some ⟨[.int, .int], .int, fun a b => if a ≤ b then b else a⟩
+  | .toInt8 => some ⟨[.int], .opt (.scalar .int8), fun i => if Scalar.holds .int8 (.int i) then some i else none⟩
+  | .toInt16 => some ⟨[.int], .opt (.scalar .int16), fun i => if Scalar.holds .int16 (.int i) then some i else none⟩
+  | .toInt32 => some ⟨[.int], .opt (.scalar .int32), fun i => if Scalar.holds .int32 (.int i) then some i else none⟩
+  | .toInt64 => some ⟨[.int], .opt (.scalar .int64), fun i => if Scalar.holds .int64 (.int i) then some i else none⟩
+  | .toUInt8 => some ⟨[.int], .opt (.scalar .uint8), fun i => if Scalar.holds .uint8 (.int i) then some i else none⟩
+  | .toUInt16 => some ⟨[.int], .opt (.scalar .uint16), fun i => if Scalar.holds .uint16 (.int i) then some i else none⟩
+  | .toUInt32 => some ⟨[.int], .opt (.scalar .uint32), fun i => if Scalar.holds .uint32 (.int i) then some i else none⟩
+  | .toUInt64 => some ⟨[.int], .opt (.scalar .uint64), fun i => if Scalar.holds .uint64 (.int i) then some i else none⟩
   | _ => none
 
 /-- An operation on a list of any element type, whose result holds only elements of that list. -/
@@ -229,6 +279,7 @@ def Op.takes (op : Op) : String :=
     | .contains | .indexOf => "(Text, Text) or (List T, T)"
     | .flatten => "(List List T)"
     | .sort => "(List Int) or (List Text)"
+    | .toInt => "(a sized integer)"
     | _ => ""
 
 def Op.wrong (op : Op) (found : List Ty) : String :=
@@ -258,6 +309,7 @@ def Op.sig (op : Op) (args : List Ty) : Except String Ty :=
       | .flatten, [.list (.list t)] => .ok (.list t)
       | .sort, [.list .int] => .ok (.list .int)
       | .sort, [.list .text] => .ok (.list .text)
+      | .toInt, [.scalar s] => if s.sized then .ok .int else .error (op.wrong args)
       | _, _ => .error (op.wrong args)
 
 /-- What the next argument is expected to be, given the call's own expected type and the arguments before it. It
@@ -291,13 +343,14 @@ def Op.run (op : Op) (args : List Value) : Option Value :=
       | .toText, [.bool b] => some (.text (if b then "true" else "false"))
       | .contains, [.text a, .text b] => some (.bool (Text.contains a b))
       | .contains, [.list vs, x] => some (.bool (vs.toList.contains x))
-      | .indexOf, [.text a, .text b] => some (Base.put .intOpt (Text.indexOf a b))
-      | .indexOf, [.list vs, x] => some (Base.put .intOpt (indexIn x 0 vs.toList))
+      | .indexOf, [.text a, .text b] => some (Base.put (.opt .int) (Text.indexOf a b))
+      | .indexOf, [.list vs, x] => some (Base.put (.opt .int) (indexIn x 0 vs.toList))
       | .flatten, [.list vss] => (flattenVals vss).map Value.listOf
       | .sort, [.list vs] =>
         match intsOf vs with
-        | some l => some (Base.put .ints (sortL intLe l))
-        | none => (textsOf vs).map (fun l => Base.put .texts (sortL textLe l))
+        | some l => some (Base.put (.list .int) (sortL intLe l))
+        | none => (textsOf vs).map (fun l => Base.put (.list .text) (sortL textLe l))
+      | .toInt, [.int i] => some (.int i)
       | _, _ => none
 
 end Flow

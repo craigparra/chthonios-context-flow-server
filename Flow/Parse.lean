@@ -204,7 +204,12 @@ partial def resolve (lookup : String → Nat → Nat → Except String Ty) : Raw
   | .int => pure .int
   | .text => pure .text
   | .opaque => pure .opaque
-  | .named n line col => lookup n line col
+  | .named n line col =>
+    -- A type the flow defines keeps its name. Otherwise the name may be a scalar's.
+    match lookup n line col, Scalar.ofName? n with
+    | .ok t, _ => pure t
+    | .error _, some s => pure (.scalar s)
+    | .error e, none => throw e
   | .list t => do pure (.list (← resolve lookup t))
   | .opt t line col => do
     let inner ← resolve lookup t

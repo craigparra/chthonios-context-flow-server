@@ -8,10 +8,50 @@ record, `Ty.unit`.
 -/
 namespace Flow
 
+/-- A type whose values have no parts: a sized integer, a decimal, a float, bytes, a date, a time, an instant, a
+duration or an identifier. `Flow/Scalar.lean` says which values each holds. -/
+inductive Scalar where
+  | int8 | int16 | int32 | int64 | uint8 | uint16 | uint32 | uint64
+  | decimal | float32 | float64 | bytes | date | time | instant | duration | uuid | uri
+  deriving DecidableEq, Repr, Lean.ToExpr
+
+def Scalar.all : List Scalar :=
+  [.int8, .int16, .int32, .int64, .uint8, .uint16, .uint32, .uint64,
+   .decimal, .float32, .float64, .bytes, .date, .time, .instant, .duration, .uuid, .uri]
+
+/-- The type as it is written in the flow language. -/
+def Scalar.name : Scalar → String
+  | .int8 => "Int8" | .int16 => "Int16" | .int32 => "Int32" | .int64 => "Int64"
+  | .uint8 => "UInt8" | .uint16 => "UInt16" | .uint32 => "UInt32" | .uint64 => "UInt64"
+  | .decimal => "Decimal" | .float32 => "Float32" | .float64 => "Float64" | .bytes => "Bytes"
+  | .date => "Date" | .time => "Time" | .instant => "Instant" | .duration => "Duration"
+  | .uuid => "Uuid" | .uri => "Uri"
+
+/-- The least and the greatest of a sized integer. -/
+def Scalar.range? : Scalar → Option (Int × Int)
+  | .int8 => some (-128, 127)
+  | .int16 => some (-32768, 32767)
+  | .int32 => some (-2147483648, 2147483647)
+  | .int64 => some (-9223372036854775808, 9223372036854775807)
+  | .uint8 => some (0, 255)
+  | .uint16 => some (0, 65535)
+  | .uint32 => some (0, 4294967295)
+  | .uint64 => some (0, 18446744073709551615)
+  | _ => none
+
+/-- The scalars the language has so far. The others are named, and no flow can use them yet. -/
+def Scalar.built (s : Scalar) : Bool := s.range?.isSome
+
+/-- Whether the type is an integer of a fixed size. -/
+def Scalar.sized (s : Scalar) : Bool := s.range?.isSome
+
+def Scalar.ofName? (name : String) : Option Scalar := Scalar.all.find? (fun s => s.built && s.name == name)
+
 mutual
 /-- A type of the flow language. Names are replaced by their definitions when the text is parsed. -/
 inductive Ty where
   | bool | int | text | opaque
+  | scalar (s : Scalar)
   | list (t : Ty)
   | record (fields : Fields)
   | union (cases : Fields)
@@ -29,6 +69,11 @@ inductive Value where
   | bool (b : Bool) | int (i : Int) | text (s : String)
   /-- JSON the flow passes along and compares, as compact text with its keys sorted. -/
   | opaque (json : String)
+  /-- An exact decimal: `unscaled` divided by ten to the `scale`. `12.50` is 1250 at scale 2. -/
+  | decimal (unscaled : Int) (scale : Nat)
+  /-- A float, as the bits of its IEEE 754 form. -/
+  | float (bits : Nat)
+  | bytes (bs : List Nat)
   | list (vs : Values)
   | record (fields : VFields)
   | tag (name : String) (payload : Value)
@@ -109,6 +154,8 @@ inductive Op where
   | default
   | size | split | join | trim | contains | startsWith | endsWith | replace | slice | indexOf | chars | upper | lower | toText | parseInt
   | get | first | last | take | drop | reverse | sort | range | sum | flatten | distinct
+  | div | mod | abs | min | max | toInt
+  | toInt8 | toInt16 | toInt32 | toInt64 | toUInt8 | toUInt16 | toUInt32 | toUInt64
   deriving DecidableEq, Repr, Lean.ToExpr
 
 inductive ListOp where
@@ -156,6 +203,7 @@ mutual
 /-- A type as it is written in the flow language. -/
 def Ty.show : Ty → String
   | .bool => "Bool" | .int => "Int" | .text => "Text" | .opaque => "Opaque"
+  | .scalar s => s.name
   | .list t => "List " ++ t.show
   | .record fs => "{" ++ Fields.showFields fs ++ "}"
   | .union (.cons "none" (.record .nil) (.cons "some" t .nil)) => "(" ++ t.show ++ ")?"

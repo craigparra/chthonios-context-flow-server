@@ -1,5 +1,6 @@
 import Flow.Syntax
 import Flow.Ops
+import Flow.Scalar
 /-!
 The type checker, and what it means for a value to have a type.
 
@@ -18,6 +19,7 @@ inductive HasType : Value → Ty → Prop where
   | int : HasType (.int i) .int
   | text : HasType (.text s) .text
   | opaque : HasType (.opaque j) .opaque
+  | scalar : s.holds v = true → HasType v (.scalar s)
   | list : AllHave vs t → HasType (.list vs) (.list t)
   | record : FieldsHave fs ts → HasType (.record fs) (.record ts)
   | tag : cs.find? n = some ct → HasType p ct → HasType (.tag n p) (.union cs)
@@ -36,6 +38,7 @@ def hasType : Value → Ty → Bool
   | .int _, .int => true
   | .text _, .text => true
   | .opaque _, .opaque => true
+  | v, .scalar s => s.holds v
   | .list vs, .list t => allHave vs t
   | .record fs, .record ts => fieldsHave fs ts
   | .tag n p, .union cs =>
@@ -72,7 +75,12 @@ mutual
 def typeOf (ctx : Ctx) (expect : Option Ty) (e : Expr) : Except String Ty :=
   match e with
   | .lit (.bool _) => agree expect .bool
-  | .lit (.int _) => agree expect .int
+  | .lit (.int i) =>
+    -- A whole number is a sized integer where one is expected, when it fits.
+    match expect with
+    | some (.scalar s) =>
+      if s.holds (.int i) then pure (.scalar s) else throw s!"{i} isn't {(Ty.scalar s).show}"
+    | _ => agree expect .int
   | .lit (.text _) => agree expect .text
   | .lit _ => throw "only true, false, whole numbers and text can be written as literals"
   | .var x =>

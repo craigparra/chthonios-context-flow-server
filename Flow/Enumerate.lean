@@ -1,4 +1,5 @@
 import Flow.Syntax
+import Flow.Scalar
 /-!
 The values of a type, smallest first, up to a size and a cap. The boundaries come first: the empty list, zero, the
 empty text, each case of a union. The search for counterexamples and, later, the fixtures both draw on this.
@@ -37,6 +38,7 @@ def enumerate (t : Ty) (size cap : Nat) : List Value × Bool :=
   | .int => capped cap (intsUpTo size)
   | .text => capped cap ([Value.text "", .text "a", .text "b"].take (size + 1))
   | .opaque => ([.opaque "null"], false)
+  | .scalar s => capped cap (s.samples size)
   | .list et =>
     let (elems, cutE) := enumerate et (size - 1) cap
     let all := (List.range (size + 1)).flatMap (fun len => (listsOfLength elems cap len).map Value.list)

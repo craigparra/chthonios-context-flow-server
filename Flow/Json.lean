@@ -1,5 +1,7 @@
 import Lean.Data.Json
 import Flow.Syntax
+import Flow.Scalar
+import Flow.Text
 /-!
 Values to and from JSON, directed by a type.
 
@@ -7,15 +9,30 @@ Values to and from JSON, directed by a type.
 - A union value is `{"tag": "Summarise", "value": …}`. `value` is left out when the case carries nothing.
 - An optional is `null` or the value itself.
 - An opaque value is any JSON.
+- A whole number is a JSON number. Beyond 2^53 either way, where a JSON number stops being exact in many languages,
+  it is written as text, and read as text or as a number.
+- A scalar is read and written by its type. `Scalar.toJson` and `Scalar.fromJson` say how.
 -/
 namespace Flow
 open Lean (Json)
+
+/-- The greatest whole number every language's JSON number holds exactly: 2^53. -/
+def exactInt : Nat := 9007199254740992
+
+def intToJson (i : Int) : Json := if i.natAbs ≤ exactInt then .num ⟨i, 0⟩ else .str (toString i)
+
+/-- A scalar as JSON. -/
+def Scalar.toJson (s : Scalar) (v : Value) : Json :=
+  match s, v with
+  | _, .int i => intToJson i
+  | _, _ => .null
 
 mutual
 def Value.toJson (t : Ty) (v : Value) : Json :=
   match t, v with
   | .bool, .bool b => .bool b
-  | .int, .int i => .num ⟨i, 0⟩
+  | .int, .int i => intToJson i
+  | .scalar s, v => s.toJson v
   | .text, .text s => .str s
   | .opaque, .opaque s => (Json.parse s).toOption.getD (.str s)
   | .list t, .list vs => .arr (Values.toJson t vs).toArray
@@ -58,6 +75,36 @@ def listFromJson (read : Json → Except String Value) (js : List Json) (i : Nat
     let v ← (read j).mapError (fun e => s!"item {i}: {e}")
     pure (.cons v (← listFromJson read rest (i + 1)))
 
+/-- A whole number from JSON: a number with no fraction, or, beyond 2^53 either way, text that `parse_int` reads and
+`to_text` would write. `what` names what was expected. -/
+def intFromJson (what : String) (j : Json) : Except String Int :=
+  match j with
+  | .num n =>
+    match wholeOf n with
+    | some i => pure i
+    | none => throw s!"expected {what}, got {describe j}"
+  | .str t =>
+    match Text.parseInt t with
+    | some i =>
+      if toString i != t then throw s!"expected {what}, got {describe j}"
+      else if i.natAbs ≤ exactInt then throw s!"expected {what} as a number, got the text {describe j}"
+      else pure i
+    | none => throw s!"expected {what}, got {describe j}"
+  | _ => throw s!"expected {what}, got {describe j}"
+
+/-- What the type holds, for a message. -/
+def Scalar.describe (s : Scalar) : String :=
+  match s.range? with
+  | some (lo, hi) => s!"{s.name}, from {lo} to {hi}"
+  | none => s.name
+
+/-- A scalar from JSON. The value it gives is one the type holds. -/
+def Scalar.fromJson (s : Scalar) (j : Json) : Except String Value := do
+  let v ← (match s.range? with
+    | some _ => do pure (Value.int (← intFromJson s.describe j))
+    | none => throw s!"{s.name} can't be read yet")
+  if s.holds v then pure v else throw s!"expected {s.describe}, got {Flow.describe j}"
+
 mutual
 def Value.fromJson (t : Ty) (j : Json) : Except String Value :=
   match t with
@@ -71,7 +118,9 @@ def Value.fromJson (t : Ty) (j : Json) : Except String Value :=
       match wholeOf n with
       | some i => pure (.int i)
       | none => throw s!"expected a whole number, got {describe j}"
+    | .str _ => do pure (.int (← intFromJson "an Int" j))
     | _ => throw s!"expected an Int, got {describe j}"
+  | .scalar s => s.fromJson j
   | .text =>
     match j with
     | .str s => pure (.text s)

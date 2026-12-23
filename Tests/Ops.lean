@@ -179,6 +179,36 @@ def listOps : IO Unit := do
 
 def has (text word : String) : Bool := (text.splitOn word).length > 1
 
+def intOps : IO Unit := do
+  expectEq "div rounds toward negative infinity" (value "Int?" "div(7, 2)") (some' (.int 3))
+  expectEq "div of a negative number" (value "Int?" "div(0 - 7, 2)") (some' (.int (-4)))
+  expectEq "div by a negative number" (value "Int?" "div(7, 0 - 2)") (some' (.int (-4)))
+  expectEq "div of two negatives" (value "Int?" "div(0 - 7, 0 - 2)") (some' (.int 3))
+  expectEq "mod has the sign of the divisor" (value "Int?" "mod(0 - 7, 2)") (some' (.int 1))
+  expectEq "mod by a negative number" (value "Int?" "mod(7, 0 - 2)") (some' (.int (-1)))
+  expectEq "mod of an exact division" (value "Int?" "mod(6, 3)") (some' (.int 0))
+  expectEq "div by zero is absent" (value "Int?" "div(1, 0)") absent
+  expectEq "mod by zero is absent" (value "Int?" "mod(1, 0)") absent
+  expectEq "abs" (int "abs(0 - 5) + abs(5) + abs(0)") (i 10)
+  expectEq "min" (int "min(3, 0 - 2)") (i (-2))
+  expectEq "max" (int "max(3, 0 - 2)") (i 3)
+  -- Sized integers
+  expectEq "to_int8 of a number that fits" (value "Int8?" "to_int8(127)") (some' (.int 127))
+  expectEq "to_int8 of one that doesn't is absent" (value "Int8?" "to_int8(128)") absent
+  expectEq "to_uint8 below zero is absent" (value "UInt8?" "to_uint8(0 - 1)") absent
+  expectEq "to_uint64 at its greatest" (value "UInt64?" "to_uint64(18446744073709551615)") (some' (.int 18446744073709551615))
+  expectEq "to_int64 past its greatest is absent" (value "Int64?" "to_int64(9223372036854775808)") absent
+  let ctx : Ctx := [("x", ty "Int8"), ("y", ty "UInt16")]
+  let env : Env := [("x", .int 5), ("y", .int 7)]
+  expectEq "to_int brings a sized integer to Int" (evalOf ctx env (some .int) "to_int(x) + to_int(y)") (i 12)
+  expectError "arithmetic isn't on a sized integer" (tyOf ctx none "x + 1") ["Int", "Int8"]
+  expectError "to_int of an Int is refused, by name" (tyOf ctx none "to_int(3)") ["to_int", "takes"]
+  expectError "to_int8 of text is refused, by name" (tyOf ctx none "to_int8(\"1\")") ["to_int8"]
+  expectEq "a whole number is a sized integer where one is expected" (value "Int8" "5") (i 5)
+  expectError "unless it doesn't fit" (tyOf [] (some (ty "Int8")) "300") ["Int8", "300"]
+  expectEq "sized integers compare for equality" (evalOf ctx env (some .bool) "x == 5") (b true)
+  expectEq "an optional sized integer has a default" (evalOf ctx env (some (ty "Int8")) "default(to_int8(200), x)") (i 5)
+
 /-- Every operation is in the README's table, so that a writer of flows can find it. -/
 def documented : IO Unit := do
   let readme ← IO.FS.readFile "README.md"
@@ -193,6 +223,7 @@ def run : IO Unit := do
   calls
   textOps
   listOps
+  intOps
   documented
 
 end Tests.Ops

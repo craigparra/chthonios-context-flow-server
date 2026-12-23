@@ -84,3 +84,9 @@ example : (flow_goal% "examples/fading-echo.json" "echo-words" "ensures:join").H
 example (d : Int) : Flow.eval [("x", Flow.Value.none)]
     (.call .default (.cons (.var "x") (.cons (.lit (.int d)) .nil))) = some (.int d) := by
   flow_eval
+
+/-! A scalar is taken apart by its test: a sized integer is a number within its range. -/
+example {v : Value} (h : HasType v (.scalar .int8)) : ∃ i, v = .int i ∧ -128 ≤ i ∧ i ≤ 127 :=
+  (Scalar.holds_bounds rfl).mp (hasType_scalar.mp h)
+example {v : Value} (h : HasType v (.scalar .uint16)) : ∃ i, v = .int i ∧ 0 ≤ i ∧ i ≤ 65535 :=
+  (Scalar.holds_bounds rfl).mp (hasType_scalar.mp h)

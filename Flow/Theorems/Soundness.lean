@@ -10,18 +10,24 @@ def EnvHasType (env : Env) (ctx : Ctx) : Prop :=
 
 mutual
 theorem hasType_sound : ∀ (v : Value) (t : Ty), hasType v t = true → HasType v t
-  | .bool _, t, h => by cases t <;> simp [hasType] at h; exact .bool
-  | .int _, t, h => by cases t <;> simp [hasType] at h; exact .int
-  | .text _, t, h => by cases t <;> simp [hasType] at h; exact .text
-  | .opaque _, t, h => by cases t <;> simp [hasType] at h; exact .opaque
+  | .bool _, t, h => by cases t <;> simp [hasType] at h <;> first | exact .bool | exact .scalar h
+  | .int _, t, h => by cases t <;> simp [hasType] at h <;> first | exact .int | exact .scalar h
+  | .text _, t, h => by cases t <;> simp [hasType] at h <;> first | exact .text | exact .scalar h
+  | .opaque _, t, h => by cases t <;> simp [hasType] at h <;> first | exact .opaque | exact .scalar h
+  | .decimal _ _, t, h => by cases t <;> simp [hasType] at h; exact .scalar h
+  | .float _, t, h => by cases t <;> simp [hasType] at h; exact .scalar h
+  | .bytes _, t, h => by cases t <;> simp [hasType] at h; exact .scalar h
   | .list vs, t, h => by
     cases t <;> simp [hasType] at h
+    · exact .scalar h
     exact .list (allHave_sound vs _ h)
   | .record fs, t, h => by
     cases t <;> simp [hasType] at h
+    · exact .scalar h
     exact .record (fieldsHave_sound fs _ h)
   | .tag n p, t, h => by
     cases t <;> simp [hasType] at h
+    · exact .scalar h
     split at h
     · rename_i ct hf
       exact .tag hf (hasType_sound p ct h)
@@ -41,13 +47,25 @@ end
 
 mutual
 theorem hasType_complete : ∀ (v : Value) (t : Ty), HasType v t → hasType v t = true
-  | .bool _, _, h => by cases h; simp [hasType]
-  | .int _, _, h => by cases h; simp [hasType]
-  | .text _, _, h => by cases h; simp [hasType]
-  | .opaque _, _, h => by cases h; simp [hasType]
-  | .list vs, _, h => by cases h with | list h => simp [hasType, allHave_complete vs _ h]
-  | .record fs, _, h => by cases h with | record h => simp [hasType, fieldsHave_complete fs _ h]
-  | .tag n p, _, h => by cases h with | tag hf hp => simp [hasType, hf, hasType_complete p _ hp]
+  | .bool _, _, h => by cases h <;> simp [hasType, *]
+  | .int _, _, h => by cases h <;> simp [hasType, *]
+  | .text _, _, h => by cases h <;> simp [hasType, *]
+  | .opaque _, _, h => by cases h <;> simp [hasType, *]
+  | .decimal _ _, _, h => by cases h; simp [hasType, *]
+  | .float _, _, h => by cases h; simp [hasType, *]
+  | .bytes _, _, h => by cases h; simp [hasType, *]
+  | .list vs, _, h => by
+    cases h with
+    | list h => simp [hasType, allHave_complete vs _ h]
+    | scalar h => simp [hasType, h]
+  | .record fs, _, h => by
+    cases h with
+    | record h => simp [hasType, fieldsHave_complete fs _ h]
+    | scalar h => simp [hasType, h]
+  | .tag n p, _, h => by
+    cases h with
+    | tag hf hp => simp [hasType, hf, hasType_complete p _ hp]
+    | scalar h => simp [hasType, h]
 theorem allHave_complete : ∀ (vs : Values) (t : Ty), AllHave vs t → allHave vs t = true
   | .nil, _, _ => by simp [allHave]
   | .cons v vs, t, h => by
@@ -337,7 +355,14 @@ theorem sound_expr : ∀ (e : Expr) (ctx : Ctx) (expect : Option Ty) (t : Ty),
   | .lit v, ctx, expect, t, h => by
     cases v <;> simp only [typeOf] at h
     · obtain ⟨rfl, hw⟩ := agree_ok h; exact ⟨hw, fun _ _ => ⟨_, rfl, .bool⟩⟩
-    · obtain ⟨rfl, hw⟩ := agree_ok h; exact ⟨hw, fun _ _ => ⟨_, rfl, .int⟩⟩
+    · split at h
+      · split at h
+        · rename_i hh
+          simp [pure, Except.pure] at h
+          subst h
+          exact ⟨fun w hw => by simp at hw; exact hw, fun _ _ => ⟨_, rfl, .scalar hh⟩⟩
+        · bad h
+      · obtain ⟨rfl, hw⟩ := agree_ok h; exact ⟨hw, fun _ _ => ⟨_, rfl, .int⟩⟩
     · obtain ⟨rfl, hw⟩ := agree_ok h; exact ⟨hw, fun _ _ => ⟨_, rfl, .text⟩⟩
     all_goals bad h
   | .var x, ctx, expect, t, h => by

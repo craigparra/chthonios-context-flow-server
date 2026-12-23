@@ -4,7 +4,8 @@ Tactics for proving a goal.
 
 - `flow_intro` unfolds what the goal says, introduces the input and the output, and takes each typed value apart as far
   as its type fixes its shape: a record into its fields, a Bool, an Int or a Text into its Lean value, a list into its
-  elements and the fact that each has the element type. A union is left whole. Name what it introduces with
+  elements and the fact that each has the element type, a scalar into the fact that its test accepts it
+  (`Scalar.holds_bounds` then gives a sized integer as a number within its range). A union is left whole. Name what it introduces with
   `rename_i`.
 - `flow_eval` evaluates the flow language's expressions in the goal as far as the values allow. `flow_eval at h`
   does so in a hypothesis.
@@ -17,7 +18,7 @@ macro "flow_intro" : tactic => `(tactic|
   (set_option linter.unusedSimpArgs false in
    (try simp only [Goal.Holds, Source.gives]) <;>
    (try simp [hasType_bool, hasType_int, hasType_text, hasType_opaque, hasType_list, hasType_unit,
-      hasType_record, hasType_tag, Fields.find?]) <;> intros <;> subst_vars))
+      hasType_record, hasType_tag, hasType_scalar, Fields.find?]) <;> intros <;> subst_vars))
 
 syntax "flow_eval" (Lean.Parser.Tactic.location)? : tactic
 macro_rules
@@ -26,7 +27,8 @@ macro_rules
      try simp [eval, evalBin, evalFields, evalList, evalArms, List.lookup, VFields.find?, givesTrue, accepts, guardEnv,
        filled, anyVals_eq, allVals_eq, length_eq, List.filter_cons, Value.none, Value.some, Value.tag0, Value.unit,
        Values.toList, Values.append, Values.length, Op.run, Op.mono?, Op.gen?, Gen.run, optValue, applyFn, Base.get, Base.put, textsOf, intsOf,
-       Value.listOf, Values.ofList, textsOf_ofList, intsOf_ofList, toList_ofList] $[$loc]?))
+       Value.listOf, Values.ofList, textsOf_ofList, intsOf_ofList, toList_ofList,
+       getAll_text, getAll_int, putAll_eq, getAll, Scalar.put, Scalar.raw, Scalar.read] $[$loc]?))
 
 /-- Closes a goal by arithmetic, by simplifying with the hypotheses, by `grind`, or by cases on each `if` and
 `match` and then those. -/

@@ -198,6 +198,36 @@ theorem hasType_opt {v : Value} {t : Ty} :
     · exact none_has t
     · exact some_has hp
 
+/-- A value of a scalar type is one its test accepts. `flow_intro` uses it, and then the test says what the value
+is: for a sized integer, a number within the range. -/
+theorem hasType_scalar {v : Value} {s : Scalar} : HasType v (.scalar s) ↔ s.holds v = true :=
+  ⟨fun h => by cases h; assumption, .scalar⟩
+
+/-- A sized integer, a date, a time or an instant is a number within its bounds. -/
+theorem Scalar.holds_bounds {s : Scalar} {v : Value} {lo hi : Int} (hb : s.bounds? = some (lo, hi))
+    (hd : s ≠ .duration := by decide) : s.holds v = true ↔ ∃ i, v = .int i ∧ lo ≤ i ∧ i ≤ hi := by
+  cases s <;> simp [Scalar.bounds?, Scalar.range?] at hb hd <;> obtain ⟨rfl, rfl⟩ := hb <;>
+    cases v <;> simp [Scalar.holds, Scalar.bounds?, Scalar.range?]
+
+@[simp] theorem Base.get_text (s : String) : Base.get .text (.text s) = some s := rfl
+@[simp] theorem Base.get_int (i : Int) : Base.get .int (.int i) = some i := rfl
+@[simp] theorem Base.get_bool (b : Bool) : Base.get .bool (.bool b) = some b := rfl
+
+/- The element type is left out of the index: `Base.T` is recursive, and simp's index can't match through it. -/
+@[simp] theorem getAll_text : ∀ (vs : Values), @getAll (no_index _) (Base.get .text) vs = textsOf vs
+  | .nil => rfl
+  | .cons v rest => by
+    cases v <;> simp [getAll, textsOf, Base.get, getAll_text rest] <;> cases textsOf rest <;> simp
+
+@[simp] theorem getAll_int : ∀ (vs : Values), @getAll (no_index _) (Base.get .int) vs = intsOf vs
+  | .nil => rfl
+  | .cons v rest => by
+    cases v <;> simp [getAll, intsOf, Base.get, getAll_int rest] <;> cases intsOf rest <;> simp
+
+@[simp] theorem putAll_eq {α : Type} (put : α → Value) : ∀ (l : List α), putAll put l = Values.ofList (l.map put)
+  | [] => rfl
+  | _ :: rest => by simp [putAll, Values.ofList, putAll_eq put rest]
+
 @[simp] theorem textsOf_ofList : ∀ (l : List String), textsOf (Values.ofList (l.map .text)) = some l
   | [] => rfl
   | s :: rest => by simp [Values.ofList, textsOf, textsOf_ofList rest]

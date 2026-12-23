@@ -139,6 +139,12 @@ Text is a sequence of Unicode code points, and every count and index is in code 
 | `sum(l: List Int)` | `Int` | 0 for an empty list |
 | `flatten(l: List List T)` | `List T` | |
 | `distinct(l: List T)` | `List T` without later copies of an element | The first of each is kept |
+| `div(a: Int, b: Int)` | `Int?`: `a` divided by `b`, rounded toward negative infinity | `none` when `b` is 0. `div(-7, 2)` is -4 |
+| `mod(a: Int, b: Int)` | `Int?`: what `div` leaves, with the sign of `b` | `none` when `b` is 0. `mod(-7, 2)` is 1 |
+| `abs(a: Int)` | `Int` | |
+| `min(a: Int, b: Int)`, `max(a: Int, b: Int)` | `Int` | |
+| `to_int8(i: Int)`, `to_int16(`, `to_int32(`, `to_int64(`, `to_uint8(`, `to_uint16(`, `to_uint32(`, `to_uint64(` | The sized integer, optional | `none` when `i` is outside the type's range |
+| `to_int(x)` | `Int`, from any sized integer | |
 
 `map`, `filter`, `all`, `any`, `fold` and `length` are as before. A name is a call only when a bracket follows it, so
 `size` or `first` is still a name you can bind. An empty list written as `[]` needs a type from its surroundings,

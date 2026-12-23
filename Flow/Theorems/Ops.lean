@@ -51,7 +51,8 @@ theorem opt_inv : ∀ {v : Value} {t : Ty}, HasType v (Ty.opt t) →
         split at hf
         · simp at hf; subst hf; exact hp
         · simp at hf
-  | .bool _, _, h | .int _, _, h | .text _, _, h | .opaque _, _, h | .list _, _, h | .record _, _, h => by cases h
+  | .bool _, _, h | .int _, _, h | .text _, _, h | .opaque _, _, h | .list _, _, h | .record _, _, h
+  | .decimal _ _, _, h | .float _, _, h | .bytes _, _, h => by cases h
 
 /-- Each argument has its type. -/
 inductive ArgsHave : List Value → List Ty → Prop where
@@ -80,30 +81,69 @@ theorem optOf_eq {x t : Ty} (h : x.optOf? = some t) : x = Ty.opt t := by
   · simp at h; subst h; rfl
   · simp at h
 
+/-- A value the type holds can be read as the type's Lean form. -/
+theorem Scalar.read_of_holds {s : Scalar} {v : Value} (h : s.holds v = true) : ∃ x, s.read v = some x := by
+  cases s <;> cases v <;> simp [Scalar.holds, Scalar.bounds?, Scalar.range?] at h <;> exact ⟨_, rfl⟩
+
+theorem Scalar.fallback_holds (s : Scalar) : s.holds s.fallback = true := by
+  cases s <;> decide
+
+/-- What `put` gives is a value of the type, whatever it was given. -/
+theorem Scalar.put_holds (s : Scalar) (x : s.Rep) : s.holds (s.put x) = true := by
+  unfold Scalar.put
+  split
+  · assumption
+  · exact s.fallback_holds
+
+/-- A sized integer is a number. -/
+theorem Scalar.sized_int {s : Scalar} {v : Value} (hs : s.sized = true) (h : s.holds v = true) : ∃ i, v = .int i := by
+  cases s <;> cases v <;> simp [Scalar.sized, Scalar.holds, Scalar.bounds?, Scalar.range?] at hs h <;> exact ⟨_, rfl⟩
+
+theorem getAll_of {α : Type} {get : Value → Option α} {t : Ty} (hg : ∀ v, HasType v t → ∃ x, get v = some x) :
+    ∀ {vs : Values}, AllHave vs t → ∃ l, getAll get vs = some l
+  | .nil, _ => ⟨[], rfl⟩
+  | .cons v rest, h => by
+    cases h with
+    | cons hv hrest =>
+      obtain ⟨x, hx⟩ := hg v hv
+      obtain ⟨l, hl⟩ := getAll_of hg hrest
+      exact ⟨x :: l, by simp [getAll, hx, hl]⟩
+
+theorem putAll_have {α : Type} {put : α → Value} {t : Ty} (hp : ∀ x, HasType (put x) t) :
+    ∀ (l : List α), AllHave (putAll put l) t
+  | [] => .nil
+  | x :: rest => .cons (hp x) (putAll_have hp rest)
+
 theorem Base.get_of : ∀ {b : Base} {v : Value}, HasType v b.ty → ∃ x, b.get v = some x
   | .int, _, h => by cases h; exact ⟨_, rfl⟩
   | .text, _, h => by cases h; exact ⟨_, rfl⟩
   | .bool, _, h => by cases h; exact ⟨_, rfl⟩
-  | .texts, _, h => by
+  | .json, _, h => by cases h; exact ⟨_, rfl⟩
+  | .scalar s, v, h => by
     cases h with
-    | list hvs => obtain ⟨l, hl⟩ := textsOf_of hvs; exact ⟨l, by simp [Base.get, hl]⟩
-  | .ints, _, h => by
+    | scalar hh =>
+      obtain ⟨x, hx⟩ := Scalar.read_of_holds hh
+      exact ⟨x, by simp [Base.get, hh, hx]⟩
+  | .list b, _, h => by
     cases h with
-    | list hvs => obtain ⟨l, hl⟩ := intsOf_of hvs; exact ⟨l, by simp [Base.get, hl]⟩
-  | .intOpt, _, h => by
+    | list hvs =>
+      obtain ⟨l, hl⟩ := getAll_of (fun v hv => Base.get_of (b := b) hv) hvs
+      exact ⟨l, by simp [Base.get, hl]⟩
+  | .opt b, _, h => by
     obtain ⟨n, p, rfl, hn | ⟨hn, hp⟩⟩ := opt_inv h
     · exact ⟨none, by simp [Base.get, hn]⟩
-    · cases hp with
-      | int => simp [Base.get, hn]
+    · obtain ⟨x, hx⟩ := Base.get_of (b := b) hp
+      exact ⟨some x, by simp [Base.get, hn, hx]⟩
 
 theorem Base.put_has : ∀ (b : Base) (x : b.T), HasType (b.put x) b.ty
   | .int, _ => .int
   | .text, _ => .text
   | .bool, _ => .bool
-  | .texts, l => .list (texts_have l)
-  | .ints, l => .list (ints_have l)
-  | .intOpt, none => none_has _
-  | .intOpt, some _ => some_has .int
+  | .json, _ => .opaque
+  | .scalar s, x => .scalar (s.put_holds x)
+  | .list b, l => .list (putAll_have (Base.put_has b) l)
+  | .opt _, none => none_has _
+  | .opt b, some x => some_has (Base.put_has b x)
 
 theorem applyFn_sound : ∀ (args : List Base) (res : Base) (f : Fn args res) (vs : List Value),
     ArgsHave vs (args.map Base.ty) → ∃ v, applyFn args res f vs = some v ∧ HasType v res.ty
@@ -349,14 +389,14 @@ theorem Op.sound {op : Op} {tys : List Ty} {t : Ty} {vs : List Value}
         | text =>
           cases y <;> simp at hs
           subst hs; cases ha; cases hb
-          exact ⟨_, rfl, Base.put_has .intOpt _⟩
+          exact ⟨_, rfl, Base.put_has (.opt .int) _⟩
         | list et =>
           by_cases hy : y = et
           · subst hy
             simp at hs
             subst hs
             cases ha with
-            | list hvs => exact ⟨_, rfl, Base.put_has .intOpt _⟩
+            | list hvs => exact ⟨_, rfl, Base.put_has (.opt .int) _⟩
           · simp [hy] at hs
         | _ => simp at hs
       · simp at hs
@@ -388,7 +428,7 @@ theorem Op.sound {op : Op} {tys : List Ty} {t : Ty} {vs : List Value}
             cases ha with
             | list hvs =>
               obtain ⟨l, hl⟩ := intsOf_of hvs
-              exact ⟨_, by simp only [hl]; rfl, Base.put_has .ints _⟩
+              exact ⟨_, by simp only [hl]; rfl, Base.put_has (.list .int) _⟩
           | text =>
             simp at hs; subst hs
             cases ha with
@@ -399,8 +439,25 @@ theorem Op.sound {op : Op} {tys : List Ty} {t : Ty} {vs : List Value}
                 have := intsOf_text hvs hi
                 subst this
                 exact ⟨_, by simp only [hi]; rfl, .list .nil⟩
-              | none => exact ⟨_, by simp only [hi, hl]; rfl, Base.put_has .texts _⟩
+              | none => exact ⟨_, by simp only [hi, hl]; rfl, Base.put_has (.list .text) _⟩
           | _ => simp at hs
+        | _ => simp at hs
+      · simp at hs
+
+    case toInt =>
+      rcases tys with _ | ⟨x, _ | ⟨_, _⟩⟩
+      · simp at hs
+      · obtain ⟨a, rfl, ha⟩ := hv.one
+        cases x with
+        | scalar sc =>
+          by_cases hz : sc.sized = true
+          · simp [hz] at hs
+            subst hs
+            cases ha with
+            | scalar hh =>
+              obtain ⟨i, rfl⟩ := Scalar.sized_int hz hh
+              exact ⟨.int i, rfl, .int⟩
+          · simp [hz] at hs
         | _ => simp at hs
       · simp at hs
 
