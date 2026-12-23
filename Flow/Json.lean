@@ -14,7 +14,7 @@ Values to and from JSON, directed by a type.
 - An optional is `null` or the value itself.
 - An opaque value is any JSON.
 - A map whose key is text is an object. Any other map is an array of `{"key": …, "value": …}`. A set is an array.
-  Each is written in the order of its keys, and read in any order. The same key twice is refused.
+  Each is read in any order, and an array is written in the order of its keys. The same key twice is refused.
 - A whole number is a JSON number. Beyond 2^53 either way, where a JSON number stops being exact in many languages,
   it is written as text, and read as text or as a number.
 - A scalar is read and written by its type. `Scalar.toJson` and `Scalar.fromJson` say how.

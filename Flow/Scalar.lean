@@ -26,7 +26,7 @@ def uuidOf (t : String) : Option String :=
 def isSchemeChar (c : Char) : Bool :=
   ('a' ≤ c && c ≤ 'z') || ('A' ≤ c && c ≤ 'Z') || ('0' ≤ c && c ≤ '9') || c == '+' || c == '-' || c == '.'
 
-/-- A scheme, which starts with a letter, then a colon, and no space or control character anywhere. -/
+/-- A scheme, which starts with a letter, then a colon, and no ASCII space or control character anywhere. -/
 def isUri (t : String) : Bool :=
   let cs := t.toList
   let scheme := cs.takeWhile isSchemeChar

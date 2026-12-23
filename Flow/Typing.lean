@@ -65,6 +65,21 @@ def agree (expect : Option Ty) (t : Ty) : Except String Ty :=
   | none => pure t
   | some want => if want = t then pure t else throw s!"expected {want.show}, found {t.show}"
 
+/-- Whether the expression is arithmetic or a comparison: an operator whose type doesn't depend on what is expected
+of it. -/
+def Expr.isArith : Expr → Bool
+  | .bin .add _ _ | .bin .sub _ _ | .bin .mul _ _ | .bin .lt _ _ | .bin .le _ _ => true
+  | _ => false
+
+/-- The left operand of an operator on `Int`, as an `Int`. `first` is its type when nothing is expected of it, which
+the type checker has already found, and the operand isn't typed again when that is `Int`. Nor is an operator typed
+again: what is expected of it only decides whether its own type will do, which `agree` says. Anything else is typed
+with `Int` expected, by `again`, as it always was: `default(none, 3) + 1` needs that. So a long sum is typed once. -/
+def leftInt (first : Except String Ty) (arith : Bool) (again : Unit → Except String Ty) : Except String Ty :=
+  match first with
+  | .ok .int => .ok .int
+  | _ => if arith then first.bind (agree (some .int)) else again ()
+
 def Arms.tags : Arms → List String
   | .nil => []
   | .cons t _ _ rest => t :: rest.tags
@@ -142,23 +157,24 @@ def typeOf (ctx : Ctx) (expect : Option Ty) (e : Expr) : Except String Ty :=
     typeOf ((x, t) :: ctx) expect body
   | .bin op l r =>
     -- An operator whose left operand is a scalar is typed by `BinOp.scalar?`. Any other is typed as it always was.
-    match (match op with
+    let first := match op with
       | .add | .sub | .mul | .lt | .le => typeOf ctx none l
-      | _ => .error "") with
+      | _ => .error ""
+    match first with
     | .ok (.scalar s) =>
       match op.scalar? s with
       | some (rt, t) => do
         let _ ← typeOf ctx (some rt) r
         agree expect t
-      | none => throw s!"{op.show} isn't for {s.name}"
+      | none => throw (s!"{op.show} isn't for {s.name}" ++ (if s.sized then ": use to_int(x)" else ""))
     | _ =>
     match op with
     | .add | .sub | .mul => do
-      let _ ← typeOf ctx (some .int) l
+      let _ ← leftInt first l.isArith (fun _ => typeOf ctx (some .int) l)
       let _ ← typeOf ctx (some .int) r
       agree expect .int
     | .lt | .le => do
-      let _ ← typeOf ctx (some .int) l
+      let _ ← leftInt first l.isArith (fun _ => typeOf ctx (some .int) l)
       let _ ← typeOf ctx (some .int) r
       agree expect .bool
     | .and | .or => do

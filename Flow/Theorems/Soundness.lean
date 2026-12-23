@@ -231,6 +231,20 @@ theorem BinOp.scalar_sound {op : BinOp} {s : Scalar} {rt t : Ty} {a b : Value}
       | exact ⟨_, rfl, .bool⟩
       | exact ⟨_, rfl, .scalar (by simp [Scalar.holds])⟩
 
+theorem leftInt_ok {first : Except String Ty} {arith : Bool} {again : Unit → Except String Ty} {tl : Ty}
+    (h : leftInt first arith again = .ok tl) : (first = .ok .int ∧ tl = .int) ∨ again () = .ok tl := by
+  unfold leftInt at h
+  split at h
+  · simp at h
+    exact .inl ⟨rfl, h.symm⟩
+  · split at h
+    · obtain ⟨t', hf, ha⟩ := bind_ok h
+      obtain ⟨rfl, hw⟩ := agree_ok ha
+      have := hw _ rfl
+      subst this
+      exact .inl ⟨hf, rfl⟩
+    · exact .inr h
+
 theorem bin_sound {ctx : Ctx} {expect : Option Ty} {l r : Expr} {op : BinOp} {t : Ty}
     (hl : ∀ ex t, typeOf ctx ex l = .ok t → Sound ctx ex l t)
     (hr : ∀ ex t, typeOf ctx ex r = .ok t → Sound ctx ex r t)
@@ -241,7 +255,8 @@ theorem bin_sound {ctx : Ctx} {expect : Option Ty} {l r : Expr} {op : BinOp} {t 
         | some (rt, t) => do
           let _ ← typeOf ctx (some rt) r
           agree expect t
-        | none => throw s!"{op.show} isn't for {s.name}") = .ok t → Sound ctx expect (.bin op l r) t := by
+        | none => throw (s!"{op.show} isn't for {s.name}" ++ (if s.sized then ": use to_int(x)" else ""))) = .ok t →
+      Sound ctx expect (.bin op l r) t := by
     intro s hl' h
     split at h
     · rename_i rt t' hsig
@@ -320,22 +335,35 @@ theorem bin_sound {ctx : Ctx} {expect : Option Ty} {l r : Expr} {op : BinOp} {t 
     exact ⟨.bool (decide (a ≠ b)), by simp [eval, ha, hb, evalBin], .bool⟩
   all_goals
     try (split at h <;> first | (rename_i s heq; exact scalar heq h) | skip)
-    obtain ⟨tl, hl', h⟩ := bind_ok h
-    obtain ⟨tr, hr', h⟩ := bind_ok h
-    obtain ⟨rfl, hw⟩ := agree_ok h
-    have htl := (hl _ _ hl').1 _ rfl
-    subst htl
-    have htr := (hr _ _ hr').1 _ rfl
-    subst htr
-    refine ⟨hw, fun env henv => ?_⟩
-    obtain ⟨a, ha, hat⟩ := (hl _ _ hl').2 env henv
-    obtain ⟨b, hb, hbt⟩ := (hr _ _ hr').2 env henv
     first
-    | (obtain ⟨x, rfl⟩ := int_inv hat
+    | (-- Arithmetic and comparison: the left operand is an `Int`, whichever way its type was found.
+       obtain ⟨tl, hl0, h⟩ := bind_ok h
+       obtain ⟨ex, hl', rfl⟩ : ∃ ex, typeOf ctx ex l = .ok tl ∧ tl = .int := by
+         rcases leftInt_ok hl0 with ⟨hf, rfl⟩ | hag
+         · exact ⟨none, hf, rfl⟩
+         · exact ⟨some .int, hag, (hl _ _ hag).1 _ rfl⟩
+       obtain ⟨tr, hr', h⟩ := bind_ok h
+       obtain ⟨rfl, hw⟩ := agree_ok h
+       have htr := (hr _ _ hr').1 _ rfl
+       subst htr
+       refine ⟨hw, fun env henv => ?_⟩
+       obtain ⟨a, ha, hat⟩ := (hl _ _ hl').2 env henv
+       obtain ⟨b, hb, hbt⟩ := (hr _ _ hr').2 env henv
+       obtain ⟨x, rfl⟩ := int_inv hat
        obtain ⟨y, rfl⟩ := int_inv hbt
        simp only [eval, ha, hb, evalBin]
        first | exact ⟨_, rfl, .int⟩ | exact ⟨_, rfl, .bool⟩)
-    | (obtain ⟨x, rfl⟩ := bool_inv hat
+    | (obtain ⟨tl, hl', h⟩ := bind_ok h
+       obtain ⟨tr, hr', h⟩ := bind_ok h
+       obtain ⟨rfl, hw⟩ := agree_ok h
+       have htl := (hl _ _ hl').1 _ rfl
+       subst htl
+       have htr := (hr _ _ hr').1 _ rfl
+       subst htr
+       refine ⟨hw, fun env henv => ?_⟩
+       obtain ⟨a, ha, hat⟩ := (hl _ _ hl').2 env henv
+       obtain ⟨b, hb, hbt⟩ := (hr _ _ hr').2 env henv
+       obtain ⟨x, rfl⟩ := bool_inv hat
        obtain ⟨y, rfl⟩ := bool_inv hbt
        simp only [eval, ha, hb, evalBin]
        exact ⟨_, rfl, .bool⟩)

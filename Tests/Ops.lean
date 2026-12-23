@@ -202,7 +202,10 @@ def intOps : IO Unit := do
   let ctx : Ctx := [("x", ty "Int8"), ("y", ty "UInt16")]
   let env : Env := [("x", .int 5), ("y", .int 7)]
   expectEq "to_int brings a sized integer to Int" (evalOf ctx env (some .int) "to_int(x) + to_int(y)") (i 12)
-  expectError "arithmetic isn't on a sized integer" (tyOf ctx none "x + 1") ["Int", "Int8"]
+  expectError "arithmetic isn't on a sized integer, and the fault says what to write" (tyOf ctx none "x + 1") ["+ isn't for Int8", "to_int(x)"]
+  expectError "nor is a comparison" (tyOf ctx none "x < 1") ["< isn't for Int8", "to_int(x)"]
+  expectError "an operator a Uuid lacks doesn't suggest to_int" (tyOf [("u", ty "Uuid")] none "u < u") ["< isn't for Uuid"]
+  check "which a Uuid has no use for" (match tyOf [("u", ty "Uuid")] none "u < u" with | .error e => !has e "to_int" | .ok _ => false)
   expectError "to_int of an Int is refused, by name" (tyOf ctx none "to_int(3)") ["to_int", "takes"]
   expectError "to_int8 of text is refused, by name" (tyOf ctx none "to_int8(\"1\")") ["to_int8"]
   expectEq "a whole number is a sized integer where one is expected" (value "Int8" "5") (i 5)

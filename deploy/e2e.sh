@@ -199,7 +199,7 @@ becomes order-total-check sound
 pass "the order's promise is proved by its stored proof"
 verb order-total run "{\"input\":$(cat examples/order-in.json)}" 200 '"total":"17.52"'
 verb order-total run "{\"input\":$(cat examples/order-in.json)}" 200 '"due":"2027-01-23"'
-verb order-total run "{\"input\":$(cat examples/order-in.json)}" 200 '"units":{"ink":1,"pen":5}'
+verb order-total run "{\"input\":$(cat examples/order-in.json)}" 200 '"pen":5'
 verb order-total run '{"input":{"id":"123e4567-e89b-12d3-a456-426614174000","placed":"2026-12-23T00:00:00Z","lines":[],"terms":0}}' 200 '"handedOff":"empty-order"'
 verb order-total run '{"input":{"id":"not-a-uuid","placed":"2026-12-23T00:00:00Z","lines":[],"terms":0}}' 400 'Uuid'
 verb order-total run '{"input":{"id":"123e4567-e89b-12d3-a456-426614174000","placed":"2026-12-23T00:00:00Z","lines":[],"terms":256}}' 400 'UInt8'

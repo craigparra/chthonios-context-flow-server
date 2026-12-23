@@ -86,4 +86,26 @@ def run : IO Unit := do
   let t1 ← IO.monoMsNow
   check s!"a chain of 60 nodes is checked within 10 seconds (took {t1 - t0} ms)" (t1 - t0 < 10000)
 
+  -- From the review of the types: an operator's left operand is typed once, so a long sum is checked in good time,
+  -- whether it is right, wrong at its far end, or a comparison of two long sums.
+  let sum := fun (first : String) => " + ".intercalate (first :: List.replicate 59 "n")
+  let timed := fun (src : String) => do
+    let t0 ← IO.monoMsNow
+    let got := (parseExpr src).bind (typeOf [("n", .int), ("t", .text)] none)
+    let t1 ← IO.monoMsNow
+    return (got, t1 - t0)
+  let (got, ms) ← timed (sum "n")
+  expectEq "a sum of 60 terms is an Int" got.toOption (some Ty.int)
+  check s!"a sum of 60 terms is typed within 2 seconds (took {ms} ms)" (ms < 2000)
+  let (got, ms) ← timed (sum "t")
+  check "a sum of 60 terms that starts with text is a fault that says Int was expected"
+    (match got with | .error e => has e "expected Int, found Text" | .ok _ => false)
+  check s!"and the fault is found within 2 seconds (took {ms} ms)" (ms < 2000)
+  let (got, ms) ← timed (sum "n" ++ " < " ++ sum "n" ++ " * " ++ sum "n")
+  expectEq "a comparison of long sums is a Bool" got.toOption (some Ty.bool)
+  check s!"and is typed within 2 seconds (took {ms} ms)" (ms < 2000)
+  let (got, ms) ← timed ("default(none, " ++ sum "n" ++ ") + " ++ sum "n")
+  expectEq "a left operand that needs to know an Int is expected is still typed" got.toOption (some Ty.int)
+  check s!"within 2 seconds (took {ms} ms)" (ms < 2000)
+
 end Tests.Review

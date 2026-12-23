@@ -22,7 +22,7 @@ docker run --rm chthonios/context-flow-server:local
 The build compiles the program, runs its tests, checks that no theorem leans on an unproved step, and runs the
 service's tests against the program. It stops if any of these fails. The second command prints the usage.
 
-The image holds the program and the compiled library that proofs are checked against: the 870 modules of Lean and of
+The image holds the program and the compiled library that proofs are checked against: the 881 modules of Lean and of
 this repository that the flow language's meaning is built from, about 530 MB. It holds no Lean compiler. `LEAN_SYSROOT`
 says where the library is, and `flow library` lists its modules.
 
@@ -105,29 +105,29 @@ Every type can be in a node's `in` and `out`, read from JSON and written to it, 
 | Integer | `Int` | A number. Text, such as `"9007199254740993"`, when it is beyond 2^53 either way | Unbounded. Within 2^53 it must be a number, so each value has one form |
 | Sized integer | `Int8`, `Int16`, `Int32`, `Int64`, `UInt8`, `UInt16`, `UInt32`, `UInt64` | As `Int` | An `Int` within the range. A number outside it is refused when read. A number written in a transform is a sized integer where one is expected and it fits. Arithmetic and `<` are on `Int`: `to_int(x)` gives it, and `to_int8(i)` and its kin give an optional back |
 | Decimal | `Decimal` | Text: `"12.50"` | Exact, with a scale it keeps: `12.50` has scale 2. Never a JSON number, which has no scale. `==` is of the value, scale and all, so `1.0 == 1.00` is false; `<=` and `<` are of the number |
-| Float | `Float32`, `Float64` | A number, or `"NaN"`, `"Infinity"`, `"-Infinity"`, `"-0.0"` | Its bits. A number is rounded to the nearest float, and one too large is refused. `==` is of the bits: a NaN equals itself, and `0` isn't `-0.0`. `<` is the total order. There is no arithmetic |
+| Float | `Float32`, `Float64` | A number, or `"NaN"`, `"Infinity"`, `"-Infinity"`, `"-0.0"` | Its bits. A number is rounded to the nearest float, and one too large is refused. Write negative zero as the text `"-0.0"`: the JSON number `-0.0` is read as `0`, because the JSON reader keeps no sign on a zero. `==` is of the bits: a NaN equals itself, and `0` isn't `-0.0`. `<` is the total order. There is no arithmetic |
 | Text | `Text` | Text | Its unit is the Unicode code point |
 | Bytes | `Bytes` | Base64 text, padded | |
 | Date | `Date` | `"2026-12-23"` | A day from `0001-01-01` to `9999-12-31`, in the Gregorian calendar throughout |
 | Time of day | `Time` | `"13:05:00.25"` | Nanoseconds from midnight. No leap second. Zeros at the end of a fraction aren't written |
 | Instant | `Instant` | `"2026-12-23T13:05:00Z"` | Nanoseconds from 1970 in UTC. An offset is read and brought to UTC |
 | Duration | `Duration` | `"PT90S"`, `"-PT0.5S"` | Nanoseconds. Hours, minutes and seconds are read. Seconds are written. No days, months or years, whose length varies |
-| Identifier | `Uuid`, `Uri` | Text | Checked when read. A UUID is written in lower case. A URI has a scheme and no space |
+| Identifier | `Uuid`, `Uri` | Text | Checked when read. A UUID is written in lower case. A URI has a scheme, and no ASCII space or control character |
 | List | `List T` | An array | |
 | Optional | `T?` | The value, or `null` | The union of `none` and `some` |
 | Record | `{ a: T, b: U }` | An object | |
 | Union | `\| A T \| B` | `{"tag": "A", "value": …}` | |
-| Map | `Map K V` | An object when `K` is `Text`, `Uuid` or `Uri`. Otherwise an array of `{"key": …, "value": …}` | Its entries in the order of their keys, each key once. Read in any order, written in order. The same key twice is refused. `K` is `Int`, a sized integer, `Text`, `Date`, `Time`, `Instant`, `Duration`, `Uuid` or `Uri` |
+| Map | `Map K V` | An object when `K` is `Text`, `Uuid` or `Uri`. Otherwise an array of `{"key": …, "value": …}` | Its entries in the order of their keys, each key once. Read in any order. An array is written in order, and an object's names carry none. The same key twice is refused. `K` is `Int`, a sized integer, `Text`, `Date`, `Time`, `Instant`, `Duration`, `Uuid` or `Uri` |
 | Set | `Set T` | An array | Its elements in order, each once. `T` as a map's key |
 | Any JSON | `Json` | Itself | Kept as compact text with each object's names in order, so `==` ignores the order of names. `Opaque` is another name for it |
-| Rounding | `Rounding` | `{"tag": "HalfEven", "value": {}}` | The union `HalfEven`, `HalfUp`, `Down`, `Up`, `Floor`, `Ceiling`, for `round` and `divide` |
+| Rounding | `Rounding` | `{"tag": "HalfEven"}` | The union `HalfEven`, `HalfUp`, `Down`, `Up`, `Floor`, `Ceiling`, for `round` and `divide` |
 
 A value of a scalar type is written in a transform as the type and its JSON text: `Date "2026-12-23"`,
 `Decimal "12.50"`, `Float64 "NaN"`, `Uuid "123e4567-e89b-12d3-a456-426614174000"`. Text that isn't a value of the type
 is a fault, with its line and column.
 
 A flow's own type may have one of these names, other than `Bool`, `Int`, `Text`, `List`, `Opaque`. Its own type is
-then the one meant. `Map` and `Set` are the built-in types wherever a type follows them.
+then the one meant where a type is written. A literal, such as `Date "2026-12-23"`, is always of the built-in type. `Map` and `Set` are the built-in types wherever a type follows them.
 
 The operators depend on the type of their left operand:
 
@@ -156,7 +156,7 @@ docker run --rm chthonios/context-flow-server:local run /examples/order.json ord
 
 The first prints `flow order-total: sound`. The flow promises that the due date isn't before the day the order was
 placed and that there are no more SKUs than lines, and [examples/order.proofs.json](examples/order.proofs.json) proves
-it. The second ends with `"total": "17.52"`, `"due": "2027-01-23"` and `"units": {"ink": 1, "pen": 5}`: three lines
+it. The second ends with `"total": "17.52"`, `"due": "2027-01-23"` and 5 units of `pen` and 1 of `ink`: three lines
 come to 17.525, and the order was placed at 23:30 two hours behind UTC, which is the next day.
 
 ## Operations
@@ -687,8 +687,8 @@ Recorded as they are made.
   computes in `Int` and comes back through `to_int8` and its kin, which give an optional.
 - A float has no arithmetic. Its results differ between machines and languages in the last bit, and in how a
   product and a sum are fused. Its bits, its total order and its JSON are exact, and those are built in.
-- Reading a float from a number is exact: Lean's `Float` reads the numeral, and `Flow/Float.lean` checks the
-  neighbours with whole numbers. Nothing else uses `Float`.
+- Lean's `Float` reads a float from a JSON number, to the nearest float, and nothing else uses `Float`. A float is
+  written with whole numbers alone, as the shortest number that reads back to the same bits (`Flow/Float.lean`).
 - An integer beyond 2^53 is JSON text, because a JSON reader in most languages gives a double.
 - A date is a count of days, by the standard arithmetic of the proleptic Gregorian calendar. That it and its
   inverse agree is tested for every day from `0001-01-01` to `9999-12-31`, and not proved.
