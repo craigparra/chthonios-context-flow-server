@@ -361,4 +361,65 @@ def runFixtureTests : IO Unit := do
     ((Emit.boundary [] (Ty.recordOf [("a", .bool), ("b", .int)])).map (fun v => (v.toJson (Ty.recordOf [("a", .bool), ("b", .int)])).compress))
     ["{\"a\":true,\"b\":0}", "{\"a\":false,\"b\":0}", "{\"a\":true,\"b\":1}", "{\"a\":true,\"b\":-1}", "{\"a\":false,\"b\":-1}"]
 
+def readFile (path : String) : IO Lean.Json := do
+  pure ((Lean.Json.parse (← IO.FS.readFile path)).toOption.getD .null)
+
+def echoBinding : Emit.Binding := { package := "fading_echo" }
+
+def runPackage : IO Unit := do
+  let file ← readFile "examples/fading-echo.json"
+  let echo ← flowsOf "examples/fading-echo.json"
+  let files := (Emit.package file echo "echo-text" echoBinding "sound").toOption.getD []
+  expectEq "the echo's package has the design's files" (files.map (·.path))
+    ["flow-manifest.json", "pyproject.toml", "src/fading_echo/__init__.py", "src/fading_echo/_runtime.py",
+     "src/fading_echo/codec.py", "src/fading_echo/echo_text.py", "src/fading_echo/echo_words.py",
+     "src/fading_echo/types.py", "tests/fixtures/echo-text/nodes/split-text.json", "tests/fixtures/echo-text/run.json",
+     "tests/fixtures/echo-words/nodes/fade.json", "tests/fixtures/echo-words/nodes/join.json",
+     "tests/fixtures/echo-words/run.json", "tests/test_echo_text.py", "tests/test_echo_words.py"]
+  let manifest := (files.find? (·.path == "flow-manifest.json")).map (fun f => (Lean.Json.parse f.content).toOption.getD .null) |>.getD .null
+  let listed := ((manifest.getObjValAs? (Array Lean.Json) "files").toOption.getD #[]).toList.map (fun j => (strOf j "path", strOf j "sha256"))
+  expectEq "the manifest lists every other file with the hash of its content" listed
+    ((files.filter (·.path != "flow-manifest.json")).map (fun f => (f.path, Emit.sha256Text f.content)))
+  expectEq "and says what it was made from"
+    (strOf manifest "digest", strOf manifest "generator", strOf manifest "verdict", (valOf manifest "missing").compress)
+    (Emit.digestOf file, Emit.version, "sound", "[]")
+  expectEq "the same call gives the same files" (Emit.package file echo "echo-text" echoBinding "sound").toOption (some files)
+  let header := Emit.headerLine (Emit.digestOf file)
+  check "every Python and TOML file starts with the header"
+    (files.all (fun f => f.path.endsWith ".json" || f.content.startsWith (header ++ "\n")))
+  check "and every JSON file says it is generated"
+    (files.all (fun f => !f.path.endsWith ".json" || has f.content "\"generated\""))
+  check "the header names the digest and the version" (has header (Emit.digestOf file) && has header Emit.version)
+  let runtime := ((files.find? (·.path == "src/fading_echo/_runtime.py")).map (·.content)).getD ""
+  check "the runtime has what the package calls" (has runtime "def split(")
+  check "and nothing it doesn't" (!has runtime "def default(")
+  let inner := (Emit.package file echo "echo-words" { package := "words" } "sound").toOption.getD []
+  check "a flow that runs no other is emitted alone"
+    (inner.any (·.path == "src/words/echo_words.py") && !inner.any (fun f => has f.path "echo_text"))
+  let test := ((files.find? (·.path == "tests/test_echo_words.py")).map (·.content)).getD ""
+  check "a test for each fixture, by name"
+    (has test "    def test_boundary_0(self) -> None:\n        self.check(\"boundary-0\")\n" && has test "class FadeTest(" && has test "class RunTest(")
+  -- What 2a doesn't emit is refused whole.
+  let order ← flowsOf "examples/order.json"
+  let orderFile ← readFile "examples/order.json"
+  let orderName := (order.head?.map (·.name)).getD ""
+  expectError "the order isn't emitted yet, and says why"
+    (Emit.package orderFile order orderName { package := "order" } "sound") ["can't yet emit"]
+  let label ← flowsOf "examples/label.json"
+  expectError "nor the label" (Emit.package (← readFile "examples/label.json") label "label-file" { package := "label" } "sound")
+    ["can't yet emit"]
+  expectError "a flow the file doesn't have" (Emit.package file echo "nope" echoBinding "sound") ["no flow nope"]
+  -- The binding
+  expectEq "the default binding is named after the file"
+    (Emit.Binding.read "examples/fading-echo.json" none).toOption (some echoBinding)
+  expectEq "a binding may name the package"
+    (Emit.Binding.read "x.json" (some (parse "{\"package\":\"echo\",\"language\":\"python\"}"))).toOption
+    (some { package := "echo" })
+  expectError "another language is refused" (Emit.Binding.read "x.json" (some (parse "{\"language\":\"go\"}"))) ["go", "python"]
+  expectError "another component is refused" (Emit.Binding.read "x.json" (some (parse "{\"component\":\"cli\"}"))) ["cli", "library"]
+  expectError "an unknown field is refused" (Emit.Binding.read "x.json" (some (parse "{\"idioms\":[]}"))) ["unknown field idioms"]
+  expectError "a package Python can't name is refused" (Emit.Binding.read "x.json" (some (parse "{\"package\":\"Fading-Echo\"}")))
+    ["Fading-Echo"]
+  expectError "nor one Python keeps for itself" (Emit.Binding.read "class.json" none) ["class"]
+
 end Tests.Emit
