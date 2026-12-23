@@ -1,5 +1,7 @@
 import Tests.Harness
+import Tests.Prove
 import Flow
+import Prove
 open Tests Flow
 
 namespace Tests.Provided
@@ -166,5 +168,80 @@ def runParse : IO Unit := do
   | .ok flows =>
     expectEq "a flow that declares and calls an interface has no fault" (flows.flatMap (fun f => (faultsOf flows f).map (·.message))) []
     expectEq "and it has the standard set and its own" (flows.map (·.provided.length)) [18]
+
+open Tests.Review (flowsOf) in
+open Tests.Check (has) in
+open Tests.Prove (bys expectRefused isProved) in
+/-- Obligations that call a provided interface: what the search does, what is assumed, and what a proof may use. -/
+unsafe def runProve : IO Unit := do
+  let env ← Prove.loadEnv
+  let flows ← flowsOf "Tests/data/provided.json"
+  expectEq "the flows that call provided interfaces load" (flows.map (·.name))
+    ["hashed", "hashed-31", "own", "absurd", "uncalled", "asked", "guarded"]
+  let checks := flows.map (fun f => checkFlow flows f 3 10000)
+  expectEq "none has a fault" (checks.flatMap (·.faults.map (·.message))) []
+  let ofFlow := fun (name : String) => (checks.find? (·.flow == name)).getD { flow := "", status := "", faults := [], obligations := [], unreached := [] }
+  -- The search
+  expectEq "the search leaves an obligation that calls a provided interface open, and one that doesn't as it was"
+    (checks.map (fun c => (c.flow, bys c)))
+    [("hashed", [("ensures:hash", "open")]), ("hashed-31", [("ensures:hash", "open")]), ("own", [("ensures:hash", "open")]),
+     ("absurd", [("ensures:next", "open")]), ("uncalled", [("ensures:next", "open")]), ("asked", []),
+     ("guarded", [("guards:look:Seen", "open")])]
+  check "and says that no value was tried" (has (ofFlow "hashed").toText "calls a provided interface, so no value was tried")
+  check "a guard that calls one isn't reported as never taken" ((checks.flatMap (·.deadEdges)).isEmpty)
+  check "an obligation that calls none doesn't say so" (!has (ofFlow "uncalled").toText "provided interface")
+  -- What is assumed
+  expectEq "each contract a flow's calls rest on is listed" (checks.map (fun c => (c.flow, c.assumed)))
+    [("hashed", [("hash.sha256", "size(out) == 32")]), ("hashed-31", [("hash.sha256", "size(out) == 32")]), ("own", []),
+     ("absurd", [("my.never", "false")]), ("uncalled", []), ("asked", []), ("guarded", [])]
+  check "as a line of kind assumed" (has (ofFlow "hashed").toText "  assumed  hash.sha256: size(out) == 32")
+  check "and in JSON" (has (ofFlow "hashed").toJson.compress "\"assumed\":[{\"ensures\":\"size(out) == 32\",\"interface\":\"hash.sha256\"}]")
+  check "each obligation says what its proof may assume, which is what the stored check keeps"
+    (has (ofFlow "hashed").toJson.compress "\"assumes\":[{\"ensures\":\"size(out) == 32\",\"interface\":\"hash.sha256\"}]")
+  check "a flow that assumes nothing has no such field" (!has (ofFlow "uncalled").toJson.compress "assumed")
+  -- Examples
+  expectEq "an example isn't checked against an ensures that calls a provided interface" (checks.map (fun c => (c.flow, c.unchecked.length)))
+    [("hashed", 0), ("hashed-31", 0), ("own", 0), ("absurd", 0), ("uncalled", 0), ("asked", 1), ("guarded", 0)]
+  check "and flow check says so" (has (ofFlow "asked").toText "  unchecked ask: ")
+  -- Settling
+  let (settled, _) ← Prove.settle env flows checks []
+  expectEq "flow_auto proves none of these: each needs a step by hand, or can't be proved" (settled.map (fun c => (c.flow, c.status, bys c)))
+    [("hashed", "open", [("ensures:hash", "open")]), ("hashed-31", "open", [("ensures:hash", "open")]),
+     ("own", "open", [("ensures:hash", "open")]), ("absurd", "open", [("ensures:next", "open")]),
+     ("uncalled", "open", [("ensures:next", "open")]), ("asked", "sound", []),
+     ("guarded", "open", [("guards:look:Seen", "open")])]
+  check "the statement names the world and what it is assumed to keep"
+    ((settled.flatMap (·.obligations)).all (fun o => has o.lean "World" && has o.lean "Fits" && has o.lean "HasType"))
+  check "and the contract, where there is one" (((ofFlow "hashed").obligations.map (·.assumes.length)) == [1])
+
+  -- Stored proofs
+  let stored ← Tests.Prove.storedIn "Tests/data/provided.proofs.json"
+  let (proved, _) ← Prove.settle env flows checks stored
+  expectEq "a proof may use a contract, and what a fitting world answers" (proved.map (fun c => (c.flow, c.status, bys c)))
+    [("hashed", "sound", [("ensures:hash", "key-is-32-bytes")]), ("hashed-31", "open", [("ensures:hash", "open")]),
+     ("own", "open", [("ensures:hash", "open")]), ("absurd", "sound", [("ensures:next", "from-a-contract-nothing-meets")]),
+     ("uncalled", "open", [("ensures:next", "open")]), ("asked", "sound", []),
+     ("guarded", "sound", [("guards:look:Seen", "one-guard-accepts")])]
+  let attempts := fun (name : String) => ((proved.find? (·.flow == name)).map (fun c => c.obligations.flatMap (·.attempts))).getD []
+  check "the same proof doesn't prove that the hash is 31 bytes" ((attempts "hashed-31").any (fun a => has a.2 "32"))
+  check "nor anything of an interface with no contract" ((attempts "own").map (·.1) == ["needs-a-contract"])
+  check "a flow proved from a contract nothing can meet says what it assumed"
+    (has ((proved.find? (·.flow == "absurd")).map (·.toText)).get! "flow absurd: sound" &&
+     has ((proved.find? (·.flow == "absurd")).map (·.toText)).get! "  assumed  my.never: false")
+  -- What a proof can't do
+  match (ofFlow "hashed").obligations, (ofFlow "own").obligations with
+  | [h], [o] =>
+    let start := "flow_intro\nrename_i wd hfit hm o d hd ho heval\n"
+    expectRefused "a proof can't say which world it is"
+      (← Prove.prove env h.goal (start ++ "have : wd = World.none := rfl\nsimp_all") {} h.assumes) []
+    expectRefused "a proof can't assume what the interface answers"
+      (← Prove.prove env h.goal (start ++ "have : wd \"hash.sha256\" (.cons \"data\" (.scalar .bytes) .nil) (.scalar .bytes) [d] = some (.bytes []) := by assumption\nsimp_all") {} h.assumes) []
+    expectRefused "a proof can't take more hypotheses than the statement has"
+      (← Prove.prove env h.goal "intro wd hfit hm i o hi hgives hmore\nexact absurd hmore (by simp)" {} h.assumes) []
+    expectRefused "a proof can't use a contract the flow doesn't declare"
+      (← Prove.prove env o.goal "flow_intro\nrename_i wd hfit o d hd ho heval\nhave hm : wd.Meets { name := \"my.id\", params := .cons \"data\" (.scalar .bytes) .nil, res := .scalar .bytes, ens := .lit (.bool false) } := by assumption\nsimp_all" {} o.assumes) []
+    expectRefused "without the contract passed, the proof that needs it fails"
+      (← Prove.prove env h.goal ((stored.find? (·.name == "key-is-32-bytes")).map (·.lean)).get!) []
+  | _, _ => check "hashed and own have one obligation each" false
 
 end Tests.Provided

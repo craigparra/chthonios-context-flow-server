@@ -51,7 +51,8 @@ unsafe def loadEnv : IO Environment := do
   importModules #[{ module := `Flow }] {} (loadExts := true)
 
 /-- What a proof of the goal proves. -/
-def statement (goal : Flow.Goal) : Expr := mkApp (mkConst ``Flow.Goal.Holds) (toExpr goal)
+def statement (goal : Flow.Goal) (assumes : List Flow.Contract := []) : Expr :=
+  mkApp2 (mkConst ``Flow.Goal.Holds) (toExpr goal) (toExpr assumes)
 
 def coreContext (limits : Limits) (tk : Option IO.CancelToken) : Core.Context :=
   { fileName := "<proof>", fileMap := default, maxHeartbeats := limits.heartbeats * 1000, cancelTk? := tk,
@@ -60,13 +61,15 @@ def coreContext (limits : Limits) (tk : Option IO.CancelToken) : Core.Context :=
 def shorten (text : String) (most : Nat := 2000) : String :=
   if text.length > most then (text.take most).toString ++ " …" else text
 
-/-- The statement as Lean prints it, with `Goal.Holds` unfolded to what it says. -/
-def showStatement (env : Environment) (goal : Flow.Goal) : IO String := do
+/-- The statement as Lean prints it, with `Goal.Holds` and what it says in one world unfolded. -/
+def showStatement (env : Environment) (goal : Flow.Goal) (assumes : List Flow.Contract := []) : IO String := do
   let act : CoreM Format := (do
-    let e := statement goal
+    let e := statement goal assumes
     let e := (← unfoldDefinition? e).getD e
-    let e := (← unfoldDefinition? e).getD e
-    ppExpr (← whnfCore e)).run'
+    -- Under the world and what it is assumed to keep, what the goal says in that world.
+    forallTelescope e fun xs body => do
+      let body := (← unfoldDefinition? body).getD body
+      ppExpr (← mkForallFVars xs (← whnfCore body))).run'
   try
     let (f, _) ← act.toIO (coreContext {} none) { env }
     return f.pretty 100
@@ -138,12 +141,13 @@ partial def timer (seconds : Nat) (tk : IO.CancelToken) (done : IO.Ref Bool) : I
   wait
 
 /-- Checks one proof of one goal. `tactics` is the text after `by`. -/
-def prove (env : Environment) (goal : Flow.Goal) (tactics : String) (limits : Limits := {}) : IO Outcome := do
+def prove (env : Environment) (goal : Flow.Goal) (tactics : String) (limits : Limits := {})
+    (assumes : List Flow.Contract := []) : IO Outcome := do
   match Parser.runParserCategory env `term ("by\n" ++ tactics) "<proof>" with
   | .error e => return .refused s!"the proof doesn't parse as tactics: {e}"
   | .ok stx =>
     if let .error e := lint stx then return .refused e
-    let ty := statement goal
+    let ty := statement goal assumes
     let tk ← IO.CancelToken.new
     let done ← IO.mkRef false
     let watch ← IO.asTask (timer limits.seconds tk done) .dedicated
@@ -170,11 +174,12 @@ def prove (env : Environment) (goal : Flow.Goal) (tactics : String) (limits : Li
 
 /-- Tries `flow_auto`, then each stored proof in name order. Gives how it was proved, if it was, and each stored
 proof that failed with the reason, and each that wasn't needed. -/
-def settleOne (env : Environment) (goal : Flow.Goal) (stored : List Stored) (limits : Limits) (late : IO Bool) :
+def settleOne (env : Environment) (goal : Flow.Goal) (assumes : List Flow.Contract) (stored : List Stored)
+    (limits : Limits) (late : IO Bool) :
     IO (Option Flow.How × List (String × String) × List (String × String)) := do
   let outOfTime := s!"it wasn't tried: the check had spent its {limits.total} seconds"
   if ← late then return (none, stored.map (fun p => (p.name, outOfTime)), [])
-  if let .proved _ ← prove env goal "flow_auto" { limits with heartbeats := limits.auto } then
+  if let .proved _ ← prove env goal "flow_auto" { limits with heartbeats := limits.auto } assumes then
     return (some .auto, [], stored.map (fun p => (p.name, "it isn't needed: flow_auto proves it")))
   let mut failed := []
   let mut rest := stored
@@ -184,7 +189,7 @@ def settleOne (env : Environment) (goal : Flow.Goal) (stored : List Stored) (lim
     if ← late then
       failed := (p.name, outOfTime) :: failed
       continue
-    match ← prove env goal p.lean limits with
+    match ← prove env goal p.lean limits assumes with
     | .proved _ =>
       return (some (.proof p.name), failed.reverse,
         rest.map (fun q => (q.name, s!"it isn't needed: the proof {p.name} proves it")))
@@ -211,10 +216,10 @@ def settle (env : Environment) (flows : List Flow.Flow) (checks : List Flow.Chec
       continue
     let mut obligations := []
     for o in c.obligations do
-      let lean ← showStatement env o.goal
+      let lean ← showStatement env o.goal o.assumes
       match o.status with
       | .unsettled _ _ =>
-        let (how, failed, unused) ← settleOne env o.goal («for» o.id) limits late
+        let (how, failed, unused) ← settleOne env o.goal o.assumes («for» o.id) limits late
         strays := strays ++ unused
         obligations := { o with lean, attempts := failed, status := (how.map Flow.Status.proved).getD o.status } :: obligations
       | .proved _ =>
@@ -228,7 +233,7 @@ def settle (env : Environment) (flows : List Flow.Flow) (checks : List Flow.Chec
       let id := s!"never:{n.edge}"
       match n.status with
       | .unsettled _ _ =>
-        let (how, failed, unused) ← settleOne env n.goal («for» id) limits late
+        let (how, failed, unused) ← settleOne env n.goal n.assumes («for» id) limits late
         strays := strays ++ unused ++ failed.map (fun (name, reason) => (name, s!"it doesn't prove {id}: {reason}"))
         nevers := { n with status := (how.map Flow.Status.proved).getD n.status } :: nevers
       | .proved _ =>

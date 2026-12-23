@@ -1,3 +1,4 @@
+import Lean.ToExpr
 import Flow.Syntax
 /-!
 The world: what each provided interface answers.
@@ -26,5 +27,45 @@ structure Provided where
   ensuresText : String := ""
   exact : Bool := false
   deriving Repr, DecidableEq
+
+/-- What a proof may assume of a provided interface: its contract, with its signature. -/
+structure Contract where
+  name : String
+  params : Fields
+  res : Ty
+  ens : Expr
+  deriving Repr, DecidableEq, Lean.ToExpr
+
+def Provided.contract? (d : Provided) : Option Contract :=
+  d.ensures.map (fun e => { name := d.name, params := d.params, res := d.res, ens := e })
+
+mutual
+/-- The provided interfaces the expression calls, by name. -/
+def Expr.calls : Expr → List String
+  | .lit _ | .scalar _ _ | .var _ => []
+  | .field e _ => e.calls
+  | .record efs => efs.calls
+  | .tag _ p => p.calls
+  | .ite c t e => c.calls ++ t.calls ++ e.calls
+  | .matchOn e arms => e.calls ++ arms.calls
+  | .letIn _ e body => e.calls ++ body.calls
+  | .bin _ l r => l.calls ++ r.calls
+  | .not e => e.calls
+  | .listOp _ xs _ body => xs.calls ++ body.calls
+  | .length xs => xs.calls
+  | .fold xs init _ _ body => xs.calls ++ init.calls ++ body.calls
+  | .listLit es => es.calls
+  | .call _ args => args.calls
+  | .provided name _ _ args => name :: args.calls
+def EFields.calls : EFields → List String
+  | .nil => []
+  | .cons _ e rest => e.calls ++ rest.calls
+def Exprs.calls : Exprs → List String
+  | .nil => []
+  | .cons e rest => e.calls ++ rest.calls
+def Arms.calls : Arms → List String
+  | .nil => []
+  | .cons _ _ body rest => body.calls ++ rest.calls
+end
 
 end Flow

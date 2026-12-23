@@ -17,7 +17,7 @@ namespace Flow
 
 macro "flow_intro" : tactic => `(tactic|
   (set_option linter.unusedSimpArgs false in
-   (try simp only [Goal.Holds, Goal.HoldsIn, Source.gives]) <;>
+   (try simp only [Goal.Holds, Goal.HoldsIn, Source.gives, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]) <;>
    (try simp [hasType_bool, hasType_int, hasType_text, hasType_opaque, hasType_list, hasType_unit,
       hasType_record, hasType_tag, hasType_scalar, hasType_map, hasType_set, Fields.find?]) <;> intros <;> subst_vars))
 

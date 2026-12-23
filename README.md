@@ -319,6 +319,26 @@ IEEE 754 fixes the float operations and conversions bit for bit, so they are exa
 in because Lean has no proved model of them here. The standard set is the text in
 [Flow/Provided.lean](Flow/Provided.lean).
 
+What `flow check` does with an obligation whose expressions call a provided interface:
+
+- **The search tries no value.** It can't evaluate the call, so the obligation is `open` with "calls a provided
+  interface, so no value was tried". `flow_auto` and stored proofs are then tried as usual.
+- **A proof is about every answer the interface could give.** The statement says: in every world that answers each
+  call with a value of the result type, and keeps the contracts of the interfaces this obligation calls. So a proof
+  may use the type of an answer (`World.fits_call`) and the contract (`World.meets_call`), and nothing else.
+- **A contract is assumed, and never checked here.** A contract nothing can meet, such as `ensures false`, makes
+  every obligation that calls its interface provable. So `flow check` lists each contract a flow's calls rest on,
+  as a line of kind `assumed`, and each obligation in `check --json` has them under `assumes`. Read them as you
+  would an axiom. A language binding's tests are what hold an implementation to its contract.
+- **An example isn't held to an `ensures` that calls one.** `flow check` says so in a line of kind `unchecked`.
+
+```text
+flow hashed: sound
+  proved   ensures hash: for every in, with out the transform's output: match out { Done d => size(d.key) == 32 }
+           by the proof key-is-32-bytes
+  assumed  hash.sha256: size(out) == 32
+```
+
 ## Prove an obligation
 
 The search can't try every list or every number, so it leaves most obligations `open`. Lean then settles them, in
@@ -400,6 +420,9 @@ The tactics and lemmas a proof can use are in [Flow/Proofs/](Flow/Proofs/):
 | `hasType_scalar`, `Scalar.holds_bounds`, `Scalar.holds_int`, `Scalar.holds_decimal` and their kin | What a value of a scalar type is: a number within its bounds, a decimal, text that passed its test |
 | `hasType_map`, `hasType_set`, `ascending_iff`, `insertK_asc`, `length_insertK` | A map as its entries in order, and that `put` and `add` keep the order and add at most one |
 | `Calendar.dateOf_holds` | That the day of an instant is a date |
+| `eval_provided_some` | One step of a call of a provided interface: its arguments' values, and that the world answered |
+| `World.fits_call` | That the world answers a call, with a value of the result type |
+| `World.meets_call` | What a contract says of an answer, from the hypothesis that the world keeps the contract |
 | `allHave_mem`, `hasType_text`, `hasType_union`, `hasType_opt` and their kin | What a typed value is |
 | `filterVals_eq` | What a `filter` keeps, from a Lean test that agrees with the flow's on every element |
 | `Text.join_split`, `Text.length_split_pos` | That `join` undoes `split`, and that `split` gives at least one piece |
@@ -407,9 +430,13 @@ The tactics and lemmas a proof can use are in [Flow/Proofs/](Flow/Proofs/):
 
 ### What makes a proof count
 
-- **The program states what is proved.** It builds the statement from the stored flow, as `Goal.Holds goal`. The
-  proof supplies only tactics, so it can't choose its statement. `Goal.Holds` is defined with `eval`, the evaluator
-  that runs a flow.
+- **The program states what is proved.** It builds the statement from the stored flow, as
+  `Goal.Holds goal assumes`. The proof supplies only tactics, so it can't choose its statement. `Goal.Holds` is
+  defined with `eval`, the evaluator that runs a flow.
+- **The statement is about every world.** `Goal.Holds goal assumes` says that the goal holds in every world that
+  fits, `World.Fits`, and keeps each contract in `assumes`, `World.Meets`. The program takes `assumes` from the
+  declarations of the interfaces the obligation calls. A proof can't pick the world, add a contract, or say what an
+  interface answers. For a flow that calls no provided interface, `assumes` is empty and the world changes nothing.
 - **Lean's kernel checks it.** Whatever the tactics produce is replayed through the kernel, starting from the
   library as it was built. A tactic can't talk the kernel round.
 - **Only the three standard axioms.** A proof that rests on `sorry`, on a new axiom or on the compiler is refused.
@@ -418,8 +445,8 @@ The tactics and lemmas a proof can use are in [Flow/Proofs/](Flow/Proofs/):
   as it is now. One that no longer fits stops counting, and the obligation is `open` again with Lean's reason.
 - **A proof never makes a flow unsound.** One that fails is listed, and the obligation stays `open`.
 
-What is trusted: Lean's kernel, the definition of `eval` and `Goal.Holds`, and the compiled code that reads a flow
-and builds its goals.
+What is trusted: Lean's kernel, the definition of `eval` and `Goal.Holds`, the compiled code that reads a flow
+and builds its goals, and every contract a check lists as `assumed`.
 
 A proof is parsed as one term, so it can't hold a command such as `#eval`. The program also refuses the few things
 inside a term that run code, read a file, lift a limit or wait: `run_tac`, `native_decide`, `decide +kernel`,
@@ -598,26 +625,37 @@ the program refuses the request. A flow that isn't stored is a 404.
 Lean proves these things about the language, once, for every flow. They are in [Flow/Theorems/](Flow/Theorems/).
 `./audit.sh` checks that none of them depends on an unproved step.
 
-0. **A counterexample is one.** `fails_refutes`: when the search reports a counterexample to an obligation, the
-   obligation's statement is false. So `refuted` is never wrong.
-1. **A well-typed expression always gives a value of its type.** `eval_sound`: if `typeOf ctx expect e = .ok t` and
-   the environment has the types `ctx` says, then `eval env e = some v` for some `v` with `HasType v t`.
+Each is about every **world**: what each provided interface answers. `World.Fits wd` says that the world answers
+every call with a value of the call's result type. `World.fits_exists` proves that such a world exists, so a theorem
+about every one of them isn't about nothing. It rests on `Ty.inhabited_sound`: the checker refuses a provided
+interface whose result type has no value.
+
+0. **A counterexample is one.** `refuted_not_holds`: when the search reports a counterexample to an obligation, the
+   statement a proof would prove, `Goal.Holds goal []`, is false. So `refuted` is never wrong. The search looks only
+   at an obligation that calls no provided interface, and `eval_calls_nil` proves that such an expression gives the
+   same value in every world. `fails_refutes` is the same for one world.
+1. **A well-typed expression always gives a value of its type.** `eval_sound`: in a world that fits, if
+   `typeOf ctx expect e = .ok t` and the environment has the types `ctx` says, then `eval wd env e = some v` for
+   some `v` with `HasType v t`.
    `hasType_iff` says that the checker's test for "this value has this type" is exactly `HasType`.
    `Op.sound` is the part for the [operations](#operations): a call whose arguments have the types the operation
    takes has a value of the type it gives.
 2. **Every case goes somewhere, and every bind fits.** `checked_cases`: in a checked file, each case of each node
-   either ends the run or has an edge. `checked_bind`: on a plain edge, `bind` gives a value of the next node's input
-   type, whatever well-typed output and input it is given.
-3. **A checked flow comes to rest.** `exec_rests`: in a checked file, a flow run from its start on an input of its
-   type, with answers of the right types, and with the fuel `fuel flows f`, never rests at `outOfFuel` and never
-   rests at `broken`. The proof also shows that a run that ends carries a value of the type the flow declares.
+   either ends the run or has an edge. `checked_bind`: in a world that fits, on a plain edge, `bind` gives a value
+   of the next node's input type, whatever well-typed output and input it is given.
+3. **A checked flow comes to rest.** `exec_rests`: in a world that fits, in a checked file, a flow run from its
+   start on an input of its type, with answers of the right types, and with the fuel `fuel flows f`, never rests at
+   `outOfFuel` and never rests at `broken`. The proof also shows that a run that ends carries a value of the type the flow declares.
 4. **The order of the branches doesn't matter.** `exec_places`: at an `each` edge, when the branches gather, each
    place holds what its own element's run gave, in the elements' order. No place depends on another element or on
    when its run finished. `exec_order`: for the same elements in another order, the branches gather exactly when
    they did before, and the places are the same places reordered.
 
-5. **Proved guards leave no gap.** `exec_no_gap`: in a checked file where every `guards` obligation holds, a flow
-   run from its start, with answers of the right types that keep each node's `ensures`, never rests at `noEdge`.
+5. **Proved guards leave no gap.** `exec_no_gap`: in a world that fits, in a checked file where every `guards`
+   obligation holds in that world, a flow run from its start, with answers of the right types that keep each node's
+   `ensures`, never rests at `noEdge`. `guards_of_holds` says that what `flow check` proves is enough: when each
+   `guards` obligation holds as a proof proves it, the guards are proved in every world that fits and keeps each
+   contract the flows declare.
    With theorem 3, such a run ends, is handed off, waits at a gathering node, or stops at an effect that gave no
    answer, and nothing else. `guards_of_claims` says that the `guards` obligations `flow check` lists are all there
    are: a case it lists none for has one edge with no guard.
@@ -635,6 +673,12 @@ Lean proves these things about the language, once, for every flow. They are in [
 
 These limits are worth knowing:
 
+- **A contract is assumed.** Every theorem and every proof about a flow that calls a provided interface is about
+  the worlds that keep its contract. Nothing here shows that an implementation does. A contract nothing can meet
+  makes the obligations that rest on it provable, and theorem 5 then says nothing, because no world keeps it.
+- The theorems changed their statements when provided interfaces were added, on 23 December 2026: each gained the
+  world, and theorems 1, 2 (second part), 3 and 5 gained "in a world that fits". For a flow that calls no provided
+  interface they say what they said before, by `eval_calls_nil`.
 - Theorem 3 alone doesn't rule out `noEdge`. Whether exactly one guard accepts each output depends on what the
   guards say, so it is a `guards` obligation for each flow, and theorem 5 says what proving it buys.
 - Theorem 5 takes the obligations as proved. `flow check` shows that by the search, by `flow_auto` or by a stored
@@ -710,6 +754,12 @@ Recorded as they are made.
   detailed message covers it. So "no faults" gives the proofs everything the conditions say.
 - An obligation is a `Goal`: data taken from the flow. The search and the prover read the same one, and
   `Goal.Holds` says what it means.
+- A provided interface is a call that carries its own signature, and evaluation takes the world: a function from
+  an interface's name, signature and arguments to its answer. So purity needs no rule, the type checker needs no
+  table, and "the world answers within every signature" is one statement that some world meets.
+- A proof may assume only the contracts of the interfaces its obligation calls, not every contract the flow
+  declares. So an obligation that calls nothing is stated, searched and proved exactly as before.
+- `World.Fits` is a Lean class, so a theorem about every fitting world takes the fact without passing it by hand.
 - A function node's goal gives a proof the type of the transform's output. The type check has already shown it
   (theorem 1), and a proof needs the output's shape.
 - The prover is part of the `flow` program, which carries Lean's elaborator and kernel. A proof isn't written to a

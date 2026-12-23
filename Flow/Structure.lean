@@ -177,6 +177,12 @@ def ensuresHolds (wd : World) (n : Node) (i o : Value) : Bool :=
   | none => true
   | some ens => eval wd [("out", o), ("in", i)] ens == some (.bool true)
 
+/-- Whether the node's `ensures` calls a provided interface. -/
+def Node.ensuresCalls (n : Node) : Bool :=
+  match n.ensures with
+  | some e => !e.calls.isEmpty
+  | none => false
+
 def need (ok : Bool) (subject message : String) : List Fault :=
   if ok then [] else [⟨subject, message⟩]
 
@@ -347,10 +353,11 @@ def flowFaults (flows : List Flow) (f : Flow) : List Fault :=
 /-- A promise must be one that something checks. A flow node's output is what its flow ends with, so it has no
 `ensures` of its own. An example is an answer the node gave, so it keeps the node's `ensures`. -/
 def promiseFaults (n : Node) : List Fault :=
+  -- An `ensures` that calls a provided interface can't be evaluated here, so an example isn't held to it.
   need (n.kind != .flow || n.ensures.isNone) n.name
     "a flow node takes no ensures: what it gives is what its flow ends with, so write ensures on that flow's nodes"
-  ++ n.examples.zipIdx.flatMap (fun (ex, i) =>
-      need (ensuresHolds World.none n ex.1 ex.2) n.name s!"example {i} breaks the node's ensures")
+  ++ (if n.ensuresCalls then [] else n.examples.zipIdx.flatMap (fun (ex, i) =>
+      need (ensuresHolds World.none n ex.1 ex.2) n.name s!"example {i} breaks the node's ensures"))
 
 def nodeFaults (flows : List Flow) (f : Flow) (n : Node) : List Fault :=
   let detail := nodeDetail flows f n ++ promiseFaults n

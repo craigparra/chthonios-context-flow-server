@@ -1,0 +1,34 @@
+{
+ "proofs": [
+  {
+   "name": "key-is-32-bytes",
+   "flow": "hashed",
+   "obligation": "ensures:hash",
+   "lean": "flow_intro\nrename_i hm o d hd ho heval\nobtain ⟨r, hr, rfl⟩ := eval_tag_some heval\nobtain ⟨fs, hfs, rfl⟩ := eval_record_some hr\nobtain ⟨k, fs1, hk, hfs1, rfl⟩ := evalFields_cons_some hfs\nobtain ⟨vs, hvs, hw⟩ := eval_provided_some hk\nflow_eval at hvs hfs1\nsubst hvs hfs1\nhave hc := World.meets_call hm (.cons (hasType_scalar.mpr hd) .nil) hw\nsimp [hasType_tag, hasType_record, hasType_scalar, Fields.find?] at ho\nobtain ⟨_, _, ⟨rfl, _⟩, hkb, _⟩ := ho\nobtain ⟨bs, rfl, _⟩ := Scalar.bytes_inv hkb\nflow_eval at hc ⊢\nexact hc"
+  },
+  {
+   "name": "claims-31",
+   "flow": "hashed-31",
+   "obligation": "ensures:hash",
+   "lean": "flow_intro\nrename_i hm o d hd ho heval\nobtain ⟨r, hr, rfl⟩ := eval_tag_some heval\nobtain ⟨fs, hfs, rfl⟩ := eval_record_some hr\nobtain ⟨k, fs1, hk, hfs1, rfl⟩ := evalFields_cons_some hfs\nobtain ⟨vs, hvs, hw⟩ := eval_provided_some hk\nflow_eval at hvs hfs1\nsubst hvs hfs1\nhave hc := World.meets_call hm (.cons (hasType_scalar.mpr hd) .nil) hw\nsimp [hasType_tag, hasType_record, hasType_scalar, Fields.find?] at ho\nobtain ⟨_, _, ⟨rfl, _⟩, hkb, _⟩ := ho\nobtain ⟨bs, rfl, _⟩ := Scalar.bytes_inv hkb\nflow_eval at hc ⊢\nexact hc"
+  },
+  {
+   "name": "needs-a-contract",
+   "flow": "own",
+   "obligation": "ensures:hash",
+   "lean": "flow_intro\nrename_i hm o d hd ho heval\nobtain ⟨r, hr, rfl⟩ := eval_tag_some heval\nobtain ⟨fs, hfs, rfl⟩ := eval_record_some hr\nobtain ⟨k, fs1, hk, hfs1, rfl⟩ := evalFields_cons_some hfs\nobtain ⟨vs, hvs, hw⟩ := eval_provided_some hk\nflow_eval at hvs hfs1\nsubst hvs hfs1\nhave hc := World.meets_call hm (.cons (hasType_scalar.mpr hd) .nil) hw\nsimp [hasType_tag, hasType_record, hasType_scalar, Fields.find?] at ho\nobtain ⟨_, _, ⟨rfl, _⟩, hkb, _⟩ := ho\nobtain ⟨bs, rfl, _⟩ := Scalar.bytes_inv hkb\nflow_eval at hc ⊢\nexact hc"
+  },
+  {
+   "name": "from-a-contract-nothing-meets",
+   "flow": "absurd",
+   "obligation": "ensures:next",
+   "lean": "flow_intro\nrename_i wd hfit hm o n ho heval\nobtain ⟨r, hr, rfl⟩ := eval_tag_some heval\nobtain ⟨fs, hfs, rfl⟩ := eval_record_some hr\nobtain ⟨k, fs1, hk, hfs1, rfl⟩ := evalFields_cons_some hfs\nobtain ⟨vs, hvs, hw⟩ := eval_provided_some hk\nflow_eval at hvs\nsubst hvs\nhave hc := World.meets_call hm (.cons .int .nil) hw\nflow_eval at hc"
+  },
+  {
+   "name": "one-guard-accepts",
+   "flow": "guarded",
+   "obligation": "guards:look:Seen",
+   "lean": "flow_intro\nrename_i wd hfit n n' heval\nflow_eval at heval\nsubst heval\nobtain ⟨v, hv, hvt⟩ := World.fits_call (w := wd) (name := \"regex.matches\")\n  (params := .cons \"pattern\" .text (.cons \"text\" .text .nil)) (res := .bool)\n  (args := [.text \"png$\", .text n]) (.cons .text (.cons .text .nil)) rfl\nobtain ⟨b, rfl⟩ := hasType_bool.mp hvt\nflow_eval\nsimp [hv]\ncases b <;> simp"
+  }
+ ]
+}

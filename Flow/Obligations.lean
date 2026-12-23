@@ -82,6 +82,8 @@ def counterexample (n : Node) (i o : Value) : Json :=
 
 /-- Tries the goal on each pair it is about. -/
 def settle (n : Node) (ps : Pairs) (g : Goal) : Status :=
+  -- The search can't evaluate a provided interface, so it tries nothing and proves nothing.
+  if !g.calls.isEmpty then .unsettled 0 false else
   let tried := ps.pairs.filterMap (fun (i, o) => (g.fails World.none i o).map (fun bad => (i, o, bad)))
   match tried.find? (fun (_, _, bad) => bad) with
   | some (i, o, _) => .refuted (counterexample n i o)
@@ -100,6 +102,10 @@ structure Claim where
   statement : String
   /-- What a proof of it is a proof of. -/
   goal : Goal
+  /-- The contracts a proof of it may assume: those of the provided interfaces it calls. -/
+  assumes : List Contract := []
+  /-- The same contracts as written: the interface and its contract's text. -/
+  assumed : List (String × String) := []
 
 structure Obligation extends Claim where
   status : Status
@@ -113,7 +119,8 @@ def guardClaim (f : Flow) (n : Node) (tag : String) : Claim :=
   let shown := (edgesOn f n tag).map (fun e => if e.guard.isSome then s!"({e.guardText})" else s!"(true, on {e.name})")
   { id := s!"guards:{n.name}:{tag}", subject := n.name, kind := "guards",
     statement := s!"for every out of case {tag}: exactly one of {join ", " shown}",
-    goal := guardGoal f n tag }
+    goal := guardGoal f n tag, assumes := contractsOf f.provided (guardGoal f n tag),
+    assumed := assumedOf f.provided (guardGoal f n tag) }
 
 /-- One for each case that doesn't end the run. A case with one edge and no guard needs none (`guardGoal_single`). -/
 def guardClaims (f : Flow) (n : Node) : List Claim :=
@@ -121,25 +128,29 @@ def guardClaims (f : Flow) (n : Node) : List Claim :=
     if n.ends.contains tag || (edgesOn f n tag).map (·.guard) == [none] then none else some (guardClaim f n tag))
 
 /-- A gathering node doesn't wait once every place is filled. -/
-def gatherClaims (n : Node) : List Claim :=
+def gatherClaims (f : Flow) (n : Node) : List Claim :=
   match n.gathers, n.kind, n.transform with
   | some _, .function, some tr =>
     [{ id := s!"gather:{n.name}", subject := n.name, kind := "gather",
        statement := "for every in where no place of in.results is none: the output isn't Wait",
-       goal := .gather n.inTy (.transform tr n.outW) }]
+       goal := .gather n.inTy (.transform tr n.outW),
+       assumes := contractsOf f.provided (.gather n.inTy (.transform tr n.outW)),
+       assumed := assumedOf f.provided (.gather n.inTy (.transform tr n.outW)) }]
   | _, _, _ => []
 
 /-- A function node's transform keeps its `ensures`. -/
-def ensuresClaims (n : Node) : List Claim :=
+def ensuresClaims (f : Flow) (n : Node) : List Claim :=
   match n.kind, n.transform, n.ensures with
   | .function, some tr, some ens =>
     [{ id := s!"ensures:{n.name}", subject := n.name, kind := "ensures",
        statement := s!"for every in, with out the transform's output: {n.ensuresText}",
-       goal := .ensures n.inTy (.transform tr n.outW) ens }]
+       goal := .ensures n.inTy (.transform tr n.outW) ens,
+       assumes := contractsOf f.provided (.ensures n.inTy (.transform tr n.outW) ens),
+       assumed := assumedOf f.provided (.ensures n.inTy (.transform tr n.outW) ens) }]
   | _, _, _ => []
 
 def nodeClaims (f : Flow) (n : Node) : List Claim :=
-  guardClaims f n ++ gatherClaims n ++ ensuresClaims n
+  guardClaims f n ++ gatherClaims f n ++ ensuresClaims f n
 
 /-- Every obligation of a flow, unsettled. -/
 def claims (f : Flow) : List Claim := f.nodes.flatMap (nodeClaims f)
@@ -150,6 +161,7 @@ structure Never where
   edge : String
   goal : Goal
   status : Status
+  assumes : List Contract := []
 
 /-- A node's obligations, and for each guarded edge that leaves it whether its guard can hold, both by the search. -/
 def nodeResults (f : Flow) (n : Node) (bound cap : Nat) : List Obligation × List Never :=
@@ -159,7 +171,7 @@ def nodeResults (f : Flow) (n : Node) (bound cap : Nat) : List Obligation × Lis
   else
     let ps := pairsOf n bound cap
     (cs.map (fun c => { c with status := settle n ps c.goal }),
-     guarded.map (fun (e, g) => { edge := e, goal := g, status := settle n ps g }))
+     guarded.map (fun (e, g) => { edge := e, goal := g, status := settle n ps g, assumes := contractsOf f.provided g }))
 
 def obligations (f : Flow) (bound cap : Nat) : List Obligation :=
   f.nodes.flatMap (fun n => (nodeResults f n bound cap).1)
@@ -176,6 +188,10 @@ structure Check where
   nevers : List Never := []
   /-- Stored proofs that weren't used, each with the reason. -/
   strays : List (String × String) := []
+  /-- Each contract the flow's calls rest on, as the interface and the contract's text. Nothing here checks one. -/
+  assumed : List (String × String) := []
+  /-- What couldn't be checked, and why: a node's examples against an `ensures` that calls a provided interface. -/
+  unchecked : List String := []
 
 def Status.isRefuted : Status → Bool
   | .refuted _ => true
@@ -197,6 +213,12 @@ def statusOf (faults : List Fault) (obs : List Obligation) : String :=
 /-- The edges that are never taken: their guard is proved never to hold. -/
 def Check.deadEdges (c : Check) : List String := (c.nevers.filter (·.status.isProved)).map (·.edge)
 
+/-- The provided interfaces the flow's expressions call. -/
+def Flow.calls (f : Flow) : List String :=
+  let of := fun (e : Option Expr) => match e with | some e => e.calls | none => []
+  f.nodes.flatMap (fun n => of n.transform ++ of n.ensures)
+    ++ f.edges.flatMap (fun e => of e.guard ++ e.bind.calls ++ of e.each)
+
 /-- Checks one flow. The obligations are looked at only when the structure has no faults, because they are stated
 over a flow whose types agree. -/
 def checkFlow (flows : List Flow) (f : Flow) (bound cap : Nat) : Check :=
@@ -204,6 +226,12 @@ def checkFlow (flows : List Flow) (f : Flow) (bound cap : Nat) : Check :=
   let results := if faults.isEmpty then f.nodes.map (fun n => nodeResults f n bound cap) else []
   let obs := results.flatMap (·.1)
   { flow := f.name, status := statusOf faults obs, faults, obligations := obs, unreached := unreached f,
-    nevers := results.flatMap (·.2) }
+    nevers := results.flatMap (·.2),
+    assumed := f.provided.filterMap (fun d =>
+      if f.calls.contains d.name && d.ensures.isSome then some (d.name, d.ensuresText) else none),
+    unchecked := f.nodes.filterMap (fun n =>
+      if n.ensuresCalls && !n.examples.isEmpty then
+        some s!"{n.name}: its examples aren't held to its ensures, which calls a provided interface"
+      else none) }
 
 end Flow

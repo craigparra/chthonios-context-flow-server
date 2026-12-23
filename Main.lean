@@ -125,19 +125,19 @@ unsafe def checkCommand (args : List String) : IO UInt32 := do
       else IO.println ("\n\n".intercalate (checks.map Check.toText))
       return if checks.any (·.status == "unsound") then 1 else 0
 
-/-- The goal of an obligation, or of `never:<edge>`. -/
-def goalOf (flows : List Flow.Flow) (flow id : String) : Except String Goal := do
+/-- The goal of an obligation, or of `never:<edge>`, with the contracts a proof of it may assume. -/
+def goalOf (flows : List Flow.Flow) (flow id : String) : Except String (Goal × List Contract) := do
   let f ← (findFlow flows flow.toLower).elim (.error s!"no flow {flow}") .ok
-  let named := (claims f).map (fun (c : Claim) => (c.id, c.goal))
-    ++ (neverGoals f).map (fun (p : String × Goal) => (s!"never:{p.1}", p.2))
+  let named := (claims f).map (fun (c : Claim) => (c.id, (c.goal, c.assumes)))
+    ++ (neverGoals f).map (fun (p : String × Goal) => (s!"never:{p.1}", (p.2, contractsOf f.provided p.2)))
   if !(faultsOf flows f).isEmpty then throw s!"the flow {flow} has faults, so nothing is proved about it"
   (named.lookup id).elim (.error s!"the flow {flow} has no obligation {id}. It has: {named.map (·.1)}") .ok
 
 unsafe def goalCommand (file flow id : String) : IO UInt32 := do
   match (← readFlows file).bind (fun flows => goalOf flows flow id), ← library with
   | .error e, _ | _, .error e => fail e
-  | .ok goal, .ok env =>
-    IO.println (← Prove.showStatement env goal)
+  | .ok (goal, assumes), .ok env =>
+    IO.println (← Prove.showStatement env goal assumes)
     return 0
 
 /-- The modules of the library that proofs are checked against, one to a line. The image's build copies their files. -/
@@ -153,8 +153,8 @@ unsafe def proveCommand (file flow id tacticsFile : String) : IO UInt32 := do
     try pure (Except.ok (← IO.FS.readFile tacticsFile)) catch e => pure (Except.error s!"{tacticsFile}: {e}")
   match (← readFlows file).bind (fun flows => goalOf flows flow id), tactics, ← library with
   | .error e, _, _ | _, .error e, _ | _, _, .error e => fail e
-  | .ok goal, .ok tactics, .ok env =>
-    match ← Prove.prove env goal tactics with
+  | .ok (goal, assumes), .ok tactics, .ok env =>
+    match ← Prove.prove env goal tactics {} assumes with
     | .proved axioms =>
       IO.println (Lean.Json.mkObj [("ok", true), ("axioms", Lean.Json.arr (axioms.map (fun a => Lean.Json.str a.toString)).toArray)]).pretty
       return 0

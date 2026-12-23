@@ -1,3 +1,4 @@
+import Flow.Theorems.World
 import Tests.GoalTerm
 import Flow.Proofs.Tactics
 /-!
@@ -19,10 +20,10 @@ example : (flow_goal% "examples/corpus-check.json" "check-item" "ensures:route-i
 /-- Neither guard of the example is dead, so `flow_auto` mustn't prove that one is. -/
 example : ¬ (flow_goal% "examples/corpus-check.json" "corpus-check" "never:summarised").Holds := by
   intro h
-  have := h (.record (.cons "name" (.text "") .nil))
+  obtain ⟨wd, hfit⟩ := World.fits_exists
+  have := @h wd hfit (by simp) (.record (.cons "name" (.text "") .nil))
     (.record (.cons "passed" (.int 1) (.cons "failed" (.int 0) .nil))) (by repeat constructor) (by repeat constructor)
-  revert this
-  decide
+  flow_eval at this
 
 /-! The fading echo. The search can't cover every list of words, and `flow_auto` can't see through a fold, so these
 are proved by hand. The same proofs are stored in `examples/fading-echo.proofs.json`, which the prover's tests

@@ -158,6 +158,28 @@ end Flow
 
 namespace Flow
 
+/-- What a fitting world answers a call: some value, of the result type. -/
+theorem World.fits_call {w : World} [w.Fits] {name : String} {params : Fields} {res : Ty} {args : List Value}
+    (hargs : ParamsHave args params) (hres : res.inhabited = true) :
+    ∃ v, w name params res args = some v ∧ HasType v res :=
+  World.Fits.answers name params res args hargs hres
+
+/-- What a contract says of an answer: the contract is true of it, with the arguments under their names. -/
+theorem World.meets_call {w : World} {c : Contract} (h : w.Meets c) {args : List Value} {v : Value}
+    (hargs : ParamsHave args c.params) (hv : w c.name c.params c.res args = some v) :
+    givesTrue w (("out", v) :: bindParams c.params args) c.ens = true :=
+  h args v hargs hv
+
+/-- What a call of a provided interface evaluates to, one step at a time: its arguments gave `vs`, and the world
+answered `r` for them. -/
+theorem eval_provided_some {env : Env} {name : String} {params : Fields} {res : Ty} {args : Exprs} {r : Value}
+    (h : eval wd env (.provided name params res args) = some r) :
+    ∃ vs, evalList wd env args = some vs ∧ wd name params res vs.toList = some r := by
+  simp only [eval] at h
+  split at h
+  · exact ⟨_, ‹_›, h⟩
+  · simp at h
+
 /-- What a case evaluates to, one step at a time: the payload gave `p`, and the case is `n` of it. -/
 theorem eval_tag_some {env : Env} {n : String} {e : Expr} {o : Value} (h : eval wd env (.tag n e) = some o) :
     ∃ p, eval wd env e = some p ∧ o = .tag n p := by

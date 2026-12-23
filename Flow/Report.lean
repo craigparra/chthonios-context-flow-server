@@ -70,14 +70,21 @@ def How.toJson : How → Json
 
 def attemptJson (a : String × String) : Json := Json.mkObj [("proof", .str a.1), ("reason", .str a.2)]
 
+def noValueTried : String := "calls a provided interface, so no value was tried"
+
+def assumedJson (assumed : List (String × String)) : Json :=
+  Json.arr (assumed.map (fun (name, ens) => Json.mkObj [("interface", .str name), ("ensures", .str ens)])).toArray
+
 def Obligation.toJson (o : Obligation) : Json :=
   Json.mkObj ([("id", Json.str o.id), ("subject", .str o.subject), ("kind", .str o.kind), ("statement", .str o.statement)]
     ++ (if o.lean.isEmpty then [] else [("lean", Json.str o.lean)])
     ++ (match o.status with
         | .proved how => [("status", Json.str "proved"), ("by", how.toJson)]
         | .refuted c => [("status", .str "refuted"), ("counterexample", c)]
-        | .unsettled n cut => [("status", .str "open"), ("searched", Json.num n), ("cutShort", .bool cut)])
-    ++ (if o.attempts.isEmpty then [] else [("attempts", Json.arr (o.attempts.map attemptJson).toArray)]))
+        | .unsettled n cut => [("status", .str "open"), ("searched", Json.num n), ("cutShort", .bool cut)]
+            ++ (if o.goal.calls.isEmpty then [] else [("note", Json.str noValueTried)]))
+    ++ (if o.attempts.isEmpty then [] else [("attempts", Json.arr (o.attempts.map attemptJson).toArray)])
+    ++ (if o.assumed.isEmpty then [] else [("assumes", assumedJson o.assumed)]))
 
 /-- `unreached` holds the nodes nothing reaches, and each edge that is never taken as `edge <name>`. -/
 def Check.toJson (c : Check) : Json :=
@@ -86,7 +93,9 @@ def Check.toJson (c : Check) : Json :=
     ("faults", Json.arr (c.faults.map (fun x => Json.mkObj [("subject", .str x.subject), ("message", .str x.message)])).toArray),
     ("obligations", Json.arr (c.obligations.map Obligation.toJson).toArray),
     ("unreached", Json.arr ((c.unreached ++ c.deadEdges.map (fun e => s!"edge {e}")).map Json.str).toArray)]
-    ++ (if c.strays.isEmpty then [] else [("strays", Json.arr (c.strays.map attemptJson).toArray)]))
+    ++ (if c.strays.isEmpty then [] else [("strays", Json.arr (c.strays.map attemptJson).toArray)])
+    ++ (if c.assumed.isEmpty then [] else [("assumed", assumedJson c.assumed)])
+    ++ (if c.unchecked.isEmpty then [] else [("unchecked", Json.arr (c.unchecked.map Json.str).toArray)]))
 
 def firstLine (text : String) : String := (text.splitOn "\n").headD ""
 
@@ -99,7 +108,8 @@ def Obligation.toText (o : Obligation) : String :=
   | .proved (.proof name) => s!"  proved   {head}\n           by the proof {name}" ++ "".intercalate tried
   | .refuted c => s!"  refuted  {head}\n           counterexample: {c.compress}"
   | .unsettled n cut =>
-    s!"  open     {head}\n           {n} tried, none failed" ++ (if cut then "; the search was cut short" else "")
+    s!"  open     {head}\n           " ++ (if o.goal.calls.isEmpty then s!"{n} tried, none failed" else noValueTried)
+      ++ (if cut then "; the search was cut short" else "")
       ++ "".intercalate tried
 
 def Check.toText (c : Check) : String :=
@@ -109,6 +119,8 @@ def Check.toText (c : Check) : String :=
     ++ c.obligations.map Obligation.toText
     ++ c.unreached.map (fun n => s!"  note     the node {n} can't be reached from the start")
     ++ c.deadEdges.map (fun e => s!"  note     the edge {e} is never taken: its guard never holds")
-    ++ c.strays.map (fun (name, reason) => s!"  note     the proof {name} isn't used: {reason}"))
+    ++ c.strays.map (fun (name, reason) => s!"  note     the proof {name} isn't used: {reason}")
+    ++ c.assumed.map (fun (name, ens) => s!"  assumed  {name}: {ens}")
+    ++ c.unchecked.map (fun what => s!"  unchecked {what}"))
 
 end Flow

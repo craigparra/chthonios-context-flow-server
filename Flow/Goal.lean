@@ -1,6 +1,7 @@
 import Lean.ToExpr
 import Flow.Graph
 import Flow.Eval
+import Flow.Fits
 /-!
 A goal: what one obligation of a flow says, as data taken from the flow, and what it means for it to hold.
 
@@ -69,8 +70,41 @@ def Goal.HoldsIn (wd : World) : Goal → Prop
   | .ensures inTy s ens =>
     ∀ i o, HasType i inTy → s.gives wd i o → givesTrue wd [("out", o), ("in", i)] ens = true
 
-/-- What a proof proves. -/
-def Goal.Holds (g : Goal) : Prop := g.HoldsIn World.none
+/-- The arguments under their parameters' names. -/
+def bindParams : Fields → List Value → Env
+  | .cons n _ ps, v :: vs => (n, v) :: bindParams ps vs
+  | _, _ => []
+
+/-- The world keeps the contract: whatever it answers for arguments of the parameters' types makes the contract
+true, with each parameter bound by name and the answer as `out`. -/
+def World.Meets (w : World) (c : Contract) : Prop :=
+  ∀ (args : List Value) (v : Value), ParamsHave args c.params → w c.name c.params c.res args = some v →
+    givesTrue w (("out", v) :: bindParams c.params args) c.ens = true
+
+/-- What a proof proves: the goal holds in every world that answers within each signature and keeps the contracts
+in `assumes`. So a proof knows nothing of what a provided interface answers but its type and its contract. -/
+def Goal.Holds (g : Goal) (assumes : List Contract := []) : Prop :=
+  ∀ (wd : World) [wd.Fits], (∀ c ∈ assumes, wd.Meets c) → g.HoldsIn wd
+
+def Source.calls : Source → List String
+  | .transform tr _ => tr.calls
+  | .anyOutput _ none => []
+  | .anyOutput _ (some ens) => ens.calls
+
+/-- The provided interfaces the goal's expressions call. -/
+def Goal.calls : Goal → List String
+  | .guards _ s _ gs => s.calls ++ gs.flatMap (fun g => match g with | some e => e.calls | none => [])
+  | .never _ s _ g => s.calls ++ g.calls
+  | .gather _ s => s.calls
+  | .ensures _ s ens => s.calls ++ ens.calls
+
+/-- The contracts a proof of the goal may assume: those of the interfaces the goal calls. -/
+def contractsOf (provided : List Provided) (g : Goal) : List Contract :=
+  provided.filterMap (fun d => if g.calls.contains d.name then d.contract? else none)
+
+/-- The same contracts as they were written: the interface, and its contract's text. -/
+def assumedOf (provided : List Provided) (g : Goal) : List (String × String) :=
+  provided.filterMap (fun d => if g.calls.contains d.name && d.ensures.isSome then some (d.name, d.ensuresText) else none)
 
 def Goal.inTy : Goal → Ty
   | .guards t _ _ _ | .never t _ _ _ | .gather t _ | .ensures t _ _ => t

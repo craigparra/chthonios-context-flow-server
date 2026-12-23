@@ -6,6 +6,7 @@ import Flow.Proofs.Lemmas
 import Flow.Theorems.Guards
 import Flow.Theorems.Text
 import Flow.Theorems.World
+import Flow.Theorems.Refute
 /-! Prints what each theorem depends on. `audit.sh` reads this output. -/
 #print axioms Flow.eval_sound
 #print axioms Flow.hasType_iff
@@ -29,3 +30,6 @@ import Flow.Theorems.World
 #print axioms Flow.Text.split_ne_nil
 #print axioms Flow.Ty.inhabited_sound
 #print axioms Flow.World.fits_exists
+#print axioms Flow.eval_calls_nil
+#print axioms Flow.refuted_not_holds
+#print axioms Flow.guards_of_holds
