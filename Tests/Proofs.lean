@@ -96,3 +96,9 @@ example {v : Value} (h : HasType v (.scalar .decimal)) : ∃ u scale, v = .decim
 example (u : Int) (scale : Nat) :
     evalBin .add (.decimal u scale) (.decimal u scale) = some (.decimal (u + u) scale) := by
   simp [evalBin, Decimal.add, Decimal.align, Decimal.pow10]
+example {v : Value} (h : HasType v (.scalar .date)) : ∃ i, v = .int i ∧ -719162 ≤ i ∧ i ≤ 2932896 :=
+  (Scalar.holds_bounds rfl).mp (hasType_scalar.mp h)
+example {v : Value} (h : HasType v (.scalar .time)) : ∃ i, v = .int i ∧ 0 ≤ i ∧ i ≤ 86399999999999 :=
+  (Scalar.holds_bounds rfl).mp (hasType_scalar.mp h)
+example {v : Value} (h : HasType v (.scalar .duration)) : ∃ n, v = .int n :=
+  Scalar.holds_duration.mp (hasType_scalar.mp h)

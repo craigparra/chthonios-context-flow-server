@@ -299,6 +299,75 @@ def bytesOps : IO Unit := do
   expectEq "hex there and back" (value "Bytes?" "from_hex(to_hex(Bytes \"SGVsbG8=\"))") (some' (.bytes [72, 101, 108, 108, 111]))
   expectError "size of a number" (tyOf [] none "size(3)") ["size", "Text", "Bytes"]
 
+def timeOps : IO Unit := do
+  let date (j : String) : Option Value := some (Tests.Eval.val (.scalar .date) s!"\"{j}\"")
+  let opt (j : String) : Option Value := (date j).map Value.some
+  expectEq "a date literal" (value "Date" "Date \"2026-12-23\"") (date "2026-12-23")
+  expectError "a date that isn't one is a fault where it is written" (parseExpr "Date \"2026-02-30\"") ["line 1", "Date", "2026-02-30"]
+  expectEq "add_days" (value "Date?" "add_days(Date \"2026-12-31\", 1)") (opt "2027-01-01")
+  expectEq "add_days to a leap day" (value "Date?" "add_days(Date \"2024-02-28\", 1)") (opt "2024-02-29")
+  expectEq "add_days past a leap day" (value "Date?" "add_days(Date \"2024-02-28\", 2)") (opt "2024-03-01")
+  expectEq "add_days where there is no leap day" (value "Date?" "add_days(Date \"1900-02-28\", 1)") (opt "1900-03-01")
+  expectEq "add_days backwards across a year" (value "Date?" "add_days(Date \"2026-01-01\", 0 - 1)") (opt "2025-12-31")
+  expectEq "add_days past the last date is absent" (value "Date?" "add_days(Date \"9999-12-31\", 1)") absent
+  expectEq "add_days before the first date is absent" (value "Date?" "add_days(Date \"0001-01-01\", 0 - 1)") absent
+  expectEq "days_between counts forward" (int "days_between(Date \"2026-01-01\", Date \"2026-12-23\")") (i 356)
+  expectEq "days_between counts backward" (int "days_between(Date \"2026-12-23\", Date \"2026-01-01\")") (i (-356))
+  expectEq "days_between across a leap year" (int "days_between(Date \"2024-01-01\", Date \"2025-01-01\")") (i 366)
+  expectEq "year, month, day" (int "year(Date \"2026-12-23\") * 10000 + month(Date \"2026-12-23\") * 100 + day(Date \"2026-12-23\")") (i 20261223)
+  expectEq "year, month, day of the first date" (int "year(Date \"0001-01-01\") * 10000 + month(Date \"0001-01-01\") * 100 + day(Date \"0001-01-01\")") (i 10101)
+  expectEq "day of a leap day" (int "month(Date \"2000-02-29\") * 100 + day(Date \"2000-02-29\")") (i 229)
+  expectEq "23 December 2026 is a Wednesday" (int "weekday(Date \"2026-12-23\")") (i 3)
+  expectEq "1 January 1970 was a Thursday" (int "weekday(Date \"1970-01-01\")") (i 4)
+  expectEq "1 January 2000 was a Saturday" (int "weekday(Date \"2000-01-01\")") (i 6)
+  expectEq "the first date is a Monday" (int "weekday(Date \"0001-01-01\")") (i 1)
+  expectEq "a Sunday is 7" (int "weekday(Date \"2026-12-27\")") (i 7)
+  expectEq "dates compare" (value "Bool" "Date \"2026-12-23\" < Date \"2026-12-24\" and Date \"2026-12-23\" <= Date \"2026-12-23\"") (b true)
+  expectEq "date_to_text" (text "date_to_text(Date \"0033-04-05\")") (t "0033-04-05")
+  expectEq "parse_date" (value "Date?" "parse_date(\"2026-12-23\")") (opt "2026-12-23")
+  expectEq "parse_date of no date is absent" (value "Date?" "parse_date(\"2026-2-3\")") absent
+  expectEq "parse_date of 29 February 1900 is absent" (value "Date?" "parse_date(\"1900-02-29\")") absent
+  -- Times
+  expectEq "hour, minute, second, nanosecond" (int "hour(Time \"13:05:09.000000007\") * 1000000 + minute(Time \"13:05:09.000000007\") * 10000 + second(Time \"13:05:09.000000007\") * 100 + nanosecond(Time \"13:05:09.000000007\")") (i 13050907)
+  expectEq "the last nanosecond of the day" (int "nanosecond(Time \"23:59:59.999999999\")") (i 999999999)
+  expectEq "times compare" (value "Bool" "Time \"09:00:00\" < Time \"13:05:00\"") (b true)
+  expectEq "time_to_text" (text "time_to_text(Time \"13:05:00.250\")") (t "13:05:00.25")
+  expectEq "parse_time" (value "Time?" "parse_time(\"00:00:01\")") (some' (.int 1000000000))
+  expectEq "parse_time of 24:00:00 is absent" (value "Time?" "parse_time(\"24:00:00\")") absent
+  -- Instants
+  expectEq "instant of a date and a time" (text "instant_to_text(instant(Date \"2026-12-23\", Time \"13:05:00\"))") (t "2026-12-23T13:05:00Z")
+  expectEq "instant at the end of the calendar" (text "instant_to_text(instant(Date \"9999-12-31\", Time \"23:59:59.999999999\"))") (t "9999-12-31T23:59:59.999999999Z")
+  expectEq "instant at its start" (text "instant_to_text(instant(Date \"0001-01-01\", Time \"00:00:00\"))") (t "0001-01-01T00:00:00Z")
+  expectEq "date_of" (value "Date" "date_of(Instant \"2026-12-23T13:05:00Z\")") (date "2026-12-23")
+  expectEq "date_of before 1970" (value "Date" "date_of(Instant \"1969-12-31T23:59:59.5Z\")") (date "1969-12-31")
+  expectEq "time_of before 1970" (text "time_to_text(time_of(Instant \"1969-12-31T23:59:59.5Z\"))") (t "23:59:59.5")
+  expectEq "date_of and time_of undo instant" (value "Bool" "instant(date_of(Instant \"1969-07-20T20:17:40Z\"), time_of(Instant \"1969-07-20T20:17:40Z\")) == Instant \"1969-07-20T20:17:40Z\"") (b true)
+  expectEq "the difference of two instants is a duration" (text "duration_to_text(Instant \"2026-12-23T13:05:00Z\" - Instant \"2026-12-23T13:03:30Z\")") (t "PT90S")
+  expectEq "and can be negative" (text "duration_to_text(Instant \"2026-12-23T13:03:30Z\" - Instant \"2026-12-23T13:05:00Z\")") (t "-PT90S")
+  expectEq "add_duration" (value "Bool" "add_duration(Instant \"2026-12-31T23:59:30Z\", seconds(90)) == some(Instant \"2027-01-01T00:01:00Z\")") (b true)
+  expectEq "add_duration backwards" (value "Bool" "add_duration(Instant \"1970-01-01T00:00:00Z\", seconds(0 - 1)) == some(Instant \"1969-12-31T23:59:59Z\")") (b true)
+  expectEq "add_duration past the calendar is absent" (value "Instant?" "add_duration(Instant \"9999-12-31T23:59:59Z\", seconds(1))") absent
+  expectEq "add_duration before the calendar is absent" (value "Instant?" "add_duration(Instant \"0001-01-01T00:00:00Z\", nanoseconds(0 - 1))") absent
+  expectEq "instants compare" (value "Bool" "Instant \"1969-12-31T23:59:59Z\" < Instant \"1970-01-01T00:00:00Z\"") (b true)
+  expectEq "parse_instant" (value "Bool" "parse_instant(\"2026-12-23T15:05:00+02:00\") == some(Instant \"2026-12-23T13:05:00Z\")") (b true)
+  expectEq "parse_instant without a zone is absent" (value "Instant?" "parse_instant(\"2026-12-23T13:05:00\")") absent
+  expectError "an instant and a duration don't add with +" (tyOf [] none "Instant \"1970-01-01T00:00:00Z\" + seconds(1)") ["+", "Instant"]
+  expectError "instants don't add" (tyOf [] none "Instant \"1970-01-01T00:00:00Z\" + Instant \"1970-01-01T00:00:00Z\"") ["+", "Instant"]
+  -- Durations
+  expectEq "seconds" (value "Bool" "seconds(90) == Duration \"PT90S\"") (b true)
+  expectEq "nanoseconds" (value "Bool" "nanoseconds(500000000) == Duration \"PT0.5S\"") (b true)
+  expectEq "durations add" (text "duration_to_text(seconds(90) + Duration \"PT0.5S\")") (t "PT90.5S")
+  expectEq "durations subtract" (text "duration_to_text(seconds(1) - seconds(90))") (t "-PT89S")
+  expectEq "a duration times a whole number" (text "duration_to_text(Duration \"PT1.5S\" * 3)") (t "PT4.5S")
+  expectError "a whole number times a duration isn't written that way round" (tyOf [] none "3 * seconds(1)") ["Int", "Duration"]
+  expectError "durations don't multiply" (tyOf [] none "seconds(1) * seconds(1)") ["Int", "Duration"]
+  expectEq "durations compare" (value "Bool" "seconds(0 - 1) < seconds(0) and seconds(1) <= seconds(1)") (b true)
+  expectEq "to_seconds rounds toward negative infinity" (int "to_seconds(Duration \"PT1.5S\") * 10 + to_seconds(Duration \"-PT1.5S\")") (i 8)
+  expectEq "to_nanoseconds" (int "to_nanoseconds(Duration \"-PT1.5S\")") (i (-1500000000))
+  expectEq "parse_duration" (value "Bool" "parse_duration(\"PT1M30S\") == some(seconds(90))") (b true)
+  expectEq "parse_duration of a day is absent" (value "Duration?" "parse_duration(\"P1D\")") absent
+  expectError "to_text isn't for a date" (tyOf [] none "to_text(Date \"2026-12-23\")") ["to_text"]
+
 /-- Every operation is in the README's table, so that a writer of flows can find it. -/
 def documented : IO Unit := do
   let readme ← IO.FS.readFile "README.md"
@@ -317,6 +386,7 @@ def run : IO Unit := do
   decimalOps
   floatOps
   bytesOps
+  timeOps
   documented
 
 end Tests.Ops

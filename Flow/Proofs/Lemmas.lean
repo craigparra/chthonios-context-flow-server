@@ -213,6 +213,10 @@ theorem Scalar.holds_bounds {s : Scalar} {v : Value} {lo hi : Int} (hb : s.bound
 theorem Scalar.holds_decimal {v : Value} : Scalar.holds .decimal v = true ↔ ∃ u scale, v = .decimal u scale := by
   cases v <;> simp [Scalar.holds, Scalar.bounds?, Scalar.range?]
 
+/-- A duration is any whole number of nanoseconds. -/
+theorem Scalar.holds_duration {v : Value} : Scalar.holds .duration v = true ↔ ∃ n, v = .int n := by
+  cases v <;> simp [Scalar.holds, Scalar.bounds?, Scalar.range?]
+
 @[simp] theorem Base.get_text (s : String) : Base.get .text (.text s) = some s := rfl
 @[simp] theorem Base.get_int (i : Int) : Base.get .int (.int i) = some i := rfl
 @[simp] theorem Base.get_bool (b : Bool) : Base.get .bool (.bool b) = some b := rfl

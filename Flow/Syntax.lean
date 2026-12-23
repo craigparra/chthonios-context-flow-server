@@ -40,7 +40,7 @@ def Scalar.range? : Scalar → Option (Int × Int)
   | _ => none
 
 /-- The scalars the language has so far. The others are named, and no flow can use them yet. -/
-def Scalar.built (s : Scalar) : Bool := s.range?.isSome || s == .decimal || s == .float32 || s == .float64 || s == .bytes
+def Scalar.built (s : Scalar) : Bool := s != .uuid && s != .uri
 
 /-- Whether the type is an integer of a fixed size. -/
 def Scalar.sized (s : Scalar) : Bool := s.range?.isSome
@@ -155,6 +155,8 @@ inductive Op where
   | size | split | join | trim | contains | startsWith | endsWith | replace | slice | indexOf | chars | upper | lower | toText | parseInt
   | get | first | last | take | drop | reverse | sort | range | sum | flatten | distinct
   | div | mod | abs | min | max | toInt
+  | addDays | daysBetween | year | month | day | weekday | hour | minute | second | nanosecond | dateOf | timeOf | instant
+  | addDuration | seconds | nanoseconds | toSeconds | toNanoseconds | parseDate | parseTime | parseInstant | parseDuration | dateToText | timeToText | instantToText | durationToText
   | toHex | fromHex | toBase64 | fromBase64
   | round | divide | toDecimal | parseDecimal | scale
   | toInt8 | toInt16 | toInt32 | toInt64 | toUInt8 | toUInt16 | toUInt32 | toUInt64

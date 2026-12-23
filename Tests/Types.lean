@@ -134,13 +134,94 @@ def bytes : IO Unit := do
   let (vs, _) := enumerate (.scalar .bytes) 3 10000
   check "the search tries no bytes, a zero and a 255" (vs.contains (.bytes []) && vs.contains (.bytes [0]) && vs.contains (.bytes [255]))
   check "and only bytes" (vs.all (fun v => hasType v (.scalar .bytes)))
-  for n in ["Date", "Uuid"] do
+
+def times : IO Unit := do
+  for n in ["Date", "Time", "Instant", "Duration"] do
+    expectEq s!"{n} is a type" ((tyE n).map Ty.show).toOption (some n)
+  -- Dates
+  expectEq "the first day of 1970 is day 0" (read "Date" "\"1970-01-01\"") (some (.int 0))
+  expectEq "1 March 2000" (read "Date" "\"2000-03-01\"") (some (.int 11017))
+  expectEq "29 February 2024" (read "Date" "\"2024-02-29\"") (some (.int 19782))
+  expectEq "the first date" (read "Date" "\"0001-01-01\"") (some (.int (-719162)))
+  expectEq "the last date" (read "Date" "\"9999-12-31\"") (some (.int 2932896))
+  for j in ["1970-01-01", "2026-12-23", "2000-02-29", "2024-02-29", "1969-12-31", "0001-01-01", "9999-12-31", "1600-02-29", "0004-02-29"] do
+    same s!"the date {j}" "Date" s!"\"{j}\""
+  for bad in ["1900-02-29", "2023-02-29", "2100-02-29", "2026-02-30", "2026-04-31", "2026-13-01", "2026-00-10",
+      "2026-01-00", "2026-1-01", "26-01-01", "0000-01-01", "10000-01-01", "2026/01/01", "2026-01-01T00:00:00Z", "", "-001-01-01"] do
+    expectError s!"the date '{bad}' is refused" (round "Date" s!"\"{bad}\"") ["Date"]
+  expectError "a date isn't a number" (round "Date" "0") ["Date"]
+  check "a date is a day in years 1 to 9999" (hasType (.int 2932896) (.scalar .date) && !hasType (.int 2932897) (.scalar .date)
+    && !hasType (.int (-719163)) (.scalar .date))
+  -- Times
+  for j in ["00:00:00", "13:05:00", "13:05:00.5", "23:59:59.999999999", "00:00:00.000000001", "09:08:07.123"] do
+    same s!"the time {j}" "Time" s!"\"{j}\""
+  expectEq "a time is nanoseconds from midnight" (read "Time" "\"00:00:01.5\"") (some (.int 1500000000))
+  expectEq "zeros at the end of a fraction are read and not written" (round "Time" "\"13:05:00.500\"").toOption (some "\"13:05:00.5\"")
+  expectEq "a fraction of zero isn't written" (round "Time" "\"13:05:00.000\"").toOption (some "\"13:05:00\"")
+  for bad in ["24:00:00", "13:05", "13:05:60", "13:60:00", "1:05:00", "13:05:00.", "13:05:00.1234567890", "13-05-00", "13:05:00Z", ""] do
+    expectError s!"the time '{bad}' is refused" (round "Time" s!"\"{bad}\"") ["Time"]
+  check "a time is below a day" (hasType (.int 86399999999999) (.scalar .time) && !hasType (.int 86400000000000) (.scalar .time)
+    && !hasType (.int (-1)) (.scalar .time))
+  -- Instants
+  for j in ["1970-01-01T00:00:00Z", "2026-12-23T13:05:00Z", "2026-12-23T13:05:00.5Z", "1969-12-31T23:59:59.999999999Z",
+      "0001-01-01T00:00:00Z", "9999-12-31T23:59:59.999999999Z"] do
+    same s!"the instant {j}" "Instant" s!"\"{j}\""
+  expectEq "the epoch is 0" (read "Instant" "\"1970-01-01T00:00:00Z\"") (some (.int 0))
+  expectEq "one nanosecond before it" (read "Instant" "\"1969-12-31T23:59:59.999999999Z\"") (some (.int (-1)))
+  expectEq "an offset is brought to UTC" (round "Instant" "\"2026-12-23T15:05:00+02:00\"").toOption (some "\"2026-12-23T13:05:00Z\"")
+  expectEq "an offset can change the day" (round "Instant" "\"2026-12-23T00:30:00+01:00\"").toOption (some "\"2026-12-22T23:30:00Z\"")
+  expectEq "a negative offset" (round "Instant" "\"2026-12-31T23:30:00-05:30\"").toOption (some "\"2027-01-01T05:00:00Z\"")
+  for bad in ["2026-12-23 13:05:00Z", "2026-12-23T13:05:00", "2026-12-23T13:05:00z", "2026-02-30T00:00:00Z",
+      "2026-12-23T13:05:00+2:00", "2026-12-23T13:05:00+0200", "2026-12-23T24:00:00Z", "0001-01-01T00:00:00+01:00",
+      "9999-12-31T23:59:59-01:00", "2026-12-23", "2026-12-23T13:05:00+24:00", ""] do
+    expectError s!"the instant '{bad}' is refused" (round "Instant" s!"\"{bad}\"") ["Instant"]
+  -- Durations
+  for j in ["PT0S", "PT90S", "PT0.5S", "-PT1S", "-PT0.000000001S", "PT86400S"] do
+    same s!"the duration {j}" "Duration" s!"\"{j}\""
+  expectEq "a duration is nanoseconds" (read "Duration" "\"PT1.5S\"") (some (.int 1500000000))
+  expectEq "minutes are read, and written as seconds" (round "Duration" "\"PT1M30S\"").toOption (some "\"PT90S\"")
+  expectEq "hours are read" (round "Duration" "\"PT1H\"").toOption (some "\"PT3600S\"")
+  expectEq "hours, minutes and seconds" (round "Duration" "\"-PT1H1M1.5S\"").toOption (some "\"-PT3661.5S\"")
+  for bad in ["P1D", "PT", "P", "PT1.5M", "PT5", "1S", "PT1S1M", "PT1M1H", "PT1.0000000001S", "P1M", "PT-1S", "pt1s", "PT1.S", ""] do
+    expectError s!"the duration '{bad}' is refused" (round "Duration" s!"\"{bad}\"") ["Duration"]
+  for t in ["Date", "Time", "Instant", "Duration"] do
+    match tyE t with
+    | .ok ty =>
+      let (vs, _) := enumerate ty 3 10000
+      check s!"the search's values of {t} are of it, and there are some" (vs.all (fun v => hasType v ty) && vs.length > 4)
+    | .error _ => check s!"{t} parses" false
+  let (ds, _) := enumerate (.scalar .date) 3 10000
+  check "the search tries the epoch, a leap day and the ends of the calendar"
+    ([0, 19782, -719162, 2932896].all (fun (d : Int) => ds.contains (.int d)))
+  let (ts, _) := enumerate (.scalar .time) 3 10000
+  check "the search tries midnight and the last nanosecond" (ts.contains (.int 0) && ts.contains (.int 86399999999999))
+  for n in ["Uuid"] do
     expectError s!"{n} isn't built yet" (tyE n) [n]
 
+/-- Every day the language holds, one by one: its year, month and day are a real date, and give the day back. With
+as many real dates as days, that makes the two directions each other's inverse. -/
+def calendar : IO Unit := do
+  let mut bad : Nat := 0
+  let mut z : Int := -719162
+  while z ≤ 2932896 do
+    let (y, m, d) := Calendar.civil z
+    if !(Calendar.valid y m d && Calendar.daysOf y m d == z) then bad := bad + 1
+    z := z + 1
+  expectEq "every day from 0001-01-01 to 9999-12-31 has a real date that gives it back" bad 0
+  let mut dates : Int := 0
+  for y in [1:10000] do
+    for m in [1:13] do
+      dates := dates + Calendar.daysIn y m
+  expectEq "and there are as many real dates as days" dates (2932896 + 719162 + 1)
+  expectEq "1900 wasn't a leap year, 2000 and 2024 were" [Calendar.isLeap 1900, Calendar.isLeap 2000, Calendar.isLeap 2024, Calendar.isLeap 2023]
+    [false, true, true, false]
+
 def run : IO Unit := do
+  calendar
   sized
   decimal
   floats
   bytes
+  times
 
 end Tests.Types

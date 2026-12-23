@@ -5,6 +5,7 @@ import Flow.Text
 import Flow.Decimal
 import Flow.Float
 import Flow.Bytes
+import Flow.Calendar
 /-!
 Values to and from JSON, directed by a type.
 
@@ -29,6 +30,10 @@ def Scalar.toJson (s : Scalar) (v : Value) : Json :=
   match s, v with
   | .decimal, .decimal u scale => .str (Decimal.toText (u, scale))
   | .bytes, .bytes bs => .str (Bytes.toBase64 bs)
+  | .date, .int i => .str (Calendar.dateText i)
+  | .time, .int i => .str (Calendar.timeText i)
+  | .instant, .int i => .str (Calendar.instantText i)
+  | .duration, .int i => .str (Calendar.durationText i)
   | _, .float double bits =>
     let sign := FloatBits.signBit double
     let neg := sign ≤ bits
@@ -124,6 +129,15 @@ def floatFromJson (double : Bool) (what : String) (j : Json) : Except String Val
   | .str "-0.0" => pure (.float double sign)
   | _ => throw s!"expected {what}: a number, \"NaN\", \"Infinity\", \"-Infinity\" or \"-0.0\", got {Flow.describe j}"
 
+/-- A scalar whose value is a number and whose JSON is text. -/
+def textual (what : String) (parse : String → Option Int) (j : Json) : Except String Value :=
+  match j with
+  | .str t =>
+    match parse t with
+    | some i => pure (.int i)
+    | none => throw s!"expected {what}, got {Flow.describe j}"
+  | _ => throw s!"expected {what}, got {Flow.describe j}"
+
 /-- What the type holds, for a message. -/
 def Scalar.describe (s : Scalar) : String :=
   match s.range? with
@@ -148,10 +162,14 @@ def Scalar.fromJson (s : Scalar) (j : Json) : Except String Value := do
         | some bs => pure (Value.bytes bs)
         | none => throw s!"expected Bytes, as Base64 with its padding, got {Flow.describe j}"
       | _ => throw s!"expected Bytes, as Base64 text, got {Flow.describe j}"
+    | none, .date => textual "Date, as \"2026-12-23\"" Calendar.parseDate j
+    | none, .time => textual "Time, as \"13:05:00\" or \"13:05:00.5\"" Calendar.parseTime j
+    | none, .instant => textual "Instant, as \"2026-12-23T13:05:00Z\", in years 1 to 9999" Calendar.parseInstant j
+    | none, .duration => textual "Duration, as \"PT90S\" or \"-PT0.5S\"" Calendar.parseDuration j
     | none, .float32 => floatFromJson false "Float32" j
     | none, .float64 => floatFromJson true "Float64" j
     | none, _ => throw s!"{s.name} can't be read yet")
-  if s.holds v then pure v else throw s!"expected {s.describe}, got {Flow.describe j}"
+  if s.holds v then pure v else throw s!"expected {s.describe}, got {Flow.describe j}, which is outside it"
 
 /-- The value of a literal, `Decimal "12.50"`: the text between the quotes is what JSON would hold. A type whose
 JSON is a number is written as that number. -/

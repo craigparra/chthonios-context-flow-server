@@ -142,7 +142,10 @@ def floatKey (double : Bool) (bits : Nat) : Int :=
 def Scalar.samples (s : Scalar) (size : Nat) : List Value :=
   let edges : List Value :=
     match s.bounds? with
-    | some (lo, hi) => [.int 0, .int 1, .int (-1), .int lo, .int hi]
+    | some (lo, hi) =>
+      [.int 0, .int 1, .int (-1), .int lo, .int hi] ++
+        -- Two leap days, and one day before the epoch in nanoseconds.
+        (if s == .date then [.int 19782, .int 11016] else if s == .instant then [.int (-86400000000000)] else [])
     | none =>
       match s with
       | .decimal => [.decimal 0 0, .decimal 1 0, .decimal (-1) 0, .decimal 5 1, .decimal (-5) 1, .decimal 250 2,
@@ -155,6 +158,7 @@ def Scalar.samples (s : Scalar) (size : Nat) : List Value :=
           .float false 2139095040, .float false 4286578688, .float false 2143289344, .float false 1,
           .float false 2139095039, .float false 1069547520]
       | .bytes => [.bytes [], .bytes [0], .bytes [255], .bytes [0, 1, 2], .bytes [255, 255]]
+      | .duration => [.int 0, .int 1, .int (-1), .int 1000000000, .int (-1000000000), .int 86400000000000]
       | _ => []
   let small : List Value :=
     match s.bounds? with
@@ -164,6 +168,7 @@ def Scalar.samples (s : Scalar) (size : Nat) : List Value :=
       | .decimal => (List.range size).flatMap (fun (i : Nat) =>
           [Value.decimal ((i : Int) + 2) 0, Value.decimal (-((i : Int) + 2)) 1, Value.decimal ((i : Int) * 25 + 15) 2])
       | .bytes => (List.range size).map (fun (i : Nat) => Value.bytes (List.range (i + 2)))
+      | .duration => (List.range size).flatMap (fun (i : Nat) => [Value.int ((i : Int) + 2), Value.int (-((i : Int) + 2))])
       | _ => []
   ((edges ++ small).filter s.holds).eraseDups
 

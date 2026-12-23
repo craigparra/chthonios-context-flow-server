@@ -145,6 +145,22 @@ Text is a sequence of Unicode code points, and every count and index is in code 
 | `min(a: Int, b: Int)`, `max(a: Int, b: Int)` | `Int` | |
 | `to_int8(i: Int)`, `to_int16(`, `to_int32(`, `to_int64(`, `to_uint8(`, `to_uint16(`, `to_uint32(`, `to_uint64(` | The sized integer, optional | `none` when `i` is outside the type's range |
 | `to_int(x)` | `Int`, from any sized integer | |
+| `add_days(d: Date, n: Int)` | `Date?`: the date `n` days later, or earlier when `n` is negative | `none` outside years 1 to 9999 |
+| `days_between(a: Date, b: Date)` | `Int`: the days from `a` to `b` | Negative when `b` is the earlier |
+| `year(d: Date)`, `month(d: Date)`, `day(d: Date)` | `Int` | The proleptic Gregorian calendar |
+| `weekday(d: Date)` | `Int`: 1 for Monday to 7 for Sunday | |
+| `hour(t: Time)`, `minute(t: Time)`, `second(t: Time)`, `nanosecond(t: Time)` | `Int` | `nanosecond` is the fraction of the second, 0 to 999,999,999 |
+| `date_of(i: Instant)`, `time_of(i: Instant)` | The `Date` and the `Time` of the instant, in UTC | |
+| `instant(d: Date, t: Time)` | `Instant`: that time on that date, in UTC | `instant(date_of(i), time_of(i)) == i` |
+| `add_duration(i: Instant, d: Duration)` | `Instant?` | `none` outside years 1 to 9999. There is no `Instant + Duration` |
+| `seconds(n: Int)`, `nanoseconds(n: Int)` | `Duration` | |
+| `to_seconds(d: Duration)` | `Int`: whole seconds, rounded toward negative infinity | `to_seconds` of -1.5 seconds is -2 |
+| `to_nanoseconds(d: Duration)` | `Int` | |
+| `parse_date(t: Text)` | `Date?`, from `2026-12-23` | `none` for a day the month doesn't have, or a year outside 1 to 9999 |
+| `parse_time(t: Text)` | `Time?`, from `13:05:00` or `13:05:00.5` | One to nine digits of fraction. No `24:00:00`, and no leap second |
+| `parse_instant(t: Text)` | `Instant?`, from `2026-12-23T13:05:00Z` | An offset, `+02:00`, is read and brought to UTC. `none` without `Z` or an offset |
+| `parse_duration(t: Text)` | `Duration?`, from `PT90S`, `PT1M30S`, `PT1H`, `-PT0.5S` | Hours, minutes and seconds only: a day isn't a fixed length |
+| `date_to_text(d: Date)`, `time_to_text(t: Time)`, `instant_to_text(i: Instant)`, `duration_to_text(d: Duration)` | `Text`, as JSON holds it | A fraction is written only when it isn't zero, without zeros at its end. A duration is written in seconds |
 | `to_hex(b: Bytes)` | `Text`: two lower-case hex digits a byte | |
 | `from_hex(t: Text)` | `Bytes?` | Either case is read. `none` for an odd length or a character that isn't a hex digit |
 | `to_base64(b: Bytes)` | `Text`: the standard alphabet, with padding | |

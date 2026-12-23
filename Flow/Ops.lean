@@ -3,6 +3,7 @@ import Flow.Text
 import Flow.Scalar
 import Flow.Decimal
 import Flow.Bytes
+import Flow.Calendar
 /-!
 The built-in operations. Each is a row here: its name, what it takes and gives, and what it computes.
 
@@ -133,6 +134,32 @@ def Op.name : Op → String
   | .sum => "sum"
   | .flatten => "flatten"
   | .distinct => "distinct"
+  | .addDays => "add_days"
+  | .daysBetween => "days_between"
+  | .year => "year"
+  | .month => "month"
+  | .day => "day"
+  | .weekday => "weekday"
+  | .hour => "hour"
+  | .minute => "minute"
+  | .second => "second"
+  | .nanosecond => "nanosecond"
+  | .dateOf => "date_of"
+  | .timeOf => "time_of"
+  | .instant => "instant"
+  | .addDuration => "add_duration"
+  | .seconds => "seconds"
+  | .nanoseconds => "nanoseconds"
+  | .toSeconds => "to_seconds"
+  | .toNanoseconds => "to_nanoseconds"
+  | .parseDate => "parse_date"
+  | .parseTime => "parse_time"
+  | .parseInstant => "parse_instant"
+  | .parseDuration => "parse_duration"
+  | .dateToText => "date_to_text"
+  | .timeToText => "time_to_text"
+  | .instantToText => "instant_to_text"
+  | .durationToText => "duration_to_text"
   | .toHex => "to_hex"
   | .fromHex => "from_hex"
   | .toBase64 => "to_base64"
@@ -158,6 +185,8 @@ def Op.name : Op → String
   | .toUInt64 => "to_uint64"
 
 def Op.all : List Op := [.default, .size, .split, .join, .trim, .contains, .startsWith, .endsWith, .replace, .slice, .indexOf, .chars, .upper, .lower, .toText, .parseInt, .get, .first, .last, .take, .drop, .reverse, .sort, .range, .sum, .flatten, .distinct,
+  .addDays, .daysBetween, .year, .month, .day, .weekday, .hour, .minute, .second, .nanosecond, .dateOf, .timeOf, .instant,
+  .addDuration, .seconds, .nanoseconds, .toSeconds, .toNanoseconds, .parseDate, .parseTime, .parseInstant, .parseDuration, .dateToText, .timeToText, .instantToText, .durationToText,
   .toHex, .fromHex, .toBase64, .fromBase64,
   .round, .divide, .toDecimal, .parseDecimal, .scale,
   .div, .mod, .abs, .min, .max, .toInt, .toInt8, .toInt16, .toInt32, .toInt64, .toUInt8, .toUInt16, .toUInt32, .toUInt64]
@@ -178,6 +207,34 @@ def Op.mono? : Op → Option Mono
   | .parseInt => some ⟨[.text], .opt .int, Text.parseInt⟩
   | .range => some ⟨[.int, .int], .list .int, fun a b => (List.range (b - a).toNat).map (fun (k : Nat) => a + (k : Int))⟩
   | .sum => some ⟨[.list .int], .int, fun l => l.foldl (· + ·) 0⟩
+  | .addDays => some ⟨[.scalar .date, .int], .opt (.scalar .date), fun d n => if Scalar.holds .date (.int (d + n)) then some (d + n) else none⟩
+  | .daysBetween => some ⟨[.scalar .date, .scalar .date], .int, fun a b => b - a⟩
+  | .year => some ⟨[.scalar .date], .int, Calendar.year⟩
+  | .month => some ⟨[.scalar .date], .int, Calendar.month⟩
+  | .day => some ⟨[.scalar .date], .int, Calendar.day⟩
+  | .weekday => some ⟨[.scalar .date], .int, Calendar.weekday⟩
+  | .hour => some ⟨[.scalar .time], .int, Calendar.hour⟩
+  | .minute => some ⟨[.scalar .time], .int, Calendar.minute⟩
+  | .second => some ⟨[.scalar .time], .int, Calendar.second⟩
+  | .nanosecond => some ⟨[.scalar .time], .int, Calendar.nanosecond⟩
+  | .dateOf => some ⟨[.scalar .instant], .scalar .date, Calendar.dateOf⟩
+  | .timeOf => some ⟨[.scalar .instant], .scalar .time, Calendar.timeOf⟩
+  | .instant => some ⟨[.scalar .date, .scalar .time], .scalar .instant, Calendar.instantOf⟩
+  | .addDuration => some ⟨[.scalar .instant, .scalar .duration], .opt (.scalar .instant),
+      fun i d => if Scalar.holds .instant (.int (i + d)) then some (i + d) else none⟩
+  | .seconds => some ⟨[.int], .scalar .duration, fun n => n * Calendar.nanosPerSecond⟩
+  | .nanoseconds => some ⟨[.int], .scalar .duration, fun n => n⟩
+  | .toSeconds => some ⟨[.scalar .duration], .int, fun d => d / Calendar.nanosPerSecond⟩
+  | .toNanoseconds => some ⟨[.scalar .duration], .int, fun d => d⟩
+  | .parseDate => some ⟨[.text], .opt (.scalar .date), Calendar.parseDate⟩
+  | .parseTime => some ⟨[.text], .opt (.scalar .time), Calendar.parseTime⟩
+  | .parseInstant => some ⟨[.text], .opt (.scalar .instant),
+      fun t => (Calendar.parseInstant t).filter (fun i => Scalar.holds .instant (.int i))⟩
+  | .parseDuration => some ⟨[.text], .opt (.scalar .duration), Calendar.parseDuration⟩
+  | .dateToText => some ⟨[.scalar .date], .text, Calendar.dateText⟩
+  | .timeToText => some ⟨[.scalar .time], .text, Calendar.timeText⟩
+  | .instantToText => some ⟨[.scalar .instant], .text, Calendar.instantText⟩
+  | .durationToText => some ⟨[.scalar .duration], .text, Calendar.durationText⟩
   | .toHex => some ⟨[.scalar .bytes], .text, Bytes.toHex⟩
   | .fromHex => some ⟨[.text], .opt (.scalar .bytes), Bytes.fromHex⟩
   | .toBase64 => some ⟨[.scalar .bytes], .text, Bytes.toBase64⟩
