@@ -252,9 +252,6 @@ def runRun : IO Unit := do
     ((do moduleOf (← loaded (graph [handoff "a" "Int"] [])) "f").map (fun t => has t
       "def run(input: int) -> Rest:\n    \"\"\"Runs f from its start, a, until the run rests.\"\"\"\n    return HandedOff(\"f\", \"a\", input)\n")).toOption
     (some true)
-  let effect := "{\"name\":\"a\",\"kind\":\"effect\",\"in\":\"Int\",\"out\":\"| Done\",\"ends\":[\"Done\"]}"
-  expectError "an effect node is refused by name" (do moduleOf (← loaded (graph [effect] [])) "f")
-    ["can't yet emit", "an effect node", "node a"]
   let many := fnNode "a" "{ xs: List Int }" "| Done | Go" "if length(in.xs) == 0 then Done else Go"
   let gather := "{\"name\":\"g\",\"kind\":\"effect\",\"in\":\"{ from: { }, results: List (| Done)? }\",\"out\":\"| Done\",\"ends\":[\"Done\"],\"gathers\":\"each-one\"}"
   expectError "an each edge or its gathering node is refused by name"
@@ -439,12 +436,12 @@ def runWrite : IO Unit := do
   let b : Emit.File := ⟨"deep/b.json", "{}\n"⟩
   let manifest := fun (paths : List String) => (⟨"flow-manifest.json",
     (Lean.Json.mkObj [("files", .arr (paths.map (fun p => Lean.Json.mkObj [("path", .str p)])).toArray)]).compress⟩ : Emit.File)
-  expectEq "a first write writes everything" (← Emit.writeOut dir [a, b, manifest ["a.py", "deep/b.json"]]) (3, 0, 0)
-  expectEq "a second writes nothing" (← Emit.writeOut dir [a, b, manifest ["a.py", "deep/b.json"]]) (0, 3, 0)
+  expectEq "a first write writes everything" (← Emit.writeOut dir [a, b, manifest ["a.py", "deep/b.json"]]) (3, 0, 0, 0)
+  expectEq "a second writes nothing" (← Emit.writeOut dir [a, b, manifest ["a.py", "deep/b.json"]]) (0, 3, 0, 0)
   IO.FS.writeFile (dir / "mine.txt") "kept"
   IO.FS.writeFile (dir / "a.py") "edited by hand\n"
   expectEq "an edited file is written again, a file no longer listed goes"
-    (← Emit.writeOut dir [a, manifest ["a.py"]]) (2, 0, 1)
+    (← Emit.writeOut dir [a, manifest ["a.py"]]) (2, 0, 1, 0)
   expectEq "the edit is gone" (← IO.FS.readFile (dir / "a.py")) "one\n"
   expectEq "the stale file is gone" (← (dir / "deep/b.json").pathExists) false
   expectEq "a file the generator never wrote stays" (← IO.FS.readFile (dir / "mine.txt")) "kept"

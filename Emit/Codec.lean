@@ -221,10 +221,14 @@ def codecModule (nm : Named) (flows : List Flow) : Except String String := do
      "            return {\"handedOff\": node, \"input\": INPUT_TO_JSON[(flow, node)](input)}",
      "        case NoEdge(flow, node, output, matching):",
      "            return {\"noEdge\": node, \"matching\": list(matching), \"output\": OUTPUT_TO_JSON[(flow, node)](output)}",
+     "        case Waiting(flow, node):",
+     "            return {\"waiting\": node}",
+     "        case Unanswered(flow, node, input):",
+     "            return {\"unanswered\": node, \"input\": INPUT_TO_JSON[(flow, node)](input)}",
      "    raise TypeError(f\"not a rest: {rest!r}\")"]]
   let names := sortedNames (nm.records.map (·.2) ++ nm.cases.map (·.2) ++ nm.unions.map (·.2))
   let head := ["from __future__ import annotations", "", "import json", "import re", "from typing import Any, Callable", "",
-    "from ._runtime import Ended, HandedOff, NoEdge, Rest"]
+    "from ._runtime import Ended, HandedOff, NoEdge, Rest, Unanswered, Waiting"]
     ++ (if names.isEmpty then [] else [s!"from .types import {", ".intercalate names}"])
     ++ ["", "_EXACT = 2**53", "", ""] ++ codecHelpers
   pure ("\n".intercalate head ++ "\n\n\n" ++ "\n\n\n".intercalate (blocks.map (fun b => "\n".intercalate b)) ++ "\n")

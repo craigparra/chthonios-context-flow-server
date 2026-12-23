@@ -34,7 +34,55 @@ class NoEdge:
     matching: list[str]
 
 
-Rest = Ended | HandedOff | NoEdge
+@dataclass(frozen=True)
+class Waiting:
+    """A gathering node answered Wait: some run it gathers hasn't finished."""
+
+    flow: str
+    node: str
+
+
+@dataclass(frozen=True)
+class Unanswered:
+    """An effect or relation node gave no answer."""
+
+    flow: str
+    node: str
+    input: Any
+
+
+@dataclass(frozen=True)
+class UnansweredCall:
+    """A provided interface had no answer for a call the node needed."""
+
+    flow: str
+    node: str
+    interface: str
+    arguments: tuple
+
+
+Rest = Ended | HandedOff | NoEdge | Waiting | Unanswered | UnansweredCall
+
+
+class ContractBroken(Exception):
+    """What the caller supplied for a node isn't one of the node's cases, or breaks the node's ensures. The run
+    stops: nothing proved of the flow covers what would follow."""
+
+    def __init__(self, flow: str, node: str, input: Any, output: Any) -> None:
+        super().__init__(f"{flow}, node {node}: the output {output!r} isn't what the node promises for {input!r}")
+        self.flow = flow
+        self.node = node
+        self.input = input
+        self.output = output
+
+
+class NoAnswer(Exception):
+    """A provided interface has no answer for these arguments."""
+
+    def __init__(self, interface: str, *arguments: Any) -> None:
+        super().__init__(f"{interface} has no answer for {arguments!r}")
+        self.interface = interface
+        self.arguments = arguments
 
 
 @dataclass(frozen=True)

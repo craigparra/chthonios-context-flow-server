@@ -140,13 +140,78 @@ def bindFunctions (f : Flow) (n : Node) (inT outT : String) : M (List (List Stri
         ++ indent (out ++ cb.stmts ++ [s!"return {cb.expr}"])]
   pure (blocks, needs)
 
+def ensuresFn (n : Node) : String := s!"_ensures_{nodeFn n}"
+
+/-- `_ensures_<node>`: whether an output keeps the node's `ensures`, for an input. -/
+def ensuresFunction (f : Flow) (n : Node) (inT outT : String) : M (List String × List String) := do
+  let head := s!"def {ensuresFn n}(input: {inT}, output: {outT}) -> bool:"
+  match n.ensures with
+  | none => pure ([head, s!"    \"\"\"{n.name} promises nothing of its output.\"\"\"", "    return True"], [])
+  | some ens => do
+    let (c, sc) ← located s!"flow {f.name}, node {n.name}"
+      ((compile [("out", .union n.outW), ("in", n.inTy)] .bool ens).run
+        (Scope.start (← get) f n [("out", "output"), ("in", "input")]))
+    pure ([head, "    \"\"\"Whether an output keeps what " ++ n.name ++ " promises: " ++ docText n.ensuresText ++ "\"\"\""]
+      ++ indent (c.stmts ++ [s!"return {c.expr}"]), sc.needs)
+
+/-- The flows `f` runs that need something supplied, each once, in the file's order. -/
+def suppliedSubs (flows : List Flow) (f : Flow) : List Flow :=
+  let named := f.nodes.filterMap (·.sub) ++ f.edges.filterMap (·.via)
+  flows.filter (fun g => named.contains g.name && (flowNeeds flows g).supplied)
+
+/-- The fields of a flow's `Supplied`: each effect or relation node, then each flow it runs that has one. -/
+def suppliedFields (flows : List Flow) (f : Flow) : List (String × (Node ⊕ Flow)) :=
+  let nodes := f.nodes.filter isSupplied
+  let subs := suppliedSubs flows f
+  (distinct (nodes.map nodeFn ++ subs.map flowModuleName)).zip (nodes.map Sum.inl ++ subs.map Sum.inr)
+
+def suppliedField (flows : List Flow) (f : Flow) (name : String) : String :=
+  (((suppliedFields flows f).find? (fun (_, x) => match x with
+    | .inl n => n.name == name
+    | .inr g => g.name == name)).map (·.1)).getD name
+
+/-- `Supplied`, and `bodies`, which fills one from the body files. -/
+def suppliedBlocks (flows : List Flow) (f : Flow) : M (List (List String)) := do
+  let fields := suppliedFields flows f
+  if fields.isEmpty then return []
+  let mut lines : List String := []
+  let mut fills : List String := []
+  for (name, x) in fields do
+    match x with
+    | .inl n =>
+      lines := lines ++ [s!"{name}: Callable[[{← tyName (inputHint n) n.inTy}], {← tyName (outputHint n) (.union n.out)} | None]"]
+      fills := fills ++ [s!"{name}=_bodies.{nodeFn n},"]
+    | .inr g =>
+      lines := lines ++ [s!"{name}: {subModule g}.Supplied"]
+      fills := fills ++ [s!"{name}={subModule g}.bodies(),"]
+  pure [["@dataclass(frozen=True)", "class Supplied:",
+      s!"    \"\"\"What the caller supplies to {f.name}: a function for each effect or relation node. One may return None,",
+      "    for no answer.\"\"\"", ""] ++ indent lines,
+    ["def bodies() -> Supplied:", s!"    \"\"\"What the body files under bodies/ supply.\"\"\"", "    return Supplied("]
+      ++ indent (indent fills) ++ ["    )"]]
+
 /-- Everything a module holds for one node. -/
 def nodeBlocks (flows : List Flow) (f : Flow) (n : Node) : M (List (List String) × List String) := do
   if n.gathers.isSome then refuseNode f n "a node that gathers"
   match n.kind with
   | .handoff => pure ([], [])
-  | .effect => refuseNode f n "an effect node"
-  | .relation => refuseNode f n "a relation node"
+  | .effect | .relation => do
+    let inT ← tyName (inputHint n) n.inTy
+    let outT ← tyName (outputHint n) (.union n.out)
+    let (ens, needs0) ← ensuresFunction f n inT outT
+    let (edges, needs1) ← edgesFunction f n inT outT
+    let (after, needs2) ← afterOutput f n
+    let (binds, needs3) ← bindFunctions f n inT outT
+    let classes ← n.out.toList.mapM (fun (c, ct) => caseClass c ct)
+    let isCase := match classes with
+      | [one] => s!"isinstance(output, {one})"
+      | many => s!"isinstance(output, ({", ".intercalate many}))"
+    let broken := s!"raise ContractBroken({pyString f.name}, {pyString n.name}, input, output)"
+    let at_ := [s!"def {atFn n}(input: {inT}, state: _State) -> Rest | Goto:"] ++ indent (
+      [s!"output = state.supplied.{suppliedField flows f n.name}(input)", "if output is None:",
+       s!"    return Unanswered({pyString f.name}, {pyString n.name}, input)",
+       s!"if not {isCase} or not {ensuresFn n}(input, output):", "    " ++ broken] ++ after)
+    pure ([ens, edges] ++ binds ++ [at_], needs0 ++ needs1 ++ needs2 ++ needs3)
   | .function | .flow => do
     let inT ← tyName (inputHint n) n.inTy
     let outT ← tyName (outputHint n) (.union n.out)
@@ -168,7 +233,7 @@ def nodeBlocks (flows : List Flow) (f : Flow) (n : Node) : M (List (List String)
         arms := arms ++ (if ct == Ty.unit then [s!"case Ended(case={pyString c}):"] ++ indent [s!"output = {cls}()"]
           else [s!"case Ended(case={pyString c}, value=value):"] ++ indent [s!"output = {cls}(value)"])
       let at_ := [s!"def {atFn n}(input: {inT}{st}) -> Rest | Goto:"] ++ indent (
-        [s!"rest = {subModule g}.run(input)", "match rest:"] ++ indent (arms ++ ["case _:"] ++ indent ["return rest"])
+        [s!"rest = {subModule g}.run(input{if (flowNeeds flows g).supplied then s!", state.supplied.{suppliedField flows f g.name}" else ""})", "match rest:"] ++ indent (arms ++ ["case _:"] ++ indent ["return rest"])
         ++ after)
       pure ([edges] ++ binds ++ [at_], needs1 ++ needs2 ++ needs3)
 
@@ -203,28 +268,37 @@ def flowModule (flows : List Flow) (f : Flow) : M (String × List String) := do
   let st := if fn.any then ", state" else ""
   let budget := "{" ++ ", ".intercalate ((f.edges.filter (·.bound.isSome)).map (fun e => s!"{pyString e.name}: {e.bound.getD 0}")) ++ "}"
   let goes := if start.kind == .handoff then [s!"return HandedOff({pyString f.name}, {pyString start.name}, input)"]
-    else (if fn.any then [s!"state = _State({", ".intercalate (if fn.budget then [s!"budget={budget}"] else [])})"] else [])
+    else (if fn.any then [s!"state = _State({", ".intercalate ((if fn.budget then [s!"budget={budget}"] else [])
+        ++ (if fn.supplied then ["supplied=bodies() if supplied is None else supplied"] else []))})"] else [])
       ++ [s!"step = {atFn start}(input{st})", "while isinstance(step, Goto):", s!"    step = step.at(step.input{st})", "return step"]
-  let run := [s!"def run(input: {inT}) -> Rest:",
-    s!"    \"\"\"Runs {f.name} from its start, {start.name}, until the run rests.\"\"\""] ++ indent goes
+  let params := if fn.supplied then ", supplied: Supplied | None = None" else ""
+  let doc := if fn.supplied then
+      [s!"    \"\"\"Runs {f.name} from its start, {start.name}, until the run rests. `supplied` answers for each effect and",
+       "    relation node. Without it, the body files do.\"\"\""]
+    else [s!"    \"\"\"Runs {f.name} from its start, {start.name}, until the run rests.\"\"\""]
+  let run := [s!"def run(input: {inT}{params}) -> Rest:"] ++ doc ++ indent goes
+  let supplied ← suppliedBlocks flows f
   let state := if fn.any then
       [["@dataclass", "class _State:", s!"    \"\"\"What one run of {f.name} carries from node to node.\"\"\"", ""]
-        ++ indent (if fn.budget then ["budget: dict[str, int]"] else [])]
+        ++ indent ((if fn.budget then ["budget: dict[str, int]"] else []) ++ (if fn.supplied then ["supplied: Supplied"] else []))]
     else []
-  blocks := state ++ blocks
+  blocks := supplied ++ state ++ blocks
   let binds := if f.edges.isEmpty then [] else
     [["# The bind of each edge, by the edge's name."] ++ ["_BINDS = {"] ++ indent (f.edges.map (fun e => s!"{pyString e.name}: {bindFn e},")) ++ ["}"]]
   let body := "\n\n\n".intercalate ((blocks ++ [run] ++ binds).map (fun b => "\n".intercalate b))
   let words := wordsIn body
   let nm ← get
   let typeNames := sortedNames ((nm.records.map (·.2) ++ nm.cases.map (·.2) ++ nm.unions.map (·.2)).filter words.contains)
-  let runtime := sortedNames ((["Ended", "Goto", "HandedOff", "NoEdge", "Rest"] ++ needs).filter words.contains)
-  let subs := (f.nodes.filterMap (fun n => n.sub.bind (findFlow flows))).foldl
+  let runtime := sortedNames ((["ContractBroken", "Ended", "Goto", "HandedOff", "NoEdge", "Rest", "Unanswered"] ++ needs).filter words.contains)
+  let subs := ((f.nodes.filterMap (·.sub) ++ f.edges.filterMap (·.via)).filterMap (findFlow flows)).foldl
     (fun acc g => if acc.any (·.name == g.name) then acc else acc ++ [g]) []
   let subs := (subs.toArray.qsort (fun a b => flowModuleName a < flowModuleName b)).toList
   let imports := ["from __future__ import annotations", ""]
-    ++ (if fn.any then ["from dataclasses import dataclass", ""] else [])
+    ++ (if fn.any then ["from dataclasses import dataclass"] else [])
+    ++ (if words.contains "Callable" then ["from typing import Callable"] else [])
+    ++ (if fn.any then [""] else [])
     ++ subs.map (fun g => s!"from . import {flowModuleName g} as {subModule g}")
+    ++ (if f.nodes.any isSupplied then [s!"from .bodies import {flowModuleName f} as _bodies"] else [])
     ++ [s!"from ._runtime import {", ".intercalate runtime}"]
     ++ (if typeNames.isEmpty then [] else [s!"from .types import {", ".intercalate typeNames}"])
   pure ("\n".intercalate imports ++ "\n\n\n" ++ body ++ "\n", sortedNames needs)

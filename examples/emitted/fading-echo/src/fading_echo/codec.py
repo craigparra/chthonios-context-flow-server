@@ -5,7 +5,7 @@ import json
 import re
 from typing import Any, Callable
 
-from ._runtime import Ended, HandedOff, NoEdge, Rest
+from ._runtime import Ended, HandedOff, NoEdge, Rest, Unanswered, Waiting
 from .types import Echoed, EchoedValue, FadeInput, JoinInput, Pieces, SplitTextInput, Spoken, SpokenValue
 
 _EXACT = 2**53
@@ -248,4 +248,8 @@ def rest_to_json(rest: Rest) -> Any:
             return {"handedOff": node, "input": INPUT_TO_JSON[(flow, node)](input)}
         case NoEdge(flow, node, output, matching):
             return {"noEdge": node, "matching": list(matching), "output": OUTPUT_TO_JSON[(flow, node)](output)}
+        case Waiting(flow, node):
+            return {"waiting": node}
+        case Unanswered(flow, node, input):
+            return {"unanswered": node, "input": INPUT_TO_JSON[(flow, node)](input)}
     raise TypeError(f"not a rest: {rest!r}")

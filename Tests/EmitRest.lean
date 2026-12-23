@@ -42,4 +42,61 @@ def runLoop : IO Unit := do
     (valOf c "rest").compress == "{\"handedOff\":\"h\",\"input\":{\"n\":1}}"))
   expectEq "and nothing is missing" missing.length 0
 
+def relationFlow : String :=
+  graph ["{\"name\":\"a\",\"kind\":\"relation\",\"in\":\"{ n: Int }\",\"out\":\"| Picked { m: Int }\",\"ends\":[\"Picked\"],\"ensures\":\"out == Picked({ m: in.n })\"}"] []
+
+def effectFlow (withNode : Bool) : String :=
+  let effect := "{\"name\":\"ask\",\"kind\":\"effect\",\"in\":\"Int\",\"out\":\"| Done\",\"ends\":[\"Done\"]}"
+  let fn := fnNode "a" "Int" "| Done | Go" "if in == 0 then Done else Go"
+  if withNode then graph [fn, effect] [edgeJson "to-ask" "a" "Go" "ask" "in"]
+  else graph [fnNode "a" "Int" "| Done" "Done"] []
+
+def runSupplied : IO Unit := do
+  let corpus ← flowsOf "examples/corpus-check.json"
+  let item := (moduleOf corpus "check-item").toOption.getD ""
+  check "a flow with effect nodes has Supplied, a function for each" (has item (
+    "@dataclass(frozen=True)\nclass Supplied:\n" ++
+    "    \"\"\"What the caller supplies to check-item: a function for each effect or relation node. One may return None,\n" ++
+    "    for no answer.\"\"\"\n\n" ++
+    "    check_claim: Callable[[ClaimValue], CheckClaimOutput | None]\n" ++
+    "    check_unit: Callable[[ClaimValue], CheckClaimOutput | None]\n"))
+  check "bodies fills one from the body files" (has item (
+    "def bodies() -> Supplied:\n    \"\"\"What the body files under bodies/ supply.\"\"\"\n    return Supplied(\n" ++
+    "        check_claim=_bodies.check_claim,\n        check_unit=_bodies.check_unit,\n    )\n"))
+  check "a node that promises nothing has a check that holds" (has item
+    "def _ensures_check_claim(input: ClaimValue, output: CheckClaimOutput) -> bool:\n    \"\"\"check-claim promises nothing of its output.\"\"\"\n    return True\n")
+  check "an effect node asks what was supplied, rests where there is no answer, and stops at a broken contract" (has item (
+    "def _at_check_claim(input: ClaimValue, state: _State) -> Rest | Goto:\n" ++
+    "    output = state.supplied.check_claim(input)\n" ++
+    "    if output is None:\n" ++
+    "        return Unanswered(\"check-item\", \"check-claim\", input)\n" ++
+    "    if not isinstance(output, (Judged, Failed2)) or not _ensures_check_claim(input, output):\n" ++
+    "        raise ContractBroken(\"check-item\", \"check-claim\", input, output)\n"))
+  check "run takes what is supplied, or the body files" (has item (
+    "def run(input: Item, supplied: Supplied | None = None) -> Rest:\n"))
+  check "and keeps it in the state" (has item "    state = _State(supplied=bodies() if supplied is None else supplied)\n")
+  let rel := (do moduleOf (← loaded relationFlow) "f")
+  check "a relation node's ensures is a check of the output" (has (rel.toOption.getD "") (
+    "    \"\"\"Whether an output keeps what a promises: out == Picked({ m: in.n })\"\"\"\n" ++
+    "    return output == Picked(PickedValue(m=input.n))\n"))
+  -- Body files: made once, kept through an edit, kept when the node goes.
+  let dir : System.FilePath := ".lake/emit-bodies-test"
+  if ← dir.pathExists then IO.FS.removeDirAll dir
+  let pkg := fun (withNode : Bool) => (do
+    Emit.package (Tests.Command.parse (effectFlow withNode)) (← loaded (effectFlow withNode)) "f" { package := "p" } "sound")
+  let first := (pkg true).toOption.getD []
+  let body := "src/p/bodies/f/ask.py"
+  check "an effect node has a body file, marked once" ((first.find? (·.path == body)).map (·.once) == some true)
+  check "the body says it isn't written" (((first.find? (·.path == body)).map (fun f => has f.content
+    "def ask(input: int) -> Done | None:\n    \"\"\"The effect node ask of f. Return None when there is no answer.\"\"\"\n    raise NotImplementedError(\"ask of f has no body yet\")\n")).getD false)
+  let (w, _, _, k) ← Emit.writeOut dir first
+  check "a first write writes the body" (w == first.length && k == 0)
+  IO.FS.writeFile (dir / body) "mine\n"
+  let (w2, _, _, k2) ← Emit.writeOut dir first
+  expectEq "a second leaves an edited body, and says so" (w2, k2) (0, 1)
+  expectEq "the edit is there" (← IO.FS.readFile (dir / body)) "mine\n"
+  let (_, _, _, k3) ← Emit.writeOut dir ((pkg false).toOption.getD [])
+  expectEq "the body stays when its node leaves the flow" ((← IO.FS.readFile (dir / body)), k3) ("mine\n", 1)
+  check "the generated file beside it goes" (!(← (dir / "src/p/bodies/f/__init__.py").pathExists))
+
 end Tests.EmitRest

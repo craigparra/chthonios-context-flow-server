@@ -91,4 +91,14 @@ def camel (name : String) : String :=
 /-- The name with `_` after it when Python keeps the word for itself. -/
 def safe (name : String) : String := if pyKeywords.contains name then name ++ "_" else name
 
+/-- Each wanted name, or that with a number after it where an earlier one took it. -/
+def distinct (wanted : List String) (taken : List String := []) : List String :=
+  (wanted.foldl (fun (acc : List String × List String) w =>
+    let pick := (([w] ++ (List.range 1000).map (fun i => s!"{w}_{i + 2}")).find? (fun c => !acc.2.contains c)).getD w
+    (acc.1 ++ [pick], pick :: acc.2)) ([], taken)).1
+
+/-- A text as it can stand inside a docstring. -/
+def docText (s : String) : String :=
+  " ".intercalate ((((s.replace "\\" "/").replace "\"" "'").replace "\n" " ").splitOn " " |>.filter (· != ""))
+
 end Emit

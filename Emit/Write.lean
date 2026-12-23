@@ -18,16 +18,20 @@ def listedIn (dir : System.FilePath) : IO (List String) := do
     return files.filterMap (fun f => (f.getObjValAs? String "path").toOption)
 
 /-- Writes `files` under `dir`. A file whose bytes are the same is left alone. A file the last manifest listed and
-this package doesn't have is removed. Nothing else in the folder is touched. Gives how many were written, left
-unchanged and removed. -/
-def writeOut (dir : System.FilePath) (files : List File) : IO (Nat × Nat × Nat) := do
+this package doesn't have is removed. A body file that is there is kept as it is, and none is ever removed. Nothing
+else in the folder is touched. Gives how many were written, left unchanged, removed and kept. -/
+def writeOut (dir : System.FilePath) (files : List File) : IO (Nat × Nat × Nat × Nat) := do
   let old ← listedIn dir
   let mut written := 0
   let mut unchanged := 0
   let mut removed := 0
+  let mut kept := 0
   for f in files do
     if !safePath f.path then throw (IO.userError s!"won't write outside the folder: {f.path}")
     let path := dir / f.path
+    if f.once && (← path.pathExists) then
+      kept := kept + 1
+      continue
     let same ← (do
       if ← path.pathExists then pure ((← IO.FS.readBinFile path) == f.content.toUTF8) else pure false)
     if same then unchanged := unchanged + 1
@@ -36,9 +40,12 @@ def writeOut (dir : System.FilePath) (files : List File) : IO (Nat × Nat × Nat
       IO.FS.writeBinFile path f.content.toUTF8
       written := written + 1
   for p in old do
+    if (⟨p, ""⟩ : File).once then
+      if !files.any (·.path == p) && (← (dir / p).pathExists) then kept := kept + 1
+      continue
     if safePath p && !files.any (·.path == p) && (← (dir / p).pathExists) then
       IO.FS.removeFile (dir / p)
       removed := removed + 1
-  return (written, unchanged, removed)
+  return (written, unchanged, removed, kept)
 
 end Emit
