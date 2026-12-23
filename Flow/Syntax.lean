@@ -153,34 +153,6 @@ inductive Arms where
 end
 
 mutual
-/-- Whether the expression uses what `language 2` added, anywhere: a call of a built-in operation, or `sort_by`. -/
-def Expr.hasCall : Expr → Bool
-  | .lit _ | .var _ => false
-  | .field e _ => e.hasCall
-  | .record fs => fs.hasCall
-  | .tag _ p => p.hasCall
-  | .ite c t e => c.hasCall || t.hasCall || e.hasCall
-  | .matchOn e arms => e.hasCall || arms.hasCall
-  | .letIn _ e body => e.hasCall || body.hasCall
-  | .bin _ l r => l.hasCall || r.hasCall
-  | .not e => e.hasCall
-  | .listOp op xs _ body => op == .sortBy || xs.hasCall || body.hasCall
-  | .length xs => xs.hasCall
-  | .fold xs init _ _ body => xs.hasCall || init.hasCall || body.hasCall
-  | .listLit es => es.hasCall
-  | .call _ _ => true
-def EFields.hasCall : EFields → Bool
-  | .nil => false
-  | .cons _ e rest => e.hasCall || rest.hasCall
-def Exprs.hasCall : Exprs → Bool
-  | .nil => false
-  | .cons e rest => e.hasCall || rest.hasCall
-def Arms.hasCall : Arms → Bool
-  | .nil => false
-  | .cons _ _ body rest => body.hasCall || rest.hasCall
-end
-
-mutual
 /-- A type as it is written in the flow language. -/
 def Ty.show : Ty → String
   | .bool => "Bool" | .int => "Int" | .text => "Text" | .opaque => "Opaque"

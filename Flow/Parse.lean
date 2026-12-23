@@ -240,19 +240,32 @@ def parseTy (env : TyEnv) (src : String) : Except String Ty := do
     | some t => pure t
     | none => throw s!"line {line}, column {col}: no type is called {n}") raw
 
-/-- The language a flow is written in: 1 unless its declarations begin with `language 2`. -/
-def languageDecl : P Nat := do
+/-- The version of the language this program reads, as major and minor. A minor adds to the language and changes
+nothing a flow already says. A major may change what a flow means. -/
+def languageVersion : Nat × Nat := (1, 0)
+
+/-- A flow's declarations may begin with `language MAJOR` or `language MAJOR.MINOR`. A flow needn't say: without it
+the flow is read as this program's language. A version this program doesn't read is refused, so that a flow written
+for a later language is never misread by an earlier program. -/
+def languageDecl : P Unit := do
   if (← peek).tok == .ident "language" then
     advance
     let tk ← peek
-    match tk.tok with
-    | .int 2 => advance; return 2
-    | .int 1 => advance; return 1
-    | _ => throw s!"line {tk.line}, column {tk.col}: language {tk.tok.show} isn't known. This program reads language 1 and language 2"
-  else return 1
+    let number : P Nat := do
+      match (← peek).tok with
+      | .int n => if n < 0 then failAt tk "a version, as major.minor" else advance; return n.toNat
+      | _ => failAt tk "a version, as major.minor"
+    let major ← number
+    let minor ← if (← peek).tok == .sym "." then (do advance; number) else pure 0
+    let (ours, oursMinor) := languageVersion
+    let reads := s!"This program reads language {ours}.{oursMinor}"
+    if major == 0 then
+      throw s!"line {tk.line}, column {tk.col}: language {major}.{minor} isn't a version of the flow language. {reads}"
+    if major > ours || (major == ours && minor > oursMinor) then
+      throw s!"line {tk.line}, column {tk.col}: language {major}.{minor} is newer than this program. {reads}"
 
-def typeDefs : P (Nat × List (String × RawTy × Nat × Nat)) := do
-  let language ← languageDecl
+def typeDefs : P (List (String × RawTy × Nat × Nat)) := do
+  languageDecl
   let mut defs := []
   repeat
     let tk ← peek
@@ -265,11 +278,11 @@ def typeDefs : P (Nat × List (String × RawTy × Nat × Nat)) := do
       expectSym "="
       defs := defs ++ [(n, ← rawTy, nt.line, nt.col)]
     | _ => failAt nt "the name of a type, starting with a capital letter"
-  return (language, defs)
+  return defs
 
 /-- A flow's type definitions, each with its names replaced. A type may not refer to itself. -/
-def parseDecls (src : String) : Except String (Nat × TyEnv) := do
-  let (language, defs) ← runP typeDefs src
+def parseTypes (src : String) : Except String TyEnv := do
+  let defs ← runP typeDefs src
   if let some n := firstRepeat (defs.map (·.1)) then
     throw s!"the type {n} is defined twice"
   let rec expand (path : List String) (fuel : Nat) (n : String) (line col : Nat) : Except String Ty :=
@@ -281,9 +294,7 @@ def parseDecls (src : String) : Except String (Nat × TyEnv) := do
         | some (_, raw, _, _) => resolve (expand (n :: path) fuel) raw
         | none => throw s!"line {line}, column {col}: no type is called {n}"
   let types ← defs.mapM (fun (n, _, line, col) => do pure (n, ← expand [] (defs.length + 1) n line col))
-  pure (language, types)
-
-def parseTypes (src : String) : Except String TyEnv := (parseDecls src).map (·.2)
+  pure types
 
 def unitExpr : Expr := .record .nil
 

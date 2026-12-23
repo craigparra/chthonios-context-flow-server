@@ -121,11 +121,10 @@ unsafe def run : IO Unit := do
     refuse "text that isn't Lean" "this is not a proof" []
     refuse "nothing at all" "" []
 
-  -- Flows written before `language 2` check as they did.
-  check "the corpus check doesn't declare a language" (!has (← IO.FS.readFile corpus) "language")
+  -- Flows written before the operations check as they did.
   let old ← flowsOf corpus
   let (oldSettled, _) ← Prove.settle env old (old.map (fun f => checkFlow old f 3 10000)) []
-  expectEq "the corpus flows are sound without language 2" (oldSettled.map (fun c => (c.flow, c.status)))
+  expectEq "the corpus flows are sound, as before the operations" (oldSettled.map (fun c => (c.flow, c.status)))
     [("check-item", "sound"), ("corpus-check", "sound")]
   check "and each obligation is proved by flow_auto" ((oldSettled.flatMap bys).all (·.2 == "auto"))
 

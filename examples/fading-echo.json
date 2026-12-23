@@ -3,7 +3,6 @@
     {
       "name": "echo-words",
       "start": "fade",
-      "types": "language 2",
       "nodes": [
         {
           "name": "fade",
@@ -52,7 +51,6 @@
     {
       "name": "echo-text",
       "start": "split-text",
-      "types": "language 2",
       "nodes": [
         {
           "name": "split-text",

@@ -39,20 +39,21 @@ def calls : IO Unit := do
   expectError "a call with an argument of the wrong type" (tyOf ctx none "default(in.n, \"x\")") ["Int"]
   expectError "a call of nothing known" (tyOf ctx none "nosuch(1)") ["no operation is called nosuch"]
   expectEq "a name is still a name when no bracket follows" (tyOf [("default", .int)] none "default + 1").toOption (some .int)
-  expectError "a flow that calls an operation must say language 2"
-    (fileWith "" "Done { n: default(in.n, 0) }") ["calls need", "language 2"]
-  check "and with it the flow loads" (fileWith "language 2" "Done { n: default(in.n, 0) }").toOption.isSome
-  check "language 2 may come before types"
-    (fileWith "language 2\ntype T = | A" "Done { n: default(in.n, 0) }").toOption.isSome
-  expectError "no other language is known" (fileWith "language 3" "Done { n: 0 }") ["language 3"]
-  check "a flow without calls needs no declaration" (fileWith "" "Done { n: 0 }").toOption.isSome
-  -- From the review: sort_by is written like the older list operations, and is as new as a call.
-  expectError "a flow that uses sort_by must say language 2"
-    (fileWith "" "Done { n: length(sort_by([3, 1], x => x)) }") ["calls need", "language 2"]
-  check "and with it the flow loads"
-    (fileWith "language 2" "Done { n: length(sort_by([3, 1], x => x)) }").toOption.isSome
-  check "an older list operation needs no declaration"
-    (fileWith "" "Done { n: length(map([3, 1], x => x)) }").toOption.isSome
+  -- The language's version is major.minor. A minor only adds, a major may break. This program reads 1.0, and a
+  -- flow needn't say so.
+  check "a flow that calls an operation needs no declaration" (fileWith "" "Done { n: default(in.n, 0) }").toOption.isSome
+  check "nor does one that uses sort_by"
+    (fileWith "" "Done { n: length(sort_by([3, 1], x => x)) }").toOption.isSome
+  check "a flow may say language 1" (fileWith "language 1" "Done { n: default(in.n, 0) }").toOption.isSome
+  check "or language 1.0, before its types"
+    (fileWith "language 1.0\ntype T = | A" "Done { n: default(in.n, 0) }").toOption.isSome
+  expectError "a later minor is newer than this program" (fileWith "language 1.1" "Done { n: 0 }")
+    ["language 1.1", "newer", "reads language 1.0"]
+  expectError "a later major is newer too" (fileWith "language 2" "Done { n: 0 }") ["language 2.0", "newer", "reads language 1.0"]
+  expectError "language 0 isn't one" (fileWith "language 0" "Done { n: 0 }") ["language 0.0", "reads language 1.0"]
+  expectError "a version is two numbers at most" (fileWith "language 1.0.0" "Done { n: 0 }") ["line 1"]
+  expectError "a version is numbers" (fileWith "language one" "Done { n: 0 }") ["a version", "major.minor"]
+  expectError "the declaration comes first" (fileWith "type T = | A\nlanguage 1" "Done { n: 0 }") ["line 2"]
 
 def textOps : IO Unit := do
   expectEq "size counts code points" (int "size(\"é😀\")") (i 2)

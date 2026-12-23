@@ -101,8 +101,12 @@ A transform, a guard, an `ensures`, a `bind` or an `each` can call these. A call
 value for every argument of its types: one that can fail gives an optional. So nothing in the language can fail, and
 theorem 1 covers each operation.
 
-A flow that calls one, or uses `sort_by`, declares `language 2`, as the first line of its `types`. A flow that calls none needs no
-declaration, and checks as it did before the operations were added.
+A flow that calls none checks as it did before the operations were added.
+
+The language has a version, `major.minor`, and this program reads 1.0. A minor adds to the language and changes
+nothing a flow already says. A major may change what a flow means. A flow needn't say which it is written in. It
+may, with `language 1` or `language 1.0` as the first line of its `types`, and a flow that names a later version is
+refused: "language 1.1 is newer than this program. This program reads language 1.0".
 
 Text is a sequence of Unicode code points, and every count and index is in code points, from 0.
 
@@ -542,8 +546,9 @@ Recorded as they are made.
   `join_split` can be proved.
 - `sort` is an insertion sort. It is stable by construction and simple to reason about. Generated code uses its
   language's own stable sort.
-- A flow that uses a call declares `language 2`. The loader refuses a call without it, so an older reader is never
-  handed a flow it would misread.
+- The operations are part of language 1.0. Nothing read the language before them, so they needed no new version.
+  The version is `major.minor`, with no patch: a fix to the program doesn't change the language. A flow needn't
+  declare it, and one that names a later version is refused, so an earlier program never misreads a later flow.
 - The fading echo's `fade` counts the pieces it has seen, to know the first. The count of lines can't say, because
   the first piece may be empty.
 - For a node that isn't a function, the search tries every output of the node's type that meets its `ensures`.
