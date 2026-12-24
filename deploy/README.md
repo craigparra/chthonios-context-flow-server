@@ -88,4 +88,4 @@ for r in flow-events-topic flow-events-forward flow-verbs; do
 done
 ```
 
-The four verbs then fail with a 500. Everything else about a flow still works.
+The five verbs then fail with a 500. Everything else about a flow still works.

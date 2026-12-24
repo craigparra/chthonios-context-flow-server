@@ -55,6 +55,16 @@ verb() {
   pass "$2 on $1: HTTP $4, $5"
 }
 
+# emitted NAME FIELD: a field of a FlowEmit's spec.flow, or "absent".
+emitted() {
+  curl -sS "$base/namespaces/$ns/FlowEmit/$1?$flow_api" | python3 -c '
+import json, sys
+try:
+    print(json.load(sys.stdin)["spec"]["flow"][sys.argv[1]])
+except (KeyError, TypeError, ValueError):
+    print("absent")' "$2"
+}
+
 # Deletes the namespace and everything in it.
 clean() { delete "$base/namespaces/$ns?limit=500"; }
 trap 'clean; rm -rf "$work"' EXIT
@@ -140,6 +150,9 @@ settles "'status': 'open'"
 [ "$(field echo-words-check obligations.0.by)" = auto ] || fail "the guards are settled by $(field echo-words-check obligations.0.by)"
 pass "the echo's guards are proved by flow_auto"
 becomes echo-text-check open
+# An open flow isn't emitted unless that is asked for, and a refusal keeps no record.
+verb echo-text emit '{"binding":{"package":"fading_echo"}}' 400 'is open'
+[ "$(emitted echo-text-fading_echo verdict)" = absent ] || fail "a refused emit kept a record"
 apply "$work/proofs.yaml"
 becomes echo-words-check sound
 becomes echo-text-check sound
@@ -151,6 +164,27 @@ verb echo-words run "{\"input\":$(cat examples/fading-echo-in.json)}" 200 'one t
 # A text keeps its repeated delimiter on every line.
 verb echo-text run "{\"input\":$(cat examples/echo-text-in.json)}" 200 'one  two three\none  two\none'
 verb echo-text run '{"input":{"text":",a,,b","delimiter":","}}' 200 ',a,,b\n,a'
+
+# The emit. The verb replies with the package and keeps a record of it. The toolkit's command writes the folder, and
+# the package's own tests pass with the image's Python.
+verb echo-text emit '{}' 400 "required property 'binding' not found"
+verb echo-text emit '{"binding":{"package":"fading_echo"}}' 200 '"verdict":"sound"'
+[ "$(emitted echo-text-fading_echo graph)" = "$(field echo-text-check graph)" ] \
+  || fail "the record's graph is $(emitted echo-text-fading_echo graph), and the check's is $(field echo-text-check graph)"
+pass "the emit record and the check name the graph alike: $(emitted echo-text-fading_echo graph)"
+chth="${CHTH_CTX:-node ../chthonios-context-agents/bin/cli.js}"
+$chth flow emit echo-text --base "$base" --namespace "$ns" --package fading_echo --out "$work/echo" > "$work/emit.json" \
+  || fail "chth-ctx flow emit: $(cat "$work/emit.json")"
+grep -q '"written": 17' "$work/emit.json" || fail "the first emit wrote: $(cat "$work/emit.json")"
+[ "$(shasum -a 256 "$work/echo/flow-manifest.json" | cut -d' ' -f1)" = "$(emitted echo-text-fading_echo output)" ] \
+  || fail "the folder's manifest isn't the record's output"
+pass "the folder is the emit the record names"
+$chth flow emit echo-text --base "$base" --namespace "$ns" --package fading_echo --out "$work/echo" > "$work/emit.json"
+grep -q '"written": 0' "$work/emit.json" || fail "a second emit wrote: $(cat "$work/emit.json")"
+pass "a second emit writes nothing"
+docker run --rm -v "$work/echo:/p:ro" -w /p --entrypoint python "${FLOW_IMAGE:-chthonios/context-flow-server:local}" \
+  -B -m unittest discover -s tests > "$work/tests.txt" 2>&1 || fail "the emitted package's tests: $(tail -5 "$work/tests.txt")"
+pass "the emitted package's tests: $(tail -1 "$work/tests.txt")"
 
 delete "$base/namespaces/$ns/Proof/fade-says-each-word-once?$flow_api"
 becomes echo-words-check open

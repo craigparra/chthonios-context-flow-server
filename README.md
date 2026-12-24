@@ -615,14 +615,16 @@ The package imports only Python's standard library, and needs Python 3.12.
 
 - **The flow is checked first,** with `--proofs`. A flow that is `unsound` isn't emitted. One that is `open` isn't
   emitted unless `--allow-open` is given, and the manifest records which it was.
-- **Without `--out`,** the command prints JSON: `files`, each with its `path` and `content`, and the `digest`, the
-  `generator`, the `flow` and the `binding`.
+- **Without `--out`,** the command prints JSON: `files`, each with its `path` and `content`, and `once` on a body
+  file, and the `digest`, the `output`, the `verdict`, the `generator`, the `flow` and the `binding`. `output` is the
+  SHA-256 of `flow-manifest.json`, which lists every file's. It is what [the `emit` verb](#the-service) replies.
 - **With `--out`,** a file whose bytes are the same is left alone, and a file the last manifest listed and this
   package doesn't have is removed. Nothing else in the folder is touched. Don't edit a generated file: change the
   flow or the binding, and emit again.
 - **`--binding FILE`** names the `language`, the `component` and the `package`. Only `python` and `library` exist
   yet. Without it the package is named after the flow file.
-- **The digest** is the SHA-256 of the flow file's JSON, compact, with each object's keys in order.
+- **The digest** is the SHA-256 of the flow file's JSON, compact, with each object's keys in order. `flow digest FILE`
+  prints it. It reads the JSON and nothing of the flows, so a file with faults has one too.
 
 **Nothing in a checked flow is refused.** Every type, operation and kind of node and edge has Python. Only a name
 is refused, with both names in the message: two nodes or two edges of one flow, two flows, or two provided
@@ -812,7 +814,7 @@ result differs from the stored one, and deletes the `FlowCheck` of a flow that i
 | Field of a `FlowCheck` | Holds |
 |---|---|
 | `status` | `sound`, `open` or `unsound`, as [above](#check-a-flow) |
-| `graph` | The SHA-256 of the flow and the flows it runs, as exported. It is absent when they can't be exported |
+| `graph` | The digest of the flow and the flows it runs, as exported: what `flow digest` prints, and what an emit of the same graph records. It is absent when they can't be exported |
 | `faults` | Each fault's `subject` and `message`. A graph that can't be exported or loaded has one, whose subject is the flow. So has a check that didn't finish, because the program died or ran out of time: its `status` is `open`, and it has no obligations |
 | `obligations`, `unreached` | What `flow check --json` prints. Each obligation has its statement in Lean, how it was proved, and why each stored proof of it failed. One that calls a provided interface has `assumes`: each contract its proof may use, as `interface` and `ensures` |
 | `checks`, `computedBy` | The `Flow`, and the service's version with the time |
@@ -832,7 +834,7 @@ curl -s "$echo_ns/FlowCheck/echo-words-check?apiVersion=flow.chthonios.org/v1" |
 curl -s "$echo_ns/FlowCheck/echo-text-check?apiVersion=flow.chthonios.org/v1" | python3 -m json.tool
 ```
 
-**It answers four verbs on a stored `Flow`,** each through the Chthonios server:
+**It answers five verbs on a stored `Flow`,** each through the Chthonios server:
 
 ```sh
 flows=http://127.0.0.1:18080/iac/namespaces/context-flows/Flow
@@ -842,6 +844,7 @@ ask corpus-check check '{}'
 ask check-item step '{"node": "route-item", "input": {"tag": "Claim", "value": {"id": "claim-1"}}}'
 ask corpus-check run '{"input": {"corpus": "handbook"}}'
 ask corpus-check judge '{"node": "summarise-check", "input": {"name": "c1-final"}, "output": {"tag": "Summary", "value": {"passed": 2, "failed": 0}}}'
+ask corpus-check emit '{"binding": {"package": "corpus_check"}}'
 ```
 
 | Verb | Replies |
@@ -850,9 +853,28 @@ ask corpus-check judge '{"node": "summarise-check", "input": {"name": "c1-final"
 | `step` | What [`flow step`](#step-a-node) prints. `answers` in the body does what `--answers` does |
 | `run` | What [`flow run`](#run-a-flow) prints. `answers` in the body does what `--answers` does |
 | `judge` | What [`flow judge`](#judge-an-output) prints. `answers` in the body does what `--answers` does |
+| `emit` | What [`flow emit`](#emit-a-flow-as-software) prints without `--out`, and `record`, the name of the `FlowEmit` it kept. `binding` in the body needs a `package`. `allowOpen` does what `--allow-open` does |
 
 A verb is refused with a 400 and the reason when its body doesn't fit the verb's schema, when the flow has a fault, or when
 the program refuses the request. A flow that isn't stored is a 404.
+
+**It keeps a record of each emit, and no files.** An emit passes the flow, the stored proofs of every flow in the
+package, and the binding to the program, which checks the flow before it emits. The service writes a `FlowEmit` named
+`<flow>-<package>` and replies with the files. It writes the record only when it differs from the stored one, and a
+refused emit keeps none. A check of the namespace deletes the `FlowEmit` of a flow that is gone. The record's fields
+are in [the vocabulary's page](../chthonios-context/flow/index.md).
+
+| To know | Compare |
+|---|---|
+| Whether the flow has changed since it was emitted | The `FlowEmit`'s `graph` with the `FlowCheck`'s `graph` |
+| Whether a folder is that emit | The SHA-256 of the folder's `flow-manifest.json` with the `FlowEmit`'s `output` |
+
+[`chth-ctx flow emit`](../chthonios-context-agents/docs/flow.md), in the toolkit, calls the verb and writes the folder:
+
+```sh
+chth-ctx flow emit echo-text --namespace context-flows-echo --package fading_echo \
+  --base http://127.0.0.1:18080/iac --out /tmp/echo
+```
 
 ## The theorems
 
@@ -1071,6 +1093,12 @@ Recorded as they are made.
   would rest at different calls.
 - A fixture makes up what a provided interface answers, taking the values at the edges of its result's type in
   turn. With the first value alone a guard that calls an interface would never go the other way.
+- The graph's digest is Lean's, for a `FlowCheck` too. The service once hashed the exported JSON itself, and the two
+  digests of one graph differed. Now `flow digest` gives the one a check stores and an emit records.
+- An emit record is a kind of its own, `FlowEmit`, one for each flow and package. It holds digests and never files, so
+  Chthonios can say what a graph generates and whether a folder is current without holding the software.
+- The `emit` verb needs the package's name. The program would name it after the file it is given, and the service's
+  file has no name worth keeping.
 - A fixture's digest for `hash.sha256` is the real one, from `Emit/Sha256.lean`: no value at the edges of `Bytes` is
   32 bytes long, so nothing else keeps the contract.
 - The package's runtime lifts Python's limit on the digits of a whole number when it is imported. The setting is

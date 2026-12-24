@@ -29,11 +29,16 @@ are in `chthonios-session-work`.
 - **`Flow/` imports only `Lean.Data.Json` and `Lean.ToExpr`.** Whatever needs the elaborator goes in `Prove/`.
 - **The service in `service/` holds no meaning.** It moves JSON between Chthonios and the Lean program. Only Chthonios
   calls it, and it calls only Chthonios. It keeps no state.
-- **Nothing may make the service hear its own writes.** No Route passes a `FlowCheck`, and `events.py` ignores one.
+- **Nothing may make the service hear its own writes.** No Route passes a `FlowCheck` or a `FlowEmit`, and `events.py`
+  ignores both.
 - **The verbs are in two places:** `flow/verbs.yaml` in `chthonios-context` and `service/flow_service/app.py`. Change them
   together. `deploy/e2e.sh` tests them on the demo stack.
 - **The exporter, `service/flow_service/resources.py`, only reshapes.** It never parses, checks or evaluates
   the flow language. If it needs to know what a text field means, the work belongs in Lean.
+- **The service keeps no files and no digest of its own.** A `FlowEmit` holds what the program printed: the graph's
+  digest, the output's, the verdict. The service never hashes a flow or a package itself.
+- **The emit record is in three places:** `checker.py` here, and the Turtle and `shape.yaml` of the `flow` vocabulary.
+  Change them together.
 - **The service never judges a proof.** It passes the stored `Proof`s to the program with the flow, at every check,
   and writes what the program found. It keeps no record that a proof once held.
 - **The image's Lean library is what `flow library` lists.** The Dockerfile copies those modules and no others. Don't
