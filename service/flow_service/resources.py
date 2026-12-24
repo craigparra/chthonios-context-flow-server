@@ -18,6 +18,7 @@ It uses nothing outside Python's own library, and runs on Python 3.9, so that to
 """
 import argparse
 import json
+import re
 import sys
 import urllib.error
 import urllib.parse
@@ -211,8 +212,19 @@ def _group(doc, group, fields):
     return what, {k: v for k, v in found.items() if v is not None}
 
 
+# What Chthonios takes as the name of a resource or a namespace. A reference is put into a URL, so nothing else is
+# fetched: the server checks a resource against its schema only when it is created, and an update may hold anything.
+_NAME = re.compile(r"[A-Za-z0-9]([A-Za-z0-9_.-]{0,251}[A-Za-z0-9])?")
+_LANGUAGE_API = re.compile(re.escape(BIND) + r"-[a-z0-9]+\.chthonios\.org/v1")
+
+
+def is_name(text):
+    """Whether the text can be the name of a stored resource or of a namespace."""
+    return isinstance(text, str) and _NAME.fullmatch(text) is not None and ".." not in text
+
+
 def _direction_key(what, ref):
-    if not isinstance(ref, dict) or not isinstance(ref.get("name"), str) or not isinstance(ref.get("namespace"), str):
+    if not isinstance(ref, dict) or not is_name(ref.get("name")) or not is_name(ref.get("namespace")):
         raise FlowExportError(f"{what}: expected a reference to a Direction, with its namespace and its name")
     return ref["namespace"].lower(), ref["name"].lower()
 
@@ -259,8 +271,9 @@ def profile_ref(binding):
     its name. A profile is of a language's binding vocabulary, and nothing else is fetched as one."""
     what, fields = _group(binding, BIND, BINDING_FIELDS)
     ref = fields.get("profile")
-    if not isinstance(ref, dict) or not isinstance(ref.get("name"), str) or ref.get("kind") != "Profile" \
-            or not str(ref.get("apiVersion") or "").startswith(BIND + "-"):
+    if not isinstance(ref, dict) or not is_name(ref.get("name")) or ref.get("kind") != "Profile" \
+            or not (ref.get("namespace") is None or is_name(ref.get("namespace"))) \
+            or not isinstance(ref.get("apiVersion"), str) or _LANGUAGE_API.fullmatch(ref["apiVersion"]) is None:
         raise FlowExportError(f"{what}: profile: expected a reference to a Profile of a language's vocabulary, such as flow-bind-py.chthonios.org/v1")
     return ref["apiVersion"], ref.get("namespace") or None, ref["name"]
 

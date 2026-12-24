@@ -414,3 +414,75 @@ def test_a_record_of_plan_2c_is_never_read_as_the_bindings(world):
     assert ask(client).json()["current"] is False
     assert verb(client, "emit", EMIT).json()["record"] == BINDING
     assert server.get(FLOW, NS, "FlowEmit", "corpus-check-corpus_check") == old
+
+
+# What the review of plan 3b found
+
+def unsupported(server, api):
+    """Chthonios answers a read of a kind it doesn't have with a 400, not a 404."""
+    import httpx
+    real = server.get
+
+    def get(a, ns, kind, name):
+        if a == api:
+            request = httpx.Request("GET", f"http://chthonios/iac/namespaces/{ns}/{kind}/{name}")
+            raise httpx.HTTPStatusError("400", request=request, response=httpx.Response(400, text=f'"{a}/{kind} not supported."', request=request))
+        return real(a, ns, kind, name)
+    server.get = get
+
+
+def test_a_profile_of_a_language_that_is_not_installed_is_a_400_that_names_it_and_check_says_so(world):
+    server, lean, _, client = world
+    binding = server.get(BIND, NS, "Binding", BINDING)
+    binding["spec"]["flow-bind"]["profile"] = {"apiVersion": "flow-bind-js.chthonios.org/v1", "kind": "Profile", "name": "node-library"}
+    server.put(binding)
+    unsupported(server, "flow-bind-js.chthonios.org/v1")
+    r = verb(client, "emit", EMIT)
+    assert r.status_code == 400 and "node-library" in r.json()["error"] and "not supported" in r.json()["error"]
+    got = ask(client)
+    assert got.status_code == 200 and got.json()["emits"] is False and "node-library" in got.json()["reasons"][0]
+    assert server.applied == [] and lean.calls == []
+
+
+@pytest.mark.parametrize("name", ["corpus-check-python\n", "a/b", "..", "", "a b", "x" * 254])
+def test_emit_takes_only_a_name_as_its_binding(world, name):
+    server, lean, _, client = world
+    r = verb(client, "emit", {"binding": name})
+    assert r.status_code == 400 and "name" in r.json()["error"] and lean.calls == []
+
+
+@pytest.mark.parametrize("where,value", [("namespace", 7), ("namespace", "a/b"), ("namespace", ".."), ("name", "a?b/../c"), ("name", 7)])
+def test_a_profile_reference_that_is_no_name_is_a_400_and_nothing_is_fetched_for_it(world, where, value):
+    server, lean, _, client = world
+    binding = server.get(BIND, NS, "Binding", BINDING)
+    binding["spec"]["flow-bind"]["profile"][where] = value
+    server.put(binding)
+    fetched = []
+    real = server.get
+    server.get = lambda a, ns, kind, name: (fetched.append(kind), real(a, ns, kind, name))[1]
+    r = verb(client, "emit", EMIT)
+    assert r.status_code == 400 and "profile" in r.json()["error"] and "Profile" not in fetched
+    assert ask(client).json()["emits"] is False
+
+
+def test_a_direction_reference_that_is_no_name_is_a_400(world):
+    server, _, _, client = world
+    profile = server.get("flow-bind-py.chthonios.org/v1", NS, "Profile", "python-careful")
+    profile["spec"]["flow-bind-py"]["naming"]["namespace"] = "../x"
+    server.put(profile)
+    r = verb(client, "emit", EMIT)
+    assert r.status_code == 400 and "naming" in r.json()["error"]
+
+
+def test_a_binding_of_the_same_name_as_a_record_of_plan_2c_is_not_current(world):
+    server, _, _, client = world
+    other = server.get(BIND, NS, "Binding", BINDING)
+    other["metadata"]["name"] = "corpus-check-corpus_check"
+    server.put(other)
+    server.put({"apiVersion": FLOW, "kind": "FlowEmit", "metadata": {"name": "corpus-check-corpus_check", "namespace": NS},
+                "spec": {"flow": {"emits": {"apiVersion": FLOW, "kind": "Flow", "name": "corpus-check"},
+                                  "binding": {"language": "python", "component": "library", "package": "corpus_check"},
+                                  "graph": "0" * 64, "output": "0" * 64, "generator": "0.2.0", "verdict": "sound"}}})
+    assert ask(client, name="corpus-check-corpus_check").json()["current"] is False
+    assert verb(client, "emit", {"binding": "corpus-check-corpus_check"}).status_code == 200
+    assert emitted(server, "corpus-check-corpus_check")["spec"]["flow"]["binding"]["kind"] == "Binding"

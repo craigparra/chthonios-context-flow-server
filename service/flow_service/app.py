@@ -22,7 +22,7 @@ from .checker import Checker, NoSuchBinding, NoSuchFlow, RecordRefused
 from .client import Chthonios
 from .events import namespace_of
 from .lean import Lean, LeanRefused
-from .resources import FlowExportError
+from .resources import FlowExportError, is_name
 from .worker import Debouncer
 
 log = logging.getLogger("flow")
@@ -96,7 +96,7 @@ def create_app(checker: Checker, debouncer: Debouncer) -> FastAPI:
                 return refusal(400, f"{verb} needs the field {field}")
         if not isinstance(body.get("node", ""), str):
             return refusal(400, "the field node must be a node's name")
-        if kind != "binding" and not isinstance(body.get("binding", ""), str):
+        if kind != "binding" and "binding" in body and not is_name(body["binding"]):
             return refusal(400, "the field binding must be the name of a Binding in the flow's namespace")
         try:
             return JSONResponse(await run_in_threadpool(answer, verb, ns, name, body, kind))

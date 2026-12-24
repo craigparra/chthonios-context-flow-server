@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests the flow service through a Chthonios server, end to end, in about two minutes:
+# Tests the flow service through a Chthonios server, end to end, in about five minutes:
 #
 #   deploy/e2e.sh [base]          the base defaults to http://127.0.0.1:18080/iac, the demo stack
 #
@@ -204,6 +204,15 @@ pass "a check of a binding stores nothing"
 apply "$work/orphan.yaml"
 verb corpus-check emit '{"binding":"orphan"}' 400 'no-such-profile'
 asks orphan '{}' '"emits":false'
+# A profile of a language whose vocabulary the server doesn't have is named too. Chthonios answers that read with a 400.
+sed -e 's/"name": "orphan"/"name": "foreign"/' -e 's|"flow-bind-py.chthonios.org/v1", "kind": "Profile"|"flow-bind-e2e.chthonios.org/v1", "kind": "Profile"|' \
+  "$work/orphan.yaml" > "$work/foreign.yaml"
+grep -q 'flow-bind-e2e.chthonios.org/v1' "$work/foreign.yaml" || fail "the script didn't write a binding of another language"
+apply "$work/foreign.yaml"
+verb corpus-check emit '{"binding":"foreign"}' 400 'flow-bind-e2e.chthonios.org/v1'
+asks foreign '{}' '"emits":false'
+# A binding's name is a name: one that ends in a new line isn't looked for.
+verb corpus-check emit '{"binding":"orphan\n"}' 400 'must be the name of a Binding'
 grep -qF 'no-such-profile' "$work/asked.json" || fail "the check doesn't name the profile: $(cat "$work/asked.json")"
 # A direction of this script's own. As it is stored, it is an instruction, and its text reaches the package as written.
 apply "$work/odd-instructed.yaml"
@@ -263,7 +272,7 @@ verb echo-text run '{"input":{"text":",a,,b","delimiter":","}}' 200 ',a,,b\n,a'
 # the package's own tests pass with the image's Python.
 verb echo-text emit '{}' 400 "required property 'binding' not found"
 # What plan 2c took: a binding as an object, and a record that holds three words. The server refuses both.
-verb echo-text emit '{"binding":{"package":"fading_echo"}}' 400 'binding'
+verb echo-text emit '{"binding":{"package":"fading_echo"}}' 400 'string expected'
 code="$(curl -sS -o "$work/apply.txt" -w '%{http_code}' -X POST "$base/resources" -H 'Content-Type: application/yaml' --data-binary "@$work/old-record.yaml")"
 [ "$code" != 200 ] && [ "$(emitted echo-text-fading_echo graph)" = absent ] || fail "the server kept a record of the old shape: HTTP $code"
 pass "a record of the old shape is refused when it is written"

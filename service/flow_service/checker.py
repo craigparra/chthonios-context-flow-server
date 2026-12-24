@@ -133,13 +133,25 @@ class Checker:
         if doc is None:
             raise NoSuchBinding(name)
         api, profile_ns, profile_name = profile_ref(doc)
-        profile = self.client.get(api, profile_ns or ns, "Profile", profile_name)
+        try:
+            profile = self.client.get(api, profile_ns or ns, "Profile", profile_name)
+        except httpx.HTTPStatusError as e:
+            # Chthonios answers 400 for a kind it doesn't have, such as the Profile of a language that isn't installed.
+            if e.response.status_code >= 500:
+                raise
+            raise FlowExportError(f"the Binding {doc['metadata']['name']}: it names the Profile {profile_ns or ns}/{profile_name} "
+                                  f"of {api}, and the Chthonios server refuses to read it: {e.response.text.strip()[:300]}") from e
         if profile is None:
             raise FlowExportError(f"the Binding {doc['metadata']['name']}: it names the Profile {profile_ns or ns}/{profile_name} "
                                   f"of {api}, and no Profile is there")
         directions = {}
         for key in direction_refs(doc, profile):
-            found = self.client.get(BIND_API, key[0], "Direction", key[1])
+            try:
+                found = self.client.get(BIND_API, key[0], "Direction", key[1])
+            except httpx.HTTPStatusError as e:
+                if e.response.status_code >= 500:
+                    raise
+                found = None
             if found is not None:
                 directions[key] = found
         return doc, export_binding(doc, profile, directions)
