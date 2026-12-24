@@ -158,16 +158,17 @@ class CheckUnitTest(unittest.TestCase):
 class RunTest(unittest.TestCase):
     """Whole runs of check-item, held to how Lean's evaluator says each rests."""
 
+    entry = staticmethod(check_item.run)
     cases = _cases("run.json")
 
     def check(self, name: str) -> None:
         case = self.cases[name]
         if "broken" in case:
             with self.assertRaises(ContractBroken) as raised:
-                check_item.run(codec.INPUT_FROM_JSON[("check-item", "route-item")](case["in"]), _given.supplied("check-item", case["answers"]))
+                self.entry(codec.INPUT_FROM_JSON[("check-item", "route-item")](case["in"]), _given.supplied("check-item", case["answers"]))
             self.assertEqual((raised.exception.flow, raised.exception.node), (case["broken"]["flow"], case["broken"]["node"]))
             return
-        rest = check_item.run(codec.INPUT_FROM_JSON[("check-item", "route-item")](case["in"]), _given.supplied("check-item", case["answers"]))
+        rest = self.entry(codec.INPUT_FROM_JSON[("check-item", "route-item")](case["in"]), _given.supplied("check-item", case["answers"]))
         self.same(codec.rest_to_json(rest), case["rest"])
 
     def same(self, got: object, want: object) -> None:

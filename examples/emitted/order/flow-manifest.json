@@ -30,7 +30,7 @@
    "path": "tests/fixtures/reads.json"},
   {"sha256": "752365db138bc4759c28667586f20a6ba94b00671e1b8d776844554a74317660",
    "path": "tests/fixtures/scalars.json"},
-  {"sha256": "c955152bf012d8f8b3050fb5117217ecdc76967d66c39ea5bcda43ec26fbf2fc",
+  {"sha256": "450cca8a7d2a3d9cad7528c027b8ec507b236342246ee6435d1ca28ee3642982",
    "path": "tests/test_order_total.py"},
   {"sha256": "e5dc93eceb31c3fc89244b3a600551e4701c7c2751ac95970145b750d288b80c",
    "path": "tests/test_reads.py"},

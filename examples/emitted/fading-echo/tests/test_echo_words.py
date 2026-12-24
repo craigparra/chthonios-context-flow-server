@@ -112,11 +112,12 @@ class JoinTest(unittest.TestCase):
 class RunTest(unittest.TestCase):
     """Whole runs of echo-words, held to how Lean's evaluator says each rests."""
 
+    entry = staticmethod(echo_words.run)
     cases = _cases("run.json")
 
     def check(self, name: str) -> None:
         case = self.cases[name]
-        rest = echo_words.run(codec.INPUT_FROM_JSON[("echo-words", "fade")](case["in"]))
+        rest = self.entry(codec.INPUT_FROM_JSON[("echo-words", "fade")](case["in"]))
         self.same(codec.rest_to_json(rest), case["rest"])
 
     def same(self, got: object, want: object) -> None:

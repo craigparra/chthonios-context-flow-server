@@ -206,16 +206,17 @@ class SummariseCheckTest(unittest.TestCase):
 class RunTest(unittest.TestCase):
     """Whole runs of corpus-check, held to how Lean's evaluator says each rests."""
 
+    entry = staticmethod(corpus_check.run)
     cases = _cases("run.json")
 
     def check(self, name: str) -> None:
         case = self.cases[name]
         if "broken" in case:
             with self.assertRaises(ContractBroken) as raised:
-                corpus_check.run(codec.INPUT_FROM_JSON[("corpus-check", "check-corpus")](case["in"]), _given.supplied("corpus-check", case["answers"]))
+                self.entry(codec.INPUT_FROM_JSON[("corpus-check", "check-corpus")](case["in"]), _given.supplied("corpus-check", case["answers"]))
             self.assertEqual((raised.exception.flow, raised.exception.node), (case["broken"]["flow"], case["broken"]["node"]))
             return
-        rest = corpus_check.run(codec.INPUT_FROM_JSON[("corpus-check", "check-corpus")](case["in"]), _given.supplied("corpus-check", case["answers"]))
+        rest = self.entry(codec.INPUT_FROM_JSON[("corpus-check", "check-corpus")](case["in"]), _given.supplied("corpus-check", case["answers"]))
         self.same(codec.rest_to_json(rest), case["rest"])
 
     def same(self, got: object, want: object) -> None:

@@ -53,11 +53,12 @@ class CountTest(unittest.TestCase):
 class RunTest(unittest.TestCase):
     """Whole runs of countdown, held to how Lean's evaluator says each rests."""
 
+    entry = staticmethod(countdown.run)
     cases = _cases("run.json")
 
     def check(self, name: str) -> None:
         case = self.cases[name]
-        rest = countdown.run(codec.INPUT_FROM_JSON[("countdown", "count")](case["in"]))
+        rest = self.entry(codec.INPUT_FROM_JSON[("countdown", "count")](case["in"]))
         self.same(codec.rest_to_json(rest), case["rest"])
 
     def same(self, got: object, want: object) -> None:

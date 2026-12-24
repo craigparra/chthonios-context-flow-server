@@ -260,7 +260,7 @@
    "path": "tests/fixtures/reads.json"},
   {"sha256": "ea38c314ac4c25ff21d5d2efe38e5775297c91f1aff09c59e4177853b14b24a1",
    "path": "tests/fixtures/scalars.json"},
-  {"sha256": "cce86a47f74aa0631a7f88bbaba9e7cb7640c529dcc72790d3d4a0a8e275e4bc",
+  {"sha256": "af9fa89df90b8e15d45cb3bd2bd933b89d293601a8bb1554135db2447befa10f",
    "path": "tests/test_ops.py"},
   {"sha256": "28131c61bf7c1921df178426a907c2f24895272f6ab2049cf2c37ccce955f799",
    "path": "tests/test_provided.py"},

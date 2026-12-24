@@ -243,6 +243,7 @@ class A1Test_2(unittest.TestCase):
 class RunTest(unittest.TestCase):
     """Whole runs of json, held to how Lean's evaluator says each rests."""
 
+    entry = staticmethod(json_flow.run)
     cases = _cases("run.json")
     answers = _provided("run.json")
 
@@ -251,10 +252,10 @@ class RunTest(unittest.TestCase):
         provided = _given.provided(case.get("provided", self.answers))
         if "broken" in case:
             with self.assertRaises(ContractBroken) as raised:
-                json_flow.run(codec.INPUT_FROM_JSON[("json", "run")](case["in"]), _given.supplied("json", case["answers"]), provided=provided)
+                self.entry(codec.INPUT_FROM_JSON[("json", "run")](case["in"]), _given.supplied("json", case["answers"]), provided=provided)
             self.assertEqual((raised.exception.flow, raised.exception.node), (case["broken"]["flow"], case["broken"]["node"]))
             return
-        rest = json_flow.run(codec.INPUT_FROM_JSON[("json", "run")](case["in"]), _given.supplied("json", case["answers"]), provided=provided)
+        rest = self.entry(codec.INPUT_FROM_JSON[("json", "run")](case["in"]), _given.supplied("json", case["answers"]), provided=provided)
         self.same(codec.rest_to_json(rest), case["rest"])
 
     def same(self, got: object, want: object) -> None:

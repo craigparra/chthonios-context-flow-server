@@ -62,11 +62,12 @@ class ATest(unittest.TestCase):
 class RunTest(unittest.TestCase):
     """Whole runs of inner, held to how Lean's evaluator says each rests."""
 
+    entry = staticmethod(inner.run)
     cases = _cases("run.json")
 
     def check(self, name: str) -> None:
         case = self.cases[name]
-        rest = inner.run(codec.INPUT_FROM_JSON[("inner", "a")](case["in"]))
+        rest = self.entry(codec.INPUT_FROM_JSON[("inner", "a")](case["in"]))
         self.same(codec.rest_to_json(rest), case["rest"])
 
     def same(self, got: object, want: object) -> None:

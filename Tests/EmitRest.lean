@@ -133,7 +133,7 @@ def runAnswers : IO Unit := do
   check "a package with bodies has tests for them, and what a test supplies"
     (["tests/_given.py", "tests/test_bodies.py"].all (fun p => pkg.any (·.path == p)))
   check "a run's test supplies the fixture's answers" ((pkg.find? (·.path == "tests/test_check_item.py")).map (fun f => has f.content
-    "rest = check_item.run(codec.INPUT_FROM_JSON[(\"check-item\", \"route-item\")](case[\"in\"]), _given.supplied(\"check-item\", case[\"answers\"]))") == some true)
+    "rest = self.entry(codec.INPUT_FROM_JSON[(\"check-item\", \"route-item\")](case[\"in\"]), _given.supplied(\"check-item\", case[\"answers\"]))") == some true)
 
 def runEach : IO Unit := do
   let corpus ← flowsOf "examples/corpus-check.json"

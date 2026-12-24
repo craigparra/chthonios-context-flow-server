@@ -60,16 +60,17 @@ class PickTest(unittest.TestCase):
 class RunTest(unittest.TestCase):
     """Whole runs of choose, held to how Lean's evaluator says each rests."""
 
+    entry = staticmethod(choose.run)
     cases = _cases("run.json")
 
     def check(self, name: str) -> None:
         case = self.cases[name]
         if "broken" in case:
             with self.assertRaises(ContractBroken) as raised:
-                choose.run(codec.INPUT_FROM_JSON[("choose", "pick")](case["in"]), _given.supplied("choose", case["answers"]))
+                self.entry(codec.INPUT_FROM_JSON[("choose", "pick")](case["in"]), _given.supplied("choose", case["answers"]))
             self.assertEqual((raised.exception.flow, raised.exception.node), (case["broken"]["flow"], case["broken"]["node"]))
             return
-        rest = choose.run(codec.INPUT_FROM_JSON[("choose", "pick")](case["in"]), _given.supplied("choose", case["answers"]))
+        rest = self.entry(codec.INPUT_FROM_JSON[("choose", "pick")](case["in"]), _given.supplied("choose", case["answers"]))
         self.same(codec.rest_to_json(rest), case["rest"])
 
     def same(self, got: object, want: object) -> None:

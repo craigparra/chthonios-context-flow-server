@@ -47,7 +47,7 @@
    "path": "tests/test_reads.py"},
   {"sha256": "80afe1f76604505f0f1db0a84b2ae9aa8c8fbf5e2914ea99b97bbd2b8174ec8a",
    "path": "tests/test_scalars.py"},
-  {"sha256": "54611bf9b00f96aaefe786af685ca28b38ce4f74bc6e16165b7b7f44a9321171",
+  {"sha256": "2eb2c3271a18422babb5083ca3ffb55a32115723c713fd8ec60c46fe0c2b7423",
    "path": "tests/test_zones.py"}],
  "digest": "30ca458fd0635c48d26cf8b2d0dc4d22c00963025b336fbb2b638fbce378d187",
  "cut": [],

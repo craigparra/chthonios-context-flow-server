@@ -3918,13 +3918,14 @@ class LongNumbersTest(unittest.TestCase):
 class RunTest(unittest.TestCase):
     """Whole runs of ops, held to how Lean's evaluator says each rests."""
 
+    entry = staticmethod(ops.run)
     cases = _cases("run.json")
     answers = _provided("run.json")
 
     def check(self, name: str) -> None:
         case = self.cases[name]
         provided = _given.provided(case.get("provided", self.answers))
-        rest = ops.run(codec.INPUT_FROM_JSON[("ops", "literals")](case["in"]), provided=provided)
+        rest = self.entry(codec.INPUT_FROM_JSON[("ops", "literals")](case["in"]), provided=provided)
         self.same(codec.rest_to_json(rest), case["rest"])
 
     def same(self, got: object, want: object) -> None:

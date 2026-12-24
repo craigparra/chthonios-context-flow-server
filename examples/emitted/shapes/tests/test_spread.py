@@ -97,11 +97,12 @@ class GTest(unittest.TestCase):
 class RunTest(unittest.TestCase):
     """Whole runs of spread, held to how Lean's evaluator says each rests."""
 
+    entry = staticmethod(spread.run)
     cases = _cases("run.json")
 
     def check(self, name: str) -> None:
         case = self.cases[name]
-        rest = spread.run(codec.INPUT_FROM_JSON[("spread", "st")](case["in"]))
+        rest = self.entry(codec.INPUT_FROM_JSON[("spread", "st")](case["in"]))
         self.same(codec.rest_to_json(rest), case["rest"])
 
     def same(self, got: object, want: object) -> None:

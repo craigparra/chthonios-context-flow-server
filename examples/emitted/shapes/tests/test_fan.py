@@ -103,16 +103,17 @@ class GatheredTest(unittest.TestCase):
 class RunTest(unittest.TestCase):
     """Whole runs of fan, held to how Lean's evaluator says each rests."""
 
+    entry = staticmethod(fan.run)
     cases = _cases("run.json")
 
     def check(self, name: str) -> None:
         case = self.cases[name]
         if "broken" in case:
             with self.assertRaises(ContractBroken) as raised:
-                fan.run(codec.INPUT_FROM_JSON[("fan", "spread")](case["in"]), _given.supplied("fan", case["answers"]))
+                self.entry(codec.INPUT_FROM_JSON[("fan", "spread")](case["in"]), _given.supplied("fan", case["answers"]))
             self.assertEqual((raised.exception.flow, raised.exception.node), (case["broken"]["flow"], case["broken"]["node"]))
             return
-        rest = fan.run(codec.INPUT_FROM_JSON[("fan", "spread")](case["in"]), _given.supplied("fan", case["answers"]))
+        rest = self.entry(codec.INPUT_FROM_JSON[("fan", "spread")](case["in"]), _given.supplied("fan", case["answers"]))
         self.same(codec.rest_to_json(rest), case["rest"])
 
     def same(self, got: object, want: object) -> None:

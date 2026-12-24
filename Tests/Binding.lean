@@ -191,4 +191,87 @@ def runProvided : IO Unit := do
     (has (tests none') "    \"\"\"hash.sha256 has no default: Standard has no answer for it.\"\"\"\n" && !has (tests none') "is the digest Lean computes")
   expectEq "the generator's version, now that a package's bytes differ" Emit.version "0.3.0"
 
+def exportsOf (kvs : List (String × List String)) : Json :=
+  .arr (kvs.map (fun (n, fs) => Json.mkObj [("name", .str n), ("flows", .arr (fs.map Json.str).toArray)])).toArray
+
+def emitWith (path flow package : String) (exports : List (String × List String)) : IO (Except String (List Emit.File)) := do
+  let flows ← Tests.Review.flowsOf path
+  let file ← Tests.Emit.readFile path
+  pure (do
+    let b ← read (binding [("binding", .str "b"), ("flow", .str flow), ("package", .str package), ("exports", exportsOf exports),
+      ("bodies", .null)] (profile [("provides", .null), ("bodies", .null)]))
+    Emit.package file flows flow b "sound")
+
+/-- The names a package exports. -/
+def runExports : IO Unit := do
+  let echoOf := fun (exports : List (String × List String)) => emitWith "examples/fading-echo.json" "echo-text" "fading_echo" exports
+  let echo := (← echoOf [("echo", ["echo-text", "echo-words"])]).toOption.getD []
+  expectEq "one name for two flows is one function, which runs the flow its input is of" (text echo "src/fading_echo/_exports.py")
+    ((text echo "src/fading_echo/codec.py").splitOn "\n" |>.headD "" |> (· ++ "\n" ++
+     "\"\"\"The names fading_echo exports, as its binding gives them.\"\"\"\n\n" ++
+     "from __future__ import annotations\n\n" ++
+     "from . import echo_text, echo_words\n" ++
+     "from ._runtime import Rest\n" ++
+     "from .types import FadeInput, SplitTextInput\n\n\n" ++
+     "def echo(input: SplitTextInput | FadeInput) -> Rest:\n" ++
+     "    \"\"\"Runs echo-text when given SplitTextInput and echo-words when given FadeInput, until the run rests.\"\"\"\n" ++
+     "    if isinstance(input, SplitTextInput):\n" ++
+     "        return echo_text.run(input)\n" ++
+     "    if isinstance(input, FadeInput):\n" ++
+     "        return echo_words.run(input)\n" ++
+     "    raise TypeError(f\"echo takes SplitTextInput or FadeInput, not {type(input).__name__}\")\n"))
+  let init := text echo "src/fading_echo/__init__.py"
+  check "the package exports it" (has init "from ._exports import echo\n" && has init "\"Waiting\", \"codec\", \"echo\", \"echo_text\", \"echo_words\"]")
+  let tests := text echo "tests/test_exports.py"
+  check "and holds it to each flow's own run fixtures, which Lean's evaluator made"
+    (has tests "import test_echo_text  # noqa: E402\nimport test_echo_words  # noqa: E402\n"
+      && has tests ("class EchoOfEchoTextTest(test_echo_text.RunTest):\n" ++
+        "    \"\"\"echo, given an input of echo-text, rests as Lean's evaluator says echo-text does.\"\"\"\n\n" ++
+        "    entry = staticmethod(fading_echo.echo)\n")
+      && has tests "class EchoOfEchoWordsTest(test_echo_words.RunTest):\n")
+  let runTest := text echo "tests/test_echo_text.py"
+  check "a flow's own run test goes through an entry that the export's test replaces"
+    (has runTest "    entry = staticmethod(echo_text.run)\n" && has runTest "        rest = self.entry(codec.INPUT_FROM_JSON[")
+  let plain := (← echoOf []).toOption.getD []
+  check "a binding that exports nothing has no such files"
+    (!plain.isEmpty && !plain.any (fun f => f.path == "src/fading_echo/_exports.py" || f.path == "tests/test_exports.py")
+      && !has (text plain "src/fading_echo/__init__.py") "_exports")
+  let order := (← emitWith "examples/order.json" "order-total" "order" [("total", ["order-total"])]).toOption.getD []
+  check "one name for one flow is that flow's run"
+    (has (text order "src/order/_exports.py") "\nfrom .order_total import run as total\n" && !has (text order "src/order/_exports.py") "def ")
+  -- What is refused, each by name
+  expectError "a name twice" (← echoOf [("echo", ["echo-text"]), ("Echo", ["echo-words"])]) ["Echo", "twice"]
+  expectError "a name the package has already: a module" (← echoOf [("echo_text", ["echo-text"])]) ["echo_text", "already"]
+  expectError "a type" (← echoOf [("FadeInput", ["echo-words"])]) ["FadeInput", "already"]
+  expectError "what a run may rest as" (← echoOf [("Ended", ["echo-words"])]) ["Ended", "already"]
+  expectError "run, which every flow's module has" (← echoOf [("run", ["echo-text"])]) ["run"]
+  expectError "a name Python keeps" (← echoOf [("class", ["echo-text"])]) ["class", "Python"]
+  expectError "a name that is no name" (← echoOf [("echo text", ["echo-text"])]) ["echo text", "name"]
+  expectError "a name that starts with _" (← echoOf [("_echo", ["echo-text"])]) ["_echo"]
+  expectError "a flow the package doesn't hold" (← echoOf [("echo", ["echo-text", "nope"])]) ["echo", "nope"]
+  expectError "a flow twice under one name" (← echoOf [("echo", ["echo-text", "Echo-Text"])]) ["echo", "echo-text", "twice"]
+  let two := fun (inner bind : String) =>
+    "{\"flows\":[{\"name\":\"f\",\"start\":\"a\",\"nodes\":[" ++
+    "{\"name\":\"a\",\"kind\":\"function\",\"in\":\"{ n: Int }\",\"out\":\"| Go { n: Int }\",\"transform\":\"Go({ n: in.n })\"}," ++
+    "{\"name\":\"b\",\"kind\":\"flow\",\"flow\":\"g\",\"in\":\"" ++ inner ++ "\",\"out\":\"| Done\",\"ends\":[\"Done\"]}]," ++
+    "\"edges\":[{\"name\":\"go\",\"from\":\"a\",\"case\":\"Go\",\"to\":\"b\",\"bind\":\"" ++ bind ++ "\"}]}," ++
+    "{\"name\":\"g\",\"start\":\"a\",\"nodes\":[{\"name\":\"a\",\"kind\":\"function\",\"in\":\"" ++ inner ++ "\",\"out\":\"| Done\",\"ends\":[\"Done\"],\"transform\":\"Done\"}],\"edges\":[]}]}"
+  let both := fun (src : String) => do
+    let flows ← Tests.Emit.loaded src
+    let b ← read (binding [("binding", .str "b"), ("flow", .str "f"), ("package", .str "p"), ("exports", exportsOf [("go", ["f", "g"])]),
+      ("bodies", .null)] (profile [("provides", .null), ("bodies", .null)]))
+    Emit.package (parse src) flows "f" b "sound"
+  expectError "two flows with one input, which no value tells apart" (both (two "{ n: Int }" "out")) ["go", "f", "g", "AInput"]
+  expectError "a flow whose input is no record, which no value says the flow of" (both (two "Int" "out.n")) ["go", "g", "record"]
+  check "two flows with inputs of their own may share a name" ((both (two "{ m: Int }" "{ m: out.n }")).isOk)
+  -- A flow with an effect node takes what the caller supplies, and the name passes it on.
+  let effect := (two "{ m: Int }" "{ m: out.n }").replace
+    "\"kind\":\"function\",\"in\":\"{ m: Int }\",\"out\":\"| Done\",\"ends\":[\"Done\"],\"transform\":\"Done\""
+    "\"kind\":\"effect\",\"in\":\"{ m: Int }\",\"out\":\"| Done\",\"ends\":[\"Done\"]"
+  let passed := text ((both effect).toOption.getD []) "src/p/_exports.py"
+  check "what a flow's run takes beside its input is passed on"
+    (has effect "\"kind\":\"effect\"" && has passed "from typing import Any\n"
+      && has passed "def go(input: AInput | BInput, *given: Any, **named: Any) -> Rest:\n"
+      && has passed "        return f.run(input, *given, **named)\n" && has passed "    Whatever else it is given goes to that flow's `run`.\"\"\"\n")
+
 end Tests.Binding

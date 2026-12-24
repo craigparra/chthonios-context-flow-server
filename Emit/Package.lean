@@ -345,17 +345,17 @@ def testModule (flows : List Flow) (b : Binding) (f : Flow) (nodes : List (Node 
   let given := (if fn.supplied then s!", _given.supplied({pyString f.name}, case[\"answers\"])" else "")
     ++ (if fn.provided then ", provided=provided" else "")
   let runClass := testClass "RunTest" s!"Whole runs of {f.name}, held to how Lean's evaluator says each rests."
-    (["cases = _cases(\"run.json\")"] ++ (if fn.provided then ["answers = _provided(\"run.json\")"] else []) ++ ["",
+    ([s!"entry = staticmethod({m}.run)", "cases = _cases(\"run.json\")"] ++ (if fn.provided then ["answers = _provided(\"run.json\")"] else []) ++ ["",
      "def check(self, name: str) -> None:",
      "    case = self.cases[name]"]
      ++ (if fn.provided then ["    provided = _given.provided(case.get(\"provided\", self.answers))"] else [])
      ++ (if fn.supplied then
        ["    if \"broken\" in case:",
         "        with self.assertRaises(ContractBroken) as raised:",
-        s!"            {m}.run(codec.INPUT_FROM_JSON[{key f.start}](case[\"in\"]){given})",
+        s!"            self.entry(codec.INPUT_FROM_JSON[{key f.start}](case[\"in\"]){given})",
         "        self.assertEqual((raised.exception.flow, raised.exception.node), (case[\"broken\"][\"flow\"], case[\"broken\"][\"node\"]))",
         "        return"] else []) ++ [
-     s!"    rest = {m}.run(codec.INPUT_FROM_JSON[{key f.start}](case[\"in\"]){given})",
+     s!"    rest = self.entry(codec.INPUT_FROM_JSON[{key f.start}](case[\"in\"]){given})",
      "    self.same(codec.rest_to_json(rest), case[\"rest\"])"])
     (caseNames runs)
   "\n".intercalate head ++ "\n\n\n" ++ "\n\n\n".intercalate ((nodeClasses ++ [runClass]).map (fun c => "\n".intercalate c))
@@ -628,6 +628,85 @@ def readsTestModule (b : Binding) (fixtures : Json) : String :=
 
 def jsonFile (digest : String) (j : Json) : String := (j.setObjVal! "generated" (generatedJson digest)).pretty ++ "\n"
 
+/-- A name a package exports, checked: the flows it stands for, each with its module and the class of its input. -/
+structure Exported where
+  name : String
+  flows : List (Flow × String)
+
+/-- The binding's exports, or why one can't be. `taken` are the names the package has already, and `inputs` gives
+each flow's input type with the name of its class. -/
+def checkExports (b : Binding) (emitted : List Flow) (inputs : List (String × Ty × String)) (taken : List String) :
+    Except String (List Exported) := do
+  let mut out : List Exported := []
+  for e in b.exports do
+    let n := e.name
+    if n.isEmpty || !n.toList.all (fun c => c.isAlphanum || c == '_') || (n.toList.head?.map Char.isDigit).getD true then
+      throw s!"the binding: {n} can't be a name the package exports. Use letters, digits and _, not starting with a digit"
+    if n.startsWith "_" then throw s!"the binding: {n} starts with _, which Python keeps for what a package doesn't export"
+    if pyKeywords.contains n then throw s!"the binding: {n} is a word Python keeps for itself, so the package can't export it"
+    if n == "run" then throw "the binding: run is what each flow's module calls its own entry. Export the flow under another name"
+    if taken.contains n then throw s!"the binding: the package has {n} already. Export the flow under another name"
+    if out.any (·.name.toLower == n.toLower) then throw s!"the binding: {n} is exported twice"
+    let mut flows : List (Flow × String) := []
+    for name in e.flows do
+      let f ← match emitted.find? (·.name == name.toLower) with
+        | some f => pure f
+        | none => throw s!"the binding: {n} stands for the flow {name.toLower}, which the package doesn't hold. It holds {", ".intercalate (emitted.map (·.name))}"
+      if flows.any (·.1.name == f.name) then throw s!"the binding: {n} stands for the flow {f.name} twice"
+      let (ty, cls) := ((inputs.find? (·.1 == f.name)).map (·.2)).getD (.bool, "")
+      if e.flows.length > 1 then
+        match ty with
+        | .record _ => pure ()
+        | _ => throw s!"the binding: {n} stands for several flows, and the input of {f.name} is no record, so no value says which flow it is for"
+        if let some (g, _) := flows.find? (·.2 == cls) then
+          throw s!"the binding: {n} stands for {g.name} and {f.name}, which both take {cls}, so no value says which flow it is for"
+      flows := flows ++ [(f, cls)]
+    out := out ++ [{ name := n, flows }]
+  pure out
+
+/-- `_exports.py`, without its header. One name for one flow is that flow's `run`. One name for several is a function
+that runs the flow its input is of. -/
+def exportsModule (flows : List Flow) (b : Binding) (exports : List Exported) : String :=
+  let several := exports.filter (·.flows.length > 1)
+  let needy := several.any (fun e => e.flows.any (fun (f, _) => let fn := flowNeeds flows f; fn.supplied || fn.provided))
+  let singles := sortedNames ((exports.filter (·.flows.length == 1)).flatMap (fun e =>
+    e.flows.map (fun (f, _) => s!"from .{flowModuleName f} import run as {e.name}")))
+  let modules := sortedNames (several.flatMap (fun e => e.flows.map (fun (f, _) => flowModuleName f)))
+  let types := sortedNames (several.flatMap (fun e => e.flows.map (·.2)))
+  let head := [s!"\"\"\"The names {b.package} exports, as its binding gives them.\"\"\"", "", "from __future__ import annotations", ""]
+    ++ (if needy then ["from typing import Any", ""] else [])
+    ++ (if several.isEmpty then [] else [s!"from . import {", ".intercalate modules}", "from ._runtime import Rest"])
+    ++ singles ++ (if several.isEmpty then [] else [s!"from .types import {", ".intercalate types}"])
+  let listed := fun (parts : List String) (last : String) => match parts.reverse with
+    | [] => ""
+    | [one] => one
+    | final :: rest => ", ".intercalate rest.reverse ++ s!" {last} " ++ final
+  let fns := several.map (fun e =>
+    let passes := e.flows.any (fun (f, _) => let fn := flowNeeds flows f; fn.supplied || fn.provided)
+    let more := if passes then ", *given: Any, **named: Any" else ""
+    let lead := s!"Runs {listed (e.flows.map (fun (f, cls) => s!"{f.name} when given {cls}")) "and"}, until the run rests."
+    [s!"def {e.name}(input: {" | ".intercalate (e.flows.map (·.2))}{more}) -> Rest:"]
+      ++ (if passes then [s!"    \"\"\"{lead}", "    Whatever else it is given goes to that flow's `run`.\"\"\""] else [s!"    \"\"\"{lead}\"\"\""])
+      ++ e.flows.flatMap (fun (f, cls) => [s!"    if isinstance(input, {cls}):",
+          s!"        return {flowModuleName f}.run(input{if passes then ", *given, **named" else ""})"])
+      ++ ["    raise TypeError(f\"" ++ s!"{e.name} takes {listed (e.flows.map (·.2)) "or"}, not " ++ "{type(input).__name__}\")"])
+  "\n".intercalate head ++ String.join (fns.map (fun fn => "\n\n\n" ++ "\n".intercalate fn)) ++ "\n"
+
+/-- `tests/test_exports.py`: each exported name, held to the run fixtures of each flow it stands for. -/
+def exportsTestModule (b : Binding) (exports : List Exported) : String :=
+  let modules := sortedNames (exports.flatMap (fun e => e.flows.map (fun (f, _) => s!"test_{flowModuleName f}")))
+  let head := ["import sys", "import unittest", "from pathlib import Path", "",
+    "sys.path.insert(0, str(Path(__file__).resolve().parents[1] / \"src\"))", "",
+    s!"import {b.package}  # noqa: E402", ""] ++ modules.map (fun m => s!"import {m}  # noqa: E402")
+  let pairs := exports.flatMap (fun e => e.flows.map (fun (f, _) => (e, f)))
+  let names := distinct (pairs.map (fun (e, f) => camel e.name ++ "Of" ++ camel f.name ++ "Test"))
+  let classes := (names.zip pairs).map (fun (cls, e, f) =>
+    [s!"class {cls}(test_{flowModuleName f}.RunTest):",
+     s!"    \"\"\"{e.name}, given an input of {f.name}, rests as Lean's evaluator says {f.name} does.\"\"\"", "",
+     s!"    entry = staticmethod({b.package}.{e.name})"])
+  "\n".intercalate head ++ "\n\n\n" ++ "\n\n\n".intercalate (classes.map (fun c => "\n".intercalate c))
+    ++ "\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+
 /-- Every file of the package for `flowName`, in order of path, with the manifest. `verdict` is what the check found:
 `sound` or `open`. -/
 def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) (verdict : String) :
@@ -651,13 +730,18 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     for n in f.nodes do
       if !plain n.name then throw s!"flow {f.name}: the node {n.name} has a name that can't be part of a file's path"
   let ds ← calledProvided emitted
-  let ((modules, bodies, providedText), nm) ← (do
+  let ((modules, bodies, providedText, inputs), nm) ← (do
       nameAll emitted
       nameProvided ds
       let modules ← emitted.mapM (fun f => do pure (f, ← flowModule flows f))
       let bodies ← (emitted.flatMap (fun f => (f.nodes.filter isSupplied).map (fun n => (f, n)))).mapM (fun (f, n) => bodyFile b f n)
       let providedText ← if ds.isEmpty then pure ("", []) else providedModule b ds
-      pure (modules, bodies, providedText) : M _).run {}
+      -- The class of each flow's input, for a name that stands for several flows.
+      let inputs ← emitted.mapM (fun f => do
+        match f.node? f.start with
+        | some n => pure (f.name, n.inTy, ← tyName (inputHint n) n.inTy)
+        | none => pure (f.name, Ty.bool, ""))
+      pure (modules, bodies, providedText, inputs) : M _).run {}
   let codec ← codecModule nm emitted ds
   let needs := sortedNames (modules.flatMap (·.2.2) ++ providedText.2)
   let py := fun (text : String) => headerLine digest ++ "\n" ++ text
@@ -666,10 +750,13 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   let typeNames := sortedNames nm.typeNames
   let moduleNames := sortedNames (["codec"] ++ (if ds.isEmpty then [] else ["provided"]) ++ emitted.map flowModuleName)
   let rests := ["ContractBroken", "Ended", "HandedOff", "NoAnswer", "NoEdge", "Rest", "Unanswered", "UnansweredCall", "Waiting"]
-  let exported := sortedNames (rests ++ typeNames ++ moduleNames ++ (if ds.isEmpty then [] else ["Provided", "Standard"]))
+  let generated := sortedNames (rests ++ typeNames ++ moduleNames ++ (if ds.isEmpty then [] else ["Provided", "Standard"]))
+  let exports ← checkExports b emitted inputs generated
+  let exported := sortedNames (generated ++ exports.map (·.name))
   let init := s!"\"\"\"{b.package}: the flow {top.name} as a Python library.\"\"\"\n\n"
     ++ s!"from . import {", ".intercalate moduleNames}\n"
     ++ s!"from ._runtime import {", ".intercalate rests}\n"
+    ++ (if exports.isEmpty then "" else s!"from ._exports import {", ".intercalate (sortedNames (exports.map (·.name)))}\n")
     ++ (if ds.isEmpty then "" else "from .provided import Provided, Standard\n")
     ++ (if typeNames.isEmpty then "" else s!"from .types import {", ".intercalate typeNames}\n")
     ++ s!"\n__all__ = [{", ".intercalate (exported.map pyString)}]\n"
@@ -685,6 +772,8 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     ⟨s!"{src}/types.py", py nm.typesModule⟩,
     ⟨s!"{src}/codec.py", py codec⟩] ++ bodies
     ++ (if ds.isEmpty then [] else [⟨s!"{src}/provided.py", py providedText.1⟩])
+    ++ (if exports.isEmpty then [] else [⟨s!"{src}/_exports.py", py (exportsModule flows b exports)⟩,
+      ⟨"tests/test_exports.py", py (exportsTestModule b exports)⟩])
   if !bodies.isEmpty then
     files := files ++ [⟨s!"{src}/bodies/__init__.py", py "\"\"\"The bodies the graph doesn't give: one file for each effect or relation node, each written once.\"\"\"\n"⟩]
     for f in emitted do

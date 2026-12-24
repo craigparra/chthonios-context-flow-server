@@ -70,13 +70,14 @@ class ATest(unittest.TestCase):
 class RunTest(unittest.TestCase):
     """Whole runs of weigh, held to how Lean's evaluator says each rests."""
 
+    entry = staticmethod(weigh.run)
     cases = _cases("run.json")
     answers = _provided("run.json")
 
     def check(self, name: str) -> None:
         case = self.cases[name]
         provided = _given.provided(case.get("provided", self.answers))
-        rest = weigh.run(codec.INPUT_FROM_JSON[("weigh", "a")](case["in"]), provided=provided)
+        rest = self.entry(codec.INPUT_FROM_JSON[("weigh", "a")](case["in"]), provided=provided)
         self.same(codec.rest_to_json(rest), case["rest"])
 
     def same(self, got: object, want: object) -> None:

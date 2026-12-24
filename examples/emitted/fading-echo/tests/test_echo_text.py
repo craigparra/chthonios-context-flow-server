@@ -92,11 +92,12 @@ class SplitTextTest(unittest.TestCase):
 class RunTest(unittest.TestCase):
     """Whole runs of echo-text, held to how Lean's evaluator says each rests."""
 
+    entry = staticmethod(echo_text.run)
     cases = _cases("run.json")
 
     def check(self, name: str) -> None:
         case = self.cases[name]
-        rest = echo_text.run(codec.INPUT_FROM_JSON[("echo-text", "split-text")](case["in"]))
+        rest = self.entry(codec.INPUT_FROM_JSON[("echo-text", "split-text")](case["in"]))
         self.same(codec.rest_to_json(rest), case["rest"])
 
     def same(self, got: object, want: object) -> None:

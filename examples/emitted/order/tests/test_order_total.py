@@ -86,11 +86,12 @@ class TotalTest(unittest.TestCase):
 class RunTest(unittest.TestCase):
     """Whole runs of order-total, held to how Lean's evaluator says each rests."""
 
+    entry = staticmethod(order_total.run)
     cases = _cases("run.json")
 
     def check(self, name: str) -> None:
         case = self.cases[name]
-        rest = order_total.run(codec.INPUT_FROM_JSON[("order-total", "total")](case["in"]))
+        rest = self.entry(codec.INPUT_FROM_JSON[("order-total", "total")](case["in"]))
         self.same(codec.rest_to_json(rest), case["rest"])
 
     def same(self, got: object, want: object) -> None:
