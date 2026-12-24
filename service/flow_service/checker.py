@@ -8,11 +8,13 @@ from datetime import datetime, timezone
 from typing import Any
 
 from .lean import LeanRefused
-from .resources import FLOW_API, STATEMENT_API, FlowExportError, export, proofs
+from .resources import FLOW_API, STATEMENT_API, FlowExportError, _name, export, proofs
 
 log = logging.getLogger("flow.checker")
 
 COMPARED = ("status", "graph", "faults", "obligations", "unreached")
+# What says an emit record is of the same emit as the one stored.
+EMITTED = ("emits", "binding", "graph", "output", "generator", "verdict")
 
 
 def check_name(flow: str) -> str:
@@ -28,9 +30,9 @@ def _without_nulls(value: Any) -> Any:
     return value
 
 
-def _same(stored: dict | None, found: dict) -> bool:
+def _same(stored: dict | None, found: dict, fields=COMPARED) -> bool:
     kept = ((stored or {}).get("spec") or {}).get("flow") or {}
-    return all(_without_nulls(kept.get(f)) == _without_nulls(found.get(f)) for f in COMPARED)
+    return all(_without_nulls(kept.get(f)) == _without_nulls(found.get(f)) for f in fields)
 
 
 class NoSuchFlow(KeyError):
@@ -111,8 +113,32 @@ class Checker:
                 raise NoSuchFlow(name)
             return self._check(ns, docs, name.lower(), names[name.lower()])
 
+    def emit_flow(self, ns: str, name: str, binding: dict, allow_open: bool = False) -> dict:
+        """Emits one stored flow as a package and keeps a FlowEmit of it: the digests, never the files. Replies with what
+        the program gave, and the record's name. Raises NoSuchFlow, or LeanRefused when the flow isn't emitted."""
+        with self._lock:
+            docs, names = self._read(ns)
+            flow = name.lower()
+            if flow not in names:
+                raise NoSuchFlow(name)
+            flows = export(docs, [flow])
+            emitted = {f["name"].lower() for f in flows["flows"]}
+            # The proofs of every flow in the package: the program checks each before it emits.
+            reply = self.lean.emit(flows, flow, [p for p in proofs(docs) if p["flow"] in emitted], binding, allow_open)
+            record = f"{flow}-{reply['binding']['package']}"
+            found = {"emits": {"apiVersion": FLOW_API, "kind": "Flow", "name": names[flow]}, "binding": reply["binding"],
+                     "graph": reply["digest"], "output": reply["output"], "generator": reply["generator"], "verdict": reply["verdict"]}
+            if _same(self.client.get(FLOW_API, ns, "FlowEmit", record), found, EMITTED):
+                log.info("%s/%s: emitted as %s, as before", ns, flow, record)
+            else:
+                now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                self.client.apply([{"apiVersion": FLOW_API, "kind": "FlowEmit", "metadata": {"name": record, "namespace": ns},
+                                    "spec": {"flow": {**found, "computedBy": f"chthonios-context-flow-server {self.version}, {now}"}}}])
+                log.info("%s/%s: emitted as %s, %s, written", ns, flow, record, reply["verdict"])
+            return {**reply, "record": record}
+
     def check_namespace(self, ns: str) -> list[dict]:
-        """Checks every flow in the namespace, and deletes the FlowCheck of each flow that is gone."""
+        """Checks every flow in the namespace, and deletes the FlowCheck and each FlowEmit of a flow that is gone."""
         with self._lock:
             docs, names = self._read(ns)
             log.info("checking %s: %d flows", ns, len(names))
@@ -130,4 +156,8 @@ class Checker:
                 if left["metadata"]["name"].lower() not in wanted:
                     self.client.delete(FLOW_API, ns, "FlowCheck", left["metadata"]["name"])
                     log.info("%s: deleted %s, whose flow is gone", ns, left["metadata"]["name"])
+            for left in self.client.list(FLOW_API, ns, "FlowEmit"):
+                if _name(((left.get("spec") or {}).get("flow") or {}).get("emits")) not in names:
+                    self.client.delete(FLOW_API, ns, "FlowEmit", left["metadata"]["name"])
+                    log.info("%s: deleted the record %s, whose flow is gone", ns, left["metadata"]["name"])
             return checks

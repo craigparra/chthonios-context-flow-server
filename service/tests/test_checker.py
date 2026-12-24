@@ -273,3 +273,15 @@ def test_a_file_lean_refuses_to_check_still_has_its_graph(server, checker):
     checker.lean.refuse = LeanRefused("node x: it has no type")
     got = checker.check_flow(NS, "corpus-check")["spec"]["flow"]
     assert got["status"] == "unsound" and got["graph"] == checker.lean.digest(checker.flow_file(NS, "corpus-check"))
+
+
+def emit_record(flow, package="p"):
+    return {"apiVersion": FLOW, "kind": "FlowEmit", "metadata": {"name": f"{flow}-{package}", "namespace": NS},
+            "spec": {"flow": {"emits": {"apiVersion": FLOW, "kind": "Flow", "name": flow}}}}
+
+
+def test_a_check_of_the_namespace_deletes_the_emit_record_of_a_flow_that_is_gone(server, checker):
+    server.put(emit_record("corpus-check"))
+    server.put(emit_record("Gone-Flow"))
+    checker.check_namespace(NS)
+    assert ("FlowEmit", "Gone-Flow-p") in server.deleted and ("FlowEmit", "corpus-check-p") not in server.deleted

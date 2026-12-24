@@ -11,7 +11,7 @@ from .resources import FLOW_API, STATEMENT_API
 # Chthonios publishes an event for reads and for verbs too. Only writes change a flow, and the service's own reads
 # would loop.
 WRITES = frozenset({"create", "update", "patch", "delete"})
-# Never FlowCheck: the service writes it.
+# Never FlowCheck or FlowEmit: the service writes them.
 PARTS = frozenset({"Flow", "Node", "Edge", "Proof"})
 
 

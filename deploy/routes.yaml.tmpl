@@ -1,7 +1,7 @@
 # The flow service's Routes, a template. Render it with deploy/render.sh and an env file.
 #
 # flow-events-topic takes the resource event topic, keeps the writes that can change a flow, and puts them on a queue.
-# flow-events-forward sends the queue to the service. flow-verbs answers the Flow kind's check, step, run and judge,
+# flow-events-forward sends the queue to the service. flow-verbs answers the Flow kind's check, step, run, judge and emit,
 # whose advice sends them to direct:flow-verbs.
 #
 # The filter is coarse for a Statement, because the event body's wrapper isn't fixed: it looks for a reference to a
@@ -85,7 +85,7 @@ spec:
   definition:
     - route:
         id: flow-verbs
-        description: flow - the Flow kind's check, step, run and judge, from its advice to the flow service, which reads
+        description: flow - the Flow kind's check, step, run, judge and emit, from its advice to the flow service, which reads
           x-chth-iac-event-verb and replies with JSON
         from:
           uri: "direct:flow-verbs"

@@ -1,5 +1,5 @@
 """The flow service's HTTP front: POST /events (from the Route flow-events-forward), POST /verbs (the Flow kind's check,
-step, run and judge, from the Route flow-verbs) and GET /health. Only the Chthonios server calls it.
+step, run, judge and emit, from the Route flow-verbs) and GET /health. Only the Chthonios server calls it.
 
 Run with: uvicorn flow_service.app:build --factory --host 0.0.0.0 --port 8000
 Environment: CHTHONIOS_BASE (default http://chthonios:8080/iac), FLOW_DEBOUNCE_SECONDS (default 2), FLOW_BOUND (how large
@@ -29,7 +29,7 @@ log = logging.getLogger("flow")
 
 # The fields each verb needs. The Chthonios server has already checked the body against the verb's schema, in
 # flow/verbs.yaml of chthonios-context.
-NEEDS = {"check": (), "step": ("node", "input"), "run": ("input",), "judge": ("node", "input", "output")}
+NEEDS = {"check": (), "step": ("node", "input"), "run": ("input",), "judge": ("node", "input", "output"), "emit": ("binding",)}
 
 
 def refusal(status: int, message: str) -> JSONResponse:
@@ -58,6 +58,8 @@ def create_app(checker: Checker, debouncer: Debouncer) -> FastAPI:
     def answer(verb: str, ns: str, name: str, body: dict[str, Any]) -> dict:
         if verb == "check":
             return checker.check_flow(ns, name)
+        if verb == "emit":
+            return checker.emit_flow(ns, name, body["binding"], body.get("allowOpen") is True)
         flows, flow, lean = checker.flow_file(ns, name), name.lower(), checker.lean
         if verb == "step":
             return lean.step(flows, flow, body["node"], body["input"], body.get("answers"))
@@ -85,6 +87,8 @@ def create_app(checker: Checker, debouncer: Debouncer) -> FastAPI:
                 return refusal(400, f"{verb} needs the field {field}")
         if not isinstance(body.get("node", ""), str):
             return refusal(400, "the field node must be a node's name")
+        if not isinstance(body.get("binding", {}), dict):
+            return refusal(400, "the field binding must be an object")
         try:
             return JSONResponse(await run_in_threadpool(answer, verb, ns, name, body))
         except NoSuchFlow:

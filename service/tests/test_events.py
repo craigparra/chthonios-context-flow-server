@@ -37,6 +37,12 @@ def test_the_services_own_write_asks_for_nothing():
         assert namespace_of(check, headers("FlowCheck", verb)) is None
 
 
+def test_an_emit_record_which_the_service_writes_asks_for_nothing():
+    record = doc("FlowEmit", spec={"flow": {"emits": {"apiVersion": FLOW, "kind": "Flow", "name": "x"}}})
+    for verb in ("create", "update", "apply", "delete"):
+        assert namespace_of(record, headers("FlowEmit", verb)) is None
+
+
 @pytest.mark.parametrize("verb", ["list", "get", "check", "step", "run", "judge"])
 def test_reads_and_the_services_own_verbs_ask_for_nothing(verb):
     assert namespace_of(doc("Flow"), headers("Flow", verb)) is None
