@@ -38,7 +38,8 @@ are in `chthonios-session-work`.
   `events.py` ignores them. The `check` verb of a `Binding` stores nothing.
 - **The exporter, `service/flow_service/resources.py`, only reshapes.** It never parses, checks or evaluates
   the flow language. If it needs to know what a text field means, the work belongs in Lean. For a binding it resolves
-  references and copies fields, and never asks whether a direction fits its slot.
+  references and copies fields, and never asks whether a direction fits its slot, or whether an interface names a
+  field, a case or a node the flow has.
 - **The service keeps no files and no digest of its own.** A `FlowEmit` holds what the program printed: the graph's
   digest, the output's, the verdict. The service never hashes a flow or a package itself.
 - **A binding holds no source.** It names, and it refers to directions. A determined direction is a row in

@@ -195,8 +195,10 @@ def proofs(resources):
 BIND_API = "flow-bind.chthonios.org/v1"
 BIND = "flow-bind"
 # Every field a Binding and a Profile may have. Anything else is refused, so a misspelt field isn't dropped.
-BINDING_FIELDS = ["binds", "profile", "package", "exports", "bodies"]
-PROFILE_SLOTS = ["language", "component", "naming", "layout", "tests"]
+BINDING_FIELDS = ["binds", "profile", "package", "exports", "bodies", "interfaces"]
+PROFILE_SLOTS = ["language", "component", "naming", "layout", "tests", "command"]
+INTERFACE_FIELDS = ["kind", "name", "operations"]
+OPERATION_FIELDS = ["flow", "content", "plain", "fails", "quiet"]
 PROFILE_FIELDS = PROFILE_SLOTS + ["provides", "bodies"]
 
 
@@ -348,8 +350,33 @@ def export_binding(binding, profile, directions):
     if own:
         out["bodies"] = {node: [direction(f"{what}: the body of {node}", ref) for ref in _listing(f"{what}: the body of {node}", refs)]
                          for node, refs in own.items()}
+    interfaces = _listing(f"{what}: interfaces", fields.get("interfaces"))
+    if interfaces:
+        out["interfaces"] = []
+        for i in interfaces:
+            where = f"{what}: interfaces"
+            found = _closed(where, "an interface", i, INTERFACE_FIELDS)
+            where = f"{where}: {found.get('name')}"
+            copied = {k: found[k] for k in ("kind", "name") if k in found}
+            copied["operations"] = []
+            for o in _listing(f"{where}: operations", found.get("operations")):
+                operation = _closed(where, "an operation", o, OPERATION_FIELDS)
+                if "flow" in operation:
+                    operation["flow"] = flow_name(f"{where}: an operation's flow", operation["flow"])
+                copied["operations"].append(operation)
+            out["interfaces"].append(copied)
     out["profile"] = out_profile
     return out
+
+
+def _closed(where, thing, value, fields):
+    """The fields of an interface or of an operation that are there. Another field is refused, so none is dropped."""
+    if not isinstance(value, dict):
+        raise FlowExportError(f"{where}: expected {thing} as an object with {', '.join(fields)}")
+    for k in value:
+        if k not in fields:
+            raise FlowExportError(f"{where}: {thing} has the unknown field {k}. It has {', '.join(fields)}")
+    return {k: value[k] for k in fields if value.get(k) is not None}
 
 
 def _terms(exported):
@@ -398,6 +425,9 @@ def binding_resources(exported, namespace):
         bound["exports"] = [{"name": e["name"], "flows": [_ref("Flow", f) for f in e["flows"]]} for e in exported["exports"]]
     if exported.get("bodies"):
         bound["bodies"] = {node: [_direction_ref(t) for t in ts] for node, ts in exported["bodies"].items()}
+    if exported.get("interfaces"):
+        bound["interfaces"] = [{**i, "operations": [{**o, "flow": _ref("Flow", o["flow"])} for o in i["operations"]]}
+                               for i in exported["interfaces"]]
     binding = {"apiVersion": BIND_API, "kind": "Binding", "metadata": {"name": exported["binding"], "namespace": namespace},
                "spec": {BIND: bound}}
     return [profile, binding]

@@ -1,10 +1,12 @@
+import shutil
+
 import pytest
 from fastapi.testclient import TestClient
 
-from fake_client import BIND, FLOW, NS, FakeChthonios, FakeLean, bound, digest, example, exported_binding, stored
+from fake_client import BIND, FLOW, NS, FakeChthonios, FakeLean, bound, digest, echo, echo_proofs, example, exported_binding, stored
 from flow_service.app import create_app
 from flow_service.checker import Checker
-from flow_service.lean import LeanRefused
+from flow_service.lean import Lean, LeanRefused
 from flow_service.worker import Debouncer
 
 
@@ -486,3 +488,38 @@ def test_a_binding_of_the_same_name_as_a_record_of_plan_2c_is_not_current(world)
     assert ask(client, name="corpus-check-corpus_check").json()["current"] is False
     assert verb(client, "emit", {"binding": "corpus-check-corpus_check"}).status_code == 200
     assert emitted(server, "corpus-check-corpus_check")["spec"]["flow"]["binding"]["kind"] == "Binding"
+
+
+# With the program itself, so these run when the image is built
+
+real = pytest.mark.skipif(shutil.which("flow") is None, reason="the program flow isn't on the path")
+ECHO = "echo-python"
+
+
+def echoes(change=None):
+    """The echo's flows, proofs and binding, stored, with the program itself. `change` edits the stored Binding first."""
+    docs = stored(echo(), proofs=echo_proofs()) + bound("fading-echo")
+    for d in docs:
+        if d["kind"] == "Binding" and change:
+            change(d["spec"]["flow-bind"]["interfaces"][0]["operations"][0])
+    server = FakeChthonios(docs)
+    return server, TestClient(create_app(Checker(server, Lean(), "9.9"), Debouncer(60, lambda ns: None)), raise_server_exceptions=False)
+
+
+@real
+def test_emit_of_a_binding_with_a_command_replies_with_its_cli():
+    _, client = echoes()
+    r = verb(client, "emit", {"binding": ECHO}, flow="echo-text")
+    assert r.status_code == 200, r.text
+    files = {f["path"]: f["content"] for f in r.json()["files"]}
+    assert "def fading_echo(argv" in files["src/fading_echo/cli.py"]
+    assert 'fading-echo = "fading_echo.cli:fading_echo"' in files["pyproject.toml"]
+    assert "tests/test_cli.py" in files and "tests/fixtures/cli/fading-echo.json" in files
+
+
+@real
+def test_check_gives_leans_reason_when_an_interface_names_a_field_the_flow_lacks():
+    server, client = echoes(lambda o: o.__setitem__("content", "words"))
+    got = ask(client, name=ECHO).json()
+    assert got["emits"] is False and server.applied == []
+    assert "words" in got["reasons"][0] and "content" in got["reasons"][0]

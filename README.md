@@ -1011,7 +1011,9 @@ the `Binding`, the `Profile` it names, in the namespace the reference gives or t
 from its vocabulary's namespace. It writes them as [the exported binding](#the-binding) and gives that to the program.
 It resolves references and copies fields, and decides nothing: a direction that was changed on the server is exported
 as it is stored, and the program refuses it if it no longer fits. A `Profile` or a `Direction` that isn't there is a
-400 that names it. `service/flow_service/resources.py` has `binding_resources` and `direction_resources`, which write
+400 that names it. A binding's `interfaces` are copied too: each operation's `Flow` reference becomes the flow's
+name, and its `content`, `plain`, `fails` and `quiet` are copied as they are stored. An interface or an operation with
+a field the exporter doesn't copy is a 400 that names it. `service/flow_service/resources.py` has `binding_resources` and `direction_resources`, which write
 an exported binding as the resources that store it.
 
 **It keeps a record of each emit, and no files.** An emit passes the flow, the stored proofs of every flow in the

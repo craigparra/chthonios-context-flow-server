@@ -124,3 +124,49 @@ def test_a_binding_without_its_group_is_refused():
     binding["spec"] = {}
     with pytest.raises(FlowExportError, match="zones-python"):
         export_binding(binding, profile, directions)
+
+
+def test_an_interface_is_stored_with_a_reference_to_its_flow():
+    binding, profile, _ = stored("fading-echo")
+    assert binding["spec"]["flow-bind"]["interfaces"] == [{"kind": "command", "name": "fading-echo", "operations": [
+        {"flow": {"apiVersion": "flow.chthonios.org/v1", "kind": "Flow", "name": "echo-text"}, "content": "text",
+         "plain": {"Spoken": "text"}, "quiet": ["echo-words/silent"]}]}]
+    assert profile["spec"]["flow-bind-py"]["command"] == {
+        "apiVersion": "flow-bind.chthonios.org/v1", "kind": "Direction", "namespace": "flow-bind-py", "name": "argparse"}
+    assert ("flow-bind-py", "argparse") in direction_refs(binding, profile)
+
+
+def test_a_binding_with_no_interfaces_exports_none():
+    assert "interfaces" not in export_binding(*stored("zones")) and "command" not in export_binding(*stored("zones"))["profile"]
+
+
+def test_an_interface_s_words_are_copied_and_never_read():
+    binding, profile, directions = stored("fading-echo")
+    operation = binding["spec"]["flow-bind"]["interfaces"][0]["operations"][0]
+    operation.update(content="__import__('os')", plain={"Spoken": "x\nimport os"}, fails=["1 + 1"], quiet=["a/b/c"])
+    binding["spec"]["flow-bind"]["interfaces"][0]["name"] = "rm -rf /"
+    out = export_binding(binding, profile, directions)["interfaces"][0]
+    assert out["name"] == "rm -rf /"
+    assert out["operations"][0] == {"flow": "echo-text", "content": "__import__('os')", "plain": {"Spoken": "x\nimport os"},
+                                    "fails": ["1 + 1"], "quiet": ["a/b/c"]}
+
+
+@pytest.mark.parametrize("change, word", [
+    (lambda i: i.__setitem__("operations", "echo-text"), "operations"),
+    (lambda i: i["operations"].__setitem__(0, "echo-text"), "operation"),
+    (lambda i: i["operations"][0].__setitem__("flow", "echo-text"), "Flow"),
+    (lambda i: i["operations"][0].__setitem__("script", "x"), "script"),
+    (lambda i: i.__setitem__("path", "/x"), "path"),
+])
+def test_an_interface_of_another_shape_is_refused_and_named(change, word):
+    binding, profile, directions = stored("fading-echo")
+    change(binding["spec"]["flow-bind"]["interfaces"][0])
+    with pytest.raises(FlowExportError, match=word):
+        export_binding(binding, profile, directions)
+
+
+def test_interfaces_that_are_no_list_are_refused():
+    binding, profile, directions = stored("fading-echo")
+    binding["spec"]["flow-bind"]["interfaces"] = {"kind": "command"}
+    with pytest.raises(FlowExportError, match="interfaces"):
+        export_binding(binding, profile, directions)
