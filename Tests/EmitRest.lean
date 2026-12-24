@@ -501,4 +501,24 @@ def runNothingRefused : IO Unit := do
   check "no message says can't yet: what is left is a fault in the generator, and says so"
     (!has said "can't yet" && has said "a fault in the generator")
 
+/-- Plan 2c: what the verb replies, and the one digest. -/
+def runReply : IO Unit := do
+  let file ← readFile "examples/fading-echo.json"
+  let echo ← flowsOf "examples/fading-echo.json"
+  let b : Emit.Binding := { package := "fading_echo" }
+  let files := (Emit.package file echo "echo-text" b "sound").toOption.getD []
+  let reply := Emit.reply file "echo-text" b "sound" files
+  let manifest := ((files.find? (·.path == "flow-manifest.json")).map (·.content)).getD ""
+  expectEq "the reply's output is the SHA-256 of the manifest" (strOf reply "output") (Emit.sha256Text manifest)
+  expectEq "the reply says the verdict" (strOf reply "verdict") "sound"
+  expectEq "the reply's digest is the manifest's"
+    (some (strOf reply "digest")) ((parse manifest).getObjValAs? String "digest").toOption
+  let corpus ← flowsOf "examples/corpus-check.json"
+  let cfile ← readFile "examples/corpus-check.json"
+  let cb : Emit.Binding := { package := "corpus_check" }
+  let creply := Emit.reply cfile "corpus-check" cb "sound" ((Emit.package cfile corpus "corpus-check" cb "sound").toOption.getD [])
+  let once := ((creply.getObjVal? "files").toOption.bind (·.getArr?.toOption)).getD #[] |>.toList.filter (fun f =>
+    (f.getObjVal? "once").toOption == some (.bool true)) |>.map (fun f => strOf f "path")
+  check "a body file is marked once, and no other" (once.length == 4 && once.all (fun p => has p "/bodies/"))
+
 end Tests.EmitRest

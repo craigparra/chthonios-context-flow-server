@@ -11,7 +11,8 @@ def usage : String :=
        flow run <file.json> <flow> <input.json> [--answers <answers.json>]
        flow step <file.json> <flow> <node> <input.json> [--answers <answers.json>]
        flow judge <file.json> <flow> <node> <input.json> <output.json> [--answers <answers.json>]
-       flow emit <file.json> <flow> [--binding <binding.json>] [--proofs <proofs.json>] [--allow-open] [--out <dir>]"
+       flow emit <file.json> <flow> [--binding <binding.json>] [--proofs <proofs.json>] [--allow-open] [--out <dir>]
+       flow digest <file.json>"
 
 /-- Reads a file as JSON, or says which file is wrong. -/
 def readJson (path : String) : IO (Except String Lean.Json) := do
@@ -187,7 +188,7 @@ unsafe def emitCommand (args : List String) : IO UInt32 := do
         | .ok files =>
           match out with
           | none =>
-            IO.println (Emit.reply json flow b files).pretty
+            IO.println (Emit.reply json flow b verdict files).pretty
             return 0
           | some dir =>
             let (written, unchanged, removed, kept) ← Emit.writeOut dir files
@@ -239,6 +240,12 @@ unsafe def main (args : List String) : IO UInt32 := do
   | ["prove", file, flow, id, tactics] => proveCommand file flow id tactics
   | ["library"] => libraryCommand
   | "emit" :: rest => emitCommand rest
+  | ["digest", file] => do
+    -- The graph's digest, as `flow emit` records it. It reads the JSON and nothing of the flows, so a file with
+    -- faults has one too.
+    match ← readJson file with
+    | .error e => fail e
+    | .ok json => IO.println (Emit.digestOf json); return 0
   | ["run", file, flow, input] => runCommand file flow input none
   | ["run", file, flow, input, "--answers", answers] => runCommand file flow input (some answers)
   | ["step", file, flow, node, input] => stepCommand file flow node input none

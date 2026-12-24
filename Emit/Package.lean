@@ -745,11 +745,14 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   let manifestFile : File := ⟨"flow-manifest.json", manifest.pretty ++ "\n"⟩
   pure (((sorted ++ [manifestFile]).toArray.qsort (fun a b => a.path < b.path)).toList)
 
-/-- What `flow emit` prints, and the `emit` verb replies: each file's path and content, the graph's digest and the
-generator's version. -/
-def reply (file : Json) (flowName : String) (b : Binding) (files : List File) : Json :=
+/-- What `flow emit` prints, and the `emit` verb replies: each file's path and content, the graph's digest, the
+digest of the output, which is the SHA-256 of the manifest that lists every file's, the verdict and the generator's
+version. -/
+def reply (file : Json) (flowName : String) (b : Binding) (verdict : String) (files : List File) : Json :=
+  let manifest := ((files.find? (·.path == "flow-manifest.json")).map (·.content)).getD ""
   Json.mkObj [("files", .arr (files.map (fun f => Json.mkObj ([("path", .str f.path), ("content", .str f.content)]
     ++ (if f.once then [("once", .bool true)] else [])))).toArray),
-    ("digest", .str (digestOf file)), ("generator", .str version), ("flow", .str flowName.toLower), ("binding", b.toJson)]
+    ("digest", .str (digestOf file)), ("output", .str (sha256Text manifest)), ("verdict", .str verdict),
+    ("generator", .str version), ("flow", .str flowName.toLower), ("binding", b.toJson)]
 
 end Emit

@@ -55,4 +55,5 @@ unsafe def main : IO UInt32 := do
   Tests.EmitRest.runOps
   Tests.EmitRest.runProvided
   Tests.EmitRest.runNothingRefused
+  Tests.EmitRest.runReply
   finish
