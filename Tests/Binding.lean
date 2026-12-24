@@ -47,8 +47,8 @@ def run : IO Unit := do
   expectEq "and zone.to_instant the earlier instant"
     ((read (withProvides [])).toOption.map (fun b => (b.answers "zone.to_instant").term)) (some "flow-bind-py:earlier-instant")
   expectEq "the directions for a body: the profile's, then the binding's"
-    (b.map (fun b => ((b.bodyDirections "f" "FETCH").map (·.term), (b.bodyDirections "f" "other").map (·.term))))
-    (some (["flow-bind-py:no-network", "flow-bind-py:idempotent"], ["flow-bind-py:no-network"]))
+    (b.map (fun b => ((b.bodyDirections "f" "f" "FETCH").map (·.term), (b.bodyDirections "f" "f" "other").map (·.term), (b.bodyDirections "f" "g" "fetch").map (·.term))))
+    (some (["flow-bind-py:no-network", "flow-bind-py:idempotent"], ["flow-bind-py:no-network"], ["flow-bind-py:no-network"]))
   expectEq "a profile needs only a language and a component"
     ((read (binding [("exports", .null), ("bodies", .null)] (profile [("naming", .null), ("layout", .null), ("tests", .null),
       ("provides", .null), ("bodies", .null)]))).toOption.map (fun b => (b.profile.naming.term, b.profile.layout.term, b.profile.tests.term, b.exports.length)))
@@ -161,7 +161,7 @@ def runProvided : IO Unit := do
      some "{\"default\":\"zoneinfo\",\"direction\":\"flow-bind-py:later-instant\",\"held\":\"tests/test_provided.py: its type, and which instant a local time that comes twice gives\",\"interface\":\"zone.to_instant\"}")
   check "only that method differs between the two packages' sources"
     ((standard.zip later).all (fun (x, y) => x.path == y.path && (x.content == y.content
-      || ["src/ops/provided.py", "tests/test_provided.py", "flow-manifest.json"].contains x.path)))
+      || ["src/ops/provided.py", "tests/test_provided.py", "flow-manifest.json", "flow-directions.json"].contains x.path)))
   -- Lean makes the arguments, and says what it knows of each
   let fx := (Json.parse (text later "tests/fixtures/provided/zone.to_instant.json")).toOption.getD .null
   let cases := ((fx.getObjValAs? (Array Json) "cases").toOption.getD #[]).toList
@@ -273,5 +273,92 @@ def runExports : IO Unit := do
     (has effect "\"kind\":\"effect\"" && has passed "from typing import Any\n"
       && has passed "def go(input: AInput | BInput, *given: Any, **named: Any) -> Rest:\n"
       && has passed "        return f.run(input, *given, **named)\n" && has passed "    Whatever else it is given goes to that flow's `run`.\"\"\"\n")
+
+def awkward : String := "Say \"hi\", then a \\ and \"\"\" and\na new line, é ☃ 😀,\tand a tab."
+
+def corpusWith (profileBodies : List Json) (bodies : List (String × List Json)) (name : String := "corpus-python") :
+    IO (Except String (Emit.Binding × List Emit.File)) := do
+  let flows ← Tests.Review.flowsOf "examples/corpus-check.json"
+  let file ← Tests.Emit.readFile "examples/corpus-check.json"
+  pure (do
+    let b ← read (binding [("binding", .str name), ("flow", .str "corpus-check"), ("package", .str "corpus_check"), ("exports", .null),
+      ("bodies", Json.mkObj (bodies.map (fun (k, ts) => (k, Json.arr ts.toArray))))]
+      (profile [("provides", .null), ("bodies", .arr profileBodies.toArray)]))
+    pure (b, ← Emit.package file flows "corpus-check" b "open"))
+
+/-- What an instructed direction becomes: prose for whoever writes what the generator can't, and no code. -/
+def runDirections : IO Unit := do
+  let onlyStandard := term "flow-bind-py:standard-library-only" "body" "instructed" none "Write the body with the standard library alone."
+  let odd := term "flow-bind-example:awkward" "body" "instructed" none awkward
+  let (b, files) := (← corpusWith [onlyStandard] [("summarise-check", [noNetwork]), ("check-item/check-claim", [odd])]).toOption.getD ({ package := "refused" }, [])
+  let told := (Json.parse (text files "flow-directions.json")).toOption.getD .null
+  let bodies := ((told.getObjValAs? (Array Json) "bodies").toOption.getD #[]).toList
+  let entry := fun (flow node : String) => bodies.find? (fun e =>
+    (e.getObjValAs? String "flow").toOption == some flow && (e.getObjValAs? String "node").toOption == some node)
+  let termsOf := fun (e : Option Json) => (((e.bind (fun e => (e.getObjValAs? (Array Json) "directions").toOption)).getD #[]).toList.filterMap (fun d =>
+    (d.getObjValAs? String "term").toOption))
+  expectEq "flow-directions.json lists every node the generator can't write"
+    (bodies.filterMap (fun e => do pure s!"{← (e.getObjValAs? String "flow").toOption}/{← (e.getObjValAs? String "node").toOption}"))
+    ["check-item/check-claim", "check-item/check-unit", "corpus-check/check-corpus", "corpus-check/summarise-check"]
+  expectEq "a body's directions: the profile's, then the binding's for that node"
+    (termsOf (entry "corpus-check" "summarise-check"), termsOf (entry "check-item" "check-claim"), termsOf (entry "check-item" "check-unit"))
+    (["flow-bind-py:standard-library-only", "flow-bind-py:no-network"], ["flow-bind-py:standard-library-only", "flow-bind-example:awkward"],
+     ["flow-bind-py:standard-library-only"])
+  expectEq "each with its file and what the node is"
+    ((entry "corpus-check" "summarise-check").map (fun e => ((e.getObjValAs? String "file").toOption, (e.getObjValAs? String "kind").toOption)))
+    (some (some "src/corpus_check/bodies/corpus_check/summarise_check.py", some "effect"))
+  expectEq "a direction's text reads back as it was written, whatever is in it"
+    (((entry "check-item" "check-claim").bind (fun e => (e.getObjValAs? (Array Json) "directions").toOption)).map (fun ds =>
+      ds.toList.filterMap (fun d => (d.getObjValAs? String "comment").toOption)))
+    (some ["Write the body with the standard library alone.", awkward])
+  expectEq "it names the binding, its profile and its digest"
+    ((told.getObjValAs? String "binding").toOption, (told.getObjValAs? String "profile").toOption, (told.getObjValAs? String "digest").toOption)
+    (some "corpus-python", some "python-library", some b.digest)
+  let stub := text files "src/corpus_check/bodies/check_item/check_claim.py"
+  check "the stub says them too, as text Python reads back: each quote and backslash escaped, on one line"
+    (has stub ("    Directions, from the binding corpus-python:\n" ++
+      "    - flow-bind-py:standard-library-only: Write the body with the standard library alone.\n" ++
+      "    - flow-bind-example:awkward: Say \\\"hi\\\", then a \\\\ and \\\"\\\"\\\" and a new line, é ☃ 😀, and a tab.\n    \"\"\"\n"))
+  let manifest := (Json.parse (text files "flow-manifest.json")).toOption.getD .null
+  expectEq "the manifest holds the binding's digest" (manifest.getObjValAs? String "bindingDigest").toOption (some b.digest)
+  expectEq "and what the binding says" ((manifest.getObjVal? "bound").toOption.map (·.compress)) (some b.toJson.compress)
+  expectEq "and the directions each body file is made under"
+    ((((manifest.getObjValAs? (Array Json) "bodies").toOption.getD #[]).toList.find? (fun e =>
+      (e.getObjValAs? String "path").toOption == some "src/corpus_check/bodies/corpus_check/summarise_check.py")).map (·.compress))
+    (some "{\"directions\":[\"flow-bind-py:standard-library-only\",\"flow-bind-py:no-network\"],\"flow\":\"corpus-check\",\"node\":\"summarise-check\",\"path\":\"src/corpus_check/bodies/corpus_check/summarise_check.py\"}")
+  check "flow-directions.json is a file of the package, and isn't made once"
+    (files.any (fun f => f.path == "flow-directions.json" && !f.once))
+  -- Two bindings that differ only in what an author is told
+  let (_, other) := (← corpusWith [onlyStandard] [("summarise-check", [idempotent]), ("check-item/check-claim", [odd])]).toOption.getD ({ package := "refused" }, [])
+  expectEq "an instructed direction decides no byte of the code: only what an author reads differs"
+    ((files.zip other).filterMap (fun (x, y) => if x.content == y.content then none else some x.path))
+    ["flow-directions.json", "flow-manifest.json", "src/corpus_check/bodies/corpus_check/summarise_check.py"]
+  let (_, none') := (← corpusWith [] []).toOption.getD ({ package := "refused" }, [])
+  check "with no directions a stub says none, and the file still lists the nodes"
+    (!has (text none' "src/corpus_check/bodies/check_item/check_claim.py") "Directions" && has (text none' "flow-directions.json") "\"check-claim\"")
+  expectError "a direction for a node the flows don't have"
+    ((← corpusWith [] [("no-such-node", [noNetwork])]).map (·.2)) ["no-such-node", "summarise-check"]
+  expectError "a direction for a node the generator writes itself"
+    ((← corpusWith [] [("check-item/route-item", [noNetwork])]).map (·.2)) ["route-item", "function"]
+  -- An interface the package doesn't answer
+  let ops ← opsWith [("hash.sha256", term "flow-bind:supplied" "provides" "instructed" none awkward)]
+  let opsTold := (Json.parse (text ops "flow-directions.json")).toOption.getD .null
+  expectEq "an interface with no default is listed with the direction that leaves it so"
+    ((((opsTold.getObjValAs? (Array Json) "provided").toOption.getD #[]).toList.find? (fun e =>
+      (e.getObjValAs? String "interface").toOption == some "hash.sha256")).map (·.compress))
+    (some (Json.mkObj [("interface", .str "hash.sha256"), ("directions", .arr #[Json.mkObj [("term", .str "flow-bind:supplied"),
+      ("label", .str "flow-bind:supplied"), ("comment", .str awkward)]])]).compress)
+  check "and Standard's method says it"
+    (has (text ops "src/ops/provided.py") ("        \"\"\"hash.sha256 has no default: there is no answer until the caller supplies one.\n\n" ++
+      "        flow-bind:supplied: Say \\\"hi\\\", then a \\\\ and"))
+  -- A body someone wrote stays when the directions change
+  let dir : System.FilePath := "/tmp/flow-directions-test"
+  if ← dir.pathExists then IO.FS.removeDirAll dir
+  let _ ← Emit.writeOut dir files
+  IO.FS.writeFile (dir / "src/corpus_check/bodies/corpus_check/summarise_check.py") "mine\n"
+  let (_, _, _, kept) ← Emit.writeOut dir other
+  expectEq "a body written under other directions is kept" (kept, ← IO.FS.readFile (dir / "src/corpus_check/bodies/corpus_check/summarise_check.py")) (4, "mine\n")
+  check "and flow-directions.json says what applies now"
+    (has (← IO.FS.readFile (dir / "flow-directions.json")) "flow-bind-py:idempotent" && !has (← IO.FS.readFile (dir / "flow-directions.json")) "flow-bind-py:no-network")
 
 end Tests.Binding

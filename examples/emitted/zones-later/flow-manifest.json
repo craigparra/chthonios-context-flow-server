@@ -15,7 +15,9 @@
  "flows": ["zones"],
  "flow": "zones",
  "files":
- [{"sha256": "23400fddd6e9e28d9cfb89d13976c52f48c51ff62231c5d08927e923882589b3",
+ [{"sha256": "0ecef71544e5108e9f3bc28b9476fe70b4934069a180aad0a25f25177cdd577e",
+   "path": "flow-directions.json"},
+  {"sha256": "23400fddd6e9e28d9cfb89d13976c52f48c51ff62231c5d08927e923882589b3",
    "path": "pyproject.toml"},
   {"sha256": "705a370e310ca794a9ca01dec6a232dcbe54ab31c96285d1a0057dcdeaa9d7e2",
    "path": "src/zones/__init__.py"},
@@ -51,4 +53,22 @@
    "path": "tests/test_zones.py"}],
  "digest": "30ca458fd0635c48d26cf8b2d0dc4d22c00963025b336fbb2b638fbce378d187",
  "cut": [],
+ "bound":
+ {"profile":
+  {"tests": {"term": "flow-bind-py:unittest"},
+   "provides": {"zone.to_instant": {"term": "flow-bind-py:later-instant"}},
+   "naming": {"term": "flow-bind-py:pep-8"},
+   "name": "python-later",
+   "layout": {"term": "flow-bind-py:src-layout"},
+   "language": {"term": "flow-bind-py:python-3-12"},
+   "component": {"term": "flow-bind:library"},
+   "bodies": []},
+  "package": "zones",
+  "flow": "zones",
+  "exports": [],
+  "bodies": {},
+  "binding": "zones-python-later"},
+ "bodies": [],
+ "bindingDigest":
+ "4fb427c0a3b29d95df29b87b281c4b4a898da45a66dd7f2338e71300e730fdf5",
  "binding": {"package": "zones", "language": "python", "component": "library"}}

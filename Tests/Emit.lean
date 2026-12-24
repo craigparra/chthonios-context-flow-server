@@ -371,7 +371,7 @@ def runPackage : IO Unit := do
   let echo ← flowsOf "examples/fading-echo.json"
   let files := (Emit.package file echo "echo-text" echoBinding "sound").toOption.getD []
   expectEq "the echo's package has the design's files" (files.map (·.path))
-    ["flow-manifest.json", "pyproject.toml", "src/fading_echo/__init__.py", "src/fading_echo/_runtime.py",
+    ["flow-directions.json", "flow-manifest.json", "pyproject.toml", "src/fading_echo/__init__.py", "src/fading_echo/_runtime.py",
      "src/fading_echo/codec.py", "src/fading_echo/echo_text.py", "src/fading_echo/echo_words.py",
      "src/fading_echo/types.py", "tests/fixtures/echo-text/nodes/split-text.json", "tests/fixtures/echo-text/run.json",
      "tests/fixtures/echo-words/nodes/fade.json", "tests/fixtures/echo-words/nodes/join.json",

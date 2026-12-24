@@ -42,14 +42,18 @@ def typeImport (nm : Named) (text : String) (from_ : String) : List String :=
 def bodyPath (b : Binding) (f : Flow) (n : Node) : String := s!"src/{b.package}/bodies/{flowModuleName f}/{nodeFn n}.py"
 
 /-- A node's body file: made once, with a function that says it has no body yet. -/
-def bodyFile (b : Binding) (f : Flow) (n : Node) : M File := do
+def bodyFile (b : Binding) (top : String) (f : Flow) (n : Node) : M File := do
   let inT ← tyName (inputHint n) n.inTy
   let outT ← tyName (outputHint n) (.union n.outW)
   let kind := if n.kind == .relation then "relation" else "effect"
   let sig := s!"def {nodeFn n}(input: {inT}) -> {outT} | None:"
   let lines := [s!"# Made once by flow emit, and never written again. This file is yours: write the body of {n.name} here.",
     "from __future__ import annotations", ""] ++ typeImport (← get) sig "...types" ++ ["", "", sig,
-    s!"    \"\"\"The {kind} node {n.name} of {f.name}. Return None when there is no answer.\"\"\"",
+    ] ++ (match b.bodyDirections top f.name n.name with
+      | [] => [s!"    \"\"\"The {kind} node {n.name} of {f.name}. Return None when there is no answer.\"\"\""]
+      | told => [s!"    \"\"\"The {kind} node {n.name} of {f.name}. Return None when there is no answer.", "",
+          s!"    Directions, from the binding {b.name}:"] ++ told.map (fun t => s!"    - {t.term}: {docProse t.comment}")
+          ++ ["    \"\"\""]) ++ [
     s!"    raise NotImplementedError({pyString s!"{n.name} of {f.name} has no body yet"})"]
   pure ⟨bodyPath b f n, "\n".intercalate lines ++ "\n"⟩
 
@@ -729,12 +733,29 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     if !plain f.name then throw s!"the flow {f.name} has a name that can't be part of a file's path"
     for n in f.nodes do
       if !plain n.name then throw s!"flow {f.name}: the node {n.name} has a name that can't be part of a file's path"
+  -- A body's directions are for a node the generator can't write.
+  for (key, _) in b.bodies do
+    let (flow, node) := match key.toLower.splitOn "/" with
+      | [flow, node] => (flow, node)
+      | _ => (top.name.toLower, key.toLower)
+    let writable := emitted.flatMap (fun f => (f.nodes.filter isSupplied).map (fun n =>
+      if f.name == top.name then n.name else s!"{f.name}/{n.name}"))
+    match (emitted.find? (·.name.toLower == flow)).bind (fun f => f.nodes.find? (·.name.toLower == node)) with
+    | none => throw s!"the binding: bodies: there is no node {key}. The nodes to write are {", ".intercalate writable}"
+    | some n =>
+      if !isSupplied n then
+        throw (s!"the binding: bodies: {key} is a {match n.kind with
+          | .function => "function"
+          | .handoff => "handoff"
+          | .flow => "flow"
+          | .relation => "relation"
+          | .effect => "effect"} node, which has no body to write. " ++ s!"The nodes to write are {", ".intercalate writable}")
   let ds ← calledProvided emitted
   let ((modules, bodies, providedText, inputs), nm) ← (do
       nameAll emitted
       nameProvided ds
       let modules ← emitted.mapM (fun f => do pure (f, ← flowModule flows f))
-      let bodies ← (emitted.flatMap (fun f => (f.nodes.filter isSupplied).map (fun n => (f, n)))).mapM (fun (f, n) => bodyFile b f n)
+      let bodies ← (emitted.flatMap (fun f => (f.nodes.filter isSupplied).map (fun n => (f, n)))).mapM (fun (f, n) => bodyFile b top.name f n)
       let providedText ← if ds.isEmpty then pure ("", []) else providedModule b ds
       -- The class of each flow's input, for a name that stands for several flows.
       let inputs ← emitted.mapM (fun f => do
@@ -817,6 +838,19 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   if !defaults.isEmpty then
     files := files ++ defaults.map (fun (d, fx) => ⟨s!"tests/fixtures/provided/{d.name}.json", jsonFile digest fx⟩)
       ++ [⟨"tests/test_provided.py", py (providedTestModule b defaults)⟩]
+  -- What whoever writes the rest is told: each node with no transform and each interface with no default, with its
+  -- directions. It is prose for a reader, and decides no byte of the code.
+  let toldJson := fun (ts : List Term) => Json.arr (ts.map (fun t =>
+    Json.mkObj [("term", .str t.term), ("label", .str t.label), ("comment", .str t.comment)])).toArray
+  let written := emitted.flatMap (fun f => (f.nodes.filter isSupplied).map (fun n => (f, n)))
+  let directions := Json.mkObj [
+    ("generated", generatedJson digest), ("binding", .str b.name), ("profile", .str b.profile.name), ("digest", .str b.digest),
+    ("bodies", .arr (written.map (fun (f, n) => Json.mkObj [("flow", .str f.name), ("node", .str n.name),
+      ("kind", .str (if n.kind == .relation then "relation" else "effect")), ("file", .str (bodyPath b f n)),
+      ("directions", toldJson (b.bodyDirections top.name f.name n.name))])).toArray),
+    ("provided", .arr ((ds.filter (fun d => (b.default d.name).isNone)).map (fun d => Json.mkObj [("interface", .str d.name),
+      ("directions", toldJson [b.answers d.name])])).toArray)]
+  files := files ++ [⟨"flow-directions.json", directions.pretty ++ "\n"⟩]
   let sorted := (files.toArray.qsort (fun a b => a.path < b.path)).toList
   -- Two files at one path would be one file, and the other's tests would be gone without a word.
   if let some twice := (sorted.zip (sorted.drop 1)).find? (fun (a, b) => a.path == b.path) then
@@ -824,7 +858,9 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   let manifest := Json.mkObj [
     ("generated", generatedJson digest), ("generator", .str version), ("digest", .str digest),
     ("flow", .str top.name), ("flows", .arr (emitted.map (fun f => Json.str f.name)).toArray),
-    ("binding", b.words), ("verdict", .str verdict),
+    ("binding", b.words), ("bound", b.toJson), ("bindingDigest", .str b.digest), ("verdict", .str verdict),
+    ("bodies", .arr (written.map (fun (f, n) => Json.mkObj [("path", .str (bodyPath b f n)), ("flow", .str f.name), ("node", .str n.name),
+      ("directions", .arr ((b.bodyDirections top.name f.name n.name).map (fun t => Json.str t.term)).toArray)])).toArray),
     ("files", .arr (sorted.map (fun f => Json.mkObj ([("path", .str f.path), ("sha256", .str (sha256Text f.content))]
       ++ (if f.once then [("once", .bool true)] else [])))).toArray),
     ("provided", providedManifest b ds),
@@ -841,6 +877,7 @@ def reply (file : Json) (flowName : String) (b : Binding) (verdict : String) (fi
   Json.mkObj [("files", .arr (files.map (fun f => Json.mkObj ([("path", .str f.path), ("content", .str f.content)]
     ++ (if f.once then [("once", .bool true)] else [])))).toArray),
     ("digest", .str (digestOf file)), ("output", .str (sha256Text manifest)), ("verdict", .str verdict),
-    ("generator", .str version), ("flow", .str flowName.toLower), ("binding", b.words)]
+    ("generator", .str version), ("flow", .str flowName.toLower), ("binding", b.words),
+    ("bindingDigest", .str b.digest)]
 
 end Emit

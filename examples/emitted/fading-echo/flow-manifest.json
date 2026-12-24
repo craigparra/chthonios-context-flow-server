@@ -10,7 +10,9 @@
  "flows": ["echo-words", "echo-text"],
  "flow": "echo-text",
  "files":
- [{"sha256": "c3c28e11272db1591c45a1168514d8fb80914de300e5fcb3a45d1e9488d981d7",
+ [{"sha256": "588051d2a22be3b673c84564d3643cb319925cfabd563a777070701ac1fcc9c3",
+   "path": "flow-directions.json"},
+  {"sha256": "c3c28e11272db1591c45a1168514d8fb80914de300e5fcb3a45d1e9488d981d7",
    "path": "pyproject.toml"},
   {"sha256": "dca9474b84b284e748bf154feae0e9d9ca62249b0822db271076805da64a4df8",
    "path": "src/fading_echo/__init__.py"},
@@ -44,5 +46,22 @@
    "path": "tests/test_reads.py"}],
  "digest": "0119a750a2cdaa25bb3d0d47b25242b6c5d1205d9e990aafa9d2f468c25f0239",
  "cut": [],
+ "bound":
+ {"profile":
+  {"tests": {"term": "flow-bind-py:unittest"},
+   "provides": {},
+   "naming": {"term": "flow-bind-py:pep-8"},
+   "name": "standard",
+   "layout": {"term": "flow-bind-py:src-layout"},
+   "language": {"term": "flow-bind-py:python-3-12"},
+   "component": {"term": "flow-bind:library"},
+   "bodies": []},
+  "package": "fading_echo",
+  "exports": [],
+  "bodies": {},
+  "binding": ""},
+ "bodies": [],
+ "bindingDigest":
+ "dbee940561886d2e1598415d9d532271f59ac602978b8adcdc2581c2e40f46ee",
  "binding":
  {"package": "fading_echo", "language": "python", "component": "library"}}

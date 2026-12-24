@@ -87,7 +87,9 @@ def providedModule (b : Binding) (ds : List Provided) : M (String × List String
       methods := methods ++ [[sig, s!"    \"\"\"{d.name}, by Python's {dflt.uses}: the binding's choice.\"\"\""]
         ++ indent (dflt.source.map (·.replace "RESULT" cls))]
     | none =>
-      methods := methods ++ [[sig, s!"    \"\"\"{d.name} has no default: there is no answer until the caller supplies one.\"\"\"",
+      let told := b.answers d.name
+      methods := methods ++ [[sig, s!"    \"\"\"{d.name} has no default: there is no answer until the caller supplies one.", "",
+        s!"    {told.term}: {docProse told.comment}\"\"\"",
         s!"    raise NoAnswer({", ".intercalate ([pyString d.name] ++ names)})"]]
     match d.ensures with
     | none => pure ()

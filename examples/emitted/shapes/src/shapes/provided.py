@@ -31,11 +31,15 @@ class Standard:
             raise NoAnswer("regex.matches", pattern, text) from None
 
     def shapes_weight(self, name: str) -> int:
-        """shapes.weight has no default: there is no answer until the caller supplies one."""
+        """shapes.weight has no default: there is no answer until the caller supplies one.
+
+        flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."""
         raise NoAnswer("shapes.weight", name)
 
     def shapes_even(self, n: int) -> bool:
-        """shapes.even has no default: there is no answer until the caller supplies one."""
+        """shapes.even has no default: there is no answer until the caller supplies one.
+
+        flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."""
         raise NoAnswer("shapes.even", n)
 
 

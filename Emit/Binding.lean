@@ -98,9 +98,12 @@ structure Binding where
 def Binding.answers (b : Binding) (interface : String) : Term :=
   ((b.profile.provides.find? (·.1 == interface)).map (·.2)).getD (standardAnswer interface)
 
-/-- The directions for the author of a node's body: the profile's, then the binding's for that node, each once. -/
-def Binding.bodyDirections (b : Binding) (flow node : String) : List Term :=
-  let own := (b.bodies.filter (fun (k, _) => k.toLower == node.toLower || k.toLower == s!"{flow}/{node}".toLower)).flatMap (·.2)
+/-- The directions for the author of a node's body: the profile's, then the binding's for that node, each once. The
+binding names a node of the flow it binds, `top`, by its name alone, and a node of a flow that one runs as
+`<flow>/<node>`. -/
+def Binding.bodyDirections (b : Binding) (top flow node : String) : List Term :=
+  let own := (b.bodies.filter (fun (k, _) =>
+    (k.toLower == node.toLower && flow.toLower == top.toLower) || k.toLower == s!"{flow}/{node}".toLower)).flatMap (·.2)
   (b.profile.bodies ++ own).foldl (fun seen t => if seen.any (·.term == t.term) then seen else seen ++ [t]) []
 
 /-- What the package answers an interface with, or none where the direction leaves it to whoever uses the package.

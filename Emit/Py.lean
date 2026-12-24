@@ -111,4 +111,19 @@ def distinct (wanted : List String) (taken : List String := []) : List String :=
 def docText (s : String) : String :=
   " ".intercalate ((((s.replace "\\" "/").replace "\"" "'").replace "\n" " ").splitOn " " |>.filter (· != ""))
 
+/-- Prose as it can stand inside a docstring and be read back by Python: on one line, with each backslash and quote
+escaped, and anything that isn't printable written as an escape. -/
+def docProse (s : String) : String :=
+  let one (c : Char) : String :=
+    if c == '\\' then "\\\\"
+    else if c == '"' then "\\\""
+    else if c.toNat < 32 || c.toNat == 127 then "\\x" ++ hexOf c.toNat 2
+    else c.toString
+  -- Words, parted wherever there is white space of any kind.
+  let words := (s.toList.foldl (fun (acc : List (List Char)) c =>
+    if c.isWhitespace then [] :: acc else match acc with
+      | w :: rest => (c :: w) :: rest
+      | [] => [[c]]) [[]]).reverse.map List.reverse |>.filter (!·.isEmpty)
+  " ".intercalate (words.map (fun w => String.join (w.map one)))
+
 end Emit

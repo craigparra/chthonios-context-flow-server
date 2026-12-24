@@ -88,7 +88,9 @@
  "flows": ["ops"],
  "flow": "ops",
  "files":
- [{"sha256": "88560b3a296f4e10fabdcaf6b0a6291ff61c0a109e9c4e6ad9223430cb651990",
+ [{"sha256": "3a14b10d669dddebe7006220df293527f0f4a0adda4d9d95f1c5627b5957393b",
+   "path": "flow-directions.json"},
+  {"sha256": "88560b3a296f4e10fabdcaf6b0a6291ff61c0a109e9c4e6ad9223430cb651990",
    "path": "pyproject.toml"},
   {"sha256": "a8c263af35bbf2635a6852b7af28253b87647c2d18008f2c1d95c75ff11d5341",
    "path": "src/ops/__init__.py"},
@@ -98,7 +100,7 @@
    "path": "src/ops/codec.py"},
   {"sha256": "294f4a077190bd820269f2ef54df536c3d78c189040f509ca7874371454b5736",
    "path": "src/ops/ops.py"},
-  {"sha256": "3436fbfdbf5c6f6ef78752df0cf5bb5ed5f1fa1cf924946bce24b21732c0a390",
+  {"sha256": "a8dd77dc1774d68999a0ec9ed3f029fa356ed1096b3a0d23035d6b83752c1042",
    "path": "src/ops/provided.py"},
   {"sha256": "71cc50ca923d2b5ffcc58cfb592d47d00b3691ccecb4767ec6544c504e2fd938",
    "path": "src/ops/types.py"},
@@ -270,4 +272,21 @@
    "path": "tests/test_scalars.py"}],
  "digest": "672086c54908b0d6c341a935014b875e078612fcdd3385e9d402f1e8a872d8b4",
  "cut": [],
+ "bound":
+ {"profile":
+  {"tests": {"term": "flow-bind-py:unittest"},
+   "provides": {},
+   "naming": {"term": "flow-bind-py:pep-8"},
+   "name": "standard",
+   "layout": {"term": "flow-bind-py:src-layout"},
+   "language": {"term": "flow-bind-py:python-3-12"},
+   "component": {"term": "flow-bind:library"},
+   "bodies": []},
+  "package": "ops",
+  "exports": [],
+  "bodies": {},
+  "binding": ""},
+ "bodies": [],
+ "bindingDigest":
+ "f13527d06fd792ed5de5b23f3cad29d95fe99f4afcae488864f5a30ea0e3dbf8",
  "binding": {"package": "ops", "language": "python", "component": "library"}}

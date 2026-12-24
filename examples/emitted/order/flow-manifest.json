@@ -10,7 +10,9 @@
  "flows": ["order-total"],
  "flow": "order-total",
  "files":
- [{"sha256": "1ad3e734996ce4e8dd310fdce0dafbe1d25771b11251b8416510703d953983b5",
+ [{"sha256": "fb6f499cfbf5a4f39e7d12170ab4b34c47d0fde262d5a3c683c00b2e213316da",
+   "path": "flow-directions.json"},
+  {"sha256": "1ad3e734996ce4e8dd310fdce0dafbe1d25771b11251b8416510703d953983b5",
    "path": "pyproject.toml"},
   {"sha256": "f1e226d60535d545494d0dd557e12a664b9929dea4ce68d76a406df77fccfd4d",
    "path": "src/order/__init__.py"},
@@ -38,4 +40,21 @@
    "path": "tests/test_scalars.py"}],
  "digest": "8089da4b40800a8f7f9da3a50a92ba43243ca4d549e593b825accf4c14d32678",
  "cut": [],
+ "bound":
+ {"profile":
+  {"tests": {"term": "flow-bind-py:unittest"},
+   "provides": {},
+   "naming": {"term": "flow-bind-py:pep-8"},
+   "name": "standard",
+   "layout": {"term": "flow-bind-py:src-layout"},
+   "language": {"term": "flow-bind-py:python-3-12"},
+   "component": {"term": "flow-bind:library"},
+   "bodies": []},
+  "package": "order",
+  "exports": [],
+  "bodies": {},
+  "binding": ""},
+ "bodies": [],
+ "bindingDigest":
+ "ea2bf9e418a25e0f75d48fbbaa6db4931656c8e6885f5cacfefcf2a849ceff09",
  "binding": {"package": "order", "language": "python", "component": "library"}}

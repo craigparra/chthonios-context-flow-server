@@ -151,15 +151,21 @@ class Standard:
             return None
 
     def locale_upper(self, text: str, locale: str) -> str:
-        """locale.upper has no default: there is no answer until the caller supplies one."""
+        """locale.upper has no default: there is no answer until the caller supplies one.
+
+        flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."""
         raise NoAnswer("locale.upper", text, locale)
 
     def locale_lower(self, text: str, locale: str) -> str:
-        """locale.lower has no default: there is no answer until the caller supplies one."""
+        """locale.lower has no default: there is no answer until the caller supplies one.
+
+        flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."""
         raise NoAnswer("locale.lower", text, locale)
 
     def locale_compare(self, a: str, b: str, locale: str) -> int:
-        """locale.compare has no default: there is no answer until the caller supplies one."""
+        """locale.compare has no default: there is no answer until the caller supplies one.
+
+        flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."""
         raise NoAnswer("locale.compare", a, b, locale)
 
     def compress_deflate(self, data: bytes) -> bytes:
@@ -179,11 +185,15 @@ class Standard:
         return found if puffer.eof and not puffer.unused_data else None
 
     def ops_even(self, n: int) -> bool:
-        """ops.even has no default: there is no answer until the caller supplies one."""
+        """ops.even has no default: there is no answer until the caller supplies one.
+
+        flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."""
         raise NoAnswer("ops.even", n)
 
     def ops_next(self, n: int) -> int:
-        """ops.next has no default: there is no answer until the caller supplies one."""
+        """ops.next has no default: there is no answer until the caller supplies one.
+
+        flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."""
         raise NoAnswer("ops.next", n)
 
 

@@ -1,0 +1,10 @@
+{"provided": [],
+ "profile": "standard",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "8089da4b40800a8f7f9da3a50a92ba43243ca4d549e593b825accf4c14d32678",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "digest": "ea2bf9e418a25e0f75d48fbbaa6db4931656c8e6885f5cacfefcf2a849ceff09",
+ "bodies": [],
+ "binding": ""}
