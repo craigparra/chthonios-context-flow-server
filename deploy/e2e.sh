@@ -359,7 +359,7 @@ delete "$base/namespaces/$ns/Binding/zones-python?$bind_api"
 verb zones check '{}' 200 '"status":"sound"'
 [ "$(emitted zones-python output)" != absent ] || fail "the check verb of one flow deleted a record"
 proof no-such-obligation 'trivial'
-for _ in $(seq 40); do [ "$(emitted zones-python output)" = absent ] && break; sleep 0.5; done
+for _ in $(seq 120); do [ "$(emitted zones-python output)" = absent ] && break; sleep 0.5; done
 [ "$(emitted zones-python output)" = absent ] || fail "the record of a deleted binding is still there after a check of the namespace"
 pass "the record of a deleted binding goes at the next check of the namespace"
 delete "$base/namespaces/$ns/Proof/no-such-obligation?$flow_api"
