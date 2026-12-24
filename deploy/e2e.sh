@@ -127,6 +127,26 @@ old = {"apiVersion": "flow.chthonios.org/v1", "kind": "FlowEmit", "metadata": {"
                          "binding": {"language": "python", "component": "library", "package": "fading_echo"},
                          "graph": "0" * 64, "output": "0" * 64, "generator": "0.2.0", "verdict": "sound"}}}
 write("old-record", old)
+# The echo's binding has a command. Three more of it: with a profile that has no command direction, with a command of
+# two operations, and with a quiet handoff that is an ending.
+echo = [json.loads(line) for line in open(f"{work}/echo.yaml") if line.startswith("{")]
+command = next(d for d in echo if d["kind"] == "Binding")
+def another(name):
+    copy = json.loads(json.dumps(command))
+    copy["metadata"]["name"] = name
+    return copy, copy["spec"]["flow-bind"]["interfaces"][0]["operations"]
+plain = json.loads(json.dumps(next(d for d in echo if d["kind"] == "Profile")))
+plain["metadata"]["name"] = "python-no-command"
+del plain["spec"]["flow-bind-py"]["command"]
+bare, _ = another("command-no-direction")
+bare["spec"]["flow-bind"]["profile"]["name"] = "python-no-command"
+write("command-no-direction", plain, bare)
+two, operations = another("command-of-two")
+operations.append(json.loads(json.dumps(operations[0])))
+write("command-of-two", two)
+loud, operations = another("quiet-an-ending")
+operations[0]["quiet"] = ["echo-words/join"]
+write("quiet-an-ending", loud)
 PY
 python3 -I tools/flow_store.py examples/fading-echo.json --namespace "$ns" --proofs examples/fading-echo.proofs.json \
   | grep '"kind": "Proof"' > "$work/proofs.jsonl"
@@ -299,7 +319,7 @@ verb echo-words emit '{"binding":"echo-python"}' 400 'binds the flow echo-text'
 chth="${CHTH_CTX:-node ../chthonios-context-agents/bin/cli.js}"
 $chth flow emit echo-text --base "$base" --namespace "$ns" --binding echo-python --out "$work/echo" > "$work/emit.json" \
   || fail "chth-ctx flow emit: $(cat "$work/emit.json")"
-grep -q '"written": 20' "$work/emit.json" || fail "the first emit wrote: $(cat "$work/emit.json")"
+grep -q '"written": 23' "$work/emit.json" || fail "the first emit wrote: $(cat "$work/emit.json")"
 [ "$(shasum -a 256 "$work/echo/flow-manifest.json" | cut -d' ' -f1)" = "$(emitted echo-python output)" ] \
   || fail "the folder's manifest isn't the record's output"
 pass "the folder is the emit the record names"
@@ -320,6 +340,32 @@ docker run --rm -v "$work/echo:/p:ro" -w /p -e PYTHONPATH=src --entrypoint pytho
   'import fading_echo as e; print(e.echo(e.SplitTextInput(text="one two three", delimiter=" ", separator=None)).value.lines)' \
   > "$work/echo.txt" 2>&1 && [ "$(cat "$work/echo.txt")" = 3 ] || fail "the exported echo: $(cat "$work/echo.txt")"
 pass "the name the binding exports runs the echo"
+
+# An interface. The echo's binding has a command, fading-echo, over echo-text. The emit holds its module, and the
+# command takes its text after the switches or on standard input. A run that rests at the quiet handoff prints nothing.
+verb echo-text emit '{"binding":"echo-python"}' 200 'src/fading_echo/cli.py'
+grep -qF 'fading-echo = "fading_echo.cli:fading_echo"' "$work/echo/pyproject.toml" || fail "the package has no script for its command"
+speak() { docker run --rm -i -v "$work/echo:/p:ro" -w /p -e PYTHONPATH=src --entrypoint python "$image" -B -c \
+  'import sys; from fading_echo.cli import fading_echo; sys.exit(fading_echo())' "$@"; }
+[ "$(echo 'one two three' | speak)" = "$(printf 'one two three\none two\none')" ] || fail "the command, from standard input: $(echo 'one two three' | speak 2>&1)"
+[ "$(speak --delimiter=, --separator=' | ' one,two,three < /dev/null)" = 'one,two,three | one,two | one' ] \
+  || fail "the command, with switches: $(speak --delimiter=, --separator=' | ' one,two,three < /dev/null 2>&1)"
+said="$(printf '' | speak)" && [ -z "$said" ] || fail "an empty echo should print nothing and exit 0: $said"
+pass "the command echoes its text, and says nothing for nothing"
+# A command needs a profile that says how one is built.
+apply "$work/command-no-direction.yaml"
+asks command-no-direction '{}' '"emits":false'
+grep -qF 'no command direction' "$work/asked.json" || fail "the check doesn't name the command direction: $(cat "$work/asked.json")"
+verb echo-text emit '{"binding":"command-no-direction"}' 400 'no command direction'
+# A command fronts one flow: the server refuses one of two operations when it is written.
+code="$(curl -sS -o "$work/apply.txt" -w '%{http_code}' -X POST "$base/resources" -H 'Content-Type: application/yaml' --data-binary "@$work/command-of-two.yaml")"
+[ "$code" != 200 ] && [ "$(curl -sS -o /dev/null -w '%{http_code}' "$base/namespaces/$ns/Binding/command-of-two?$bind_api")" = 404 ] \
+  || fail "the server kept a command of two operations: HTTP $code"
+pass "a command of two operations is refused when it is written"
+# Only a handoff can be quiet. The schema can't know which node is one, so the program says.
+apply "$work/quiet-an-ending.yaml"
+asks quiet-an-ending '{}' '"emits":false'
+grep -qF 'echo-words/join, which is a function node and no handoff' "$work/asked.json" || fail "the check doesn't say why: $(cat "$work/asked.json")"
 
 # A binding that changes. zones has one node, which asks what instant a local time is. Its binding follows a profile,
 # and another profile says the later instant where a local time comes twice. Nothing is checked or emitted when the
