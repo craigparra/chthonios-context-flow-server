@@ -29,6 +29,9 @@ OPENCODE_API_KEY=unused docker compose --env-file ~/.local/share/chthonios-demo/
 deploy/apply-routes.sh http://127.0.0.1:18080/iac deploy/standalone.env
 ```
 
+A `FlowCheck` written before the service took its digest from Lean keeps its old `graph` until its flow is next
+checked. Until then it differs from the `graph` of a `FlowEmit` of the same flow. The `check` verb checks one now.
+
 Keep `--no-deps flow` in step 3. It leaves the stack's other containers alone. The agents server's Compose file asks for
 `OPENCODE_API_KEY` even though this container doesn't use it, and without `--no-deps flow` the value `unused` would
 reach the agents server.
