@@ -666,7 +666,8 @@ def checkExports (b : Binding) (emitted : List Flow) (inputs : List (String × T
           throw s!"the binding: {n} stands for {g.name} and {f.name}, which both take {cls}, so no value says which flow it is for"
       flows := flows ++ [(f, cls)]
     out := out ++ [{ name := n, flows }]
-  pure out
+  -- In the order of their names, so that the order they were written in changes no byte.
+  pure (out.toArray.qsort (fun x y => x.name < y.name)).toList
 
 /-- `_exports.py`, without its header. One name for one flow is that flow's `run`. One name for several is a function
 that runs the flow its input is of. -/
@@ -772,7 +773,8 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   let moduleNames := sortedNames (["codec"] ++ (if ds.isEmpty then [] else ["provided"]) ++ emitted.map flowModuleName)
   let rests := ["ContractBroken", "Ended", "HandedOff", "NoAnswer", "NoEdge", "Rest", "Unanswered", "UnansweredCall", "Waiting"]
   let generated := sortedNames (rests ++ typeNames ++ moduleNames ++ (if ds.isEmpty then [] else ["Provided", "Standard"]))
-  let exports ← checkExports b emitted inputs generated
+  -- With the package's other modules, and the names `_exports.py` uses itself.
+  let exports ← checkExports b emitted inputs (generated ++ ["types", "bodies", "provided", "codec", "isinstance", "type", "TypeError", "Any", "annotations"])
   let exported := sortedNames (generated ++ exports.map (·.name))
   let init := s!"\"\"\"{b.package}: the flow {top.name} as a Python library.\"\"\"\n\n"
     ++ s!"from . import {", ".intercalate moduleNames}\n"

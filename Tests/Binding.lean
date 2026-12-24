@@ -384,4 +384,41 @@ def runGolden : IO Unit := do
       && (earlier.map (fun b => (b.answers "zone.to_instant").term)) == some "flow-bind-py:earlier-instant"
       && later.map (·.digest) != earlier.map (·.digest))
 
+/-- What the review of plan 3a found. -/
+def runReview : IO Unit := do
+  -- A name that reaches a docstring is a name, and can't end the docstring.
+  let hostile := "a:b\"\"\"\nimport os\n\"\"\""
+  expectError "a direction's term that is no term is refused"
+    (read (binding [("bodies", Json.mkObj [("fetch", .arr #[term hostile "body" "instructed"])])])) ["term", "vocabulary:name"]
+  expectError "so is one with a line break" (read (withProvides [("my.thing", term "a:b\nsecond" "provides" "instructed")])) ["term"]
+  expectError "a binding's name that is no name is refused" (read (binding [("binding", .str hostile)])) ["binding", "name"]
+  expectError "and a profile's" (read (binding [] (profile [("name", .str "python\nlibrary")]))) ["profile", "name"]
+  check "a name of letters, digits, - and _ is taken" ((read (binding [("binding", .str "Echo_python-2")])).isOk)
+  -- A determined direction answers only the interface its row says, whatever the file says.
+  let lying := Json.mkObj [("term", .str "flow-bind-py:later-instant"), ("slot", .str "provides"), ("mode", .str "determined")]
+  expectError "a row's direction for another interface, with no interface written"
+    (read (withProvides [("regex.matches", lying)])) ["regex.matches", "flow-bind-py:later-instant", "zone.to_instant"]
+  expectError "and with the wrong one written" (read (withProvides [("regex.matches", lying.setObjVal! "interface" (.str "regex.matches"))]))
+    ["regex.matches", "flow-bind-py:later-instant", "zone.to_instant"]
+  expectError "earlier-instant on another interface"
+    (read (withProvides [("hash.sha256", py "earlier-instant" "provides")])) ["hash.sha256", "zone.to_instant"]
+  -- An instructed direction has a reader only for a body and for an interface.
+  for slot in ["language", "component", "naming", "layout", "tests"] do
+    expectError s!"an instructed direction for {slot} would be ignored, so it is refused"
+      (read (binding [] (profile [(slot, term "flow-bind-js:something" slot "instructed")]))) ["flow-bind-js:something", slot]
+  -- Names the package has, though it doesn't export them
+  let echoOf := fun (exports : List (String × List String)) => emitWith "examples/fading-echo.json" "echo-text" "fading_echo" exports
+  for name in ["types", "bodies", "isinstance", "TypeError", "type", "Any"] do
+    expectError s!"an export named {name}" (← echoOf [(name, ["echo-text", "echo-words"])]) [name]
+  -- Two bindings with one digest give one package
+  let one := (← echoOf [("echo", ["echo-text"]), ("words", ["echo-words"])]).toOption.getD []
+  let other := (← echoOf [("words", ["echo-words"]), ("echo", ["echo-text"])]).toOption.getD []
+  check "exports in another order give the same package" (!one.isEmpty && one == other)
+  expectError "a body's directions under two keys that are one node"
+    (read (binding [("bodies", Json.mkObj [("Fetch", .arr #[noNetwork]), ("fetch", .arr #[idempotent])])])) ["fetch", "twice"]
+  check "the digest doesn't follow the order of the keys in the file"
+    (digest (parse "{\"package\":\"p\",\"binding\":\"b\",\"profile\":{\"component\":{\"term\":\"flow-bind:library\",\"slot\":\"component\",\"mode\":\"determined\"},\"language\":{\"mode\":\"determined\",\"slot\":\"language\",\"term\":\"flow-bind-py:python-3-12\"}}}")
+      == digest (parse "{\"profile\":{\"language\":{\"term\":\"flow-bind-py:python-3-12\",\"slot\":\"language\",\"mode\":\"determined\"},\"component\":{\"slot\":\"component\",\"term\":\"flow-bind:library\",\"mode\":\"determined\"}},\"binding\":\"b\",\"package\":\"p\"}")
+      && (digest (parse "{\"package\":\"p\",\"binding\":\"b\",\"profile\":{\"component\":{\"term\":\"flow-bind:library\",\"slot\":\"component\",\"mode\":\"determined\"},\"language\":{\"mode\":\"determined\",\"slot\":\"language\",\"term\":\"flow-bind-py:python-3-12\"}}}")).length == 64)
+
 end Tests.Binding

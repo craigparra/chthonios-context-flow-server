@@ -61,4 +61,5 @@ unsafe def main : IO UInt32 := do
   Tests.Binding.runExports
   Tests.Binding.runDirections
   Tests.Binding.runGolden
+  Tests.Binding.runReview
   finish

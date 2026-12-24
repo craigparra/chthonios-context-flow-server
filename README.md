@@ -680,27 +680,34 @@ Only `package`, and the profile's `language` and `component`, are required.
   name, or `<flow>/<node>` for a node of a flow the bound one runs. The profile's come first, and a direction that
   is in both counts once.
 - **`exports`** gives the package names of its own. A name with one flow is that flow's `run`. A name with several
-  is one function, which runs the flow whose input the value is of. `tests/test_exports.py` holds each name to the
+  is one function, which runs the flow whose input the value is of. The order they are written in changes nothing. `tests/test_exports.py` holds each name to the
   run fixtures of each flow it stands for.
 - **`flow`** is the flow the binding is of. `flow emit` refuses to follow it for another.
 - **The binding's digest** is the SHA-256 of what the binding says: a determined direction by its term alone, an
-  instructed one with its text, and nothing for a direction that is the standard one. Two bindings that would give
-  the same package have the same digest. It is `bindingDigest` in the manifest and in what the command prints.
+  instructed one with its text, and nothing for a direction that is the standard one. Two bindings with the same digest
+  give the same package. The other way doesn't always hold: a node written as `<node>` and as `<flow>/<node>`, or a
+  direction for an interface no flow calls, changes the digest and nothing else. It is `bindingDigest` in the manifest and in what the command prints.
 - **Without a profile,** the file is the three words of the first generator: `language`, `component` and `package`.
   They read as Python's standard directions. The `emit` verb still sends them.
 
 These are refused, each with the name in the message:
 
 - A determined direction that has no row, such as another language's.
-- A direction in a field of another slot, or a `provides` direction for another interface.
+- A term that isn't `vocabulary:name`, or a name of the binding or the profile that isn't of letters, digits, `-`, `_`
+  and `.`. Both are written into docstrings.
+- An instructed direction for `language`, `component`, `naming`, `layout` or `tests`. Nothing would follow it.
+- A direction in a field of another slot, or a `provides` direction for another interface than its row's, whatever
+  the file says.
 - `standard-library` on an interface Python's library can't answer, or on `zone.to_instant`.
 - An instructed direction with no comment, and a `body` direction that isn't instructed.
 - A field the binding, the profile or a direction doesn't have.
-- An exported name that the package has already, that Python keeps, that starts with `_`, or that is `run`. A name
+- An exported name that the package has already, as a name or as a module such as `types` and `bodies`, that
+  `_exports.py` uses itself, such as `isinstance`, that Python keeps, that starts with `_`, or that is `run`. A name
   twice, or a flow the package doesn't hold.
 - One name for several flows where a flow's input isn't a record, or two of them take the same record: no value
   would say which flow it is for.
-- A `bodies` entry for a node the flows don't have, or for one the generator writes itself.
+- A `bodies` entry for a node the flows don't have, or for one the generator writes itself, and two entries whose
+  names differ only in case.
 
 `flow directions` prints the rows, the interfaces Python's library answers, and the words of `supplied`.
 `examples/bindings/rows.json` is that output, and `tools/test_directions.py` holds it to the vocabularies.

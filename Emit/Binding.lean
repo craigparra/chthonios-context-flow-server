@@ -178,9 +178,22 @@ private def textOf (what : String) (fields : List (String × Json)) (k : String)
   | none, none => throw s!"{what}: it needs {if "aeiou".toList.contains (k.toList.headD 'x') then "an" else "a"} {k}"
   | some _, _ => throw s!"{what}: {k} must be text"
 
+/-- Whether `s` can name a binding or a profile: letters, digits, `-`, `_` and `.`. A name reaches a docstring, so it
+may hold nothing that could end one. -/
+def isPlainName (s : String) : Bool :=
+  !s.isEmpty && s.length ≤ 253 && s.toList.all (fun c => (c.isAlphanum && c.toNat < 128) || c == '-' || c == '_' || c == '.')
+
+/-- Whether `s` is a term's name: a vocabulary's prefix, a colon and a name. -/
+def isTermName (s : String) : Bool :=
+  match s.splitOn ":" with
+  | [prefix_, name] => isPlainName prefix_ && isPlainName name
+  | _ => false
+
 private def readTerm (what : String) (j : Json) : Except String Term := do
   let fields ← fieldsOf what ["term", "slot", "mode", "label", "comment", "interface"] j
   let term ← textOf what fields "term"
+  if !isTermName term then
+    throw s!"{what}: {(term.take 80).toString.quote} is no term. A term is vocabulary:name, each of letters, digits, -, _ and ."
   let mode ← textOf what fields "mode"
   if !["determined", "instructed"].contains mode then
     throw s!"{what}: the direction {term} has the mode {mode}. A mode is determined or instructed"
@@ -203,6 +216,9 @@ private def checkTerm (what slot : String) (t : Term) : Except String Unit := do
       let known := (rows.filter (·.slot == slot)).map (·.term)
       throw (s!"{what}: flow emit has no direction {t.term}. For {slot} it has "
         ++ (if known.isEmpty then "none: such a direction is instructed" else ", ".intercalate known))
+    if !["provides", "body"].contains slot then
+      throw (s!"{what}: {t.term} is an instructed direction for {slot}, and nothing would follow it: the generator "
+        ++ "writes all that the slot decides. Only a body and a provided interface take an instructed direction")
     if t.comment.toList.all Char.isWhitespace then
       throw s!"{what}: the direction {t.term} has no comment, and the comment is the instruction"
   if t.slot != slot then throw s!"{what}: {t.term} is a direction for {t.slot}, not for {slot}"
@@ -228,6 +244,10 @@ private def readProvides (what : String) (j : Json) : Except String (List (Strin
     match t.interface with
     | some other => if other != i then throw s!"{here}: {t.term} answers {other}, not {i}"
     | none => pure ()
+    -- The row says which interface a determined direction answers, whatever the file says.
+    match (rows.find? (·.term == t.term)).bind (·.interface) with
+    | some only => if only != i then throw s!"{here}: {t.term} answers {only}, not {i}"
+    | none => pure ()
     if t.term == "flow-bind-py:standard-library" then
       if i == "zone.to_instant" then
         throw s!"{here}: {t.term} doesn't say which instant a local time that comes twice gives. Use flow-bind-py:earlier-instant or flow-bind-py:later-instant"
@@ -247,7 +267,10 @@ private def readProfile (j : Json) : Except String Profile := do
   let what := "the profile"
   let fields ← fieldsOf what ["name", "language", "component", "naming", "layout", "tests", "provides", "bodies"] j
   let standard : Profile := {}
-  pure { name := ← textOf what fields "name" (some standard.name),
+  let name ← textOf what fields "name" (some standard.name)
+  if !isPlainName name then
+    throw s!"{what}: its name, {(name.take 80).toString.quote}, must be of letters, digits, -, _ and ."
+  pure { name,
          language := ← readSlot what "language" fields none, component := ← readSlot what "component" fields none,
          naming := ← readSlot what "naming" fields (some standard.naming),
          layout := ← readSlot what "layout" fields (some standard.layout),
@@ -303,7 +326,13 @@ def Binding.read (fileName : String) (j : Option Json) : Except String Binding :
           | some (.obj kvs) => kvs.toList.mapM (fun (node, ts) => do
               pure (node, ← readBodies s!"{what}: the body of {node}" ts))
           | some _ => throw s!"{what}: bodies: expected an object, from a node's name to its directions"
-        pure { package := ← textOf what fields "package", name := ← textOf what fields "binding" (some ""),
+        let name ← textOf what fields "binding" (some "")
+        if !name.isEmpty && !isPlainName name then
+          throw s!"{what}: binding, its name, is {(name.take 80).toString.quote}. A name is of letters, digits, -, _ and ."
+        for (k, _) in bodies do
+          if (bodies.filter (·.1.toLower == k.toLower)).length > 1 then
+            throw s!"{what}: bodies: {k.toLower} is there twice. Names ignore case, so give a node's directions once"
+        pure { package := ← textOf what fields "package", name,
                flow := ← (match fields.lookup "flow" with
                  | none => pure none
                  | some (.str s) => pure (some s)
