@@ -1,0 +1,72 @@
+{
+ "binding": "corpus-check-python",
+ "flow": "corpus-check",
+ "package": "corpus_check",
+ "profile": {
+  "name": "python-careful",
+  "language": {
+   "term": "flow-bind-py:python-3-12",
+   "slot": "language",
+   "mode": "determined",
+   "label": "Python 3.12",
+   "comment": "The package is written for Python 3.12 or later. It uses nothing that an earlier version lacks and nothing that a later one removes."
+  },
+  "component": {
+   "term": "flow-bind:library",
+   "slot": "component",
+   "mode": "determined",
+   "label": "library",
+   "comment": "The flow is emitted as a library: a package that other code imports and calls. It has no entry point of its own."
+  },
+  "naming": {
+   "term": "flow-bind-py:pep-8",
+   "slot": "naming",
+   "mode": "determined",
+   "label": "PEP 8",
+   "comment": "Names follow PEP 8: modules, functions and fields are in lower case with underscores, and classes are in capitalised words. A name that Python reserves gains a trailing underscore."
+  },
+  "layout": {
+   "term": "flow-bind-py:src-layout",
+   "slot": "layout",
+   "mode": "determined",
+   "label": "src layout",
+   "comment": "The package's modules are in a folder named src and its tests are in a folder named tests beside it, so that the tests run against the package as it is installed."
+  },
+  "tests": {
+   "term": "flow-bind-py:unittest",
+   "slot": "tests",
+   "mode": "determined",
+   "label": "unittest",
+   "comment": "The tests are written for the standard library's unittest and are found by its discovery. Nothing is installed to run them."
+  },
+  "bodies": [
+   {
+    "term": "flow-bind-py:standard-library-only",
+    "slot": "body",
+    "mode": "instructed",
+    "label": "standard library only",
+    "comment": "Write the body with Python's standard library alone. Use nothing that has to be installed."
+   }
+  ]
+ },
+ "bodies": {
+  "summarise-check": [
+   {
+    "term": "flow-bind-py:idempotent",
+    "slot": "body",
+    "mode": "instructed",
+    "label": "idempotent",
+    "comment": "Running the body twice with one input leaves the world as running it once does, and gives the same output both times."
+   }
+  ],
+  "check-item/check-claim": [
+   {
+    "term": "flow-bind-py:no-network",
+    "slot": "body",
+    "mode": "instructed",
+    "label": "no network",
+    "comment": "The body opens no network connection of any kind and looks up no host name. Whatever it needs from outside arrives in its input."
+   }
+  ]
+ }
+}

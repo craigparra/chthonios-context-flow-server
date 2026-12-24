@@ -45,7 +45,6 @@ unsafe def main : IO UInt32 := do
   Tests.Emit.runPackage
   Tests.Emit.runWrite
   Tests.Emit.runReview
-  Tests.Emit.runGolden
   Tests.EmitRest.runLoop
   Tests.EmitRest.runSupplied
   Tests.EmitRest.runAnswers
@@ -61,4 +60,5 @@ unsafe def main : IO UInt32 := do
   Tests.Binding.runProvided
   Tests.Binding.runExports
   Tests.Binding.runDirections
+  Tests.Binding.runGolden
   finish

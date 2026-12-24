@@ -582,7 +582,8 @@ refuses a handoff.
 
 ```bash
 docker run --rm -v "$PWD:/w" chthonios/context-flow-server:local \
-  emit /examples/fading-echo.json echo-text --proofs /examples/fading-echo.proofs.json --out /w/out/fading-echo
+  emit /examples/fading-echo.json echo-text --proofs /examples/fading-echo.proofs.json \
+  --binding /examples/bindings/fading-echo.json --out /w/out/fading-echo
 cd out/fading-echo && python3.12 -m unittest discover -s tests
 ```
 
@@ -596,6 +597,7 @@ give the same bytes.
 | `src/<package>/<flow>.py` | A function for each `function` node, and `run`, which follows the graph and returns how the run rests |
 | `src/<package>/bodies/<flow>/<node>.py` | The body of an `effect` or `relation` node. It is made once, and it is yours |
 | `src/<package>/provided.py` | `Provided` and `Standard`, when a flow calls a [provided interface](#provided-interfaces) |
+| `src/<package>/_exports.py` | The names [the binding](#the-binding) exports, when it exports any |
 | `src/<package>/codec.py` | Each type from and to the JSON that `flow run` reads and prints |
 | `src/<package>/_runtime.py` | The rests, and the scalar classes and operations this package uses and no others |
 | `tests/fixtures/<flow>/nodes/<node>.json` | Inputs of the node, each with the output and the edge the evaluator gives, and what the edge's bind gives the next node |
@@ -603,7 +605,8 @@ give the same bytes.
 | `tests/fixtures/reads.json`, `scalars.json` | JSON a caller might send, each with what Lean reads it as, or that Lean refuses it |
 | `tests/fixtures/provided/<interface>.json` | Arguments to try `Standard` on, and results Lean judged against the contract |
 | `tests/test_*.py` | One `unittest` test for each fixture, by name |
-| `flow-manifest.json` | The generator's version, the graph's digest, the verdict, every file with its SHA-256, each provided interface with its default, and each fixture that couldn't be computed, with the reason |
+| `flow-directions.json` | What whoever writes the rest is told: each `effect` or `relation` node and each interface with no default, with its [directions](#the-binding) |
+| `flow-manifest.json` | The generator's version, the graph's digest, the binding's digest and what the binding says, the verdict, every file with its SHA-256, each body file with its directions, each provided interface with its direction and its default, and each fixture that couldn't be computed, with the reason |
 
 The package imports only Python's standard library, and needs Python 3.12.
 
@@ -616,14 +619,15 @@ The package imports only Python's standard library, and needs Python 3.12.
 - **The flow is checked first,** with `--proofs`. A flow that is `unsound` isn't emitted. One that is `open` isn't
   emitted unless `--allow-open` is given, and the manifest records which it was.
 - **Without `--out`,** the command prints JSON: `files`, each with its `path` and `content`, and `once` on a body
-  file, and the `digest`, the `output`, the `verdict`, the `generator`, the `flow` and the `binding`. `output` is the
+  file, and the `digest`, the `output`, the `verdict`, the `generator`, the `flow`, the `binding` and the
+  `bindingDigest`. `binding` is the language, the component and the package. `output` is the
   SHA-256 of `flow-manifest.json`, which lists every file's. It is what [the `emit` verb](#the-service) replies.
 - **With `--out`,** a file whose bytes are the same is left alone, and a file the last manifest listed and this
   package doesn't have is removed. Nothing else in the folder is touched. A file that is in the folder, that the
   package also has with other bytes, and that the last emit there didn't write is someone's own: the command refuses
   and writes nothing. Don't edit a generated file: change the flow or the binding, and emit again.
-- **`--binding FILE`** names the `language`, the `component` and the `package`. Only `python` and `library` exist
-  yet. Without it the package is named after the flow file.
+- **`--binding FILE`** is [the binding](#the-binding). Without it the package is named after the flow file and
+  follows Python's standard directions.
 - **The digest** is the SHA-256 of the flow file's JSON, compact, with each object's keys in order. `flow digest FILE`
   prints it. It reads the JSON and nothing of the flows, so a file with faults has one too.
 
@@ -631,6 +635,75 @@ The package imports only Python's standard library, and needs Python 3.12.
 is refused, with both names in the message: two nodes or two edges of one flow, two flows, or two provided
 interfaces whose Python names would be the same, an interface that two flows of one package declare differently, a
 flow or node whose name can't be part of a path, and a package named as a module of Python's own library.
+
+### The binding
+
+A flow says what a program does and nothing about a language. A binding says what it is emitted as. It names the
+package and what the package exports, and it follows a profile's **directions**. It never holds Python.
+
+A direction is a term of the vocabulary `flow-bind`, or of a language's own, `flow-bind-py`. Both are in
+`chthonios-context`. Each direction has a slot, which says what it directs, and one of two modes:
+
+| Mode | Who follows it | What it becomes |
+|---|---|---|
+| `determined` | The generator. Each is a row in `Emit/Binding.lean`, and one with no row is refused by name | Code |
+| `instructed` | Whoever writes what the generator can't: a body, or the answer to an interface | Prose, in `flow-directions.json` and in a docstring. It decides no byte of the code, and the generated tests judge what is written |
+
+`--binding` reads the **exported binding**, which `examples/bindings/` has one of for each checked-in package:
+
+```json
+{ "binding": "echo-python", "flow": "echo-text", "package": "fading_echo",
+  "exports": [ { "name": "echo", "flows": ["echo-text", "echo-words"] } ],
+  "bodies": { "<node>": [ DIRECTION ] },
+  "profile": { "name": "python-library", "language": DIRECTION, "component": DIRECTION, "naming": DIRECTION,
+               "layout": DIRECTION, "tests": DIRECTION, "provides": { "zone.to_instant": DIRECTION },
+               "bodies": [ DIRECTION ] } }
+```
+
+A `DIRECTION` is `{ "term", "slot", "mode", "label", "comment", "interface"? }`. The `comment` is the instruction.
+Only `package`, and the profile's `language` and `component`, are required.
+
+| Slot | Python's directions | Does |
+|---|---|---|
+| `language` | `flow-bind-py:python-3-12` | The package needs Python 3.12 |
+| `component` | `flow-bind:library` | The package is a library |
+| `naming`, `layout`, `tests` | `flow-bind-py:pep-8`, `src-layout`, `unittest` | What the generator does. Each has one direction yet |
+| `provides` | `flow-bind-py:standard-library`, `earlier-instant`, `later-instant`, and `flow-bind:supplied` | Says what answers a [provided interface](#what-you-supply) |
+| `body` | Any, each `instructed` | Tells the author of a body how to write it |
+
+- **`provides`** is by the interface's name. `standard-library` answers an interface with Python's library.
+  `zone.to_instant` takes `earlier-instant` or `later-instant`, which say which instant a local time gives where it
+  comes twice. `supplied`, or any other `instructed` direction, leaves the package with no answer: `Standard` raises
+  `NoAnswer` for it. An interface that isn't listed takes `standard-library` where Python's library answers it,
+  `earlier-instant` for `zone.to_instant`, and `supplied` otherwise.
+- **`bodies`** in the profile is for every `effect` and `relation` node. In the binding it is for one node, by its
+  name, or `<flow>/<node>` for a node of a flow the bound one runs. The profile's come first, and a direction that
+  is in both counts once.
+- **`exports`** gives the package names of its own. A name with one flow is that flow's `run`. A name with several
+  is one function, which runs the flow whose input the value is of. `tests/test_exports.py` holds each name to the
+  run fixtures of each flow it stands for.
+- **`flow`** is the flow the binding is of. `flow emit` refuses to follow it for another.
+- **The binding's digest** is the SHA-256 of what the binding says: a determined direction by its term alone, an
+  instructed one with its text, and nothing for a direction that is the standard one. Two bindings that would give
+  the same package have the same digest. It is `bindingDigest` in the manifest and in what the command prints.
+- **Without a profile,** the file is the three words of the first generator: `language`, `component` and `package`.
+  They read as Python's standard directions. The `emit` verb still sends them.
+
+These are refused, each with the name in the message:
+
+- A determined direction that has no row, such as another language's.
+- A direction in a field of another slot, or a `provides` direction for another interface.
+- `standard-library` on an interface Python's library can't answer, or on `zone.to_instant`.
+- An instructed direction with no comment, and a `body` direction that isn't instructed.
+- A field the binding, the profile or a direction doesn't have.
+- An exported name that the package has already, that Python keeps, that starts with `_`, or that is `run`. A name
+  twice, or a flow the package doesn't hold.
+- One name for several flows where a flow's input isn't a record, or two of them take the same record: no value
+  would say which flow it is for.
+- A `bodies` entry for a node the flows don't have, or for one the generator writes itself.
+
+`flow directions` prints the rows, the interfaces Python's library answers, and the words of `supplied`.
+`examples/bindings/rows.json` is that output, and `tools/test_directions.py` holds it to the vocabularies.
 
 ### What each type becomes
 
@@ -685,7 +758,8 @@ when one calls a provided interface. It returns how the run rests, as `flow run`
 ### What you supply
 
 **Bodies.** Each effect or relation node has a file under `bodies/`, with a function that raises
-`NotImplementedError`. Write the body there. `flow emit` makes the file once and never writes it again, and `--out`
+`NotImplementedError`. Write the body there. Its docstring holds the node's directions as they were when the file
+was made, and `flow-directions.json` holds them as they are now. `flow emit` makes the file once and never writes it again, and `--out`
 counts it as kept. Without `supplied`, `run` calls the body files. `tests/test_bodies.py` holds each body to its
 node's types and `ensures` on the node's fixture inputs, and skips one that isn't written.
 
@@ -700,14 +774,16 @@ raises `ContractBroken`. The proofs assume the contract, so nothing proved cover
 | `regex.matches`, `regex.replace` | `re` | A pattern `re` can't read has no answer. The syntax is Python's |
 | `float.add`, `sub`, `mul`, `div`, `sqrt`, `of_decimal`, `to_decimal` | Python's `float`, which is IEEE 754 binary64 | Dividing by zero and the root of a negative give an infinity or `NaN`, where Python alone would raise |
 | `hash.sha256` | `hashlib` | |
-| `zone.to_local`, `zone.to_instant` | `zoneinfo`, with the system's time zone data | An unknown zone gives `none`. A local time the clocks skip gives `none`, and one that comes twice gives the earlier instant |
+| `zone.to_local`, `zone.to_instant` | `zoneinfo`, with the system's time zone data | An unknown zone gives `none`. A local time the clocks skip gives `none`, and one that comes twice gives the earlier instant, or the later with `later-instant` |
 | `compress.deflate`, `compress.inflate` | `zlib`, as raw DEFLATE | `deflate` uses level 9. `inflate` gives `none` for bytes that aren't one whole stream |
 | `locale.upper`, `locale.lower`, `locale.compare` | Nothing | Python's library has no locale data of its own. Each raises `NoAnswer` until you supply it |
 | An interface a flow declares | Nothing | It raises `NoAnswer` until you supply it |
 
-A default is the binding's choice, and nothing is proved of it. `tests/test_provided.py` holds each to its
+This is what the standard directions give. [The binding](#the-binding) may leave any of these to you, with
+`supplied`. A default is the binding's choice, and nothing is proved of it. `tests/test_provided.py` holds each to its
 interface's type, and to its contract where it has one, on arguments at the edges of the parameters' types. It holds
-`hash.sha256` to digests Lean computes, and each contract's check to results Lean judged. `run` doesn't check a
+`hash.sha256` to digests Lean computes, `zone.to_instant` to its direction on a local time that comes twice, and each
+contract's check to results Lean judged. `run` doesn't check a
 provided answer against its contract.
 
 ### What the fixtures hold
@@ -737,14 +813,15 @@ in the manifest's `missing`.
 above and no others. The Python for each operation is text in `Emit/PyOps.lean`, and for each default in
 `Emit/PyProvided.lean`. One is added only with a checked-in package whose fixtures exercise it.
 
-Six packages are checked in under `examples/emitted/`:
+Eight packages are checked in under `examples/emitted/`, each emitted with its binding in `examples/bindings/`:
 
 | Package | Of |
 |---|---|
-| `fading-echo/` | The fading echo |
-| `order/`, `label/`, `corpus-check/` | The order's total, the file's label, and the corpus check, whose four bodies aren't written |
+| `fading-echo/` | The fading echo. Its binding exports `echo`, one name for its two flows |
+| `order/`, `label/`, `corpus-check/` | The order's total, the file's label, and the corpus check, whose four bodies aren't written and whose binding gives their authors directions |
+| `zones/`, `zones-later/` | `examples/zones.json`, twice. The two bindings differ in one direction, and the packages in one function |
 | `ops/` | `examples/emitted/ops.json`, whose nodes call every operation and every standard provided interface |
-| `shapes/` | `examples/emitted/shapes.json`: awkward names, bounded loops, effect and relation nodes, `each`, and guards, binds and an `ensures` that call provided interfaces. It is emitted with `--allow-open`: nothing proves apart two guards that call one |
+| `shapes/` | `examples/emitted/shapes.json`: awkward names, bounded loops, effect and relation nodes, `each`, and guards, binds and an `ensures` that call provided interfaces. It is emitted with `--allow-open`: nothing proves apart two guards that call one. One of its bodies is given a direction whose text is hard to carry |
 
 A test fails when `flow emit` no longer gives exactly these, and the image's build emits them again with the packed
 program and runs their tests. After a change to the generator, emit them again and read the difference as the
@@ -1100,6 +1177,21 @@ Recorded as they are made.
   Chthonios can say what a graph generates and whether a folder is current without holding the software.
 - The `emit` verb needs the package's name. The program would name it after the file it is given, and the service's
   file has no name worth keeping.
+- A binding gives directions and never source. A determined direction is a row in the generator, so only Lean decides
+  what it generates. An instructed one is prose for an author, and decides no byte.
+- The generator holds the words of one direction, the core's `supplied`, for an interface that a profile doesn't
+  list and Python's library can't answer. Whatever writes the exported binding may not choose a default, so the
+  program must, and `tools/test_directions.py` holds the words to the vocabulary's.
+- The binding's digest is of what the binding says, not of its file. An emit then reads as out of date only when a
+  byte of the package would change.
+- One name for several flows tells them apart by the class of the input. In Python the caller builds an object of one
+  class, so each flow's input must be a record of its own.
+- `supplied` on an interface that Python's library could answer removes the default. The package then raises until
+  someone supplies an answer.
+- The fixture for `zone.to_instant` says that 01:30 on 7 November 2021 comes twice in New York, and that 02:30 on 14
+  March 2021 never comes. Lean has no time zone data, so these two facts are written down and not computed. The
+  generated test finds the other instant by going forward from an instant to a local time, which the default
+  doesn't do.
 - A fixture's digest for `hash.sha256` is the real one, from `Emit/Sha256.lean`: no value at the edges of `Bytes` is
   32 bytes long, so nothing else keeps the contract.
 - The package's runtime lifts Python's limit on the digits of a whole number when it is imported. The setting is

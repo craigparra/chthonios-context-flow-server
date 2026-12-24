@@ -37,6 +37,14 @@ are in `chthonios-session-work`.
   the flow language. If it needs to know what a text field means, the work belongs in Lean.
 - **The service keeps no files and no digest of its own.** A `FlowEmit` holds what the program printed: the graph's
   digest, the output's, the verdict. The service never hashes a flow or a package itself.
+- **A binding holds no source.** It names, and it refers to directions. A determined direction is a row in
+  `Emit/Binding.lean`, with its Python in the generator, and gets one only with a checked-in package whose fixtures
+  exercise it. An instructed direction decides no byte of the code.
+- **A direction is in four places:** the Turtle and `shape.yaml` of `flow-bind` or `flow-bind-py` in `chthonios-context`,
+  the rows in `Emit/Binding.lean`, and `examples/bindings/rows.json`, which `flow directions` prints. Change them
+  together. `lake test` and `tools/test_directions.py` fail when they differ.
+- **Each checked-in package has its binding in `examples/bindings/`.** `tools/emit_golden.sh` emits with it, and so does
+  the image's build. Never edit a package by hand.
 - **The emit record is in three places:** `checker.py` here, and the Turtle and `shape.yaml` of the `flow` vocabulary.
   Change them together.
 - **The service never judges a proof.** It passes the stored `Proof`s to the program with the flow, at every check,

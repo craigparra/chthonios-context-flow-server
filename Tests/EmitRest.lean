@@ -171,7 +171,6 @@ def runEach : IO Unit := do
   let split := Emit.suppliedFixtures top (nodeIn top "check-corpus")
   check "an each edge has no next in a node's fixture, and isn't missing"
     (split.missing.isEmpty && (casesOf split.json).any (fun c => strOf c "edge" == "split" && valOf c "next" == .null))
-  Tests.Emit.golden "corpus-check" ((Emit.package (← readFile "examples/corpus-check.json") corpus "corpus-check" { package := "corpus_check" } "sound").toOption.getD [])
 
 /-- What the review of the graph half found. -/
 def runMidReview : IO Unit := do
@@ -246,7 +245,6 @@ def runScalars : IO Unit := do
       && verdict "Time" (.str "24:00:00") == some (.bool true) && verdict "Bytes" (.str "AB==") == some (.bool true)
       && verdict "UInt8" (.num 256) == some (.bool true) && verdict "Uuid" (.str "123E4567-E89B-12D3-A456-426614174000") == some (.bool false))
   check "and a package's tests read them" (has (fileOf "tests/test_scalars.py") "with self.assertRaises(ValueError):")
-  Tests.Emit.golden "ops" files
 
 def matchRelation : String :=
   graph ["{\"name\":\"a\",\"kind\":\"relation\",\"in\":\"{ n: Int }\",\"out\":\"| Picked { m: Int } | Passed\",\"ends\":[\"Picked\",\"Passed\"],\"ensures\":\"match out { Picked p => p.m == in.n Passed => in.n == 0 }\"}"] []
@@ -375,9 +373,6 @@ def runProvided : IO Unit := do
   if let .error e := pkg then IO.println s!"  the label: {e}"
   let files := pkg.toOption.getD []
   let fileOf := fun (p : String) => ((files.find? (·.path == p)).map (·.content)).getD ""
-  Tests.Emit.golden "label" files
-  let order ← flowsOf "examples/order.json"
-  Tests.Emit.golden "order" ((Emit.package (← readFile "examples/order.json") order "order-total" { package := "order" } "sound").toOption.getD [])
   let text := fileOf "src/label/label_file.py"
   check "the label emits, and its node takes provided"
     (has text "def label(input: LabelInput, provided: Provided) -> Labelled:\n")

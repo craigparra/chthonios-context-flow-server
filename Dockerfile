@@ -60,12 +60,12 @@ FROM service AS tested
 RUN pip install --no-cache-dir "/src/service[test]"
 COPY service/tests /src/service/tests
 RUN cd /src/service && FLOW_EXAMPLES=/examples pytest -q -p no:cacheprovider
-# The packed program emits each checked-in package again, byte for byte, and each package's own tests pass. Their
-# expected answers are what Lean's evaluator gave. The shapes are emitted open: one of their guards calls a provided
+# The packed program emits each checked-in package again, byte for byte, with its binding in examples/bindings, and
+# each package's own tests pass. Their expected answers are what Lean's evaluator gave. The shapes are emitted open: one of their guards calls a provided
 # interface, and nothing proves the two guards apart.
 RUN set -e; \
     again() { name="$1"; shift; \
-      flow emit "$@" --out "/tmp/emitted/$name"; \
+      flow emit "$@" --binding "/examples/bindings/$name.json" --out "/tmp/emitted/$name"; \
       diff -r "/tmp/emitted/$name" "/examples/emitted/$name"; \
       (cd "/tmp/emitted/$name" && python -B -m unittest discover -s tests); }; \
     again fading-echo /examples/fading-echo.json echo-text --proofs /examples/fading-echo.proofs.json; \
@@ -74,6 +74,8 @@ RUN set -e; \
     again ops /examples/emitted/ops.json ops; \
     again order /examples/order.json order-total --proofs /examples/order.proofs.json; \
     again label /examples/label.json label-file --proofs /examples/label.proofs.json; \
+    again zones /examples/zones.json zones; \
+    again zones-later /examples/zones.json zones; \
     touch /tested
 
 FROM service

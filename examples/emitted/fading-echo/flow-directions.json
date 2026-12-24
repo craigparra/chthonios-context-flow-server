@@ -1,10 +1,10 @@
 {"provided": [],
- "profile": "standard",
+ "profile": "python-library",
  "generated":
  {"note": "Change the flow or the binding, and emit again.",
   "graph": "0119a750a2cdaa25bb3d0d47b25242b6c5d1205d9e990aafa9d2f468c25f0239",
   "generator": "0.3.0",
   "by": "flow emit"},
- "digest": "dbee940561886d2e1598415d9d532271f59ac602978b8adcdc2581c2e40f46ee",
+ "digest": "262676ab45969f77b20a462435d8f9e6be00ac3829c52168b8f0e4f80107a436",
  "bodies": [],
- "binding": ""}
+ "binding": "echo-python"}

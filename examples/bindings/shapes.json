@@ -1,0 +1,54 @@
+{
+ "binding": "shapes-python",
+ "flow": "json",
+ "package": "shapes",
+ "profile": {
+  "name": "python-library",
+  "language": {
+   "term": "flow-bind-py:python-3-12",
+   "slot": "language",
+   "mode": "determined",
+   "label": "Python 3.12",
+   "comment": "The package is written for Python 3.12 or later. It uses nothing that an earlier version lacks and nothing that a later one removes."
+  },
+  "component": {
+   "term": "flow-bind:library",
+   "slot": "component",
+   "mode": "determined",
+   "label": "library",
+   "comment": "The flow is emitted as a library: a package that other code imports and calls. It has no entry point of its own."
+  },
+  "naming": {
+   "term": "flow-bind-py:pep-8",
+   "slot": "naming",
+   "mode": "determined",
+   "label": "PEP 8",
+   "comment": "Names follow PEP 8: modules, functions and fields are in lower case with underscores, and classes are in capitalised words. A name that Python reserves gains a trailing underscore."
+  },
+  "layout": {
+   "term": "flow-bind-py:src-layout",
+   "slot": "layout",
+   "mode": "determined",
+   "label": "src layout",
+   "comment": "The package's modules are in a folder named src and its tests are in a folder named tests beside it, so that the tests run against the package as it is installed."
+  },
+  "tests": {
+   "term": "flow-bind-py:unittest",
+   "slot": "tests",
+   "mode": "determined",
+   "label": "unittest",
+   "comment": "The tests are written for the standard library's unittest and are found by its discovery. Nothing is installed to run them."
+  }
+ },
+ "bodies": {
+  "choose/pick": [
+   {
+    "term": "flow-bind-example:awkward-text",
+    "slot": "body",
+    "mode": "instructed",
+    "label": "awkward \"text\"",
+    "comment": "Text that is hard to carry: a \"quote\", a \\ backslash, three quotes \"\"\" in a row,\na second line, é ☃ 😀,\tand a tab."
+   }
+  ]
+ }
+}

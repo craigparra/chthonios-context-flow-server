@@ -11,19 +11,23 @@
      "label": "supplied",
      "comment":
      "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]}],
- "profile": "standard",
+ "profile": "python-library",
  "generated":
  {"note": "Change the flow or the binding, and emit again.",
   "graph": "b68bb01ee9813bf0f74addb1b516fbd035c6284c43908493e340bec0fb727226",
   "generator": "0.3.0",
   "by": "flow emit"},
- "digest": "c2f9af46dc7424e0a4d7749bc302a25b7447c1bc5d431be118dc0e4559ed3229",
+ "digest": "a3cc5bdf3f263912a9e2dd357ee889d9f7cbdfac70460d6e4c9fd5ae24b40335",
  "bodies":
  [{"node": "pick",
    "kind": "relation",
    "flow": "choose",
    "file": "src/shapes/bodies/choose/pick.py",
-   "directions": []},
+   "directions":
+   [{"term": "flow-bind-example:awkward-text",
+     "label": "awkward \"text\"",
+     "comment":
+     "Text that is hard to carry: a \"quote\", a \\ backslash, three quotes \"\"\" in a row,\na second line, é ☃ 😀,\u0009and a tab."}]},
   {"node": "ask",
    "kind": "effect",
    "flow": "ask-inner",
@@ -44,4 +48,4 @@
    "flow": "called",
    "file": "src/shapes/bodies/called/image.py",
    "directions": []}],
- "binding": ""}
+ "binding": "shapes-python"}

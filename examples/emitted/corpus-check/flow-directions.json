@@ -1,30 +1,54 @@
 {"provided": [],
- "profile": "standard",
+ "profile": "python-careful",
  "generated":
  {"note": "Change the flow or the binding, and emit again.",
   "graph": "35cdc2471cc9da429fac8983e6d07fec99d4077b67a63eb9eb16d7201779a1fb",
   "generator": "0.3.0",
   "by": "flow emit"},
- "digest": "b989a510692d7330ce9d45f78ce26ddd2a9e83dfa1efa0d6c4b8f4611cd5e7bf",
+ "digest": "409661551894b13a729f9a62a9e479e5c0a1416ac6c3510b4c3726966cc38343",
  "bodies":
  [{"node": "check-claim",
    "kind": "effect",
    "flow": "check-item",
    "file": "src/corpus_check/bodies/check_item/check_claim.py",
-   "directions": []},
+   "directions":
+   [{"term": "flow-bind-py:standard-library-only",
+     "label": "standard library only",
+     "comment":
+     "Write the body with Python's standard library alone. Use nothing that has to be installed."},
+    {"term": "flow-bind-py:no-network",
+     "label": "no network",
+     "comment":
+     "The body opens no network connection of any kind and looks up no host name. Whatever it needs from outside arrives in its input."}]},
   {"node": "check-unit",
    "kind": "effect",
    "flow": "check-item",
    "file": "src/corpus_check/bodies/check_item/check_unit.py",
-   "directions": []},
+   "directions":
+   [{"term": "flow-bind-py:standard-library-only",
+     "label": "standard library only",
+     "comment":
+     "Write the body with Python's standard library alone. Use nothing that has to be installed."}]},
   {"node": "check-corpus",
    "kind": "effect",
    "flow": "corpus-check",
    "file": "src/corpus_check/bodies/corpus_check/check_corpus.py",
-   "directions": []},
+   "directions":
+   [{"term": "flow-bind-py:standard-library-only",
+     "label": "standard library only",
+     "comment":
+     "Write the body with Python's standard library alone. Use nothing that has to be installed."}]},
   {"node": "summarise-check",
    "kind": "effect",
    "flow": "corpus-check",
    "file": "src/corpus_check/bodies/corpus_check/summarise_check.py",
-   "directions": []}],
- "binding": ""}
+   "directions":
+   [{"term": "flow-bind-py:standard-library-only",
+     "label": "standard library only",
+     "comment":
+     "Write the body with Python's standard library alone. Use nothing that has to be installed."},
+    {"term": "flow-bind-py:idempotent",
+     "label": "idempotent",
+     "comment":
+     "Running the body twice with one input leaves the world as running it once does, and gives the same output both times."}]}],
+ "binding": "corpus-check-python"}

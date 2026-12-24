@@ -3,6 +3,7 @@
 
 from . import codec, echo_text, echo_words
 from ._runtime import ContractBroken, Ended, HandedOff, NoAnswer, NoEdge, Rest, Unanswered, UnansweredCall, Waiting
+from ._exports import echo
 from .types import Echoed, EchoedValue, FadeInput, JoinInput, Pieces, SplitTextInput, Spoken, SpokenValue
 
-__all__ = ["ContractBroken", "Echoed", "EchoedValue", "Ended", "FadeInput", "HandedOff", "JoinInput", "NoAnswer", "NoEdge", "Pieces", "Rest", "SplitTextInput", "Spoken", "SpokenValue", "Unanswered", "UnansweredCall", "Waiting", "codec", "echo_text", "echo_words"]
+__all__ = ["ContractBroken", "Echoed", "EchoedValue", "Ended", "FadeInput", "HandedOff", "JoinInput", "NoAnswer", "NoEdge", "Pieces", "Rest", "SplitTextInput", "Spoken", "SpokenValue", "Unanswered", "UnansweredCall", "Waiting", "codec", "echo", "echo_text", "echo_words"]

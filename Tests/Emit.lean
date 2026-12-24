@@ -532,11 +532,4 @@ def golden (name : String) (files : List Emit.File) : IO Unit := do
   expectEq s!"{name}: the golden package is what flow emit gives. Run tools/emit_golden.sh after a change to the generator" differs none
   expectEq s!"{name}: and holds no other file" (← filesUnder dir) (files.map (·.path))
 
-def runGolden : IO Unit := do
-  let file ← readFile "examples/fading-echo.json"
-  let echo ← flowsOf "examples/fading-echo.json"
-  golden "fading-echo" ((Emit.package file echo "echo-text" echoBinding "sound").toOption.getD [])
-  let shapes ← flowsOf "examples/emitted/shapes.json"
-  golden "shapes" ((Emit.package (← readFile "examples/emitted/shapes.json") shapes "json" { package := "shapes" } "open").toOption.getD [])
-
 end Tests.Emit

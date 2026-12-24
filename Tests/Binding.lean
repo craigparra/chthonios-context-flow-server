@@ -361,4 +361,27 @@ def runDirections : IO Unit := do
   check "and flow-directions.json says what applies now"
     (has (← IO.FS.readFile (dir / "flow-directions.json")) "flow-bind-py:idempotent" && !has (← IO.FS.readFile (dir / "flow-directions.json")) "flow-bind-py:no-network")
 
+/-- Each checked-in package is what `flow emit` gives for its flow and its binding in `examples/bindings`. -/
+def runGolden : IO Unit := do
+  for (name, path, flow, verdict) in [
+      ("fading-echo", "examples/fading-echo.json", "echo-text", "sound"), ("shapes", "examples/emitted/shapes.json", "json", "open"),
+      ("corpus-check", "examples/corpus-check.json", "corpus-check", "sound"), ("ops", "examples/emitted/ops.json", "ops", "sound"),
+      ("order", "examples/order.json", "order-total", "sound"), ("label", "examples/label.json", "label-file", "sound"),
+      ("zones", "examples/zones.json", "zones", "sound"), ("zones-later", "examples/zones.json", "zones", "sound")] do
+    let flows ← Tests.Review.flowsOf path
+    let file ← Tests.Emit.readFile path
+    let bound ← Tests.Emit.readFile s!"examples/bindings/{name}.json"
+    match (Emit.Binding.read path (some bound)).bind (fun b => Emit.package file flows flow b verdict) with
+    | .ok files => Tests.Emit.golden name files
+    | .error e => check s!"{name} is emitted with its binding ({e})" false
+  let echo := (Emit.Binding.read "x" (some (← Tests.Emit.readFile "examples/bindings/fading-echo.json"))).toOption
+  expectEq "the echo's binding exports one name for its two flows" (echo.map (fun b => b.exports.map (fun e => (e.name, e.flows))))
+    (some [("echo", ["echo-text", "echo-words"])])
+  let later := (Emit.Binding.read "x" (some (← Tests.Emit.readFile "examples/bindings/zones-later.json"))).toOption
+  let earlier := (Emit.Binding.read "x" (some (← Tests.Emit.readFile "examples/bindings/zones.json"))).toOption
+  check "the two bindings of zones differ in one direction, and so in their digests"
+    ((later.map (fun b => (b.answers "zone.to_instant").term)) == some "flow-bind-py:later-instant"
+      && (earlier.map (fun b => (b.answers "zone.to_instant").term)) == some "flow-bind-py:earlier-instant"
+      && later.map (·.digest) != earlier.map (·.digest))
+
 end Tests.Binding

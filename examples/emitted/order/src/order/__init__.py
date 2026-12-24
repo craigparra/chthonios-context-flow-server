@@ -3,6 +3,7 @@
 
 from . import codec, order_total
 from ._runtime import ContractBroken, Ended, HandedOff, NoAnswer, NoEdge, Rest, Unanswered, UnansweredCall, Waiting
+from ._exports import total
 from .types import Date, Decimal, Empty, HalfEven, Instant, Priced, PricedValue, TotalInput, TotalInputLinesItem, TotalOutput, UInt16, UInt8, Uuid
 
-__all__ = ["ContractBroken", "Date", "Decimal", "Empty", "Ended", "HalfEven", "HandedOff", "Instant", "NoAnswer", "NoEdge", "Priced", "PricedValue", "Rest", "TotalInput", "TotalInputLinesItem", "TotalOutput", "UInt16", "UInt8", "Unanswered", "UnansweredCall", "Uuid", "Waiting", "codec", "order_total"]
+__all__ = ["ContractBroken", "Date", "Decimal", "Empty", "Ended", "HalfEven", "HandedOff", "Instant", "NoAnswer", "NoEdge", "Priced", "PricedValue", "Rest", "TotalInput", "TotalInputLinesItem", "TotalOutput", "UInt16", "UInt8", "Unanswered", "UnansweredCall", "Uuid", "Waiting", "codec", "order_total", "total"]
