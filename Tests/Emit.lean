@@ -445,6 +445,15 @@ def runWrite : IO Unit := do
   expectEq "the edit is gone" (← IO.FS.readFile (dir / "a.py")) "one\n"
   expectEq "the stale file is gone" (← (dir / "deep/b.json").pathExists) false
   expectEq "a file the generator never wrote stays" (← IO.FS.readFile (dir / "mine.txt")) "kept"
+  -- From the review of plan 2c: a file that is there and that the last emit didn't write is someone's own.
+  let said ← (do let _ ← Emit.writeOut dir [⟨"a.py", "two\n"⟩, ⟨"mine.txt", "generated"⟩, manifest ["a.py", "mine.txt"]]; pure "")
+    <|> pure "refused"
+  expectEq "a file the last emit didn't write isn't written over" (said, ← IO.FS.readFile (dir / "mine.txt")) ("refused", "kept")
+  expectEq "and nothing else is written then" (← IO.FS.readFile (dir / "a.py")) "one\n"
+  IO.FS.writeFile (dir / "same.txt") "same"
+  expectEq "a file that is there with the same bytes is left, and is the package's from then on"
+    (← Emit.writeOut dir [a, ⟨"same.txt", "same"⟩, manifest ["a.py", "same.txt"]]) (1, 2, 0, 0)
+  expectEq "so that it goes when the package no longer has it" (← Emit.writeOut dir [a, manifest ["a.py"]]) (1, 1, 1, 0)
   -- A manifest that lists a path outside the folder removes nothing there.
   IO.FS.writeFile "/tmp/flow-emit-outside.txt" "safe"
   IO.FS.writeFile (dir / "flow-manifest.json") "{\"files\":[{\"path\":\"../flow-emit-outside.txt\"},{\"path\":\"/tmp/flow-emit-outside.txt\"}]}"

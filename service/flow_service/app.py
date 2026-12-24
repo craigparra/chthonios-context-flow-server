@@ -18,7 +18,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 from . import __version__
-from .checker import Checker, NoSuchFlow
+from .checker import Checker, NoSuchFlow, RecordRefused
 from .client import Chthonios
 from .events import namespace_of
 from .lean import Lean, LeanRefused
@@ -93,8 +93,11 @@ def create_app(checker: Checker, debouncer: Debouncer) -> FastAPI:
             return JSONResponse(await run_in_threadpool(answer, verb, ns, name, body))
         except NoSuchFlow:
             return refusal(404, f"no flow is called {name} in {ns}")
-        except (LeanRefused, FlowExportError) as e:
+        except (LeanRefused, FlowExportError, RecordRefused) as e:
             return refusal(400, str(e))
+        except RuntimeError as e:
+            # The program crashed or ran out of time. Nothing was written.
+            return refusal(500, str(e)[:2000])
 
     @app.get("/health")
     def health():

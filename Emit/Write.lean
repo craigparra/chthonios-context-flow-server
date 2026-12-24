@@ -19,9 +19,17 @@ def listedIn (dir : System.FilePath) : IO (List String) := do
 
 /-- Writes `files` under `dir`. A file whose bytes are the same is left alone. A file the last manifest listed and
 this package doesn't have is removed. A body file that is there is kept as it is, and none is ever removed. Nothing
-else in the folder is touched. Gives how many were written, left unchanged, removed and kept. -/
+else in the folder is touched, and a file of someone's own is never written over. Gives how many were written, left unchanged, removed and kept. -/
 def writeOut (dir : System.FilePath) (files : List File) : IO (Nat × Nat × Nat × Nat) := do
   let old ← listedIn dir
+  -- A file that is there, that differs, and that the last emit here didn't write is someone's own. All are looked
+  -- at before the first write.
+  for f in files do
+    if !safePath f.path then throw (IO.userError s!"won't write outside the folder: {f.path}")
+    let path := dir / f.path
+    if f.once || f.path == "flow-manifest.json" || old.contains f.path || !(← path.pathExists) then continue
+    if (← path.isDir) || (← IO.FS.readBinFile path) != f.content.toUTF8 then
+      throw (IO.userError s!"won't write over {f.path}, which is in the folder and which the last emit there didn't write. Move it, or emit into another folder")
   let mut written := 0
   let mut unchanged := 0
   let mut removed := 0

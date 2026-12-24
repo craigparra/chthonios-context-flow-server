@@ -29,6 +29,11 @@ OPENCODE_API_KEY=unused docker compose --env-file ~/.local/share/chthonios-demo/
 deploy/apply-routes.sh http://127.0.0.1:18080/iac deploy/standalone.env
 ```
 
+An emit through Chthonios has been tried up to a reply of 136 KB and a wait of 80 seconds on this stack. A package of
+several megabytes hasn't: the server refuses a resource over 3,145,728 characters, a number over 1,000 digits and some
+characters outside the basic plane, so `examples/emitted/ops.json` can't be stored whole. A deployment whose verbs go
+over JMS may also cut a reply off at 60 seconds. One emit or check runs at a time in the service, for every namespace.
+
 A `FlowCheck` written before the service took its digest from Lean keeps its old `graph` until its flow is next
 checked. Until then it differs from the `graph` of a `FlowEmit` of the same flow. The `check` verb checks one now.
 

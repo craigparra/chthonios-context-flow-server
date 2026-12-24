@@ -246,3 +246,23 @@ def test_emit_passes_the_stored_proofs_of_the_flows_it_emits():
     client = TestClient(create_app(Checker(server, lean, "9.9"), Debouncer(60, [].append)), raise_server_exceptions=False)
     assert verb(client, "emit", {"binding": {"package": "fading_echo"}}, flow="echo-text").status_code == 200
     assert sorted(lean.calls[0][3]) == sorted(p["name"] for p in echo_proofs())
+
+
+def test_a_record_chthonios_wont_keep_is_a_400_with_the_reason_and_no_files(world):
+    import httpx
+    server, _, _, client = world
+
+    def refuse(docs):
+        request = httpx.Request("POST", "http://chthonios/iac/resources")
+        raise httpx.HTTPStatusError("400", request=request, response=httpx.Response(400, text="the name is too long", request=request))
+    server.apply = refuse
+    r = verb(client, "emit", {"binding": {"package": "corpus_check"}})
+    assert r.status_code == 400 and "files" not in r.json()
+    assert "corpus-check-corpus_check" in r.json()["error"] and "the name is too long" in r.json()["error"]
+
+
+def test_an_emit_that_doesnt_finish_is_a_500_that_says_why(world):
+    _, lean, _, client = world
+    lean.refuse = RuntimeError("flow emit didn't answer in 300 seconds")
+    r = verb(client, "emit", {"binding": {"package": "corpus_check"}})
+    assert r.status_code == 500 and "didn't answer in 300 seconds" in r.json()["error"]

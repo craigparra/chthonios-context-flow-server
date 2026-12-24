@@ -7,6 +7,8 @@ import threading
 from datetime import datetime, timezone
 from typing import Any
 
+import httpx
+
 from .lean import LeanRefused
 from .resources import FLOW_API, STATEMENT_API, FlowExportError, _name, export, proofs
 
@@ -33,6 +35,10 @@ def _without_nulls(value: Any) -> Any:
 def _same(stored: dict | None, found: dict, fields=COMPARED) -> bool:
     kept = ((stored or {}).get("spec") or {}).get("flow") or {}
     return all(_without_nulls(kept.get(f)) == _without_nulls(found.get(f)) for f in fields)
+
+
+class RecordRefused(Exception):
+    """Chthonios won't keep the emit's record, so the emit isn't given either."""
 
 
 class NoSuchFlow(KeyError):
@@ -132,8 +138,15 @@ class Checker:
                 log.info("%s/%s: emitted as %s, as before", ns, flow, record)
             else:
                 now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-                self.client.apply([{"apiVersion": FLOW_API, "kind": "FlowEmit", "metadata": {"name": record, "namespace": ns},
-                                    "spec": {"flow": {**found, "computedBy": f"chthonios-context-flow-server {self.version}, {now}"}}}])
+                doc = {"apiVersion": FLOW_API, "kind": "FlowEmit", "metadata": {"name": record, "namespace": ns},
+                       "spec": {"flow": {**found, "computedBy": f"chthonios-context-flow-server {self.version}, {now}"}}}
+                try:
+                    self.client.apply([doc])
+                except httpx.HTTPStatusError as e:
+                    if e.response.status_code >= 500:
+                        raise
+                    # A name the server won't take, most likely: the flow's name and the package's are too long together.
+                    raise RecordRefused(f"Chthonios won't keep the record {record}: {e.response.text[:500]}") from None
                 log.info("%s/%s: emitted as %s, %s, written", ns, flow, record, reply["verdict"])
             return {**reply, "record": record}
 

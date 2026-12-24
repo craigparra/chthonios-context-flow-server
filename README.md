@@ -619,8 +619,9 @@ The package imports only Python's standard library, and needs Python 3.12.
   file, and the `digest`, the `output`, the `verdict`, the `generator`, the `flow` and the `binding`. `output` is the
   SHA-256 of `flow-manifest.json`, which lists every file's. It is what [the `emit` verb](#the-service) replies.
 - **With `--out`,** a file whose bytes are the same is left alone, and a file the last manifest listed and this
-  package doesn't have is removed. Nothing else in the folder is touched. Don't edit a generated file: change the
-  flow or the binding, and emit again.
+  package doesn't have is removed. Nothing else in the folder is touched. A file that is in the folder, that the
+  package also has with other bytes, and that the last emit there didn't write is someone's own: the command refuses
+  and writes nothing. Don't edit a generated file: change the flow or the binding, and emit again.
 - **`--binding FILE`** names the `language`, the `component` and the `package`. Only `python` and `library` exist
   yet. Without it the package is named after the flow file.
 - **The digest** is the SHA-256 of the flow file's JSON, compact, with each object's keys in order. `flow digest FILE`
