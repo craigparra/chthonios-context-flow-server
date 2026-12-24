@@ -103,7 +103,9 @@ def create_app(checker: Checker, debouncer: Debouncer) -> FastAPI:
         except NoSuchFlow:
             return refusal(404, f"no flow is called {name} in {ns}")
         except NoSuchBinding as e:
-            return refusal(404, f"no Binding is called {e.args[0]} in {ns}")
+            # A Flow's emit that names a binding which isn't there is a 400: the flow is there, and Chthonios gives a
+            # 404's reason as its own text.
+            return refusal(404 if kind == "binding" else 400, f"no Binding is called {e.args[0]} in {ns}")
         except (LeanRefused, FlowExportError, RecordRefused) as e:
             return refusal(400, str(e))
         except RuntimeError as e:

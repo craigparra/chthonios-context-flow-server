@@ -941,7 +941,7 @@ ask corpus-check emit '{"binding": "corpus-check-python"}'
 | `emit` | What [`flow emit`](#emit-a-flow-as-software) prints without `--out`, and `record`, the name of the `FlowEmit` it kept. `binding` in the body is the name of a stored `Binding` in the flow's namespace. `allowOpen` does what `--allow-open` does |
 
 A verb is refused with a 400 and the reason when its body doesn't fit the verb's schema, when the flow has a fault, or when
-the program refuses the request. A flow or a binding that isn't stored is a 404.
+the program refuses the request. A flow that isn't stored is a 404, and an `emit` that names a binding that isn't stored is a 400 that names it.
 
 **A binding is stored beside its flow.** A `Binding` names its `Flow`, a `Profile` and the package, and both refer to
 `Direction`s, as [the binding vocabularies](../chthonios-context/flow-bind/index.md) say. For an emit the service reads

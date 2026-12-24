@@ -36,15 +36,16 @@ except (KeyError, TypeError, IndexError, ValueError):
     print("absent")' "$2"
 }
 
-# becomes NAME STATUS: waits up to 20 seconds for a FlowCheck to have the status.
+# becomes NAME STATUS: waits up to 60 seconds for a FlowCheck to have the status. A check of four flows with proofs
+# takes about 20.
 becomes() {
   local got=
-  for _ in $(seq 40); do
+  for _ in $(seq 120); do
     got="$(field "$1" status)"
     if [ "$got" = "$2" ]; then pass "$1 is $2"; return; fi
     sleep 0.5
   done
-  fail "$1 is $got after 20 seconds, not $2"
+  fail "$1 is $got after 60 seconds, not $2"
 }
 
 # verb FLOW VERB BODY STATUS TEXT: the reply must have the HTTP status and hold the text.
@@ -65,8 +66,23 @@ except (KeyError, TypeError, ValueError):
     print("absent")' "$2"
 }
 
-# Deletes the namespace and everything in it.
-clean() { delete "$base/namespaces/$ns?limit=500"; }
+# asks BINDING BODY TEXT: the Binding's check verb replies 200 and holds the text. The reply is kept for `asked`.
+bind_api='apiVersion=flow-bind.chthonios.org/v1'
+asks() {
+  local code
+  code="$(curl -sS -o "$work/asked.json" -w '%{http_code}' -X POST "$base/namespaces/$ns/Binding/$1/check?$bind_api" -H 'Content-Type: application/json' -d "$2")"
+  [ "$code" = 200 ] && grep -qF -- "$3" "$work/asked.json" || fail "check on the binding $1 gave HTTP $code: $(cat "$work/asked.json")"
+  pass "check on the binding $1: $3"
+}
+# asked FIELD: a field of the last reply to `asks`, or of the last reply to `verb` with `replied`.
+asked() { python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get(sys.argv[2], "absent"))' "$work/asked.json" "$1"; }
+replied() { python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get(sys.argv[2], "absent"))' "$work/reply.txt" "$1"; }
+# only KIND...: from documents one to a line, those of the kinds, as YAML.
+only() { grep -E "\"kind\": \"($(IFS='|'; echo "$*"))\"" | awk 'NR > 1 { print "---" } { print }'; }
+
+# Deletes the namespace and everything in it, and the namespace of the direction this script makes.
+directions_ns=flow-bind-e2e
+clean() { delete "$base/namespaces/$ns?limit=500"; delete "$base/namespaces/$directions_ns?limit=500"; }
 trap 'clean; rm -rf "$work"' EXIT
 
 curl -sS -o /dev/null "$base/kinds/Namespace?limit=1" || fail "no Chthonios server at $base"
@@ -78,7 +94,40 @@ from fake_client import example, stored
 ns = {"apiVersion": "iac.chthonios.org/v1", "kind": "Namespace", "metadata": {"name": sys.argv[1]}, "spec": {}}
 print("\n---\n".join(json.dumps(d, ensure_ascii=False) for d in [ns] + stored(example(), sys.argv[1])))
 PY
-python3 -I tools/flow_store.py examples/fading-echo.json --namespace "$ns" > "$work/echo.yaml"
+python3 -I tools/flow_store.py examples/fading-echo.json --namespace "$ns" --binding examples/bindings/fading-echo.json > "$work/echo.yaml"
+python3 -I tools/flow_store.py examples/zones.json --namespace "$ns" --binding examples/bindings/zones.json \
+  --binding examples/bindings/zones-later.json > "$work/zones.yaml"
+python3 -I tools/flow_store.py examples/corpus-check.json --namespace "$ns" --binding examples/bindings/corpus-check.json \
+  | only Profile Binding > "$work/corpus-binding.yaml"
+# A binding whose profile isn't stored, one with a direction of this script's own, and that direction three ways.
+python3 -I - "$ns" "$directions_ns" "$work" <<'PY'
+import json, sys
+ns, dns, work = sys.argv[1:]
+docs = [json.loads(line) for line in open(f"{work}/corpus-binding.yaml") if line.startswith("{")]
+binding = next(d for d in docs if d["kind"] == "Binding")
+def write(name, *docs):
+    open(f"{work}/{name}.yaml", "w").write("\n---\n".join(json.dumps(d, ensure_ascii=False) for d in docs) + "\n")
+orphan = json.loads(json.dumps(binding))
+orphan["metadata"]["name"] = "orphan"
+orphan["spec"]["flow-bind"]["profile"]["name"] = "no-such-profile"
+write("orphan", orphan)
+odd = json.loads(json.dumps(binding))
+odd["metadata"]["name"] = "with-odd"
+odd["spec"]["flow-bind"]["bodies"]["summarise-check"].append(
+    {"apiVersion": "flow-bind.chthonios.org/v1", "kind": "Direction", "namespace": dns, "name": "odd"})
+write("with-odd", odd)
+def direction(mode):
+    return {"apiVersion": "flow-bind.chthonios.org/v1", "kind": "Direction", "metadata": {"name": "odd", "namespace": dns},
+            "spec": {"rdfs": {"label": "odd", "comment": "Say \"hi\", then a \\ and \"\"\" and\na second line, é ☃."},
+                     "flow-bind": {"slot": "body", "mode": mode}}}
+write("odd-instructed", {"apiVersion": "iac.chthonios.org/v1", "kind": "Namespace", "metadata": {"name": dns}, "spec": {}}, direction("instructed"))
+write("odd-determined", direction("determined"))
+old = {"apiVersion": "flow.chthonios.org/v1", "kind": "FlowEmit", "metadata": {"name": "echo-text-fading_echo", "namespace": ns},
+       "spec": {"flow": {"emits": {"apiVersion": "flow.chthonios.org/v1", "kind": "Flow", "name": "echo-text"},
+                         "binding": {"language": "python", "component": "library", "package": "fading_echo"},
+                         "graph": "0" * 64, "output": "0" * 64, "generator": "0.2.0", "verdict": "sound"}}}
+write("old-record", old)
+PY
 python3 -I tools/flow_store.py examples/fading-echo.json --namespace "$ns" --proofs examples/fading-echo.proofs.json \
   | grep '"kind": "Proof"' > "$work/proofs.jsonl"
 [ "$(wc -l < "$work/proofs.jsonl")" -eq 3 ] || fail "the echo should have three proofs"
@@ -142,6 +191,48 @@ verb check-item step '{"node":"check-claim","input":{"id":"claim-1"}}' 400 "isn'
 verb check-item step '{"node":"route-item","input":{"tag":"Claim","value":{}}}' 400 'the field id is missing'
 verb ghost check '{}' 404 'ghost'
 
+# Bindings. A stored Binding says what a flow is emitted as. The corpus check has four nodes that someone writes, and
+# its binding gives their authors directions. Storing a binding starts no check.
+before="$(checks)"
+apply "$work/corpus-binding.yaml"
+asks corpus-check-python '{}' '"emits":true'
+[ "$(asked current)" = False ] || fail "a binding that was never emitted is current"
+[ "$(asked flow) $(asked record)" = "corpus-check corpus-check-python" ] || fail "the check names $(asked flow) and $(asked record)"
+[ "$(emitted corpus-check-python graph)" = absent ] || fail "a check of a binding kept a record"
+pass "a check of a binding stores nothing"
+# A profile that isn't stored is named, by the emit and by the check.
+apply "$work/orphan.yaml"
+verb corpus-check emit '{"binding":"orphan"}' 400 'no-such-profile'
+asks orphan '{}' '"emits":false'
+grep -qF 'no-such-profile' "$work/asked.json" || fail "the check doesn't name the profile: $(cat "$work/asked.json")"
+# A direction of this script's own. As it is stored, it is an instruction, and its text reaches the package as written.
+apply "$work/odd-instructed.yaml"
+apply "$work/with-odd.yaml"
+verb corpus-check emit '{"binding":"with-odd"}' 200 'flow-bind-e2e:odd'
+python3 -I - "$work/reply.txt" <<'PY' || fail "the direction's text didn't reach flow-directions.json as it was written"
+import json, sys
+files = {f["path"]: f["content"] for f in json.load(open(sys.argv[1]))["files"]}
+told = json.loads(files["flow-directions.json"])
+node = next(b for b in told["bodies"] if b["node"] == "summarise-check")
+assert [d["term"] for d in node["directions"]] == ["flow-bind-py:standard-library-only", "flow-bind-py:idempotent", "flow-bind-e2e:odd"], node
+assert node["directions"][-1]["comment"] == 'Say "hi", then a \\ and """ and\na second line, é ☃.', node["directions"][-1]
+compile(files["src/corpus_check/bodies/corpus_check/summarise_check.py"], "summarise_check.py", "exec")
+PY
+pass "an instructed direction reaches flow-directions.json as written, and the stub is still Python"
+# Changed on the server so that it no longer fits the generator: the program refuses it by name, and the check says so.
+apply "$work/odd-determined.yaml"
+verb corpus-check emit '{"binding":"with-odd"}' 400 'flow-bind-e2e:odd'
+asks with-odd '{}' '"emits":false'
+grep -qF 'flow-bind-e2e:odd' "$work/asked.json" || fail "the check doesn't name the direction: $(cat "$work/asked.json")"
+delete "$base/namespaces/$directions_ns/Direction/odd?$bind_api"
+verb corpus-check emit '{"binding":"with-odd"}' 400 'flow-bind-e2e/odd'
+# A binding is of one flow, and a binding that isn't stored is a 404.
+verb check-item emit '{"binding":"corpus-check-python"}' 400 'binds the flow corpus-check'
+verb corpus-check emit '{"binding":"no-such-binding"}' 400 'no Binding is called no-such-binding'
+sleep 5
+[ "$(checks)" = "$before" ] || fail "writes of bindings, profiles and directions started $(( $(checks) - before )) checks"
+pass "writes of bindings, profiles and directions start no check"
+
 # Proofs. The echo is two flows: echo-text splits a text and runs echo-words. Both are open until their proofs are
 # stored, and a proof counts only while it checks.
 apply "$work/echo.yaml"
@@ -151,8 +242,11 @@ settles "'status': 'open'"
 pass "the echo's guards are proved by flow_auto"
 becomes echo-text-check open
 # An open flow isn't emitted unless that is asked for, and a refusal keeps no record.
-verb echo-text emit '{"binding":{"package":"fading_echo"}}' 400 'is open'
-[ "$(emitted echo-text-fading_echo verdict)" = absent ] || fail "a refused emit kept a record"
+verb echo-text emit '{"binding":"echo-python"}' 400 'is open'
+[ "$(emitted echo-python verdict)" = absent ] || fail "a refused emit kept a record"
+asks echo-python '{}' '"emits":false'
+grep -qF 'is open' "$work/asked.json" || fail "the check doesn't say the flow is open: $(cat "$work/asked.json")"
+asks echo-python '{"allowOpen":true}' '"verdict":"open"'
 apply "$work/proofs.yaml"
 becomes echo-words-check sound
 becomes echo-text-check sound
@@ -168,23 +262,98 @@ verb echo-text run '{"input":{"text":",a,,b","delimiter":","}}' 200 ',a,,b\n,a'
 # The emit. The verb replies with the package and keeps a record of it. The toolkit's command writes the folder, and
 # the package's own tests pass with the image's Python.
 verb echo-text emit '{}' 400 "required property 'binding' not found"
-verb echo-text emit '{"binding":{"package":"fading_echo"}}' 200 '"verdict":"sound"'
-[ "$(emitted echo-text-fading_echo graph)" = "$(field echo-text-check graph)" ] \
-  || fail "the record's graph is $(emitted echo-text-fading_echo graph), and the check's is $(field echo-text-check graph)"
-pass "the emit record and the check name the graph alike: $(emitted echo-text-fading_echo graph)"
+# What plan 2c took: a binding as an object, and a record that holds three words. The server refuses both.
+verb echo-text emit '{"binding":{"package":"fading_echo"}}' 400 'binding'
+code="$(curl -sS -o "$work/apply.txt" -w '%{http_code}' -X POST "$base/resources" -H 'Content-Type: application/yaml' --data-binary "@$work/old-record.yaml")"
+[ "$code" != 200 ] && [ "$(emitted echo-text-fading_echo graph)" = absent ] || fail "the server kept a record of the old shape: HTTP $code"
+pass "a record of the old shape is refused when it is written"
+asks echo-python '{}' '"emits":true'
+[ "$(asked current)" = False ] || fail "a binding that was never emitted is current"
+verb echo-text emit '{"binding":"echo-python"}' 200 '"verdict":"sound"'
+[ "$(replied record)" = echo-python ] || fail "the record is $(replied record)"
+[ "$(emitted echo-python graph)" = "$(field echo-text-check graph)" ] \
+  || fail "the record's graph is $(emitted echo-python graph), and the check's is $(field echo-text-check graph)"
+pass "the emit record and the check name the graph alike: $(emitted echo-python graph)"
+[ "$(emitted echo-python bindingDigest)" = "$(replied bindingDigest)" ] && [ "$(emitted echo-python package)" = fading_echo ] \
+  || fail "the record holds $(emitted echo-python bindingDigest) and $(emitted echo-python package)"
+[ "$(emitted echo-python binding)" = "{'apiVersion': 'flow-bind.chthonios.org/v1', 'kind': 'Binding', 'name': 'echo-python'}" ] \
+  || fail "the record's binding is $(emitted echo-python binding)"
+pass "the record refers to its binding and holds the binding's digest: $(emitted echo-python bindingDigest)"
+asks echo-python '{}' '"current":true'
+# Names ignore case: the same flow and binding, written otherwise, are the same record.
+verb Echo-Text emit '{"binding":"ECHO-Python"}' 200 '"record":"echo-python"'
+asks Echo-PYTHON '{}' '"current":true'
+[ "$(curl -sS "$base/namespaces/$ns/FlowEmit?$flow_api&limit=50" | python3 -I -c 'import json, sys; print(sorted(i["metadata"]["name"] for i in json.load(sys.stdin)["spec"]["items"]))')" = "['echo-python', 'with-odd']" ] \
+  || fail "the records are $(curl -sS "$base/namespaces/$ns/FlowEmit?$flow_api&limit=50" | head -c 600)"
+pass "one record for each binding that was emitted"
+verb echo-words emit '{"binding":"echo-python"}' 400 'binds the flow echo-text'
 chth="${CHTH_CTX:-node ../chthonios-context-agents/bin/cli.js}"
-$chth flow emit echo-text --base "$base" --namespace "$ns" --package fading_echo --out "$work/echo" > "$work/emit.json" \
+$chth flow emit echo-text --base "$base" --namespace "$ns" --binding echo-python --out "$work/echo" > "$work/emit.json" \
   || fail "chth-ctx flow emit: $(cat "$work/emit.json")"
-grep -q '"written": 17' "$work/emit.json" || fail "the first emit wrote: $(cat "$work/emit.json")"
-[ "$(shasum -a 256 "$work/echo/flow-manifest.json" | cut -d' ' -f1)" = "$(emitted echo-text-fading_echo output)" ] \
+grep -q '"written": 20' "$work/emit.json" || fail "the first emit wrote: $(cat "$work/emit.json")"
+[ "$(shasum -a 256 "$work/echo/flow-manifest.json" | cut -d' ' -f1)" = "$(emitted echo-python output)" ] \
   || fail "the folder's manifest isn't the record's output"
 pass "the folder is the emit the record names"
-$chth flow emit echo-text --base "$base" --namespace "$ns" --package fading_echo --out "$work/echo" > "$work/emit.json"
+# The stored graph has another digest than the example file, which holds the same flows in another order. The binding
+# is the same one: a Binding stored and exported says what its file says.
+digest_of() { python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["bindingDigest"])' "$1/flow-manifest.json"; }
+[ "$(digest_of "$work/echo")" = "$(digest_of examples/emitted/fading-echo)" ] && [ "$(digest_of "$work/echo")" = "$(emitted echo-python bindingDigest)" ] \
+  || fail "the stored binding's digest is $(digest_of "$work/echo"), and its file's is $(digest_of examples/emitted/fading-echo)"
+pass "a stored binding says what its file says: $(digest_of "$work/echo")"
+$chth flow emit echo-text --base "$base" --namespace "$ns" --binding echo-python --out "$work/echo" > "$work/emit.json"
 grep -q '"written": 0' "$work/emit.json" || fail "a second emit wrote: $(cat "$work/emit.json")"
 pass "a second emit writes nothing"
-docker run --rm -v "$work/echo:/p:ro" -w /p --entrypoint python "${FLOW_IMAGE:-chthonios/context-flow-server:local}" \
+image="${FLOW_IMAGE:-chthonios/context-flow-server:local}"
+docker run --rm -v "$work/echo:/p:ro" -w /p --entrypoint python "$image" \
   -B -m unittest discover -s tests > "$work/tests.txt" 2>&1 || fail "the emitted package's tests: $(tail -5 "$work/tests.txt")"
 pass "the emitted package's tests: $(tail -1 "$work/tests.txt")"
+docker run --rm -v "$work/echo:/p:ro" -w /p -e PYTHONPATH=src --entrypoint python "$image" -B -c \
+  'import fading_echo as e; print(e.echo(e.SplitTextInput(text="one two three", delimiter=" ", separator=None)).value.lines)' \
+  > "$work/echo.txt" 2>&1 && [ "$(cat "$work/echo.txt")" = 3 ] || fail "the exported echo: $(cat "$work/echo.txt")"
+pass "the name the binding exports runs the echo"
+
+# A binding that changes. zones has one node, which asks what instant a local time is. Its binding follows a profile,
+# and another profile says the later instant where a local time comes twice. Nothing is checked or emitted when the
+# binding is written: the binding's check says the record is no longer current, and the next emit follows.
+apply "$work/zones.yaml"
+becomes zones-check sound
+before="$(checks)"
+$chth flow emit zones --base "$base" --namespace "$ns" --binding zones-python --out "$work/zones-1" > "$work/emit.json" \
+  || fail "chth-ctx flow emit zones: $(cat "$work/emit.json")"
+asks zones-python '{}' '"current":true'
+first_digest="$(asked bindingDigest)"; first_output="$(asked output)"
+deploy/change-profile.sh zones-python python-later "$ns" "$base" > /dev/null
+asks zones-python '{}' '"current":false'
+[ "$(asked bindingDigest)" != "$first_digest" ] && [ "$(asked output)" != "$first_output" ] || fail "the changed binding has the digests it had"
+[ "$(emitted zones-python output)" = "$first_output" ] || fail "the record changed before an emit"
+pass "a changed binding has another digest, and its record is no longer current"
+$chth flow emit zones --base "$base" --namespace "$ns" --binding zones-python --out "$work/zones-2" > "$work/emit.json" \
+  || fail "chth-ctx flow emit zones, again: $(cat "$work/emit.json")"
+asks zones-python '{}' '"current":true'
+[ "$(emitted zones-python output)" = "$(asked output)" ] || fail "the record didn't follow the emit"
+[ "$(diff -rq "$work/zones-1" "$work/zones-2" | sed -E 's|^Files .*/zones-1/([^ ]+) and .*|\1|' | sort | tr '\n' ' ')" \
+  = "flow-directions.json flow-manifest.json src/zones/provided.py tests/test_provided.py " ] \
+  || fail "the two packages differ in: $(diff -rq "$work/zones-1" "$work/zones-2")"
+grep -q 'fold=1' "$work/zones-2/src/zones/provided.py" && ! grep -q 'fold=1' "$work/zones-1/src/zones/provided.py" \
+  || fail "the later instant isn't what changed"
+pass "the output follows the binding: one function, its test, the directions and the manifest"
+for d in zones-1 zones-2; do
+  docker run --rm -v "$work/$d:/p:ro" -w /p --entrypoint python "$image" -B -m unittest discover -s tests > "$work/tests.txt" 2>&1 \
+    || fail "the tests of $d: $(tail -5 "$work/tests.txt")"
+done
+pass "both packages pass their own tests"
+sleep 5
+[ "$(checks)" = "$before" ] || fail "changing a binding started $(( $(checks) - before )) checks"
+pass "changing a binding starts no check"
+# A record goes with its binding, at the next check of the namespace.
+delete "$base/namespaces/$ns/Binding/zones-python?$bind_api"
+verb zones check '{}' 200 '"status":"sound"'
+[ "$(emitted zones-python output)" != absent ] || fail "the check verb of one flow deleted a record"
+proof no-such-obligation 'trivial'
+for _ in $(seq 40); do [ "$(emitted zones-python output)" = absent ] && break; sleep 0.5; done
+[ "$(emitted zones-python output)" = absent ] || fail "the record of a deleted binding is still there after a check of the namespace"
+pass "the record of a deleted binding goes at the next check of the namespace"
+delete "$base/namespaces/$ns/Proof/no-such-obligation?$flow_api"
 
 delete "$base/namespaces/$ns/Proof/fade-says-each-word-once?$flow_api"
 becomes echo-words-check open

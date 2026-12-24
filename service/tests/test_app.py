@@ -261,8 +261,9 @@ def test_emit_needs_the_name_of_a_stored_binding_and_a_stored_flow(world):
     assert verb(client, "emit", {}).status_code == 400
     r = verb(client, "emit", {"binding": {"package": "p"}})
     assert r.status_code == 400 and "name" in r.json()["error"]
+    # The flow is there, so this is a 400: Chthonios gives a 404's reason as its own text, and the name would be lost.
     r = verb(client, "emit", {"binding": "nope"})
-    assert r.status_code == 404 and "nope" in r.json()["error"] and "Binding" in r.json()["error"]
+    assert r.status_code == 400 and "nope" in r.json()["error"] and "Binding" in r.json()["error"]
     assert verb(client, "emit", EMIT, flow="nope").status_code == 404
     assert server.applied == []
 

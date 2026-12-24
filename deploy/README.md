@@ -17,9 +17,17 @@ Run every command from the root of this repository.
 # 1. The image
 docker build -t chthonios/context-flow-server:local .
 
-# 2. The flow vocabulary, whose Flow kind has the verbs
-(cd ../chthonios-context && .venv/bin/python -I tools/apply.py --base http://127.0.0.1:18080/iac \
-  flow/ref-schemas.yaml flow/CustomResourceDefinitions.yaml)
+# 2. The flow vocabulary, whose Flow kind has the verbs, and the binding vocabularies: their kinds, and the
+#    Directions that a profile and a binding name. The two namespaces come first, from default/Namespace/index.yaml.
+(cd ../chthonios-context && .venv/bin/python -I - > /tmp/flow-bind-namespaces.yaml <<'PY'
+import json, yaml
+docs = [d for d in yaml.safe_load_all(open("default/Namespace/index.yaml")) if d and d["metadata"]["name"] in ("flow-bind", "flow-bind-py")]
+print("\n---\n".join(json.dumps(d) for d in docs))
+PY
+.venv/bin/python -I tools/apply.py --base http://127.0.0.1:18080/iac /tmp/flow-bind-namespaces.yaml \
+  flow/ref-schemas.yaml flow/CustomResourceDefinitions.yaml \
+  flow-bind/ref-schemas.yaml flow-bind/CustomResourceDefinitions.yaml flow-bind-py/CustomResourceDefinitions.yaml \
+  flow-bind/instances.yaml flow-bind-py/instances.yaml)
 
 # 3. The container
 OPENCODE_API_KEY=unused docker compose --env-file ~/.local/share/chthonios-demo/stack.env \
@@ -28,6 +36,22 @@ OPENCODE_API_KEY=unused docker compose --env-file ~/.local/share/chthonios-demo/
 # 4. The Routes
 deploy/apply-routes.sh http://127.0.0.1:18080/iac deploy/standalone.env
 ```
+
+**Store a binding beside its flow.** An emit names a stored `Binding`. `tools/flow_store.py --binding` writes one, with
+its `Profile`, from an exported binding:
+
+```sh
+python3 -I tools/flow_store.py examples/fading-echo.json --namespace context-flows-echo \
+  --proofs examples/fading-echo.proofs.json --binding examples/bindings/fading-echo.json --apply http://127.0.0.1:18080/iac
+python3 -I tools/flow_store.py examples/zones.json --namespace context-flows-zones \
+  --binding examples/bindings/zones.json --binding examples/bindings/zones-later.json --apply http://127.0.0.1:18080/iac
+```
+
+`deploy/change-profile.sh BINDING PROFILE [namespace] [base]` gives a stored binding another profile. Nothing is
+emitted when a binding changes: ask the binding to `check`, and emit again.
+
+A `FlowEmit` of the shape before bindings were stored, named `<flow>-<package>`, no longer fits its kind. Delete it, or
+let the next check of its namespace delete it.
 
 An emit through Chthonios has been tried up to a reply of 136 KB and a wait of 80 seconds on this stack. A package of
 several megabytes hasn't: the server refuses a resource over 3,145,728 characters, a number over 1,000 digits and some
@@ -57,7 +81,7 @@ deploy/e2e.sh
 
 It stores the example flows in a namespace of its own, `flow-e2e`, tests the checks, the verbs and the proofs through
 the Chthonios server, and deletes the namespace. It stores good proofs, wrong ones and ones that cheat, and changes a
-flow under a good proof. It stores the order, whose types are the scalars and a map, and runs it. It takes about two minutes and exits 1 at the first thing that differs.
+flow under a good proof. It stores the order, whose types are the scalars and a map, and runs it. It stores bindings, emits by their names, changes one and emits again, and makes a direction of its own in the namespace `flow-bind-e2e`, which it also deletes. It takes about two minutes and exits 1 at the first thing that differs.
 
 ## The Routes
 
@@ -65,7 +89,7 @@ flow under a good proof. It stores the order, whose types are the scalars and a 
 |---|---|---|
 | `flow-events-topic` | The resource event topic | A queue. It passes writes of a `Flow`, `Node`, `Edge` or `Proof`, and of a Statement whose text refers to a `Flow` |
 | `flow-events-forward` | The queue | `POST /events` on the service |
-| `flow-verbs` | `direct:flow-verbs`, where the `Flow` kind's advice sends `check`, `step`, `run` and `judge` | `POST /verbs` on the service |
+| `flow-verbs` | `direct:flow-verbs`, where the `Flow` kind's advice sends `check`, `step`, `run`, `judge` and `emit`, and the `Binding` kind's its `check` | `POST /verbs` on the service |
 
 - A `FlowCheck` never passes, so the service doesn't hear its own writes.
 - Each Route removes the headers that say who called.
