@@ -1,7 +1,7 @@
 {"generated":
  {"note": "Change the flow or the binding, and emit again.",
   "graph": "8089da4b40800a8f7f9da3a50a92ba43243ca4d549e593b825accf4c14d32678",
-  "generator": "0.2.0",
+  "generator": "0.3.0",
   "by": "flow emit"},
  "cases":
  [{"value": "123e4567-e89b-12d3-a456-426614174000",

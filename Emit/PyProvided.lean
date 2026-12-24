@@ -36,6 +36,26 @@ def floatDefault (source : List String) (imports : List String := []) (needs : L
 def momentOf (nanos : String) : String :=
   s!"datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc) + datetime.timedelta(seconds={nanos} // 1_000_000_000)"
 
+/-- `zone.to_instant`. Where a zone's clocks go back, a local time comes twice: Python's `fold` says which of the two
+is meant, and the direction says which the package gives. -/
+def zoneInstantDefault (later : Bool) : Default :=
+  { imports := ["import datetime", "import zoneinfo"], needs := ["Instant"], uses := "zoneinfo",
+    source := [
+      s!"# Where a zone's clocks go back, a local time comes twice, and this gives the {if later then "later" else "earlier"}. Where they go forward,",
+      "# a local time is skipped, and this gives None, as it does for a zone the system's data doesn't have.",
+      "try:",
+      "    zone_ = zoneinfo.ZoneInfo(zone)",
+      "    wall = datetime.datetime(1970, 1, 1) + datetime.timedelta(days=date.days, seconds=time.nanos // 1_000_000_000)",
+      s!"    offset = wall.replace(tzinfo=zone_{if later then ", fold=1" else ""}).utcoffset()",
+      "    seconds = offset // datetime.timedelta(seconds=1)",
+      "    found = Instant((date.days * 86_400 - seconds) * 1_000_000_000 + time.nanos)",
+      s!"    moment = {momentOf "found.nanos"}",
+      "    if moment.astimezone(zone_).utcoffset() != offset:",
+      "        return None",
+      "    return found",
+      "except (KeyError, ValueError, OverflowError, OSError):",
+      "    return None"] }
+
 /-- The default for a standard interface, or none: `locale.*` needs data Python's library doesn't hold. -/
 def standardDefault (name : String) : Option Default :=
   match name with
@@ -82,23 +102,7 @@ def standardDefault (name : String) : Option Default :=
         "    return RESULT(date=Date(days), time=Time(nanos))",
         "except (KeyError, ValueError, OverflowError, OSError):",
         "    return None"] }
-  | "zone.to_instant" => some {
-      imports := ["import datetime", "import zoneinfo"], needs := ["Instant"], uses := "zoneinfo",
-      source := [
-        "# Where a zone's clocks go back, a local time comes twice, and this gives the earlier. Where they go forward,",
-        "# a local time is skipped, and this gives None, as it does for a zone the system's data doesn't have.",
-        "try:",
-        "    zone_ = zoneinfo.ZoneInfo(zone)",
-        "    wall = datetime.datetime(1970, 1, 1) + datetime.timedelta(days=date.days, seconds=time.nanos // 1_000_000_000)",
-        "    offset = wall.replace(tzinfo=zone_).utcoffset()",
-        "    seconds = offset // datetime.timedelta(seconds=1)",
-        "    found = Instant((date.days * 86_400 - seconds) * 1_000_000_000 + time.nanos)",
-        s!"    moment = {momentOf "found.nanos"}",
-        "    if moment.astimezone(zone_).utcoffset() != offset:",
-        "        return None",
-        "    return found",
-        "except (KeyError, ValueError, OverflowError, OSError):",
-        "    return None"] }
+  | "zone.to_instant" => some (zoneInstantDefault false)
   | "compress.deflate" => some {
       imports := ["import zlib"], uses := "zlib",
       source := ["# Raw DEFLATE, RFC 1951, with no header.", "squeezer = zlib.compressobj(9, zlib.DEFLATED, -15)",

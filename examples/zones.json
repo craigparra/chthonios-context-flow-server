@@ -1,0 +1,7 @@
+{"flows": [{"name": "zones", "start": "to-instant", "nodes": [
+  {"name": "to-instant", "kind": "function",
+   "in": "{ day: Date, time: Time, zone: Text }",
+   "out": "| Told { moment: Instant? }",
+   "ends": ["Told"],
+   "transform": "Told({ moment: zone.to_instant(in.day, in.time, in.zone) })"}],
+  "edges": []}]}

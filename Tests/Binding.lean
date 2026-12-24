@@ -127,4 +127,68 @@ def run : IO Unit := do
     ["flow-bind:library", "flow-bind-py:earlier-instant", "flow-bind-py:later-instant", "flow-bind-py:pep-8", "flow-bind-py:python-3-12",
      "flow-bind-py:src-layout", "flow-bind-py:standard-library", "flow-bind-py:unittest"]
 
+def opsWith (provides : List (String × Json)) : IO (List Emit.File) := do
+  let flows ← Tests.Review.flowsOf "examples/emitted/ops.json"
+  let file ← Tests.Emit.readFile "examples/emitted/ops.json"
+  let b := (read (binding [("binding", .str "ops-python"), ("flow", .str "ops"), ("package", .str "ops"), ("exports", .null), ("bodies", .null)]
+    (profile [("provides", Json.mkObj provides), ("bodies", .null)]))).toOption.getD { package := "refused" }
+  match Emit.package file flows "ops" b "sound" with
+  | .ok files => pure files
+  | .error e =>
+    check s!"ops is emitted ({e})" false
+    pure []
+
+def text (files : List Emit.File) (path : String) : String := ((files.find? (·.path == path)).map (·.content)).getD ""
+
+/-- What a direction for a provided interface does to the package. -/
+def runProvided : IO Unit := do
+  let standard ← opsWith []
+  let later ← opsWith [("zone.to_instant", py "later-instant" "provides" (some "zone.to_instant"))]
+  let none' ← opsWith [("hash.sha256", supplied), ("zone.to_instant", supplied)]
+  let provided := fun (fs : List Emit.File) => text fs "src/ops/provided.py"
+  let entry := fun (fs : List Emit.File) (interface : String) =>
+    let manifest := (Json.parse (text fs "flow-manifest.json")).toOption.getD .null
+    (((manifest.getObjValAs? (Array Json) "provided").toOption.getD #[]).toList.find? (fun e =>
+      (e.getObjValAs? String "interface").toOption == some interface)).map (·.compress)
+  -- The instant of a local time that comes twice
+  check "the standard direction gives the earlier instant"
+    (has (provided standard) "this gives the earlier." && has (provided standard) "wall.replace(tzinfo=zone_).utcoffset()" && !has (provided standard) "fold=1")
+  check "later-instant gives the later"
+    (has (provided later) "this gives the later." && has (provided later) "wall.replace(tzinfo=zone_, fold=1).utcoffset()")
+  expectEq "the manifest says which direction answered"
+    ((entry standard "zone.to_instant"), (entry later "zone.to_instant"))
+    (some "{\"default\":\"zoneinfo\",\"direction\":\"flow-bind-py:earlier-instant\",\"held\":\"tests/test_provided.py: its type, and which instant a local time that comes twice gives\",\"interface\":\"zone.to_instant\"}",
+     some "{\"default\":\"zoneinfo\",\"direction\":\"flow-bind-py:later-instant\",\"held\":\"tests/test_provided.py: its type, and which instant a local time that comes twice gives\",\"interface\":\"zone.to_instant\"}")
+  check "only that method differs between the two packages' sources"
+    ((standard.zip later).all (fun (x, y) => x.path == y.path && (x.content == y.content
+      || ["src/ops/provided.py", "tests/test_provided.py", "flow-manifest.json"].contains x.path)))
+  -- Lean makes the arguments, and says what it knows of each
+  let fx := (Json.parse (text later "tests/fixtures/provided/zone.to_instant.json")).toOption.getD .null
+  let cases := ((fx.getObjValAs? (Array Json) "cases").toOption.getD #[]).toList
+  let named := fun (n : String) => ((cases.find? (fun c => (c.getObjValAs? String "name").toOption == some n)).map (·.compress)).getD ""
+  expectEq "a local time that comes twice is a fixture" (named "comes-twice")
+    "{\"comes\":\"twice\",\"in\":{\"date\":\"2021-11-07\",\"time\":\"01:30:00\",\"zone\":\"America/New_York\"},\"name\":\"comes-twice\"}"
+  expectEq "and one that never comes" (named "comes-never")
+    "{\"comes\":\"never\",\"in\":{\"date\":\"2021-03-14\",\"time\":\"02:30:00\",\"zone\":\"America/New_York\"},\"name\":\"comes-never\"}"
+  expectEq "and one in UTC, whose instant Lean computes" (named "in-utc")
+    "{\"comes\":\"once\",\"in\":{\"date\":\"2021-06-01\",\"time\":\"12:00:00\",\"zone\":\"UTC\"},\"name\":\"in-utc\",\"out\":\"2021-06-01T12:00:00Z\"}"
+  let tests := fun (fs : List Emit.File) => text fs "tests/test_provided.py"
+  check "the test holds the default to its direction: the other instant is before the later"
+    (has (tests later) "            self.assertEqual([step < 0 for step in other], [True], repr(result))\n")
+  check "and after the earlier"
+    (has (tests standard) "            self.assertEqual([step < 0 for step in other], [False], repr(result))\n")
+  check "a time that never comes has no instant, and one in UTC has the instant Lean computes"
+    (has (tests later) "            if comes == \"never\":\n                self.assertIsNone(result)\n"
+      && has (tests later) "        if \"out\" in case:\n            self.same(written, case[\"out\"])\n")
+  -- An interface the package doesn't answer
+  check "supplied leaves no default: the method has no answer"
+    (has (provided none') "        raise NoAnswer(\"hash.sha256\", data)\n" && !has (provided none') "hashlib"
+      && has (provided none') "        raise NoAnswer(\"zone.to_instant\", date, time, zone)\n")
+  check "and the other defaults stay" (has (provided none') "import zlib" && has (provided standard) "return hashlib.sha256(data).digest()")
+  expectEq "the manifest says so" (entry none' "hash.sha256")
+    (some "{\"default\":null,\"direction\":\"flow-bind:supplied\",\"held\":null,\"interface\":\"hash.sha256\"}")
+  check "the test holds Standard to having no answer for it"
+    (has (tests none') "    \"\"\"hash.sha256 has no default: Standard has no answer for it.\"\"\"\n" && !has (tests none') "is the digest Lean computes")
+  expectEq "the generator's version, now that a package's bytes differ" Emit.version "0.3.0"
+
 end Tests.Binding

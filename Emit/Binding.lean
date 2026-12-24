@@ -103,6 +103,14 @@ def Binding.bodyDirections (b : Binding) (flow node : String) : List Term :=
   let own := (b.bodies.filter (fun (k, _) => k.toLower == node.toLower || k.toLower == s!"{flow}/{node}".toLower)).flatMap (·.2)
   (b.profile.bodies ++ own).foldl (fun seen t => if seen.any (·.term == t.term) then seen else seen ++ [t]) []
 
+/-- What the package answers an interface with, or none where the direction leaves it to whoever uses the package.
+Each determined `provides` row has its Python here. -/
+def Binding.default (b : Binding) (interface : String) : Option Default :=
+  let t := b.answers interface
+  if t.mode != "determined" then none
+  else if t.term == "flow-bind-py:later-instant" then some (zoneInstantDefault true)
+  else standardDefault interface
+
 /-- Language, component and package, as the record of an emit holds them. -/
 def Binding.words (b : Binding) : Json :=
   Json.mkObj [("language", .str "python"), ("component", .str "library"), ("package", .str b.package)]

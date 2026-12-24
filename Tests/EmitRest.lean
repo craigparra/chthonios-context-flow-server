@@ -13,7 +13,7 @@ def looping : String :=
     [edgeJson "again" "a" "Go" "a" "out" [("bound", .num 3), ("otherwise", .str "h")]]
 
 def runLoop : IO Unit := do
-  expectEq "the generator's version" Emit.version "0.2.0"
+  expectEq "the generator's version" Emit.version "0.3.0"
   let flows := (loaded looping).toOption.getD []
   let text := (moduleOf flows "f").toOption.getD ""
   check "a flow with a bound keeps a state" (has text
@@ -401,8 +401,8 @@ def runProvided : IO Unit := do
   check "a contract is a check" (has provided "def _keeps_hash_sha256(data: bytes, out: bytes) -> bool:\n" && has provided "    return len(out) == 32\n")
   let manifest := (Lean.Json.parse (fileOf "flow-manifest.json")).toOption.getD .null
   expectEq "the manifest lists each default with what holds it" (valOf manifest "provided").compress
-    ("[{\"default\":\"re\",\"held\":\"tests/test_provided.py: its type\",\"interface\":\"regex.matches\"}," ++
-     "{\"default\":\"hashlib\",\"held\":\"tests/test_provided.py: its type, its contract, and digests Lean computes\",\"interface\":\"hash.sha256\"}]")
+    ("[{\"default\":\"re\",\"direction\":\"flow-bind-py:standard-library\",\"held\":\"tests/test_provided.py: its type\",\"interface\":\"regex.matches\"}," ++
+     "{\"default\":\"hashlib\",\"direction\":\"flow-bind-py:standard-library\",\"held\":\"tests/test_provided.py: its type, its contract, and digests Lean computes\",\"interface\":\"hash.sha256\"}]")
   let node := (Lean.Json.parse (fileOf "tests/fixtures/label-file/nodes/label.json")).toOption.getD .null
   check "a node's fixture carries the answers Lean made up, by the interface's name"
     (((valOf node "provided").getObjValAs? (Array Lean.Json) "regex.matches").toOption.isSome

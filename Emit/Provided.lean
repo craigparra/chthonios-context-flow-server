@@ -1,4 +1,5 @@
 import Emit.Run
+import Emit.Binding
 /-!
 `provided.py`: the provided interfaces a package's flows call.
 
@@ -49,18 +50,21 @@ def nameProvided (ds : List Provided) : M Unit := do
 def heldBy (d : Provided) : String :=
   "tests/test_provided.py: its type" ++ (if d.ensures.isSome then ", its contract" else "")
     ++ (if d.name == "hash.sha256" then ", and digests Lean computes" else "")
+    ++ (if d.name == "zone.to_instant" then ", and which instant a local time that comes twice gives" else "")
 
-/-- The manifest's list: each interface the package calls, its default, and what holds the default. -/
-def providedManifest (ds : List Provided) : Lean.Json :=
+/-- The manifest's list: each interface the package calls, the direction that answers it, its default, and what
+holds the default. -/
+def providedManifest (b : Binding) (ds : List Provided) : Lean.Json :=
   .arr (ds.map (fun d =>
-    match standardDefault d.name with
-    | some dflt => Lean.Json.mkObj [("interface", .str d.name), ("default", .str dflt.uses), ("held", .str (heldBy d))]
-    | none => Lean.Json.mkObj [("interface", .str d.name), ("default", .null), ("held", .null)])).toArray
+    let direction := ("direction", Lean.Json.str (b.answers d.name).term)
+    match b.default d.name with
+    | some dflt => Lean.Json.mkObj [("interface", .str d.name), direction, ("default", .str dflt.uses), ("held", .str (heldBy d))]
+    | none => Lean.Json.mkObj [("interface", .str d.name), direction, ("default", .null), ("held", .null)])).toArray
 
 def contractFn (d : Provided) : String := s!"_keeps_{providedFn d.name}"
 
 /-- The text of `provided.py`, without its header, and the names of `_runtime.py` it uses. -/
-def providedModule (ds : List Provided) : M (String × List String) := do
+def providedModule (b : Binding) (ds : List Provided) : M (String × List String) := do
   let mut stubs : List String := []
   let mut methods : List (List String) := []
   let mut contracts : List (List String) := []
@@ -73,7 +77,7 @@ def providedModule (ds : List Provided) : M (String × List String) := do
     let params := ", ".intercalate ((names.zip types).map (fun (n, t) => s!"{n}: {t}"))
     let sig := s!"def {providedFn d.name}(self{if params.isEmpty then "" else ", " ++ params}) -> {resT}:"
     stubs := stubs ++ [sig ++ " ..."]
-    match standardDefault d.name with
+    match b.default d.name with
     | some dflt =>
       let cls ← match d.res.optOf? with
         | some inner => tyName (providedHint d ++ "Result") inner

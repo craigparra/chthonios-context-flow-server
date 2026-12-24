@@ -432,9 +432,18 @@ def providedArguments (d : Provided) : List Value :=
     | _ => []
   (base ++ more).eraseDups.take (2 * fixtureCap)
 
-/-- `tests/fixtures/provided/<interface>.json`: arguments to try a default on. `hash.sha256` has the digest too. -/
-def providedFixtures (d : Provided) : Json :=
-  let tried := if (standardDefault d.name).isSome then providedArguments d else (providedArguments d).take 3
+/-- Local times that Lean knows something of, for `zone.to_instant`: one that comes twice and one that never comes,
+where New York's clocks went back and forward in 2021, and one in UTC, whose instant is arithmetic. Days are from
+1970, and a time is nanoseconds from midnight. -/
+def zoneCases : List (String × String × Int × Int × String × Option Int) := [
+  ("comes-twice", "twice", 18938, 5400000000000, "America/New_York", none),
+  ("comes-never", "never", 18700, 9000000000000, "America/New_York", none),
+  ("in-utc", "once", 18779, 43200000000000, "UTC", some (18779 * 86400000000000 + 43200000000000))]
+
+/-- `tests/fixtures/provided/<interface>.json`: arguments to try a default on. `hash.sha256` has the digest too, and
+`zone.to_instant` has local times whose place in their zone's year Lean says. -/
+def providedFixtures (b : Binding) (d : Provided) : Json :=
+  let tried := if (b.default d.name).isSome then providedArguments d else (providedArguments d).take 3
   let cases := tried.mapIdx (fun i v =>
     let arguments := match v with
       | .record fs => d.params.names.filterMap fs.find?
@@ -448,12 +457,20 @@ def providedFixtures (d : Provided) : Json :=
           ("holds", .bool (givesTrue World.none (("out", o) :: bindParams c.params arguments) c.ens))])).toArray)]
       | none => []
     Json.mkObj ([("name", .str s!"boundary-{i}"), ("in", v.toJson (.record d.params))] ++ out ++ keeps))
-  Json.mkObj [("interface", .str d.name), ("cases", .arr cases.toArray)]
+  let zones := if d.name == "zone.to_instant" && d.params.names == ["date", "time", "zone"] && (b.default d.name).isSome then
+      zoneCases.map (fun (name, comes, date, time, zone, instant) =>
+        Json.mkObj ([("name", .str name), ("comes", .str comes),
+          ("in", (Value.recordOf [("date", .int date), ("time", .int time), ("zone", .text zone)]).toJson (.record d.params))]
+          ++ (instant.map (fun at_ => [("out", (Value.some (.int at_)).toJson d.res)])).getD []))
+    else []
+  Json.mkObj [("interface", .str d.name), ("cases", .arr (cases ++ zones).toArray)]
 
 /-- `tests/test_provided.py`: each default of `Standard`, held to its interface's type and contract, and each
 interface without one, held to having no answer. -/
 def providedTestModule (b : Binding) (ds : List (Provided × Json)) : String :=
-  let head := ["import sys", "import typing", "import unittest", "from pathlib import Path", "",
+  let zoned := ds.any (fun (d, _) => d.name == "zone.to_instant" && (b.default d.name).isSome)
+  let head := (if zoned then ["import datetime"] else []) ++ ["import sys", "import typing", "import unittest"]
+    ++ (if zoned then ["import zoneinfo"] else []) ++ ["from pathlib import Path", "",
     "sys.path.insert(0, str(Path(__file__).resolve().parents[1] / \"src\"))", "",
     s!"from {b.package} import NoAnswer, Standard, codec, provided  # noqa: E402",
     s!"from {b.package}._runtime import is_a  # noqa: E402", "",
@@ -464,7 +481,7 @@ def providedTestModule (b : Binding) (ds : List (Provided × Json)) : String :=
   let classNames := distinct (ds.map (fun (d, _) => camel (providedFn d.name) ++ "Test"))
   let classes := (classNames.zip ds).map (fun (cls, d, fx) =>
     let fn := providedFn d.name
-    if (standardDefault d.name).isNone then
+    if (b.default d.name).isNone then
       testClass cls s!"{d.name} has no default: Standard has no answer for it."
         ([s!"cases = _cases({pyString s!"{d.name}.json"})", "",
          "def check(self, name: str) -> None:",
@@ -498,6 +515,25 @@ def providedTestModule (b : Binding) (ds : List (Provided × Json)) : String :=
        "        return  # a default may have no answer for some arguments",
        s!"    self.assertTrue(is_a(result, typing.get_type_hints(Standard.{fn})[\"return\"]), repr(result))"]
        ++ (if d.ensures.isSome then [s!"    self.assertTrue(provided._CONTRACTS[{pyString d.name}](*arguments, result), repr(result))"] else [])
+       ++ (if d.name == "zone.to_instant" then
+       let later := (b.answers d.name).term == "flow-bind-py:later-instant"
+       ["    comes = case.get(\"comes\")",
+       "    if comes is not None:",
+       "        try:",
+       "            zone = zoneinfo.ZoneInfo(case[\"in\"][\"zone\"])",
+       "        except (KeyError, ValueError, OSError):",
+       "            self.skipTest(\"the system has no data for this time zone\")",
+       "        if comes == \"never\":",
+       "            self.assertIsNone(result)",
+       "        else:",
+       "            self.assertIsNotNone(result)",
+       "        if comes == \"twice\":",
+       s!"            # The direction {(b.answers d.name).term}: of the two instants, the {if later then "later" else "earlier"}.",
+       "            epoch = datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc)",
+       "            wall = lambda nanos: (epoch + datetime.timedelta(seconds=nanos // 10**9)).astimezone(zone).replace(tzinfo=None)  # noqa: E731",
+       "            steps = (-7200, -3600, -1800, 1800, 3600, 7200)",
+       "            other = [step for step in steps if wall(result.nanos + step * 10**9) == wall(result.nanos)]",
+       s!"            self.assertEqual([step < 0 for step in other], [{if later then "True" else "False"}], repr(result))"] else [])
        ++ [s!"    written = codec.PROVIDED_OUT_TO_JSON[{pyString d.name}](result)",
        "    if \"out\" in case:",
        "        self.same(written, case[\"out\"])",
@@ -620,7 +656,7 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
       nameProvided ds
       let modules ← emitted.mapM (fun f => do pure (f, ← flowModule flows f))
       let bodies ← (emitted.flatMap (fun f => (f.nodes.filter isSupplied).map (fun n => (f, n)))).mapM (fun (f, n) => bodyFile b f n)
-      let providedText ← if ds.isEmpty then pure ("", []) else providedModule ds
+      let providedText ← if ds.isEmpty then pure ("", []) else providedModule b ds
       pure (modules, bodies, providedText) : M _).run {}
   let codec ← codecModule nm emitted ds
   let needs := sortedNames (modules.flatMap (·.2.2) ++ providedText.2)
@@ -688,7 +724,7 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   if !bodyFixtures.isEmpty then
     files := files ++ [⟨"tests/test_bodies.py", py (bodiesTestModule b emitted bodyFixtures)⟩]
   -- `Standard` is tested apart from the flows: no fixture of theirs ever calls it.
-  let defaults := ds.map (fun d => (d, providedFixtures d))
+  let defaults := ds.map (fun d => (d, providedFixtures b d))
   if !defaults.isEmpty then
     files := files ++ defaults.map (fun (d, fx) => ⟨s!"tests/fixtures/provided/{d.name}.json", jsonFile digest fx⟩)
       ++ [⟨"tests/test_provided.py", py (providedTestModule b defaults)⟩]
@@ -702,7 +738,7 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     ("binding", b.words), ("verdict", .str verdict),
     ("files", .arr (sorted.map (fun f => Json.mkObj ([("path", .str f.path), ("sha256", .str (sha256Text f.content))]
       ++ (if f.once then [("once", .bool true)] else [])))).toArray),
-    ("provided", providedManifest ds),
+    ("provided", providedManifest b ds),
     ("missing", .arr (missing.map Missing.toJson).toArray),
     ("cut", .arr (cut.map Json.str).toArray)]
   let manifestFile : File := ⟨"flow-manifest.json", manifest.pretty ++ "\n"⟩
