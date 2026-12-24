@@ -127,7 +127,7 @@ def run : IO Unit := do
   let rows ← IO.FS.readFile "examples/bindings/rows.json"
   expectEq "examples/bindings/rows.json is what the generator follows" rows (Emit.rowsJson.pretty ++ "\n")
   expectEq "a row for each determined direction of Python's and the core's" (Emit.rows.map (·.term))
-    ["flow-bind:library", "flow-bind-py:earlier-instant", "flow-bind-py:later-instant", "flow-bind-py:pep-8", "flow-bind-py:python-3-12",
+    ["flow-bind:library", "flow-bind-py:argparse", "flow-bind-py:earlier-instant", "flow-bind-py:later-instant", "flow-bind-py:pep-8", "flow-bind-py:python-3-12",
      "flow-bind-py:src-layout", "flow-bind-py:standard-library", "flow-bind-py:unittest"]
 
 def opsWith (provides : List (String × Json)) : IO (List Emit.File) := do
@@ -386,6 +386,57 @@ def runGolden : IO Unit := do
     ((later.map (fun b => (b.answers "zone.to_instant").term)) == some "flow-bind-py:later-instant"
       && (earlier.map (fun b => (b.answers "zone.to_instant").term)) == some "flow-bind-py:earlier-instant"
       && later.map (·.digest) != earlier.map (·.digest))
+
+/-- A binding's interfaces: what is read, what is refused, and what the digest follows. -/
+def runInterfaces : IO Unit := do
+  let argparse := py "argparse" "command"
+  let withCommand := profile [("command", argparse)]
+  let op := fun (fields : List (String × Json)) => Json.mkObj ([("flow", Json.str "echo-text")] ++ fields)
+  let echoOp := op [("content", .str "text"), ("plain", Json.mkObj [("Spoken", .str "text")]), ("quiet", .arr #[.str "Echo-Words/Silent"])]
+  let command := fun (name : String) (ops : List Json) => Json.mkObj [("kind", .str "command"), ("name", .str name), ("operations", .arr ops.toArray)]
+  let bound := fun (interfaces : List Json) (prof : Json) => binding [("interfaces", .arr interfaces.toArray)] prof
+  let b := (read (bound [command "fading-echo" [echoOp]] withCommand)).toOption
+  expectEq "a command is read: its kind, its name and its flow"
+    (b.map (fun b => b.interfaces.map (fun i => (i.kind, i.name, i.operations.map (·.flow))))) (some [("command", "fading-echo", ["echo-text"])])
+  expectEq "and its operation: the content, the plain fields, the failing endings, the quiet handoffs"
+    (b.map (fun b => b.interfaces.flatMap (fun i => i.operations.map (fun o => (o.content, o.plain, o.fails, o.quiet)))))
+    (some [(some "text", [("Spoken", "text")], [], ["Echo-Words/Silent"])])
+  expectEq "the profile's command direction" (b.map (fun b => b.profile.command.map (·.term))) (some (some "flow-bind-py:argparse"))
+  expectEq "a profile has no command unless it says so" ((read binding).toOption.map (fun b => (b.profile.command.isNone, b.interfaces.length))) (some (true, 0))
+  -- The digest
+  check "no interfaces and an empty list of them are one binding" (digest binding == digest (bound [] profile) && (digest binding).length == 64)
+  check "a profile's command changes the digest" (digest binding != digest (binding [] withCommand))
+  check "so does a command" (digest (binding [] withCommand) != digest (bound [command "fading-echo" [echoOp]] withCommand))
+  let failing := fun (cases : List String) => bound [command "c" [op [("fails", .arr (cases.map Json.str).toArray)]]] withCommand
+  check "the order of the failing endings doesn't change it" (digest (failing ["A", "B"]) == digest (failing ["B", "A"]) && digest (failing ["A", "B"]) != "refused")
+  check "another content field does" (digest (bound [command "c" [op [("content", .str "text")]]] withCommand)
+    != digest (bound [command "c" [op [("content", .str "words")]]] withCommand))
+  check "a quiet handoff's name ignores case" (digest (bound [command "c" [op [("quiet", .arr #[.str "Silent"])]]] withCommand)
+    == digest (bound [command "c" [op [("quiet", .arr #[.str "silent"])]]] withCommand))
+  -- What is refused, each by name
+  expectError "a kind that is no interface" (read (bound [Json.mkObj [("kind", .str "screen"), ("name", .str "x"), ("operations", .arr #[op []])]] withCommand))
+    ["screen", "command", "api"]
+  expectError "a command of two flows" (read (bound [command "both" [op [], op []]] withCommand)) ["both", "one"]
+  expectError "a command of none" (read (bound [command "none" []] withCommand)) ["none", "one"]
+  expectError "a command's name that is no script's" (read (bound [command "Fading Echo" [op []]] withCommand)) ["Fading Echo", "small letters"]
+  expectError "a name that would break out of where it is written" (read (bound [command "a\"\nimport os" [op []]] withCommand)) ["small letters"]
+  expectError "two commands of one name" (read (bound [command "echo" [op []], command "echo" [op []]] withCommand)) ["echo", "twice"]
+  expectError "a command with a profile that has no command direction" (read (bound [command "fading-echo" [echoOp]] profile))
+    ["fading-echo", "command", "python-library"]
+  expectError "an API, which no direction builds yet"
+    (read (bound [Json.mkObj [("kind", .str "api"), ("name", .str "Fading echo"), ("operations", .arr #[op []])]] withCommand)) ["api", "Fading echo"]
+  expectError "a field of an interface it doesn't have" (read (bound [(command "c" [op []]).setObjVal! "path" (.str "/x")] withCommand)) ["path"]
+  expectError "a field of an operation it doesn't have" (read (bound [command "c" [op [("script", .str "x")]]] withCommand)) ["script"]
+  expectError "an operation with no flow" (read (bound [command "c" [Json.mkObj [("content", .str "text")]]] withCommand)) ["flow"]
+  expectError "content that is no name" (read (bound [command "c" [op [("content", .str "text)\nimport os")]]] withCommand)) ["content"]
+  expectError "a plain field that is no name" (read (bound [command "c" [op [("plain", Json.mkObj [("Spoken", .str "a b")])]]] withCommand)) ["plain", "Spoken"]
+  expectError "a failing ending listed twice" (read (failing ["A", "A"])) ["A", "twice"]
+  expectError "a quiet handoff listed twice, whatever its case"
+    (read (bound [command "c" [op [("quiet", .arr #[.str "Silent", .str "silent"])]]] withCommand)) ["silent", "twice"]
+  expectError "a quiet handoff three deep" (read (bound [command "c" [op [("quiet", .arr #[.str "a/b/c"])]]] withCommand)) ["a/b/c"]
+  expectError "a direction for another slot as the command" (read (binding [] (profile [("command", py "pep-8" "naming")]))) ["command", "flow-bind-py:pep-8"]
+  check "the rows have argparse, for a command" (Emit.rows.any (fun r => r.term == "flow-bind-py:argparse" && r.slot == "command"))
+
 
 /-- What the review of plan 3a found. -/
 def runReview : IO Unit := do

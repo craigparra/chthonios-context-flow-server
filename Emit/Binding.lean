@@ -35,6 +35,7 @@ structure Row where
 `tools/test_directions.py` fails when they differ. -/
 def rows : List Row := [
   ⟨"flow-bind:library", "component", none⟩,
+  ⟨"flow-bind-py:argparse", "command", none⟩,
   ⟨"flow-bind-py:earlier-instant", "provides", some "zone.to_instant"⟩,
   ⟨"flow-bind-py:later-instant", "provides", some "zone.to_instant"⟩,
   ⟨"flow-bind-py:pep-8", "naming", none⟩,
@@ -70,6 +71,8 @@ structure Profile where
   naming : Term := determined "flow-bind-py:pep-8" "naming"
   layout : Term := determined "flow-bind-py:src-layout" "layout"
   tests : Term := determined "flow-bind-py:unittest" "tests"
+  /-- How a command line is built. Without it, a binding has none. -/
+  command : Option Term := none
   /-- By the interface's name. One that isn't here takes `standardAnswer`. -/
   provides : List (String × Term) := []
   /-- For the author of every node the generator can't write. -/
@@ -82,6 +85,26 @@ structure Export where
   flows : List String
   deriving Repr, BEq
 
+/-- A flow behind an interface, and what the graph can't say of it: the input field that plain text fills, the field
+of an ending that is given as plain text, the endings that mean failure, and the handoffs that are a quiet success. -/
+structure Operation where
+  flow : String
+  content : Option String := none
+  /-- By the ending's case: the field of its value. -/
+  plain : List (String × String) := []
+  fails : List String := []
+  /-- By a node's name, or `<flow>/<node>` for a node of a flow the operation's flow runs. -/
+  quiet : List String := []
+  deriving Repr, BEq
+
+/-- A layer over the library: a command line, or an API. Only it knows of content types. -/
+structure Interface where
+  /-- `command` or `api`. -/
+  kind : String
+  name : String
+  operations : List Operation
+  deriving Repr, BEq
+
 /-- What a flow is emitted as. With a package alone it follows Python's standard profile. -/
 structure Binding where
   package : String
@@ -90,6 +113,7 @@ structure Binding where
   exports : List Export := []
   /-- By a node's name, or `<flow>/<node>` for a node of a flow the bound one runs. -/
   bodies : List (String × List Term) := []
+  interfaces : List Interface := []
   profile : Profile := {}
   deriving Repr, BEq
 
@@ -125,16 +149,28 @@ private def Term.toJson (t : Term) : Json :=
 and a direction that is the standard one isn't listed. Two bindings that say the same have the same JSON. -/
 def Binding.toJson (b : Binding) : Json :=
   let p := b.profile
+  let sorted := fun (xs : List String) => (xs.toArray.qsort (· < ·)).toList
+  let operation := fun (o : Operation) => Json.mkObj ([("flow", Json.str o.flow.toLower)]
+    ++ (o.content.map (fun c => [("content", Json.str c)])).getD []
+    ++ (if o.plain.isEmpty then [] else [("plain", Json.mkObj (o.plain.map (fun (c, f) => (c, Json.str f))))])
+    ++ (if o.fails.isEmpty then [] else [("fails", .arr ((sorted o.fails).map Json.str).toArray)])
+    ++ (if o.quiet.isEmpty then [] else [("quiet", .arr ((sorted (o.quiet.map (·.toLower))).map Json.str).toArray)]))
+  -- In the order of their kinds and names, so that the order they were written in changes no byte.
+  let interfaces := (b.interfaces.toArray.qsort (fun x y => x.kind < y.kind || (x.kind == y.kind && x.name < y.name))).toList.map (fun i =>
+    Json.mkObj [("kind", .str i.kind), ("name", .str i.name), ("operations", .arr (i.operations.map operation).toArray)])
   let provides := p.provides.filter (fun (i, t) => t.toJson != (standardAnswer i).toJson)
   Json.mkObj ([("binding", .str b.name), ("package", .str b.package),
     ("exports", .arr ((b.exports.toArray.qsort (fun x y => x.name < y.name)).map (fun e =>
       Json.mkObj [("name", .str e.name), ("flows", .arr (e.flows.map Json.str).toArray)]))),
     ("bodies", Json.mkObj (b.bodies.map (fun (k, ts) => (k.toLower, Json.arr (ts.map Term.toJson).toArray)))),
-    ("profile", Json.mkObj [("name", .str p.name), ("language", p.language.toJson), ("component", p.component.toJson),
+    ("profile", Json.mkObj ([("name", .str p.name), ("language", p.language.toJson), ("component", p.component.toJson),
       ("naming", p.naming.toJson), ("layout", p.layout.toJson), ("tests", p.tests.toJson),
       ("provides", Json.mkObj (provides.map (fun (i, t) => (i, t.toJson)))),
-      ("bodies", .arr (p.bodies.map Term.toJson).toArray)])]
-    ++ (b.flow.map (fun f => [("flow", Json.str f.toLower)])).getD [])
+      ("bodies", .arr (p.bodies.map Term.toJson).toArray)]
+      ++ (p.command.map (fun t => [("command", t.toJson)])).getD []))]
+    ++ (b.flow.map (fun f => [("flow", Json.str f.toLower)])).getD []
+    -- A binding with no interface says what it said before there were any, and has the digest it had.
+    ++ (if interfaces.isEmpty then [] else [("interfaces", Json.arr interfaces.toArray)]))
 
 /-- The digest of the binding: the SHA-256 of what it says, whatever the order it was written in. -/
 def Binding.digest (b : Binding) : String := sha256Text b.toJson.compress
@@ -264,7 +300,7 @@ private def readBodies (what : String) (j : Json) : Except String (List Term) :=
 
 private def readProfile (j : Json) : Except String Profile := do
   let what := "the profile"
-  let fields ← fieldsOf what ["name", "language", "component", "naming", "layout", "tests", "provides", "bodies"] j
+  let fields ← fieldsOf what ["name", "language", "component", "naming", "layout", "tests", "command", "provides", "bodies"] j
   let standard : Profile := {}
   let name ← textOf what fields "name" (some standard.name)
   if !isPlainName name then
@@ -274,6 +310,9 @@ private def readProfile (j : Json) : Except String Profile := do
          naming := ← readSlot what "naming" fields (some standard.naming),
          layout := ← readSlot what "layout" fields (some standard.layout),
          tests := ← readSlot what "tests" fields (some standard.tests),
+         command := ← (match fields.lookup "command" with
+           | none => pure none
+           | some _ => some <$> readSlot what "command" fields none),
          provides := ← (match fields.lookup "provides" with
            | none => pure []
            | some p => readProvides what p),
@@ -296,6 +335,87 @@ private def readExports (j : Json) : Except String (List Export) :=
       pure { name, flows : Export })
   | _ => throw "the binding: exports: expected a list"
 
+/-- A name of the flow language as a binding may give it: a field or a case. It reaches generated code only as a
+name, and may hold nothing else. -/
+def isWordName (s : String) : Bool :=
+  !s.isEmpty && s.length ≤ 63 && s.toList.all (fun c => (c.isAlphanum && c.toNat < 128) || c == '_')
+    && !(s.toList.head?.map Char.isDigit).getD true
+
+/-- A command's name, which is a script's: small letters, digits and `-`, starting with a letter. -/
+def isCommandName (s : String) : Bool :=
+  !s.isEmpty && s.length ≤ 63 && s.toList.all (fun c => c.isLower || c.isDigit || c == '-')
+    && (s.toList.head?.map Char.isLower).getD false && s.toList.all (·.toNat < 128)
+
+/-- A node, as a binding names it: its name, or `<flow>/<node>`. -/
+def isNodeRef (s : String) : Bool :=
+  let part := fun (w : String) => isPlainName w && !w.startsWith "."
+  match s.splitOn "/" with
+  | [n] => part n
+  | [f, n] => part f && part n
+  | _ => false
+
+private def namesOf (what k : String) (ok : String → Bool) (kind : String) (fields : List (String × Json)) (fold : Bool := false) :
+    Except String (List String) := do
+  match fields.lookup k with
+  | none => pure []
+  | some (.arr xs) =>
+    let names ← xs.toList.mapM (fun x => match x with
+      | .str s => if ok s then pure s else throw s!"{what}: {k}: {(s.take 80).toString.quote} is no {kind}"
+      | _ => throw s!"{what}: {k}: expected a list of names")
+    for n in names do
+      let same := fun (m : String) => if fold then m.toLower == n.toLower else m == n
+      if (names.filter same).length > 1 then throw s!"{what}: {k}: {if fold then n.toLower else n} is there twice"
+    pure names
+  | some _ => throw s!"{what}: {k}: expected a list of names"
+
+private def readOperation (what : String) (j : Json) : Except String Operation := do
+  let fields ← fieldsOf what ["flow", "content", "plain", "fails", "quiet"] j
+  let flow ← textOf what fields "flow"
+  let content ← match fields.lookup "content" with
+    | none => pure none
+    | some (.str s) => if isWordName s then pure (some s) else throw s!"{what}: content, {(s.take 80).toString.quote}, is no field's name"
+    | some _ => throw s!"{what}: content must be a field's name"
+  let plain ← match fields.lookup "plain" with
+    | none => pure []
+    | some (.obj kvs) => kvs.toList.mapM (fun (c, f) => match f with
+        | .str s =>
+          if !isWordName c then throw s!"{what}: plain: {(c.take 80).toString.quote} is no case's name"
+          else if !isWordName s then throw s!"{what}: plain: the field of {c}, {(s.take 80).toString.quote}, is no field's name"
+          else pure (c, s)
+        | _ => throw s!"{what}: plain: the field of {c} must be a field's name")
+    | some _ => throw s!"{what}: plain: expected an object, from an ending's case to a field's name"
+  pure { flow, content, plain, fails := ← namesOf what "fails" isWordName "case's name" fields,
+         quiet := ← namesOf what "quiet" isNodeRef "node: a node is named by its name, or as flow/node" fields (fold := true) }
+
+private def readInterfaces (profile : Profile) (j : Json) : Except String (List Interface) := do
+  let items ← match j with
+    | .arr xs => pure xs.toList
+    | _ => throw "the binding: interfaces: expected a list"
+  let mut out : List Interface := []
+  for item in items do
+    let what := "the binding: interfaces"
+    let fields ← fieldsOf what ["kind", "name", "operations"] item
+    let kind ← textOf what fields "kind"
+    if !["command", "api"].contains kind then
+      throw s!"{what}: {(kind.take 80).toString.quote} is no kind of interface. An interface is a command or an api"
+    let name ← textOf what fields "name"
+    let shown := (name.take 80).toString.quote
+    if kind == "api" then
+      throw s!"{what}: {shown} is an api, and flow emit has no direction for api yet. It builds a command"
+    if !isCommandName name then
+      throw s!"{what}: {shown} can't be a command's name. Use small letters, digits and -, starting with a letter, and at most 63"
+    let here := s!"{what}: the command {name}"
+    let operations ← match fields.lookup "operations" with
+      | some (.arr os) => os.toList.mapM (readOperation here)
+      | _ => throw s!"{here}: it needs its operations, as a list"
+    if operations.length != 1 then
+      throw s!"{here}: a command fronts one flow, and this has {operations.length} operations"
+    if out.any (fun i => i.kind == kind && i.name == name) then throw s!"{what}: the command {name} is there twice"
+    if profile.command.isNone then
+      throw s!"{here}: the profile {profile.name} has no command direction, which says how a command is built"
+    out := out ++ [({ kind, name, operations } : Interface)]
+  pure out
+
 /-- The exported binding in `j`. With none, it is the standard profile and a package named after the flow file. -/
 def Binding.read (fileName : String) (j : Option Json) : Except String Binding := do
   let stem := ((fileName.splitOn "/").getLastD fileName).splitOn "." |>.headD fileName
@@ -304,7 +424,8 @@ def Binding.read (fileName : String) (j : Option Json) : Except String Binding :
     | some j =>
       if (j.getObjVal? "profile").isOk then do
         let what := "the binding"
-        let fields ← fieldsOf what ["binding", "flow", "package", "exports", "bodies", "profile"] j
+        let fields ← fieldsOf what ["binding", "flow", "package", "exports", "bodies", "interfaces", "profile"] j
+        let profile ← readProfile ((j.getObjVal? "profile").toOption.getD .null)
         let bodies ← match fields.lookup "bodies" with
           | none => pure []
           | some (.obj kvs) => kvs.toList.mapM (fun (node, ts) => do
@@ -324,9 +445,12 @@ def Binding.read (fileName : String) (j : Option Json) : Except String Binding :
                exports := ← (match fields.lookup "exports" with
                  | none => pure []
                  | some es => readExports es),
-               bodies, profile := ← readProfile ((j.getObjVal? "profile").toOption.getD .null) }
+               bodies, profile,
+               interfaces := ← (match fields.lookup "interfaces" with
+                 | none => pure []
+                 | some is => readInterfaces profile is) }
       else throw ("the binding: it has no profile, so it isn't an exported binding. An exported binding has binding, flow, "
-        ++ "package, exports, bodies and profile, and examples/bindings has one for each example")
+        ++ "package, exports, bodies, interfaces and profile, and examples/bindings has one for each example")
   if !isPackageName b.package then
     throw s!"the binding: {b.package} can't be a Python package. Use small letters, digits and _, starting with a letter"
   if stdlibModules.contains b.package then

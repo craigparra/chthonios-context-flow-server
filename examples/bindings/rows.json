@@ -7,6 +7,7 @@
   "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."},
  "rows":
  [{"term": "flow-bind:library", "slot": "component"},
+  {"term": "flow-bind-py:argparse", "slot": "command"},
   {"term": "flow-bind-py:earlier-instant",
    "slot": "provides",
    "interface": "zone.to_instant"},
