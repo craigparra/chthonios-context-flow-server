@@ -598,6 +598,8 @@ give the same bytes.
 | `src/<package>/bodies/<flow>/<node>.py` | The body of an `effect` or `relation` node. It is made once, and it is yours |
 | `src/<package>/provided.py` | `Provided` and `Standard`, when a flow calls a [provided interface](#provided-interfaces) |
 | `src/<package>/_exports.py` | The names [the binding](#the-binding) exports, when it exports any |
+| `src/<package>/cli.py` | A function for each command [the binding](#an-interface) has, when it has any. Each is a script in `pyproject.toml` |
+| `tests/fixtures/cli/<command>.json`, `tests/test_cli.py` | For each run fixture of the command's flow: the arguments and standard input it is given, the exit code, and what it writes |
 | `src/<package>/codec.py` | Each type from and to the JSON that `flow run` reads and prints |
 | `src/<package>/_runtime.py` | The rests, and the scalar classes and operations this package uses and no others |
 | `tests/fixtures/<flow>/nodes/<node>.json` | Inputs of the node, each with the output and the edge the evaluator gives, and what the edge's bind gives the next node |
@@ -668,6 +670,7 @@ Only `package`, and the profile's `language` and `component`, are required.
 | `language` | `flow-bind-py:python-3-12` | The package needs Python 3.12 |
 | `component` | `flow-bind:library` | The package is a library |
 | `naming`, `layout`, `tests` | `flow-bind-py:pep-8`, `src-layout`, `unittest` | What the generator does. Each has one direction yet |
+| `command` | `flow-bind-py:argparse` | How a command line is built. A binding has a command only when its profile has this |
 | `provides` | `flow-bind-py:standard-library`, `earlier-instant`, `later-instant`, and `flow-bind:supplied` | Says what answers a [provided interface](#what-you-supply) |
 | `body` | Any, each `instructed` | Tells the author of a body how to write it |
 
@@ -711,6 +714,65 @@ These are refused, each with the name in the message:
 
 `flow directions` prints the rows, the interfaces Python's library answers, and the words of `supplied`.
 `examples/bindings/rows.json` is that output, and `tools/test_directions.py` holds it to the vocabularies.
+
+### An interface
+
+The package is a library: it works with Python's types and knows no content type. An interface is a layer over it,
+and the only part that knows of arguments, streams and exit codes. The binding lists them:
+
+```json
+"interfaces": [ { "kind": "command", "name": "fading-echo",
+                  "operations": [ { "flow": "echo-text", "content": "text",
+                                    "plain": { "Spoken": "text" }, "quiet": ["echo-words/silent"] } ] } ]
+```
+
+A command fronts one flow, which is the bound one or a flow it runs. The graph gives the switches. The binding gives
+what the graph can't, and nothing is guessed:
+
+| Field | Says |
+|---|---|
+| `content` | The field of the flow's input that plain text fills. It must be `Text` |
+| `plain` | By the case of an ending: the `Text` field of its value that is written as plain text |
+| `fails` | The endings, by case, that mean failure |
+| `quiet` | The handoffs that are a quiet success, each by its node, or `<flow>/<node>` for a node of a flow the command's flow runs |
+
+A quiet handoff is an acknowledgement. The echo, given no words, hands off at `silent`: it writes nothing and its
+exit code is 0.
+
+| Input | Comes from |
+|---|---|
+| Each field but the content field | A switch, `--` and the field's words with `-` between. A field that isn't optional must be given |
+| A `Text` field, or a scalar that is written as a JSON string | The switch's text |
+| A `Bool` | `--name` or `--no-name` |
+| Any other field | The switch's text, read as JSON |
+| The content field | Whatever follows the switches, joined by a space. With nothing there, standard input, less one final newline |
+| `--json`, or `--input FILE` | The whole input as JSON, from standard input or the file. No other argument goes with it. `--json` also writes the result as JSON |
+| No content field | The switches build the input. With no switch given, it is read as JSON from standard input |
+| An input that is no record | JSON only |
+
+Standard input and output are UTF-8, whatever the locale. A result is the ending's plain field and a newline, or the
+rest as `flow run` prints it.
+
+| Exit code | When |
+|---|---|
+| 0 | The run ended, or handed off quietly |
+| 1 | It ended at an ending in `fails` |
+| 2 | The arguments are wrong |
+| 3 | The input isn't of the flow's type, isn't JSON or isn't UTF-8, or a body broke its node's contract |
+| 4 | The run rests without ending. The rest is written as JSON |
+| 5 | A body nobody has written was reached. The message names the node |
+| 141 | Whoever was reading the result stopped reading |
+
+A command runs its flow with the body files and with `Standard`. Its tests have a case for each run fixture of a
+flow that needs neither, and none for a flow that does: those fixtures were run with answers the command hasn't.
+
+These are refused, each with the name in the message: an interface that is no `command`, since nothing builds an
+`api` yet; a command with a profile that has no `command` direction; a name that isn't of small letters, digits and
+`-`; a flow the package doesn't hold; a `content` or `plain` field that isn't there or isn't `Text`; a `plain` or
+`fails` case that ends no run; a `quiet` node that isn't a handoff; and a field whose switch would be `--json`,
+`--input`, `--help` or another field's.
+
+A binding with no interfaces emits the files it did before there were any, and has the same digest.
 
 ### What each type becomes
 
@@ -824,11 +886,11 @@ Eight packages are checked in under `examples/emitted/`, each emitted with its b
 
 | Package | Of |
 |---|---|
-| `fading-echo/` | The fading echo. Its binding exports `echo`, one name for its two flows |
-| `order/`, `label/`, `corpus-check/` | The order's total, the file's label, and the corpus check, whose four bodies aren't written and whose binding gives their authors directions |
+| `fading-echo/` | The fading echo. Its binding exports `echo`, one name for its two flows, and has the command `fading-echo`, whose handoff at `silent` is quiet |
+| `order/`, `label/`, `corpus-check/` | The order's total, which has the command `order-total` with a switch for each field, the file's label, and the corpus check, whose four bodies aren't written and whose binding gives their authors directions |
 | `zones/`, `zones-later/` | `examples/zones.json`, twice. The two bindings differ in one direction, and the packages in one function |
 | `ops/` | `examples/emitted/ops.json`, whose nodes call every operation and every standard provided interface |
-| `shapes/` | `examples/emitted/shapes.json`: awkward names, bounded loops, effect and relation nodes, `each`, and guards, binds and an `ensures` that call provided interfaces. It is emitted with `--allow-open`: nothing proves apart two guards that call one. One of its bodies is given a direction whose text is hard to carry |
+| `shapes/` | `examples/emitted/shapes.json`: awkward names, bounded loops, effect and relation nodes, `each`, and guards, binds and an `ensures` that call provided interfaces. It is emitted with `--allow-open`: nothing proves apart two guards that call one. One of its bodies is given a direction whose text is hard to carry. Its command `deep` fronts a flow the bound one runs, and lists that flow's ending as a failure |
 
 A test fails when `flow emit` no longer gives exactly these, and the image's build emits them again with the packed
 program and runs their tests. After a change to the generator, emit them again and read the difference as the

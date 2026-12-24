@@ -9,5 +9,6 @@ import Emit.Codec
 import Emit.Boundary
 import Emit.Answers
 import Emit.Fixtures
+import Emit.Cli
 import Emit.Package
 import Emit.Write

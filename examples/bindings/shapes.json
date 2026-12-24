@@ -3,7 +3,7 @@
  "flow": "json",
  "package": "shapes",
  "profile": {
-  "name": "python-library",
+  "name": "python-command",
   "language": {
    "term": "flow-bind-py:python-3-12",
    "slot": "language",
@@ -38,6 +38,13 @@
    "mode": "determined",
    "label": "unittest",
    "comment": "The tests are written for the standard library's unittest and are found by its discovery. Nothing is installed to run them."
+  },
+  "command": {
+   "term": "flow-bind-py:argparse",
+   "slot": "command",
+   "mode": "determined",
+   "label": "argparse",
+   "comment": "A command line is built with the standard library's argparse and is installed as a script of the package. Each field of the flow's input is a switch, plain text follows the switches or arrives on standard input, and the exit code says how the run rested. Nothing is installed to run it."
   }
  },
  "bodies": {
@@ -50,5 +57,19 @@
     "comment": "Text that is hard to carry: a \"quote\", a \\ backslash, three quotes \"\"\" in a row,\na second line, é ☃ 😀,\tand a tab."
    }
   ]
- }
+ },
+ "interfaces": [
+  {
+   "kind": "command",
+   "name": "deep",
+   "operations": [
+    {
+     "flow": "deep",
+     "fails": [
+      "Stop"
+     ]
+    }
+   ]
+  }
+ ]
 }

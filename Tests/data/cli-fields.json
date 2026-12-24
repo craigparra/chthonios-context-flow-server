@@ -1,0 +1,60 @@
+{
+ "flows": [
+  {
+   "name": "fields",
+   "start": "take",
+   "nodes": [
+    {
+     "name": "take",
+     "kind": "function",
+     "in": "{ flag: Bool, count: Int?, items: List Text, maxLines: Int, note: Text }",
+     "out": "| Taken { n: Int, note: Text } | Refused { why: Text }",
+     "ends": ["Taken", "Refused"],
+     "transform": "if in.flag then Taken({ n: length(in.items), note: in.note }) else Refused({ why: in.note })"
+    }
+   ]
+  },
+  {
+   "name": "clash",
+   "start": "take",
+   "nodes": [
+    {
+     "name": "take",
+     "kind": "function",
+     "in": "{ json: Text }",
+     "out": "| Done { t: Text }",
+     "ends": ["Done"],
+     "transform": "Done({ t: in.json })"
+    }
+   ]
+  },
+  {
+   "name": "twins",
+   "start": "take",
+   "nodes": [
+    {
+     "name": "take",
+     "kind": "function",
+     "in": "{ maxLines: Int, max_lines: Int }",
+     "out": "| Done { n: Int }",
+     "ends": ["Done"],
+     "transform": "Done({ n: in.maxLines + in.max_lines })"
+    }
+   ]
+  },
+  {
+   "name": "bare",
+   "start": "take",
+   "nodes": [
+    {
+     "name": "take",
+     "kind": "function",
+     "in": "Text",
+     "out": "| Done { t: Text }",
+     "ends": ["Done"],
+     "transform": "Done({ t: in })"
+    }
+   ]
+  }
+ ]
+}

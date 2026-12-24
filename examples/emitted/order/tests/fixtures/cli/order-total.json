@@ -1,0 +1,368 @@
+{"generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "8089da4b40800a8f7f9da3a50a92ba43243ca4d549e593b825accf4c14d32678",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "flow": "order-total",
+ "command": "order-total",
+ "cases":
+ [{"stdin":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[],\"placed\":\"1970-01-01T00:00:00Z\",\"terms\":0}",
+   "name": "boundary-0-json",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "1970-01-01T00:00:00Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "exit": 4,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-0-switches",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "1970-01-01T00:00:00Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "exit": 4,
+   "args":
+   ["--id=00000000-0000-0000-0000-000000000000",
+    "--placed=1970-01-01T00:00:00Z",
+    "--lines=[]",
+    "--terms=0"]},
+  {"stdin":
+   "{\"id\":\"123e4567-e89b-12d3-a456-426614174000\",\"lines\":[],\"placed\":\"1970-01-01T00:00:00Z\",\"terms\":0}",
+   "name": "boundary-1-json",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "1970-01-01T00:00:00Z",
+     "lines": [],
+     "id": "123e4567-e89b-12d3-a456-426614174000"},
+    "handedOff": "empty-order"},
+   "exit": 4,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-1-switches",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "1970-01-01T00:00:00Z",
+     "lines": [],
+     "id": "123e4567-e89b-12d3-a456-426614174000"},
+    "handedOff": "empty-order"},
+   "exit": 4,
+   "args":
+   ["--id=123e4567-e89b-12d3-a456-426614174000",
+    "--placed=1970-01-01T00:00:00Z",
+    "--lines=[]",
+    "--terms=0"]},
+  {"stdin":
+   "{\"id\":\"ffffffff-ffff-ffff-ffff-ffffffffffff\",\"lines\":[],\"placed\":\"1970-01-01T00:00:00Z\",\"terms\":0}",
+   "name": "boundary-2-json",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "1970-01-01T00:00:00Z",
+     "lines": [],
+     "id": "ffffffff-ffff-ffff-ffff-ffffffffffff"},
+    "handedOff": "empty-order"},
+   "exit": 4,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-2-switches",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "1970-01-01T00:00:00Z",
+     "lines": [],
+     "id": "ffffffff-ffff-ffff-ffff-ffffffffffff"},
+    "handedOff": "empty-order"},
+   "exit": 4,
+   "args":
+   ["--id=ffffffff-ffff-ffff-ffff-ffffffffffff",
+    "--placed=1970-01-01T00:00:00Z",
+    "--lines=[]",
+    "--terms=0"]},
+  {"stdin":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[],\"placed\":\"1970-01-01T00:00:00.000000001Z\",\"terms\":0}",
+   "name": "boundary-3-json",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "1970-01-01T00:00:00.000000001Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "exit": 4,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-3-switches",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "1970-01-01T00:00:00.000000001Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "exit": 4,
+   "args":
+   ["--id=00000000-0000-0000-0000-000000000000",
+    "--placed=1970-01-01T00:00:00.000000001Z",
+    "--lines=[]",
+    "--terms=0"]},
+  {"stdin":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[],\"placed\":\"1969-12-31T23:59:59.999999999Z\",\"terms\":0}",
+   "name": "boundary-4-json",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "1969-12-31T23:59:59.999999999Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "exit": 4,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-4-switches",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "1969-12-31T23:59:59.999999999Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "exit": 4,
+   "args":
+   ["--id=00000000-0000-0000-0000-000000000000",
+    "--placed=1969-12-31T23:59:59.999999999Z",
+    "--lines=[]",
+    "--terms=0"]},
+  {"stdin":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[],\"placed\":\"0001-01-01T00:00:00Z\",\"terms\":0}",
+   "name": "boundary-5-json",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "0001-01-01T00:00:00Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "exit": 4,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-5-switches",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "0001-01-01T00:00:00Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "exit": 4,
+   "args":
+   ["--id=00000000-0000-0000-0000-000000000000",
+    "--placed=0001-01-01T00:00:00Z",
+    "--lines=[]",
+    "--terms=0"]},
+  {"stdin":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[],\"placed\":\"9999-12-31T23:59:59.999999999Z\",\"terms\":0}",
+   "name": "boundary-6-json",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "9999-12-31T23:59:59.999999999Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "exit": 4,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-6-switches",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "9999-12-31T23:59:59.999999999Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "exit": 4,
+   "args":
+   ["--id=00000000-0000-0000-0000-000000000000",
+    "--placed=9999-12-31T23:59:59.999999999Z",
+    "--lines=[]",
+    "--terms=0"]},
+  {"stdin":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[],\"placed\":\"1969-12-31T00:00:00Z\",\"terms\":0}",
+   "name": "boundary-7-json",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "1969-12-31T00:00:00Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "exit": 4,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-7-switches",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "1969-12-31T00:00:00Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "exit": 4,
+   "args":
+   ["--id=00000000-0000-0000-0000-000000000000",
+    "--placed=1969-12-31T00:00:00Z",
+    "--lines=[]",
+    "--terms=0"]},
+  {"stdin":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[{\"price\":\"0\",\"quantity\":0,\"sku\":\"\"}],\"placed\":\"1970-01-01T00:00:00Z\",\"terms\":0}",
+   "name": "boundary-8-json",
+   "json":
+   {"value": {"units": {"": 0}, "total": "0.00", "due": "1970-01-01"},
+    "ended": "total",
+    "case": "Priced"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-8-switches",
+   "json":
+   {"value": {"units": {"": 0}, "total": "0.00", "due": "1970-01-01"},
+    "ended": "total",
+    "case": "Priced"},
+   "exit": 0,
+   "args":
+   ["--id=00000000-0000-0000-0000-000000000000",
+    "--placed=1970-01-01T00:00:00Z",
+    "--lines=[{\"price\":\"0\",\"quantity\":0,\"sku\":\"\"}]",
+    "--terms=0"]},
+  {"stdin":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[{\"price\":\"0\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0\",\"quantity\":0,\"sku\":\"a\"},{\"price\":\"0\",\"quantity\":0,\"sku\":\"é ☃\"}],\"placed\":\"1970-01-01T00:00:00Z\",\"terms\":0}",
+   "name": "boundary-9-json",
+   "json":
+   {"value":
+    {"units": {"é ☃": 0, "a": 0, "": 0}, "total": "0.00", "due": "1970-01-01"},
+    "ended": "total",
+    "case": "Priced"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-9-switches",
+   "json":
+   {"value":
+    {"units": {"é ☃": 0, "a": 0, "": 0}, "total": "0.00", "due": "1970-01-01"},
+    "ended": "total",
+    "case": "Priced"},
+   "exit": 0,
+   "args":
+   ["--id=00000000-0000-0000-0000-000000000000",
+    "--placed=1970-01-01T00:00:00Z",
+    "--lines=[{\"price\":\"0\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0\",\"quantity\":0,\"sku\":\"a\"},{\"price\":\"0\",\"quantity\":0,\"sku\":\"é ☃\"}]",
+    "--terms=0"]},
+  {"stdin":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[{\"price\":\"1\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"-1\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0.5\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"-0.5\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"2.50\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0.01\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0.00\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0\",\"quantity\":1,\"sku\":\"\"},{\"price\":\"0\",\"quantity\":65535,\"sku\":\"\"},{\"price\":\"0.00\",\"quantity\":65535,\"sku\":\"é ☃\"}],\"placed\":\"1970-01-01T00:00:00Z\",\"terms\":0}",
+   "name": "boundary-10-json",
+   "json":
+   {"value":
+    {"units": {"é ☃": 65535, "": 65536}, "total": "0.00", "due": "1970-01-01"},
+    "ended": "total",
+    "case": "Priced"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-10-switches",
+   "json":
+   {"value":
+    {"units": {"é ☃": 65535, "": 65536}, "total": "0.00", "due": "1970-01-01"},
+    "ended": "total",
+    "case": "Priced"},
+   "exit": 0,
+   "args":
+   ["--id=00000000-0000-0000-0000-000000000000",
+    "--placed=1970-01-01T00:00:00Z",
+    "--lines=[{\"price\":\"1\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"-1\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0.5\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"-0.5\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"2.50\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0.01\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0.00\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0\",\"quantity\":1,\"sku\":\"\"},{\"price\":\"0\",\"quantity\":65535,\"sku\":\"\"},{\"price\":\"0.00\",\"quantity\":65535,\"sku\":\"é ☃\"}]",
+    "--terms=0"]},
+  {"stdin":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[],\"placed\":\"1970-01-01T00:00:00Z\",\"terms\":1}",
+   "name": "boundary-11-json",
+   "json":
+   {"input":
+    {"terms": 1,
+     "placed": "1970-01-01T00:00:00Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "exit": 4,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-11-switches",
+   "json":
+   {"input":
+    {"terms": 1,
+     "placed": "1970-01-01T00:00:00Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "exit": 4,
+   "args":
+   ["--id=00000000-0000-0000-0000-000000000000",
+    "--placed=1970-01-01T00:00:00Z",
+    "--lines=[]",
+    "--terms=1"]},
+  {"stdin":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[],\"placed\":\"1970-01-01T00:00:00Z\",\"terms\":255}",
+   "name": "boundary-12-json",
+   "json":
+   {"input":
+    {"terms": 255,
+     "placed": "1970-01-01T00:00:00Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "exit": 4,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-12-switches",
+   "json":
+   {"input":
+    {"terms": 255,
+     "placed": "1970-01-01T00:00:00Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "exit": 4,
+   "args":
+   ["--id=00000000-0000-0000-0000-000000000000",
+    "--placed=1970-01-01T00:00:00Z",
+    "--lines=[]",
+    "--terms=255"]},
+  {"stdin":
+   "{\"id\":\"ffffffff-ffff-ffff-ffff-ffffffffffff\",\"lines\":[{\"price\":\"1\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"-1\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0.5\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"-0.5\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"2.50\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0.01\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0.00\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0\",\"quantity\":1,\"sku\":\"\"},{\"price\":\"0\",\"quantity\":65535,\"sku\":\"\"},{\"price\":\"0.00\",\"quantity\":65535,\"sku\":\"é ☃\"}],\"placed\":\"1969-12-31T00:00:00Z\",\"terms\":255}",
+   "name": "boundary-13-json",
+   "json":
+   {"value":
+    {"units": {"é ☃": 65535, "": 65536}, "total": "0.00", "due": "1970-09-12"},
+    "ended": "total",
+    "case": "Priced"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-13-switches",
+   "json":
+   {"value":
+    {"units": {"é ☃": 65535, "": 65536}, "total": "0.00", "due": "1970-09-12"},
+    "ended": "total",
+    "case": "Priced"},
+   "exit": 0,
+   "args":
+   ["--id=ffffffff-ffff-ffff-ffff-ffffffffffff",
+    "--placed=1969-12-31T00:00:00Z",
+    "--lines=[{\"price\":\"1\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"-1\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0.5\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"-0.5\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"2.50\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0.01\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0.00\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0\",\"quantity\":1,\"sku\":\"\"},{\"price\":\"0\",\"quantity\":65535,\"sku\":\"\"},{\"price\":\"0.00\",\"quantity\":65535,\"sku\":\"é ☃\"}]",
+    "--terms=255"]}]}

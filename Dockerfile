@@ -63,6 +63,8 @@ RUN cd /src/service && FLOW_EXAMPLES=/examples pytest -q -p no:cacheprovider
 # The packed program emits each checked-in package again, byte for byte, with its binding in examples/bindings, and
 # each package's own tests pass. Their expected answers are what Lean's evaluator gave. The shapes are emitted open: one of their guards calls a provided
 # interface, and nothing proves the two guards apart.
+# The echo is then installed, and its command is run as a script: with its words on standard input, with them after
+# the switches, and with none, which is a quiet handoff.
 RUN set -e; \
     again() { name="$1"; shift; \
       flow emit "$@" --binding "/examples/bindings/$name.json" --out "/tmp/emitted/$name"; \
@@ -76,6 +78,10 @@ RUN set -e; \
     again label /examples/label.json label-file --proofs /examples/label.proofs.json; \
     again zones /examples/zones.json zones; \
     again zones-later /examples/zones.json zones; \
+    pip install --no-cache-dir -q /tmp/emitted/fading-echo; \
+    test "$(echo 'one two three' | fading-echo)" = "$(printf 'one two three\none two\none')"; \
+    test "$(fading-echo one two three)" = "$(printf 'one two three\none two\none')"; \
+    test -z "$(printf '' | fading-echo)"; \
     touch /tested
 
 FROM service
