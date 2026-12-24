@@ -19,7 +19,7 @@ class Lean:
     def __init__(self, binary: str = "flow", bound: int | None = None):
         self.binary, self.bound = binary, bound
 
-    def _call(self, command: str, arguments: list[str], files: dict[str, Any], options: list[str], answers=(0,)) -> Any:
+    def _call(self, command: str, arguments: list[str], files: dict[str, Any], options: list[str], answers=(0,), text=False) -> Any:
         """Runs `flow command flows.json arguments… files… options…` in a private directory that holds the files."""
         with tempfile.TemporaryDirectory(prefix="flow-") as work:
             for name, value in files.items():
@@ -27,7 +27,7 @@ class Lean:
                     (Path(work) / name).write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
                 except UnicodeEncodeError:
                     raise LeanRefused(f"{name.removesuffix('.json')}: it holds text that isn't valid Unicode") from None
-            names = [n for n in files if n not in ("flows.json", "answers.json", "proofs.json")]
+            names = [n for n in files if n not in ("flows.json", "answers.json", "proofs.json", "binding.json")]
             # Relative names, so that no message holds the directory's random one.
             args = [self.binary, command, "flows.json", *arguments, *names, *options]
             try:
@@ -38,7 +38,24 @@ class Lean:
             raise LeanRefused(done.stderr.strip().removeprefix("flows.json: "))
         if done.returncode not in answers:
             raise RuntimeError(f"flow {command} exited with {done.returncode}: {done.stderr.strip()[:2000]}")
-        return json.loads(done.stdout)
+        return done.stdout.strip() if text else json.loads(done.stdout)
+
+    def digest(self, flows: dict) -> str:
+        """The graph's digest, which `flow emit` records too. A file with faults has one."""
+        return self._call("digest", [], {"flows.json": flows}, [], text=True)
+
+    def emit(self, flows: dict, flow: str, proofs: list[dict] | None = None, binding: dict | None = None,
+             allow_open: bool = False) -> dict:
+        """The flow as a package: `files`, each with its `path` and `content`, and the `digest`, `output`, `verdict`,
+        `generator`, `flow` and `binding`. An unsound flow is refused, and an open one unless `allow_open`."""
+        files, options = {"flows.json": flows}, []
+        if proofs:
+            files["proofs.json"] = {"proofs": proofs}
+            options += ["--proofs", "proofs.json"]
+        if binding is not None:
+            files["binding.json"] = binding
+            options += ["--binding", "binding.json"]
+        return self._call("emit", [flow], files, options + (["--allow-open"] if allow_open else []))
 
     def check(self, flows: dict, proofs: list[dict] | None = None) -> list[dict]:
         """Checks every flow in the file. `proofs` are stored proofs, each {name, flow, obligation, lean}."""

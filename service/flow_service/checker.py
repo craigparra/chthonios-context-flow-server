@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 import logging
 import threading
 from datetime import datetime, timezone
@@ -15,10 +13,6 @@ from .resources import FLOW_API, STATEMENT_API, FlowExportError, export, proofs
 log = logging.getLogger("flow.checker")
 
 COMPARED = ("status", "graph", "faults", "obligations", "unreached")
-
-
-def digest(flows: dict) -> str:
-    return hashlib.sha256(json.dumps(flows, sort_keys=True, ensure_ascii=False).encode("utf-8", "surrogatepass")).hexdigest()
 
 
 def check_name(flow: str) -> str:
@@ -71,7 +65,11 @@ class Checker:
             flows = export(docs, [flow])
         except FlowExportError as e:
             return unsound(str(e))
-        graph = {"graph": digest(flows)}
+        # Lean's digest, so that a FlowCheck and a package emitted from the same graph name it alike.
+        try:
+            graph = {"graph": self.lean.digest(flows)}
+        except LeanRefused as e:
+            return unsound(str(e))
         # This flow's proofs only: a flow it runs has a check of its own. Lean checks each against the flow as it is now.
         stored = [p for p in proofs(docs) if p["flow"] == flow]
         try:

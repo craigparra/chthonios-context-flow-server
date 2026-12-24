@@ -1,11 +1,11 @@
 """Stand-ins for the tests: Chthonios in memory, the Lean program from recorded answers, and the example flows as the
 resources that store them."""
 import copy
+import hashlib
 import json
 import os
 from pathlib import Path
 
-from flow_service.checker import digest
 from flow_service.resources import to_resources
 
 FLOW = "flow.chthonios.org/v1"
@@ -47,6 +47,11 @@ class FakeChthonios:
         self.docs.pop(self.key(api, ns, kind, name), None)
 
 
+def digest(value) -> str:
+    """A stand-in for `flow digest`: different for different JSON, and nothing more is asked of it here."""
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode("utf-8", "surrogatepass")).hexdigest()
+
+
 def recorded_key(flows, proofs=None):
     """What a recorded answer is filed under: the flows, and the proofs that came with them."""
     return digest({"flows": flows, "proofs": proofs or []})
@@ -58,11 +63,16 @@ class FakeLean:
     def __init__(self):
         self.recorded = json.loads(RECORDED.read_text())
         self.refuse = None
+        self.digested = []
 
     def check(self, flows, proofs=None):
         if self.refuse:
             raise self.refuse
         return copy.deepcopy(self.recorded[recorded_key(flows, proofs)])
+
+    def digest(self, flows):
+        self.digested.append(flows)
+        return "d" + digest(flows)[1:]
 
 
 def example():

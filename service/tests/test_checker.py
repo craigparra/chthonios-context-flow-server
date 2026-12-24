@@ -261,3 +261,15 @@ def test_what_a_check_left_unchecked_is_logged_and_not_stored(echoes, caplog):
 def test_the_recorded_answers_are_what_the_program_gives():
     from record import record
     assert record() == json.loads(RECORDED.read_text())
+
+
+def test_the_graph_is_the_digest_lean_gives_and_not_one_of_the_services_own(server, checker):
+    checker.check_namespace(NS)
+    got = spec(server, "corpus-check-check")["graph"]
+    assert got.startswith("d") and got == checker.lean.digest(checker.flow_file(NS, "corpus-check"))
+
+
+def test_a_file_lean_refuses_to_check_still_has_its_graph(server, checker):
+    checker.lean.refuse = LeanRefused("node x: it has no type")
+    got = checker.check_flow(NS, "corpus-check")["spec"]["flow"]
+    assert got["status"] == "unsound" and got["graph"] == checker.lean.digest(checker.flow_file(NS, "corpus-check"))

@@ -230,3 +230,36 @@ def test_answers_are_a_file_that_isnt_an_argument_before_the_option(tmp_path):
     assert program.judge({}, "f", "n", 1, 2, {"a": []}) == [
         "judge", "flows.json", "f", "n", "input.json", "output.json", "--answers", "answers.json", "end"]
     assert program.step({}, "f", "n", 1) == ["step", "flows.json", "f", "n", "input.json", "end"]
+
+
+def test_digest_reads_the_line_the_program_prints(tmp_path):
+    assert fake(tmp_path, "echo abc123").digest({"flows": []}) == "abc123"
+
+
+@real
+def test_the_digest_is_the_one_the_echos_package_records():
+    from fake_client import EXAMPLES, echo
+    manifest = json.loads((EXAMPLES / "emitted" / "fading-echo" / "flow-manifest.json").read_text())
+    assert Lean().digest(echo()) == manifest["digest"]
+
+
+@real
+def test_a_file_with_faults_has_a_digest_too(example):
+    example["flows"][0]["nodes"][0]["in"] = "{ nope"
+    assert len(Lean().digest(example)) == 64
+
+
+@real
+def test_emit_gives_the_files_and_what_the_record_holds():
+    from fake_client import echo, echo_proofs
+    got = Lean().emit(echo(), "echo-text", echo_proofs(), {"language": "python", "component": "library", "package": "fading_echo"})
+    assert (got["verdict"], got["flow"], got["digest"]) == ("sound", "echo-text", Lean().digest(echo()))
+    assert len(got["output"]) == 64 and {"flow-manifest.json", "src/fading_echo/echo_text.py"} <= {f["path"] for f in got["files"]}
+
+
+@real
+def test_emit_refuses_an_open_flow_unless_it_is_allowed():
+    from fake_client import echo
+    with pytest.raises(LeanRefused, match="is open"):
+        Lean().emit(echo(), "echo-text")
+    assert Lean().emit(echo(), "echo-text", allow_open=True)["verdict"] == "open"
