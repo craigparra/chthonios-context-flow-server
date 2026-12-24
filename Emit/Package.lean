@@ -1,6 +1,7 @@
 import Emit.Codec
 import Emit.Fixtures
 import Emit.Digest
+import Emit.Binding
 /-!
 The package: every file `flow emit` writes for a flow, and the manifest that lists them.
 
@@ -11,13 +12,6 @@ namespace Emit
 open Flow
 open Lean (Json)
 
-/-- What a flow is emitted as. In piece 2 it is a small file. Piece 3 makes it a resource. -/
-structure Binding where
-  language : String := "python"
-  component : String := "library"
-  package : String
-  deriving Repr, BEq
-
 /-- Whether two values of the type can have one JSON. An optional `Json` can: a `Json` that is `null` and no `Json`
 at all are both written `null`, in Lean as here, and read back as none. A test of such a type compares what is
 written, not what is read. -/
@@ -27,41 +21,6 @@ partial def jsonLoses : Ty → Bool
   | .record fs => fs.toList.any (fun (_, t) => jsonLoses t)
   | .union cs => Ty.optOf? (.union cs) == some .opaque || cs.toList.any (fun (_, t) => jsonLoses t)
   | _ => false
-
-def Binding.toJson (b : Binding) : Json :=
-  Json.mkObj [("language", .str b.language), ("component", .str b.component), ("package", .str b.package)]
-
-def isPackageName (s : String) : Bool :=
-  !s.isEmpty && s.toList.all (fun c => c.isLower || c.isDigit || c == '_') && !(s.toList.head?.map Char.isDigit).getD true
-    && !pyKeywords.contains s
-
-/-- The binding in `j`, or the defaults: Python, a library, and a package named after the flow file. -/
-def Binding.read (fileName : String) (j : Option Json) : Except String Binding := do
-  let stem := ((fileName.splitOn "/").getLastD fileName).splitOn "." |>.headD fileName
-  let default : Binding := { package := snake stem }
-  let b ← match j with
-    | none => pure default
-    | some j => do
-      let fields ← match j with
-        | .obj kvs => pure kvs.toList
-        | _ => throw "the binding: expected an object"
-      for (k, _) in fields do
-        if !["language", "component", "package"].contains k then
-          throw s!"the binding: unknown field {k}. It has language, component and package"
-      let str := fun (k : String) (otherwise : String) =>
-        match j.getObjVal? k with
-        | .error _ => pure otherwise
-        | .ok (.str s) => pure s
-        | .ok _ => throw s!"the binding: {k} must be text"
-      pure { language := ← str "language" default.language, component := ← str "component" default.component,
-             package := ← str "package" default.package : Binding }
-  if b.language != "python" then throw s!"the binding: flow emit has no language {b.language} yet. It has python"
-  if b.component != "library" then throw s!"the binding: flow emit has no component {b.component} yet. It has library"
-  if !isPackageName b.package then
-    throw s!"the binding: {b.package} can't be a Python package. Use small letters, digits and _, starting with a letter"
-  if stdlibModules.contains b.package then
-    throw s!"the binding: {b.package} is a module of Python's own library, which a package of that name would hide. Name another with package"
-  pure b
 
 structure File where
   path : String
@@ -640,6 +599,10 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   let top ← match findFlow flows flowName.toLower with
     | some f => pure f
     | none => throw s!"no flow {flowName}"
+  -- A binding is of one flow.
+  if let some bound := b.flow then
+    if bound.toLower != top.name.toLower then
+      throw s!"the binding {b.name} binds the flow {bound.toLower}, not {top.name}"
   let digest := digestOf file
   let emitted := flowsFor flows top
   match emitted.find? (fun f => emitted.any (fun g => g.name != f.name && flowModuleName g == flowModuleName f)) with
@@ -736,7 +699,7 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   let manifest := Json.mkObj [
     ("generated", generatedJson digest), ("generator", .str version), ("digest", .str digest),
     ("flow", .str top.name), ("flows", .arr (emitted.map (fun f => Json.str f.name)).toArray),
-    ("binding", b.toJson), ("verdict", .str verdict),
+    ("binding", b.words), ("verdict", .str verdict),
     ("files", .arr (sorted.map (fun f => Json.mkObj ([("path", .str f.path), ("sha256", .str (sha256Text f.content))]
       ++ (if f.once then [("once", .bool true)] else [])))).toArray),
     ("provided", providedManifest ds),
@@ -753,6 +716,6 @@ def reply (file : Json) (flowName : String) (b : Binding) (verdict : String) (fi
   Json.mkObj [("files", .arr (files.map (fun f => Json.mkObj ([("path", .str f.path), ("content", .str f.content)]
     ++ (if f.once then [("once", .bool true)] else [])))).toArray),
     ("digest", .str (digestOf file)), ("output", .str (sha256Text manifest)), ("verdict", .str verdict),
-    ("generator", .str version), ("flow", .str flowName.toLower), ("binding", b.toJson)]
+    ("generator", .str version), ("flow", .str flowName.toLower), ("binding", b.words)]
 
 end Emit

@@ -1,0 +1,130 @@
+import Tests.Emit
+open Tests Flow
+
+/-! The binding `flow emit` follows: a profile's directions, the names, and what is refused. -/
+namespace Tests.Binding
+open Tests.Emit (has)
+open Tests.Command (parse)
+open Lean (Json)
+
+def term (name slot mode : String) (interface : Option String := none) (comment : String := "Do it this way, and no other.") : Json :=
+  Json.mkObj ([("term", .str name), ("slot", .str slot), ("mode", .str mode), ("label", .str name), ("comment", .str comment)]
+    ++ (interface.map (fun i => [("interface", Json.str i)])).getD [])
+
+def py (name slot : String) (interface : Option String := none) : Json := term s!"flow-bind-py:{name}" slot "determined" interface
+def supplied : Json := term "flow-bind:supplied" "provides" "instructed" none "Whoever uses the package supplies the answer."
+def noNetwork : Json := term "flow-bind-py:no-network" "body" "instructed" none "The body opens no network connection."
+def idempotent : Json := term "flow-bind-py:idempotent" "body" "instructed" none "Running the body twice is as running it once."
+
+def profile (fields : List (String × Json) := []) : Json :=
+  let base : List (String × Json) := [("name", .str "python-library"), ("language", py "python-3-12" "language"),
+    ("component", term "flow-bind:library" "component" "determined"), ("naming", py "pep-8" "naming"),
+    ("layout", py "src-layout" "layout"), ("tests", py "unittest" "tests"),
+    ("provides", Json.mkObj [("zone.to_instant", py "later-instant" "provides" (some "zone.to_instant"))]),
+    ("bodies", .arr #[noNetwork])]
+  Json.mkObj (base.filter (fun (k, _) => !fields.any (·.1 == k)) ++ fields.filter (fun (_, v) => v != .null))
+
+def binding (fields : List (String × Json) := []) (prof : Json := profile) : Json :=
+  let base : List (String × Json) := [("binding", .str "echo-python"), ("flow", .str "echo-text"), ("package", .str "fading_echo"),
+    ("exports", .arr #[Json.mkObj [("name", .str "echo"), ("flows", .arr #[.str "echo-text", .str "echo-words"])]]),
+    ("bodies", Json.mkObj [("fetch", .arr #[idempotent, noNetwork])]), ("profile", prof)]
+  Json.mkObj (base.filter (fun (k, _) => !fields.any (·.1 == k)) ++ fields.filter (fun (_, v) => v != .null))
+
+def read (j : Json) : Except String Emit.Binding := Emit.Binding.read "x.json" (some j)
+def digest (j : Json) : String := ((read j).map (·.digest)).toOption.getD "refused"
+def withProvides (kvs : List (String × Json)) : Json := binding [] (profile [("provides", Json.mkObj kvs)])
+
+def run : IO Unit := do
+  let b := (read binding).toOption
+  expectEq "the exported binding reads: its names" (b.map (fun b => (b.name, b.flow, b.package))) (some ("echo-python", some "echo-text", "fading_echo"))
+  expectEq "its exports" (b.map (fun b => b.exports.map (fun e => (e.name, e.flows)))) (some [("echo", ["echo-text", "echo-words"])])
+  expectEq "its profile's directions" (b.map (fun b => (b.profile.name, b.profile.language.term, b.profile.naming.term, b.profile.tests.term)))
+    (some ("python-library", "flow-bind-py:python-3-12", "flow-bind-py:pep-8", "flow-bind-py:unittest"))
+  expectEq "what a provided interface is answered by" (b.map (fun b => (b.answers "zone.to_instant").term)) (some "flow-bind-py:later-instant")
+  expectEq "an interface the profile doesn't list takes the standard direction"
+    (b.map (fun b => ["regex.matches", "hash.sha256", "locale.compare", "my.thing"].map (fun i => (b.answers i).term)))
+    (some ["flow-bind-py:standard-library", "flow-bind-py:standard-library", "flow-bind:supplied", "flow-bind:supplied"])
+  expectEq "and zone.to_instant the earlier instant"
+    ((read (withProvides [])).toOption.map (fun b => (b.answers "zone.to_instant").term)) (some "flow-bind-py:earlier-instant")
+  expectEq "the directions for a body: the profile's, then the binding's"
+    (b.map (fun b => ((b.bodyDirections "f" "FETCH").map (·.term), (b.bodyDirections "f" "other").map (·.term))))
+    (some (["flow-bind-py:no-network", "flow-bind-py:idempotent"], ["flow-bind-py:no-network"]))
+  expectEq "a profile needs only a language and a component"
+    ((read (binding [("exports", .null), ("bodies", .null)] (profile [("naming", .null), ("layout", .null), ("tests", .null),
+      ("provides", .null), ("bodies", .null)]))).toOption.map (fun b => (b.profile.naming.term, b.profile.layout.term, b.profile.tests.term, b.exports.length)))
+    (some ("flow-bind-py:pep-8", "flow-bind-py:src-layout", "flow-bind-py:unittest", 0))
+  -- What is refused, each by name
+  expectError "a determined direction the generator has no row for"
+    (read (binding [] (profile [("layout", py "flat-layout" "layout")]))) ["flow-bind-py:flat-layout", "flow-bind-py:src-layout"]
+  expectError "a direction in another slot's field"
+    (read (binding [] (profile [("naming", py "unittest" "tests")]))) ["naming", "flow-bind-py:unittest", "tests"]
+  expectError "a direction that says a slot its row doesn't"
+    (read (binding [] (profile [("naming", py "unittest" "naming")]))) ["flow-bind-py:unittest", "tests", "naming"]
+  expectError "a provides direction for another interface"
+    (read (withProvides [("regex.matches", py "later-instant" "provides" (some "zone.to_instant"))])) ["regex.matches", "flow-bind-py:later-instant", "zone.to_instant"]
+  expectError "the standard library on an interface it can't answer"
+    (read (withProvides [("locale.compare", py "standard-library" "provides")])) ["locale.compare", "flow-bind-py:standard-library", "flow-bind:supplied"]
+  expectError "the standard library on zone.to_instant, which doesn't say which instant"
+    (read (withProvides [("zone.to_instant", py "standard-library" "provides")])) ["zone.to_instant", "flow-bind-py:earlier-instant"]
+  expectError "another language's direction"
+    (read (binding [] (profile [("language", term "flow-bind-js:node-22" "language" "determined")]))) ["flow-bind-js:node-22", "flow-bind-py:python-3-12"]
+  expectError "a row's direction called instructed"
+    (read (binding [] (profile [("naming", term "flow-bind-py:pep-8" "naming" "instructed")]))) ["flow-bind-py:pep-8", "determined"]
+  expectError "a body direction called determined"
+    (read (binding [("bodies", Json.mkObj [("fetch", .arr #[term "flow-bind-py:no-network" "body" "determined"])])])) ["flow-bind-py:no-network", "fetch"]
+  expectError "a body direction of another slot"
+    (read (binding [] (profile [("bodies", .arr #[supplied])]))) ["flow-bind:supplied", "body", "provides"]
+  expectError "an instructed direction that says nothing"
+    (read (binding [] (profile [("bodies", .arr #[term "flow-bind-py:no-network" "body" "instructed" none "  "])]))) ["flow-bind-py:no-network", "comment"]
+  expectError "an unknown mode"
+    (read (binding [] (profile [("bodies", .arr #[term "flow-bind-py:no-network" "body" "generated"])]))) ["generated", "determined", "instructed"]
+  expectError "an unknown field of the binding" (read (binding [("source", .str "print(1)")])) ["unknown field source"]
+  expectError "an unknown field of the profile" (read (binding [] (profile [("template", .str "def f(): ...")]))) ["unknown field template"]
+  expectError "an unknown field of a direction"
+    (read (binding [] (profile [("naming", (py "pep-8" "naming").setObjVal! "code" (.str "x = 1"))]))) ["unknown field code"]
+  expectError "a direction that is text" (read (binding [] (profile [("naming", .str "PEP 8")]))) ["naming", "object"]
+  expectError "a profile without a language" (read (binding [] (profile [("language", .null)]))) ["language"]
+  expectError "a profile without a component" (read (binding [] (profile [("component", .null)]))) ["component"]
+  expectError "a binding without a package" (read (binding [("package", .null)])) ["package"]
+  expectError "a package Python can't name" (read (binding [("package", .str "Fading-Echo")])) ["Fading-Echo"]
+  expectError "an interface's name that is none" (read (withProvides [("Regex Matches", supplied)])) ["Regex Matches"]
+  -- The three words of piece 2 are the standard profile
+  let old := (Emit.Binding.read "x.json" (some (parse "{\"package\":\"fading_echo\",\"language\":\"python\",\"component\":\"library\"}"))).toOption
+  expectEq "the three words of piece 2 read as Python's standard profile" old (some { package := "fading_echo" })
+  expectEq "whose directions are the standard ones" (old.map (fun b => (b.profile.language.term, b.profile.component.term, (b.answers "zone.to_instant").term)))
+    (some ("flow-bind-py:python-3-12", "flow-bind:library", "flow-bind-py:earlier-instant"))
+  expectEq "the three words, as the emit record holds them" (b.map (·.words.compress))
+    (some "{\"component\":\"library\",\"language\":\"python\",\"package\":\"fading_echo\"}")
+  -- The digest
+  check "the binding's digest is a SHA-256" ((digest binding).length == 64 && digest binding != "refused")
+  expectEq "it is the same whatever the order of the keys" (digest (parse (binding.pretty))) (digest binding)
+  check "it differs when a determined direction does"
+    (digest binding != digest (withProvides [("zone.to_instant", py "earlier-instant" "provides" (some "zone.to_instant"))]))
+  expectEq "a direction that is the standard one is the same listed or not"
+    (digest (withProvides [("zone.to_instant", py "earlier-instant" "provides" (some "zone.to_instant")), ("regex.matches", py "standard-library" "provides")]))
+    (digest (withProvides []))
+  check "it differs when an instructed direction's text does"
+    (digest binding != digest (binding [("bodies", Json.mkObj [("fetch", .arr #[term "flow-bind-py:no-network" "body" "instructed" none "Another text entirely."])])]))
+  expectEq "and not when a determined direction's text does, which changes no byte of the package"
+    (digest (binding [] (profile [("naming", term "flow-bind-py:pep-8" "naming" "determined" none "Reworded.")]))) (digest binding)
+  check "it differs when the package's name does" (digest binding != digest (binding [("package", .str "other")]))
+  check "and when an exported name does"
+    (digest binding != digest (binding [("exports", .arr #[Json.mkObj [("name", .str "speak"), ("flows", .arr #[.str "echo-text"])]])]))
+  expectEq "each interface Python's library answers has a default, and no other has"
+    ((Emit.libraryAnswers ++ ["locale.compare", "my.thing"]).filter (fun i => (Emit.standardDefault i).isNone)) ["locale.compare", "my.thing"]
+  -- A binding is of one flow
+  let echo ← Tests.Review.flowsOf "examples/fading-echo.json"
+  let file ← Tests.Emit.readFile "examples/fading-echo.json"
+  expectError "a binding of another flow isn't followed"
+    (Emit.package file echo "echo-words" ((read (binding [("exports", .null), ("bodies", .null)])).toOption.getD { package := "p" }) "sound")
+    ["echo-python", "echo-text", "echo-words"]
+  check "and of the flow that is asked for, it is, whatever the case"
+    ((Emit.package file echo "Echo-Text" ((read (binding [("exports", .null), ("bodies", .null)])).toOption.getD { package := "p" }) "sound").isOk)
+  -- The rows, which tools/test_directions.py holds to the pack's vocabulary
+  let rows ← IO.FS.readFile "examples/bindings/rows.json"
+  expectEq "examples/bindings/rows.json is what the generator follows" rows (Emit.rowsJson.pretty ++ "\n")
+  expectEq "a row for each determined direction of Python's and the core's" (Emit.rows.map (·.term))
+    ["flow-bind:library", "flow-bind-py:earlier-instant", "flow-bind-py:later-instant", "flow-bind-py:pep-8", "flow-bind-py:python-3-12",
+     "flow-bind-py:src-layout", "flow-bind-py:standard-library", "flow-bind-py:unittest"]
+
+end Tests.Binding

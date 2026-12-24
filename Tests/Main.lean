@@ -16,6 +16,7 @@ import Tests.Provided
 import Tests.Answers
 import Tests.Emit
 import Tests.EmitRest
+import Tests.Binding
 open Tests
 
 unsafe def main : IO UInt32 := do
@@ -56,4 +57,5 @@ unsafe def main : IO UInt32 := do
   Tests.EmitRest.runProvided
   Tests.EmitRest.runNothingRefused
   Tests.EmitRest.runReply
+  Tests.Binding.run
   finish

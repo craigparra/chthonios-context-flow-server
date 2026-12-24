@@ -1,0 +1,311 @@
+import Emit.PyProvided
+import Emit.Digest
+/-!
+The binding: what a flow is emitted as.
+
+A binding names a package and what it exports, and follows a profile's directions. A direction is a term of the
+vocabulary `flow-bind` or of a language's, `flow-bind-py` here. A determined direction is a row below, and the
+generator follows it. An instructed one is prose for whoever writes what the generator can't, and decides no byte of
+the code. Nothing here is text in Python.
+
+`flow emit --binding` reads the exported binding: the names, and each direction with its term, slot, mode and text.
+The flow service writes that file from stored resources and decides nothing in it.
+-/
+namespace Emit
+open Lean (Json)
+
+/-- A direction, as the exported binding gives it. `comment` is the instruction. -/
+structure Term where
+  term : String
+  slot : String
+  mode : String := "determined"
+  label : String := ""
+  comment : String := ""
+  interface : Option String := none
+  deriving Repr, BEq
+
+/-- A determined direction the generator follows: its term, its slot, and the one interface it answers. -/
+structure Row where
+  term : String
+  slot : String
+  interface : Option String := none
+  deriving Repr, BEq
+
+/-- Every determined direction. The vocabularies in `chthonios-context` name the same ones, and
+`tools/test_directions.py` fails when they differ. -/
+def rows : List Row := [
+  ⟨"flow-bind:library", "component", none⟩,
+  ⟨"flow-bind-py:earlier-instant", "provides", some "zone.to_instant"⟩,
+  ⟨"flow-bind-py:later-instant", "provides", some "zone.to_instant"⟩,
+  ⟨"flow-bind-py:pep-8", "naming", none⟩,
+  ⟨"flow-bind-py:python-3-12", "language", none⟩,
+  ⟨"flow-bind-py:src-layout", "layout", none⟩,
+  ⟨"flow-bind-py:standard-library", "provides", none⟩,
+  ⟨"flow-bind-py:unittest", "tests", none⟩]
+
+/-- The interfaces Python's library answers. -/
+def libraryAnswers : List String :=
+  ["compress.deflate", "compress.inflate", "float.add", "float.div", "float.mul", "float.of_decimal", "float.sqrt",
+   "float.sub", "float.to_decimal", "hash.sha256", "regex.matches", "regex.replace", "zone.to_instant", "zone.to_local"]
+
+private def determined (term slot : String) (interface : Option String := none) : Term := { term, slot, interface }
+
+/-- The core's direction for an interface the package doesn't answer, with the vocabulary's own words. -/
+def suppliedTerm : Term :=
+  { term := "flow-bind:supplied", slot := "provides", mode := "instructed", label := "supplied",
+    comment := "The package gives no answer of its own for this interface. Whoever uses or completes the package "
+      ++ "supplies one, and the package's tests hold it to the interface's contract." }
+
+/-- What an interface takes when a profile doesn't list it. -/
+def standardAnswer (interface : String) : Term :=
+  if interface == "zone.to_instant" then determined "flow-bind-py:earlier-instant" "provides" (some interface)
+  else if libraryAnswers.contains interface then determined "flow-bind-py:standard-library" "provides"
+  else suppliedTerm
+
+/-- A set of directions that many bindings share. The defaults are Python's standard ones. -/
+structure Profile where
+  name : String := "standard"
+  language : Term := determined "flow-bind-py:python-3-12" "language"
+  component : Term := determined "flow-bind:library" "component"
+  naming : Term := determined "flow-bind-py:pep-8" "naming"
+  layout : Term := determined "flow-bind-py:src-layout" "layout"
+  tests : Term := determined "flow-bind-py:unittest" "tests"
+  /-- By the interface's name. One that isn't here takes `standardAnswer`. -/
+  provides : List (String × Term) := []
+  /-- For the author of every node the generator can't write. -/
+  bodies : List Term := []
+  deriving Repr, BEq
+
+/-- A name the package exports, and the flows it stands for. -/
+structure Export where
+  name : String
+  flows : List String
+  deriving Repr, BEq
+
+/-- What a flow is emitted as. With a package alone it is the three words of piece 2: Python, a library, and the
+standard profile. -/
+structure Binding where
+  package : String
+  name : String := ""
+  flow : Option String := none
+  exports : List Export := []
+  /-- By a node's name, or `<flow>/<node>` for a node of a flow the bound one runs. -/
+  bodies : List (String × List Term) := []
+  profile : Profile := {}
+  deriving Repr, BEq
+
+/-- What answers a provided interface. -/
+def Binding.answers (b : Binding) (interface : String) : Term :=
+  ((b.profile.provides.find? (·.1 == interface)).map (·.2)).getD (standardAnswer interface)
+
+/-- The directions for the author of a node's body: the profile's, then the binding's for that node, each once. -/
+def Binding.bodyDirections (b : Binding) (flow node : String) : List Term :=
+  let own := (b.bodies.filter (fun (k, _) => k.toLower == node.toLower || k.toLower == s!"{flow}/{node}".toLower)).flatMap (·.2)
+  (b.profile.bodies ++ own).foldl (fun seen t => if seen.any (·.term == t.term) then seen else seen ++ [t]) []
+
+/-- Language, component and package, as the record of an emit holds them. -/
+def Binding.words (b : Binding) : Json :=
+  Json.mkObj [("language", .str "python"), ("component", .str "library"), ("package", .str b.package)]
+
+private def Term.toJson (t : Term) : Json :=
+  if t.mode == "determined" then Json.mkObj [("term", .str t.term)]
+  else Json.mkObj [("term", .str t.term), ("label", .str t.label), ("comment", .str t.comment)]
+
+/-- The binding with nothing in it that changes no byte of the package: a determined direction is its term alone,
+and a direction that is the standard one isn't listed. Two bindings that say the same have the same JSON. -/
+def Binding.toJson (b : Binding) : Json :=
+  let p := b.profile
+  let provides := p.provides.filter (fun (i, t) => t.toJson != (standardAnswer i).toJson)
+  Json.mkObj ([("binding", .str b.name), ("package", .str b.package),
+    ("exports", .arr ((b.exports.toArray.qsort (fun x y => x.name < y.name)).map (fun e =>
+      Json.mkObj [("name", .str e.name), ("flows", .arr (e.flows.map Json.str).toArray)]))),
+    ("bodies", Json.mkObj (b.bodies.map (fun (k, ts) => (k.toLower, Json.arr (ts.map Term.toJson).toArray)))),
+    ("profile", Json.mkObj [("name", .str p.name), ("language", p.language.toJson), ("component", p.component.toJson),
+      ("naming", p.naming.toJson), ("layout", p.layout.toJson), ("tests", p.tests.toJson),
+      ("provides", Json.mkObj (provides.map (fun (i, t) => (i, t.toJson)))),
+      ("bodies", .arr (p.bodies.map Term.toJson).toArray)])]
+    ++ (b.flow.map (fun f => [("flow", Json.str f.toLower)])).getD [])
+
+/-- The digest of the binding: the SHA-256 of what it says, whatever the order it was written in. -/
+def Binding.digest (b : Binding) : String := sha256Text b.toJson.compress
+
+/-- The rows, the interfaces Python's library answers and the core's `supplied`, for `examples/bindings/rows.json`. -/
+def rowsJson : Json :=
+  Json.mkObj [
+    ("rows", .arr (rows.map (fun r => Json.mkObj ([("term", .str r.term), ("slot", .str r.slot)]
+      ++ (r.interface.map (fun i => [("interface", Json.str i)])).getD []))).toArray),
+    ("answered", .arr (libraryAnswers.map Json.str).toArray),
+    ("supplied", Json.mkObj [("term", .str suppliedTerm.term), ("slot", .str suppliedTerm.slot), ("mode", .str suppliedTerm.mode),
+      ("label", .str suppliedTerm.label), ("comment", .str suppliedTerm.comment)])]
+
+def isPackageName (s : String) : Bool :=
+  !s.isEmpty && s.toList.all (fun c => c.isLower || c.isDigit || c == '_') && !(s.toList.head?.map Char.isDigit).getD true
+    && !pyKeywords.contains s
+
+/-- A provided interface's name: two words of small letters, digits and `_`, with a dot between. -/
+def isInterfaceName (s : String) : Bool :=
+  let word := fun (w : String) => !w.isEmpty && w.toList.all (fun c => c.isLower || c.isDigit || c == '_')
+    && (w.toList.head?.map Char.isLower).getD false
+  match s.splitOn "." with
+  | [a, b] => word a && word b
+  | _ => false
+
+private def fieldsOf (what : String) (known : List String) (j : Json) : Except String (List (String × Json)) :=
+  match j with
+  | .obj kvs => do
+    let fields := kvs.toList
+    for (k, _) in fields do
+      if !known.contains k then throw s!"{what}: unknown field {k}. It has {", ".intercalate known}"
+    pure fields
+  | _ => throw s!"{what}: expected an object"
+
+private def textOf (what : String) (fields : List (String × Json)) (k : String) (otherwise : Option String := none) :
+    Except String String :=
+  match fields.lookup k, otherwise with
+  | some (.str s), _ => pure s
+  | none, some d => pure d
+  | none, none => throw s!"{what}: it needs {if "aeiou".toList.contains (k.toList.headD 'x') then "an" else "a"} {k}"
+  | some _, _ => throw s!"{what}: {k} must be text"
+
+private def readTerm (what : String) (j : Json) : Except String Term := do
+  let fields ← fieldsOf what ["term", "slot", "mode", "label", "comment", "interface"] j
+  let term ← textOf what fields "term"
+  let mode ← textOf what fields "mode"
+  if !["determined", "instructed"].contains mode then
+    throw s!"{what}: the direction {term} has the mode {mode}. A mode is determined or instructed"
+  let interface ← match fields.lookup "interface" with
+    | none => pure none
+    | some (.str s) => pure (some s)
+    | some _ => throw s!"{what}: the interface of {term} must be text"
+  pure { term, slot := ← textOf what fields "slot", mode, label := ← textOf what fields "label" (some ""),
+         comment := ← textOf what fields "comment" (some ""), interface }
+
+/-- Whether the direction may stand in `slot`: a determined one has a row there, and an instructed one says something. -/
+private def checkTerm (what slot : String) (t : Term) : Except String Unit := do
+  match rows.find? (·.term == t.term) with
+  | some row =>
+    if t.mode != "determined" then
+      throw s!"{what}: {t.term} is a determined direction, which the generator follows. It is given as {t.mode}"
+    if row.slot != t.slot then throw s!"{what}: {t.term} is a direction for {row.slot}, and is given as one for {t.slot}"
+  | none =>
+    if t.mode == "determined" then
+      let known := (rows.filter (·.slot == slot)).map (·.term)
+      throw (s!"{what}: flow emit has no direction {t.term}. For {slot} it has "
+        ++ (if known.isEmpty then "none: such a direction is instructed" else ", ".intercalate known))
+    if t.comment.toList.all Char.isWhitespace then
+      throw s!"{what}: the direction {t.term} has no comment, and the comment is the instruction"
+  if t.slot != slot then throw s!"{what}: {t.term} is a direction for {t.slot}, not for {slot}"
+
+private def readSlot (what slot : String) (fields : List (String × Json)) (otherwise : Option Term) : Except String Term := do
+  match fields.lookup slot, otherwise with
+  | none, some d => pure d
+  | none, none => throw s!"{what}: it needs a {slot}"
+  | some j, _ => do
+    let t ← readTerm s!"{what}: {slot}" j
+    checkTerm s!"{what}: {slot}" slot t
+    pure t
+
+private def readProvides (what : String) (j : Json) : Except String (List (String × Term)) := do
+  let fields ← match j with
+    | .obj kvs => pure kvs.toList
+    | _ => throw s!"{what}: provides: expected an object, from an interface's name to a direction"
+  fields.mapM (fun (i, tj) => do
+    if !isInterfaceName i then throw s!"{what}: provides: {i} isn't a provided interface's name"
+    let here := s!"{what}: provides: {i}"
+    let t ← readTerm here tj
+    checkTerm here "provides" t
+    match t.interface with
+    | some other => if other != i then throw s!"{here}: {t.term} answers {other}, not {i}"
+    | none => pure ()
+    if t.term == "flow-bind-py:standard-library" then
+      if i == "zone.to_instant" then
+        throw s!"{here}: {t.term} doesn't say which instant a local time that comes twice gives. Use flow-bind-py:earlier-instant or flow-bind-py:later-instant"
+      if !libraryAnswers.contains i then
+        throw s!"{here}: Python's library has no answer for it, so {t.term} can't be its direction. Use flow-bind:supplied"
+    pure (i, t))
+
+private def readBodies (what : String) (j : Json) : Except String (List Term) :=
+  match j with
+  | .arr ts => ts.toList.mapM (fun tj => do
+      let t ← readTerm what tj
+      checkTerm what "body" t
+      pure t)
+  | _ => throw s!"{what}: expected a list of directions"
+
+private def readProfile (j : Json) : Except String Profile := do
+  let what := "the profile"
+  let fields ← fieldsOf what ["name", "language", "component", "naming", "layout", "tests", "provides", "bodies"] j
+  let standard : Profile := {}
+  pure { name := ← textOf what fields "name" (some standard.name),
+         language := ← readSlot what "language" fields none, component := ← readSlot what "component" fields none,
+         naming := ← readSlot what "naming" fields (some standard.naming),
+         layout := ← readSlot what "layout" fields (some standard.layout),
+         tests := ← readSlot what "tests" fields (some standard.tests),
+         provides := ← (match fields.lookup "provides" with
+           | none => pure []
+           | some p => readProvides what p),
+         bodies := ← (match fields.lookup "bodies" with
+           | none => pure []
+           | some bs => readBodies s!"{what}: bodies" bs) }
+
+private def readExports (j : Json) : Except String (List Export) :=
+  match j with
+  | .arr es => es.toList.mapM (fun e => do
+      let what := "the binding: exports"
+      let fields ← fieldsOf what ["name", "flows"] e
+      let name ← textOf what fields "name"
+      let flows ← match fields.lookup "flows" with
+        | some (.arr fs) => fs.toList.mapM (fun f => match f with
+            | .str s => pure s
+            | _ => throw s!"{what}: the flows of {name} must be names")
+        | _ => throw s!"{what}: {name} needs its flows, as a list of names"
+      if flows.isEmpty then throw s!"{what}: {name} stands for no flow"
+      pure { name, flows : Export })
+  | _ => throw "the binding: exports: expected a list"
+
+/-- The three words of piece 2: Python, a library, and a package. They read as the standard profile. -/
+private def readWords (default : String) (j : Json) : Except String Binding := do
+  let fields ← match j with
+    | .obj kvs => pure kvs.toList
+    | _ => throw "the binding: expected an object"
+  for (k, _) in fields do
+    if !["language", "component", "package"].contains k then
+      throw s!"the binding: unknown field {k}. It has language, component and package, or a profile"
+  let language ← textOf "the binding" fields "language" (some "python")
+  let component ← textOf "the binding" fields "component" (some "library")
+  if language != "python" then throw s!"the binding: flow emit has no language {language} yet. It has python"
+  if component != "library" then throw s!"the binding: flow emit has no component {component} yet. It has library"
+  pure { package := ← textOf "the binding" fields "package" (some default) }
+
+/-- The binding in `j`: the exported binding when it has a profile, and the three words of piece 2 otherwise. With
+none, it is the standard profile and a package named after the flow file. -/
+def Binding.read (fileName : String) (j : Option Json) : Except String Binding := do
+  let stem := ((fileName.splitOn "/").getLastD fileName).splitOn "." |>.headD fileName
+  let b ← match j with
+    | none => pure { package := snake stem : Binding }
+    | some j =>
+      if (j.getObjVal? "profile").isOk then do
+        let what := "the binding"
+        let fields ← fieldsOf what ["binding", "flow", "package", "exports", "bodies", "profile"] j
+        let bodies ← match fields.lookup "bodies" with
+          | none => pure []
+          | some (.obj kvs) => kvs.toList.mapM (fun (node, ts) => do
+              pure (node, ← readBodies s!"{what}: the body of {node}" ts))
+          | some _ => throw s!"{what}: bodies: expected an object, from a node's name to its directions"
+        pure { package := ← textOf what fields "package", name := ← textOf what fields "binding" (some ""),
+               flow := ← (match fields.lookup "flow" with
+                 | none => pure none
+                 | some (.str s) => pure (some s)
+                 | some _ => throw s!"{what}: flow must be a flow's name"),
+               exports := ← (match fields.lookup "exports" with
+                 | none => pure []
+                 | some es => readExports es),
+               bodies, profile := ← readProfile ((j.getObjVal? "profile").toOption.getD .null) }
+      else readWords (snake stem) j
+  if !isPackageName b.package then
+    throw s!"the binding: {b.package} can't be a Python package. Use small letters, digits and _, starting with a letter"
+  if stdlibModules.contains b.package then
+    throw s!"the binding: {b.package} is a module of Python's own library, which a package of that name would hide. Name another with package"
+  pure b
+
+end Emit

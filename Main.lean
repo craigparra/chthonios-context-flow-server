@@ -12,7 +12,8 @@ def usage : String :=
        flow step <file.json> <flow> <node> <input.json> [--answers <answers.json>]
        flow judge <file.json> <flow> <node> <input.json> <output.json> [--answers <answers.json>]
        flow emit <file.json> <flow> [--binding <binding.json>] [--proofs <proofs.json>] [--allow-open] [--out <dir>]
-       flow digest <file.json>"
+       flow digest <file.json>
+       flow directions"
 
 /-- Reads a file as JSON, or says which file is wrong. -/
 def readJson (path : String) : IO (Except String Lean.Json) := do
@@ -240,6 +241,10 @@ unsafe def main (args : List String) : IO UInt32 := do
   | ["prove", file, flow, id, tactics] => proveCommand file flow id tactics
   | ["library"] => libraryCommand
   | "emit" :: rest => emitCommand rest
+  -- The determined directions the generator follows, for examples/bindings/rows.json.
+  | ["directions"] => do
+    IO.println Emit.rowsJson.pretty
+    return 0
   | ["digest", file] => do
     -- The graph's digest, as `flow emit` records it. It reads the JSON and nothing of the flows, so a file with
     -- faults has one too.
