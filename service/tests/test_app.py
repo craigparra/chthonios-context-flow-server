@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from fake_client import FLOW, NS, FakeChthonios, FakeLean, example, stored
+from fake_client import BIND, FLOW, NS, FakeChthonios, FakeLean, bound, digest, example, exported_binding, stored
 from flow_service.app import create_app
 from flow_service.checker import Checker
 from flow_service.lean import LeanRefused
@@ -35,21 +35,23 @@ class VerbLean(FakeLean):
             raise self.refuse
         self.calls.append(("emit", [f["name"] for f in flows["flows"]], flow, [p["name"] for p in proofs or []], binding, allow_open))
         return {"files": [{"path": "flow-manifest.json", "content": "{}"}, {"path": "src/p/bodies/f/n.py", "content": "", "once": True}],
-                "digest": self.digest(flows), "output": "0" * 64, "verdict": "open" if allow_open else "sound",
-                "generator": "0.2.0", "flow": flow, "binding": {"language": "python", "component": "library", **(binding or {})}}
+                "digest": self.digest(flows), "output": digest([flows, binding]), "verdict": "open" if allow_open else "sound",
+                "generator": "0.3.0", "flow": flow, "bindingDigest": digest(binding),
+                "binding": {"language": "python", "component": "library", "package": (binding or {}).get("package")}}
 
 
 @pytest.fixture
 def world():
-    server, lean, queued = FakeChthonios(stored(example())), VerbLean(), []
+    server, lean, queued = FakeChthonios(stored(example()) + bound("corpus-check")), VerbLean(), []
     checker = Checker(server, lean, "9.9")
     debouncer = Debouncer(60, queued.append)
     # Not entered as a context manager: that would start the debouncer's thread.
     return server, lean, debouncer, TestClient(create_app(checker, debouncer), raise_server_exceptions=False)
 
 
-def verb(client, name, body, flow="corpus-check", ns=NS):
-    headers = {"x-chth-iac-event-verb": name, "x-chth-iac-event-namespace": ns, "x-chth-iac-event-name": flow}
+def verb(client, name, body, flow="corpus-check", ns=NS, kind="Flow"):
+    headers = {"x-chth-iac-event-verb": name, "x-chth-iac-event-namespace": ns, "x-chth-iac-event-name": flow,
+               "x-chth-iac-event-kind": kind}
     return client.post("/verbs", json=body, headers={k: v for k, v in headers.items() if v is not None})
 
 
@@ -183,68 +185,126 @@ def test_the_debouncer_runs_while_the_app_does():
     assert len(server.applied) == 2, "what is queued is checked before the app stops"
 
 
-def emitted(server, name="corpus-check-corpus_check"):
+BINDING = "corpus-check-python"
+EMIT = {"binding": BINDING}
+
+
+def emitted(server, name=BINDING):
     return server.get(FLOW, NS, "FlowEmit", name)
 
 
-def test_emit_replies_with_the_files_and_keeps_a_record_without_them(world):
+def ask(client, body=None, name=BINDING):
+    """The check verb of a Binding."""
+    return verb(client, "check", body or {}, flow=name, kind="Binding")
+
+
+def test_emit_reads_the_binding_by_name_and_keeps_a_record_without_the_files(world):
     server, lean, _, client = world
-    r = verb(client, "emit", {"binding": {"package": "corpus_check"}})
+    r = verb(client, "emit", EMIT)
     assert r.status_code == 200 and [f["path"] for f in r.json()["files"]] == ["flow-manifest.json", "src/p/bodies/f/n.py"]
-    assert r.json()["record"] == "corpus-check-corpus_check"
-    assert lean.calls == [("emit", BOTH, "corpus-check", [], {"package": "corpus_check"}, False)]
+    assert r.json()["record"] == BINDING
+    # The program is given the exported binding: the stored one with each direction's words.
+    assert lean.calls == [("emit", BOTH, "corpus-check", [], exported_binding("corpus-check"), False)]
     record = emitted(server)
-    assert record["metadata"] == {"name": "corpus-check-corpus_check", "namespace": NS}
+    assert record["metadata"] == {"name": BINDING, "namespace": NS}
     spec = record["spec"]["flow"]
     assert spec.pop("computedBy").startswith("chthonios-context-flow-server 9.9, ")
     assert spec == {"emits": {"apiVersion": FLOW, "kind": "Flow", "name": "corpus-check"},
-                    "binding": {"language": "python", "component": "library", "package": "corpus_check"},
-                    "graph": r.json()["digest"], "output": "0" * 64, "generator": "0.2.0", "verdict": "sound"}
+                    "binding": {"apiVersion": BIND, "kind": "Binding", "name": BINDING},
+                    "bindingDigest": r.json()["bindingDigest"], "package": "corpus_check",
+                    "graph": r.json()["digest"], "output": r.json()["output"], "generator": "0.3.0", "verdict": "sound"}
     assert "files" not in str(record)
 
 
 def test_the_record_and_the_check_name_the_graph_alike(world):
     server, _, _, client = world
-    verb(client, "emit", {"binding": {"package": "corpus_check"}})
+    verb(client, "emit", EMIT)
     check = verb(client, "check", {}).json()
     assert emitted(server)["spec"]["flow"]["graph"] == check["spec"]["flow"]["graph"]
 
 
 def test_emit_passes_on_that_an_open_flow_is_allowed(world):
     server, lean, _, client = world
-    r = verb(client, "emit", {"binding": {"package": "corpus_check"}, "allowOpen": True})
+    r = verb(client, "emit", {**EMIT, "allowOpen": True})
     assert r.status_code == 200 and lean.calls[0][-1] is True and emitted(server)["spec"]["flow"]["verdict"] == "open"
 
 
-def test_a_second_emit_of_the_same_graph_writes_nothing_and_another_package_is_another_record(world):
+def test_a_second_emit_writes_nothing_and_another_binding_is_another_record(world):
     server, _, _, client = world
-    verb(client, "emit", {"binding": {"package": "corpus_check"}})
-    verb(client, "emit", {"binding": {"package": "corpus_check"}})
+    verb(client, "emit", EMIT)
+    verb(client, "emit", EMIT)
     assert [d["kind"] for d in server.applied] == ["FlowEmit"]
-    verb(client, "emit", {"binding": {"package": "other"}})
-    assert sorted(d["metadata"]["name"] for d in server.list(FLOW, NS, "FlowEmit")) == ["corpus-check-corpus_check", "corpus-check-other"]
+    other = server.get(BIND, NS, "Binding", BINDING)
+    other["metadata"]["name"] = "second"
+    server.put(other)
+    assert verb(client, "emit", {"binding": "second"}).status_code == 200
+    assert sorted(d["metadata"]["name"] for d in server.list(FLOW, NS, "FlowEmit")) == [BINDING, "second"]
+
+
+def test_names_in_another_case_are_one_record_in_small_letters(world):
+    server, _, _, client = world
+    assert verb(client, "emit", {"binding": "Corpus-Check-PYTHON"}, flow="Corpus-Check").json()["record"] == BINDING
+    assert verb(client, "emit", EMIT).json()["record"] == BINDING
+    assert [d["metadata"]["name"] for d in server.applied] == [BINDING]
+    assert ask(client, name="CORPUS-check-python").json()["current"] is True
 
 
 def test_an_emit_lean_refuses_is_a_400_and_keeps_no_record(world):
     server, lean, _, client = world
     lean.refuse = LeanRefused("the flow corpus-check is open, so it isn't emitted")
-    r = verb(client, "emit", {"binding": {"package": "corpus_check"}})
+    r = verb(client, "emit", EMIT)
     assert r.status_code == 400 and "is open" in r.json()["error"] and server.applied == []
 
 
-def test_emit_needs_a_binding_and_a_stored_flow(world):
+def test_emit_needs_the_name_of_a_stored_binding_and_a_stored_flow(world):
     server, _, _, client = world
     assert verb(client, "emit", {}).status_code == 400
-    assert verb(client, "emit", {"binding": "p"}).status_code == 400
-    assert verb(client, "emit", {"binding": {"package": "p"}}, flow="nope").status_code == 404
+    r = verb(client, "emit", {"binding": {"package": "p"}})
+    assert r.status_code == 400 and "name" in r.json()["error"]
+    r = verb(client, "emit", {"binding": "nope"})
+    assert r.status_code == 404 and "nope" in r.json()["error"] and "Binding" in r.json()["error"]
+    assert verb(client, "emit", EMIT, flow="nope").status_code == 404
     assert server.applied == []
+
+
+def test_a_profile_or_a_direction_that_is_not_there_is_a_400_that_names_it(world):
+    server, lean, _, client = world
+    server.remove("Direction", "idempotent", BIND, "flow-bind-py")
+    r = verb(client, "emit", EMIT)
+    assert r.status_code == 400 and "flow-bind-py/idempotent" in r.json()["error"]
+    server.remove("Profile", "python-careful", "flow-bind-py.chthonios.org/v1")
+    r = verb(client, "emit", EMIT)
+    assert r.status_code == 400 and "python-careful" in r.json()["error"] and "Profile" in r.json()["error"]
+    assert server.applied == [] and lean.calls == []
+
+
+def test_a_profile_is_read_from_the_namespace_its_reference_names(world):
+    server, lean, _, client = world
+    profile = server.get("flow-bind-py.chthonios.org/v1", NS, "Profile", "python-careful")
+    server.remove("Profile", "python-careful", "flow-bind-py.chthonios.org/v1")
+    profile["metadata"]["namespace"] = "profiles"
+    server.put(profile)
+    binding = server.get(BIND, NS, "Binding", BINDING)
+    binding["spec"]["flow-bind"]["profile"]["namespace"] = "profiles"
+    server.put(binding)
+    assert verb(client, "emit", EMIT).status_code == 200
+    assert lean.calls[0][4] == exported_binding("corpus-check")
+
+
+def test_a_profile_of_no_binding_vocabulary_is_not_fetched(world):
+    server, _, _, client = world
+    binding = server.get(BIND, NS, "Binding", BINDING)
+    binding["spec"]["flow-bind"]["profile"] = {"apiVersion": "v1", "kind": "Secret", "name": "x"}
+    server.put(binding)
+    r = verb(client, "emit", EMIT)
+    assert r.status_code == 400 and "profile" in r.json()["error"]
 
 
 def test_emit_passes_the_stored_proofs_of_the_flows_it_emits():
     from fake_client import echo, echo_proofs
-    server, lean = FakeChthonios(stored(echo(), proofs=echo_proofs())), VerbLean()
+    server, lean = FakeChthonios(stored(echo(), proofs=echo_proofs()) + bound("fading-echo")), VerbLean()
     client = TestClient(create_app(Checker(server, lean, "9.9"), Debouncer(60, [].append)), raise_server_exceptions=False)
-    assert verb(client, "emit", {"binding": {"package": "fading_echo"}}, flow="echo-text").status_code == 200
+    assert verb(client, "emit", {"binding": "echo-python"}, flow="echo-text").status_code == 200
     assert sorted(lean.calls[0][3]) == sorted(p["name"] for p in echo_proofs())
 
 
@@ -256,13 +316,100 @@ def test_a_record_chthonios_wont_keep_is_a_400_with_the_reason_and_no_files(worl
         request = httpx.Request("POST", "http://chthonios/iac/resources")
         raise httpx.HTTPStatusError("400", request=request, response=httpx.Response(400, text="the name is too long", request=request))
     server.apply = refuse
-    r = verb(client, "emit", {"binding": {"package": "corpus_check"}})
+    r = verb(client, "emit", EMIT)
     assert r.status_code == 400 and "files" not in r.json()
-    assert "corpus-check-corpus_check" in r.json()["error"] and "the name is too long" in r.json()["error"]
+    assert BINDING in r.json()["error"] and "the name is too long" in r.json()["error"]
 
 
 def test_an_emit_that_doesnt_finish_is_a_500_that_says_why(world):
     _, lean, _, client = world
     lean.refuse = RuntimeError("flow emit didn't answer in 300 seconds")
-    r = verb(client, "emit", {"binding": {"package": "corpus_check"}})
+    r = verb(client, "emit", EMIT)
     assert r.status_code == 500 and "didn't answer in 300 seconds" in r.json()["error"]
+
+
+# The check verb of a Binding
+
+def test_check_says_a_binding_can_be_emitted_and_stores_nothing(world):
+    server, lean, _, client = world
+    r = ask(client)
+    assert r.status_code == 200
+    got = r.json()
+    assert got == {"emits": True, "reasons": [], "flow": "corpus-check", "record": BINDING, "current": False,
+                   "bindingDigest": digest(exported_binding("corpus-check")), "graph": got["graph"], "output": got["output"],
+                   "generator": "0.3.0", "verdict": "sound"}
+    assert "files" not in got and server.applied == [] and server.deleted == []
+    assert lean.calls == [("emit", BOTH, "corpus-check", [], exported_binding("corpus-check"), False)]
+
+
+def test_check_says_when_the_record_is_current_and_when_it_no_longer_is(world):
+    server, _, _, client = world
+    assert ask(client).json()["current"] is False
+    verb(client, "emit", EMIT)
+    assert ask(client).json()["current"] is True
+    # The profile gains a direction: the binding says something else now.
+    profile = server.get("flow-bind-py.chthonios.org/v1", NS, "Profile", "python-careful")
+    profile["spec"]["flow-bind-py"]["bodies"].append({"apiVersion": BIND, "kind": "Direction", "namespace": "flow-bind-py", "name": "no-network"})
+    server.put(profile)
+    before = emitted(server)["spec"]["flow"]["bindingDigest"]
+    got = ask(client).json()
+    assert got["current"] is False and got["bindingDigest"] != before and got["emits"] is True
+    verb(client, "emit", EMIT)
+    assert ask(client).json()["current"] is True
+
+
+def test_check_is_not_current_when_the_graph_changed(world):
+    server, _, _, client = world
+    verb(client, "emit", EMIT)
+    node = server.get(FLOW, NS, "Node", "check-completion")
+    node["spec"]["flow"]["ensures"] = "true"
+    server.put(node)
+    assert ask(client).json()["current"] is False
+
+
+def test_check_replies_200_with_the_reason_when_the_program_refuses(world):
+    server, lean, _, client = world
+    lean.refuse = LeanRefused("the profile: naming: flow emit has no direction flow-bind-py:camel")
+    r = ask(client)
+    assert (r.status_code, r.json()) == (200, {"emits": False, "reasons": ["the profile: naming: flow emit has no direction flow-bind-py:camel"],
+                                              "flow": "corpus-check", "record": BINDING, "current": False})
+    assert server.applied == []
+    assert verb(client, "emit", EMIT).status_code == 400
+
+
+def test_check_gives_the_reason_when_a_direction_the_profile_or_the_flow_is_not_there(world):
+    server, _, _, client = world
+    server.remove("Direction", "idempotent", BIND, "flow-bind-py")
+    got = ask(client).json()
+    assert got["emits"] is False and "flow-bind-py/idempotent" in got["reasons"][0]
+    binding = server.get(BIND, NS, "Binding", BINDING)
+    binding["spec"]["flow-bind"]["binds"]["name"] = "ghost"
+    server.put(binding)
+    got = ask(client).json()
+    assert got["emits"] is False and got["flow"] == "ghost"
+
+
+def test_check_of_a_binding_that_is_not_stored_is_a_404_and_other_verbs_on_one_are_400(world):
+    _, _, _, client = world
+    r = ask(client, name="nope")
+    assert r.status_code == 404 and "nope" in r.json()["error"]
+    r = verb(client, "emit", EMIT, flow=BINDING, kind="Binding")
+    assert r.status_code == 400 and "Binding" in r.json()["error"]
+    assert verb(client, "run", {"input": 1}, flow=BINDING, kind="Binding").status_code == 400
+
+
+def test_check_passes_on_that_an_open_flow_is_allowed(world):
+    _, lean, _, client = world
+    assert ask(client, {"allowOpen": True}).json()["verdict"] == "open" and lean.calls[0][-1] is True
+
+
+def test_a_record_of_plan_2c_is_never_read_as_the_bindings(world):
+    server, _, _, client = world
+    old = {"apiVersion": FLOW, "kind": "FlowEmit", "metadata": {"name": "corpus-check-corpus_check", "namespace": NS},
+           "spec": {"flow": {"emits": {"apiVersion": FLOW, "kind": "Flow", "name": "corpus-check"},
+                             "binding": {"language": "python", "component": "library", "package": "corpus_check"},
+                             "graph": "0" * 64, "output": "0" * 64, "generator": "0.2.0", "verdict": "sound"}}}
+    server.put(old)
+    assert ask(client).json()["current"] is False
+    assert verb(client, "emit", EMIT).json()["record"] == BINDING
+    assert server.get(FLOW, NS, "FlowEmit", "corpus-check-corpus_check") == old

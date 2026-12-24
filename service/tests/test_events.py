@@ -88,3 +88,12 @@ def test_the_namespace_comes_from_the_resource_when_the_headers_have_none():
     h = headers("Flow")
     del h["x-chth-iac-event-namespace"]
     assert namespace_of(doc("Flow", ns="other"), h) == "other"
+
+
+@pytest.mark.parametrize("api,kind", [("flow-bind.chthonios.org/v1", "Binding"), ("flow-bind.chthonios.org/v1", "Direction"),
+                                      ("flow-bind-py.chthonios.org/v1", "Profile")])
+def test_a_write_of_a_binding_a_profile_or_a_direction_asks_for_nothing(api, kind):
+    doc = {"apiVersion": api, "kind": kind, "metadata": {"name": "x", "namespace": "ns"}, "spec": {}}
+    headers = {"x-chth-iac-event-verb": "update", "x-chth-iac-event-api-version": api, "x-chth-iac-event-kind": kind,
+               "x-chth-iac-event-namespace": "ns"}
+    assert namespace_of(doc, headers) is None and namespace_of(doc, {"x-chth-iac-event-verb": "create"}) is None

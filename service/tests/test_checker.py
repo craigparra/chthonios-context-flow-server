@@ -275,13 +275,28 @@ def test_a_file_lean_refuses_to_check_still_has_its_graph(server, checker):
     assert got["status"] == "unsound" and got["graph"] == checker.lean.digest(checker.flow_file(NS, "corpus-check"))
 
 
-def emit_record(flow, package="p"):
-    return {"apiVersion": FLOW, "kind": "FlowEmit", "metadata": {"name": f"{flow}-{package}", "namespace": NS},
-            "spec": {"flow": {"emits": {"apiVersion": FLOW, "kind": "Flow", "name": flow}}}}
+BIND = "flow-bind.chthonios.org/v1"
 
 
-def test_a_check_of_the_namespace_deletes_the_emit_record_of_a_flow_that_is_gone(server, checker):
-    server.put(emit_record("corpus-check"))
-    server.put(emit_record("Gone-Flow"))
+def emit_record(flow, binding):
+    return {"apiVersion": FLOW, "kind": "FlowEmit", "metadata": {"name": binding.lower(), "namespace": NS},
+            "spec": {"flow": {"emits": {"apiVersion": FLOW, "kind": "Flow", "name": flow},
+                              "binding": {"apiVersion": BIND, "kind": "Binding", "name": binding}}}}
+
+
+def binding_doc(name):
+    return {"apiVersion": BIND, "kind": "Binding", "metadata": {"name": name, "namespace": NS}, "spec": {"flow-bind": {}}}
+
+
+def test_a_check_of_the_namespace_deletes_the_emit_record_of_a_flow_or_a_binding_that_is_gone(server, checker):
+    for name in ("Kept", "of-gone-flow"):
+        server.put(binding_doc(name))
+    server.put(emit_record("corpus-check", "Kept"))
+    server.put(emit_record("Gone-Flow", "of-gone-flow"))
+    server.put(emit_record("corpus-check", "gone-binding"))
+    # A record of plan 2c, which names no binding
+    old = emit_record("corpus-check", "corpus-check-p")
+    old["spec"]["flow"]["binding"] = {"language": "python", "component": "library", "package": "p"}
+    server.put(old)
     checker.check_namespace(NS)
-    assert ("FlowEmit", "Gone-Flow-p") in server.deleted and ("FlowEmit", "corpus-check-p") not in server.deleted
+    assert sorted(n for k, n in server.deleted if k == "FlowEmit") == ["corpus-check-p", "gone-binding", "of-gone-flow"]

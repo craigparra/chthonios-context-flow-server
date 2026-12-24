@@ -929,7 +929,7 @@ ask corpus-check check '{}'
 ask check-item step '{"node": "route-item", "input": {"tag": "Claim", "value": {"id": "claim-1"}}}'
 ask corpus-check run '{"input": {"corpus": "handbook"}}'
 ask corpus-check judge '{"node": "summarise-check", "input": {"name": "c1-final"}, "output": {"tag": "Summary", "value": {"passed": 2, "failed": 0}}}'
-ask corpus-check emit '{"binding": {"package": "corpus_check"}}'
+ask corpus-check emit '{"binding": "corpus-check-python"}'
 ```
 
 | Verb | Replies |
@@ -938,26 +938,59 @@ ask corpus-check emit '{"binding": {"package": "corpus_check"}}'
 | `step` | What [`flow step`](#step-a-node) prints. `answers` in the body does what `--answers` does |
 | `run` | What [`flow run`](#run-a-flow) prints. `answers` in the body does what `--answers` does |
 | `judge` | What [`flow judge`](#judge-an-output) prints. `answers` in the body does what `--answers` does |
-| `emit` | What [`flow emit`](#emit-a-flow-as-software) prints without `--out`, and `record`, the name of the `FlowEmit` it kept. `binding` in the body needs a `package`. `allowOpen` does what `--allow-open` does |
+| `emit` | What [`flow emit`](#emit-a-flow-as-software) prints without `--out`, and `record`, the name of the `FlowEmit` it kept. `binding` in the body is the name of a stored `Binding` in the flow's namespace. `allowOpen` does what `--allow-open` does |
 
 A verb is refused with a 400 and the reason when its body doesn't fit the verb's schema, when the flow has a fault, or when
-the program refuses the request. A flow that isn't stored is a 404.
+the program refuses the request. A flow or a binding that isn't stored is a 404.
+
+**A binding is stored beside its flow.** A `Binding` names its `Flow`, a `Profile` and the package, and both refer to
+`Direction`s, as [the binding vocabularies](../chthonios-context/flow-bind/index.md) say. For an emit the service reads
+the `Binding`, the `Profile` it names, in the namespace the reference gives or the binding's own, and each `Direction`
+from its vocabulary's namespace. It writes them as [the exported binding](#the-binding) and gives that to the program.
+It resolves references and copies fields, and decides nothing: a direction that was changed on the server is exported
+as it is stored, and the program refuses it if it no longer fits. A `Profile` or a `Direction` that isn't there is a
+400 that names it. `service/flow_service/resources.py` has `binding_resources` and `direction_resources`, which write
+an exported binding as the resources that store it.
 
 **It keeps a record of each emit, and no files.** An emit passes the flow, the stored proofs of every flow in the
-package, and the binding to the program, which checks the flow before it emits. The service writes a `FlowEmit` named
-`<flow>-<package>` and replies with the files. It writes the record only when it differs from the stored one, and a
-refused emit keeps none. A check of the namespace deletes the `FlowEmit` of a flow that is gone. The record's fields
-are in [the vocabulary's page](../chthonios-context/flow/index.md).
+package, and the exported binding to the program, which checks the flow before it emits. The service writes a
+`FlowEmit` named as the binding, in small letters, and replies with the files. The record holds a reference to the
+binding, the `bindingDigest`, the `package`, the `graph`, the `output`, the `generator` and the `verdict`, each as the
+program printed it. The service writes the record only when it differs from the stored one, and a refused emit keeps
+none. A check of the namespace deletes the `FlowEmit` of a flow or a binding that is gone. The record's fields are in
+[the vocabulary's page](../chthonios-context/flow/index.md).
 
-| To know | Compare |
+**It answers one verb on a stored `Binding`,** `check`:
+
+```sh
+curl -s -X POST 'http://127.0.0.1:18080/iac/namespaces/context-flows-echo/Binding/echo-python/check?apiVersion=flow-bind.chthonios.org/v1' \
+  -H 'Content-Type: application/json' -d '{}'
+```
+
+It runs the emit and keeps neither the files nor a record. The reply is a 200 whether or not the binding can be
+emitted:
+
+| Field | Holds |
 |---|---|
-| Whether the flow has changed since it was emitted | The `FlowEmit`'s `graph` with the `FlowCheck`'s `graph` |
-| Whether a folder is that emit | The SHA-256 of the folder's `flow-manifest.json` with the `FlowEmit`'s `output` |
+| `emits` | Whether the flow can be emitted with the binding as it stands. `allowOpen` in the body allows an open flow |
+| `reasons` | Why not: what the program said, or the `Profile`, `Direction` or `Flow` that isn't there |
+| `flow`, `record` | The flow the binding is of, and the name of the binding's `FlowEmit` |
+| `bindingDigest`, `graph`, `output`, `generator`, `verdict` | What an emit would record now. They are absent when it can't be emitted |
+| `current` | Whether the stored `FlowEmit` has that `graph`, `bindingDigest`, `output` and `generator` |
+
+A write of a `Binding`, a `Profile` or a `Direction` starts no work: no Route passes one to the service. So `current`
+is computed when it is asked for, and a profile that names a direction the generator lacks is found by `check`.
+
+| To know | Do |
+|---|---|
+| Whether an emit is still what the flow and the binding give | Ask the `Binding` to `check`, and read `current` |
+| Whether the flow has changed since it was emitted | Compare the `FlowEmit`'s `graph` with the `FlowCheck`'s `graph` |
+| Whether a folder is that emit | Compare the SHA-256 of the folder's `flow-manifest.json` with the `FlowEmit`'s `output` |
 
 [`chth-ctx flow emit`](../chthonios-context-agents/docs/flow.md), in the toolkit, calls the verb and writes the folder:
 
 ```sh
-chth-ctx flow emit echo-text --namespace context-flows-echo --package fading_echo \
+chth-ctx flow emit echo-text --namespace context-flows-echo --binding echo-python \
   --base http://127.0.0.1:18080/iac --out /tmp/echo
 ```
 

@@ -252,7 +252,10 @@ def test_a_file_with_faults_has_a_digest_too(example):
 @real
 def test_emit_gives_the_files_and_what_the_record_holds():
     from fake_client import echo, echo_proofs
-    got = Lean().emit(echo(), "echo-text", echo_proofs(), {"language": "python", "component": "library", "package": "fading_echo"})
+    from fake_client import EXAMPLES, exported_binding
+    got = Lean().emit(echo(), "echo-text", echo_proofs(), exported_binding("fading-echo"))
+    manifest = json.loads((EXAMPLES / "emitted" / "fading-echo" / "flow-manifest.json").read_text())
+    assert got["bindingDigest"] == manifest["bindingDigest"] and got["binding"]["package"] == "fading_echo"
     assert (got["verdict"], got["flow"], got["digest"]) == ("sound", "echo-text", Lean().digest(echo()))
     assert len(got["output"]) == 64 and {"flow-manifest.json", "src/fading_echo/echo_text.py"} <= {f["path"] for f in got["files"]}
 
@@ -263,3 +266,12 @@ def test_emit_refuses_an_open_flow_unless_it_is_allowed():
     with pytest.raises(LeanRefused, match="is open"):
         Lean().emit(echo(), "echo-text")
     assert Lean().emit(echo(), "echo-text", allow_open=True)["verdict"] == "open"
+
+
+@real
+def test_emit_refuses_the_three_words_and_a_binding_of_another_flow():
+    from fake_client import echo, exported_binding
+    with pytest.raises(LeanRefused, match="profile"):
+        Lean().emit(echo(), "echo-text", binding={"language": "python", "component": "library", "package": "fading_echo"}, allow_open=True)
+    with pytest.raises(LeanRefused, match="echo-text"):
+        Lean().emit(echo(), "echo-words", binding=exported_binding("fading-echo"), allow_open=True)

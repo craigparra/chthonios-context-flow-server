@@ -10,13 +10,16 @@ from typing import Any
 import httpx
 
 from .lean import LeanRefused
-from .resources import FLOW_API, STATEMENT_API, FlowExportError, _name, export, proofs
+from .resources import BIND_API, FLOW_API, STATEMENT_API, FlowExportError, _name, bound_flow, direction_refs, export, export_binding, \
+    profile_ref, proofs
 
 log = logging.getLogger("flow.checker")
 
 COMPARED = ("status", "graph", "faults", "obligations", "unreached")
 # What says an emit record is of the same emit as the one stored.
-EMITTED = ("emits", "binding", "graph", "output", "generator", "verdict")
+EMITTED = ("emits", "binding", "bindingDigest", "package", "graph", "output", "generator", "verdict")
+# What says a stored record is current: what the program gives now for the same flow and binding.
+CURRENT = ("graph", "bindingDigest", "output", "generator")
 
 
 def check_name(flow: str) -> str:
@@ -43,6 +46,10 @@ class RecordRefused(Exception):
 
 class NoSuchFlow(KeyError):
     """The flow isn't stored in the namespace."""
+
+
+class NoSuchBinding(KeyError):
+    """The binding isn't stored in the namespace."""
 
 
 class Checker:
@@ -119,21 +126,54 @@ class Checker:
                 raise NoSuchFlow(name)
             return self._check(ns, docs, name.lower(), names[name.lower()])
 
-    def emit_flow(self, ns: str, name: str, binding: dict, allow_open: bool = False) -> dict:
-        """Emits one stored flow as a package and keeps a FlowEmit of it: the digests, never the files. Replies with what
-        the program gave, and the record's name. Raises NoSuchFlow, or LeanRefused when the flow isn't emitted."""
+    def read_binding(self, ns: str, name: str) -> tuple[dict, dict]:
+        """The stored Binding called `name`, and the exported binding the program reads: the Binding, its Profile and
+        each Direction they name, reshaped. Raises NoSuchBinding, or FlowExportError that names what isn't there."""
+        doc = self.client.get(BIND_API, ns, "Binding", name)
+        if doc is None:
+            raise NoSuchBinding(name)
+        api, profile_ns, profile_name = profile_ref(doc)
+        profile = self.client.get(api, profile_ns or ns, "Profile", profile_name)
+        if profile is None:
+            raise FlowExportError(f"the Binding {doc['metadata']['name']}: it names the Profile {profile_ns or ns}/{profile_name} "
+                                  f"of {api}, and no Profile is there")
+        directions = {}
+        for key in direction_refs(doc, profile):
+            found = self.client.get(BIND_API, key[0], "Direction", key[1])
+            if found is not None:
+                directions[key] = found
+        return doc, export_binding(doc, profile, directions)
+
+    def _emit(self, ns: str, flow: str, bound: dict, allow_open: bool) -> tuple[dict, str]:
+        """What the program gives for a stored flow and an exported binding, and the flow's name as it is stored."""
+        docs, names = self._read(ns)
+        if flow not in names:
+            raise NoSuchFlow(flow)
+        flows = export(docs, [flow])
+        emitted = {f["name"].lower() for f in flows["flows"]}
+        # The proofs of every flow in the package: the program checks each before it emits.
+        return self.lean.emit(flows, flow, [p for p in proofs(docs) if p["flow"] in emitted], bound, allow_open), names[flow]
+
+    @staticmethod
+    def _record(reply: dict, flow: str, binding: dict) -> dict:
+        """What a FlowEmit holds, from what the program printed. Nothing here is computed by the service."""
+        return {"emits": {"apiVersion": FLOW_API, "kind": "Flow", "name": flow},
+                "binding": {"apiVersion": BIND_API, "kind": "Binding", "name": binding["metadata"]["name"]},
+                "bindingDigest": reply["bindingDigest"], "package": reply["binding"]["package"],
+                "graph": reply["digest"], "output": reply["output"], "generator": reply["generator"], "verdict": reply["verdict"]}
+
+    def emit_flow(self, ns: str, name: str, binding: str, allow_open: bool = False) -> dict:
+        """Emits one stored flow with the stored Binding called `binding`, and keeps a FlowEmit of it: the digests, never
+        the files. The record is named as the binding. Replies with what the program gave, and the record's name.
+        Raises NoSuchFlow, NoSuchBinding, FlowExportError, or LeanRefused when the flow isn't emitted."""
         with self._lock:
-            docs, names = self._read(ns)
             flow = name.lower()
-            if flow not in names:
+            if flow not in self._read(ns)[1]:
                 raise NoSuchFlow(name)
-            flows = export(docs, [flow])
-            emitted = {f["name"].lower() for f in flows["flows"]}
-            # The proofs of every flow in the package: the program checks each before it emits.
-            reply = self.lean.emit(flows, flow, [p for p in proofs(docs) if p["flow"] in emitted], binding, allow_open)
-            record = f"{flow}-{reply['binding']['package']}"
-            found = {"emits": {"apiVersion": FLOW_API, "kind": "Flow", "name": names[flow]}, "binding": reply["binding"],
-                     "graph": reply["digest"], "output": reply["output"], "generator": reply["generator"], "verdict": reply["verdict"]}
+            doc, bound = self.read_binding(ns, binding)
+            reply, stored_flow = self._emit(ns, flow, bound, allow_open)
+            record = doc["metadata"]["name"].lower()
+            found = self._record(reply, stored_flow, doc)
             if _same(self.client.get(FLOW_API, ns, "FlowEmit", record), found, EMITTED):
                 log.info("%s/%s: emitted as %s, as before", ns, flow, record)
             else:
@@ -145,13 +185,39 @@ class Checker:
                 except httpx.HTTPStatusError as e:
                     if e.response.status_code >= 500:
                         raise
-                    # A name the server won't take, most likely: the flow's name and the package's are too long together.
+                    # A name the server won't take, most likely.
                     raise RecordRefused(f"Chthonios won't keep the record {record}: {e.response.text[:500]}") from None
                 log.info("%s/%s: emitted as %s, %s, written", ns, flow, record, reply["verdict"])
             return {**reply, "record": record}
 
+    def check_binding(self, ns: str, name: str, allow_open: bool = False) -> dict:
+        """Whether the stored Binding can be emitted as it stands, and whether its FlowEmit is current. It runs the emit
+        and keeps neither the files nor a record. Raises NoSuchBinding."""
+        with self._lock:
+            doc = self.client.get(BIND_API, ns, "Binding", name)
+            if doc is None:
+                raise NoSuchBinding(name)
+            record = doc["metadata"]["name"].lower()
+            out = {"emits": False, "reasons": [], "flow": None, "record": record, "current": False}
+            try:
+                out["flow"] = bound_flow(doc).lower()
+                _, bound = self.read_binding(ns, name)
+                reply, stored_flow = self._emit(ns, out["flow"], bound, allow_open)
+            except NoSuchFlow:
+                out["reasons"] = [f"no flow is called {out['flow']} in {ns}"]
+                return out
+            except (FlowExportError, LeanRefused) as e:
+                out["reasons"] = [str(e)]
+                return out
+            found = self._record(reply, stored_flow, doc)
+            stored = ((self.client.get(FLOW_API, ns, "FlowEmit", record) or {}).get("spec") or {}).get("flow") or {}
+            return {**out, "emits": True, "bindingDigest": found["bindingDigest"], "graph": found["graph"], "output": found["output"],
+                    "generator": found["generator"], "verdict": found["verdict"],
+                    "current": all(stored.get(k) == found[k] for k in CURRENT)}
+
     def check_namespace(self, ns: str) -> list[dict]:
-        """Checks every flow in the namespace, and deletes the FlowCheck and each FlowEmit of a flow that is gone."""
+        """Checks every flow in the namespace, and deletes the FlowCheck of a flow that is gone and each FlowEmit of a flow or
+        a binding that is gone."""
         with self._lock:
             docs, names = self._read(ns)
             log.info("checking %s: %d flows", ns, len(names))
@@ -169,8 +235,10 @@ class Checker:
                 if left["metadata"]["name"].lower() not in wanted:
                     self.client.delete(FLOW_API, ns, "FlowCheck", left["metadata"]["name"])
                     log.info("%s: deleted %s, whose flow is gone", ns, left["metadata"]["name"])
+            bindings = {b["metadata"]["name"].lower() for b in self.client.list(BIND_API, ns, "Binding")}
             for left in self.client.list(FLOW_API, ns, "FlowEmit"):
-                if _name(((left.get("spec") or {}).get("flow") or {}).get("emits")) not in names:
+                fields = (left.get("spec") or {}).get("flow") or {}
+                if _name(fields.get("emits")) not in names or _name(fields.get("binding")) not in bindings:
                     self.client.delete(FLOW_API, ns, "FlowEmit", left["metadata"]["name"])
-                    log.info("%s: deleted the record %s, whose flow is gone", ns, left["metadata"]["name"])
+                    log.info("%s: deleted the record %s, whose flow or binding is gone", ns, left["metadata"]["name"])
             return checks

@@ -254,6 +254,26 @@ def _listing(what, value):
     return value
 
 
+def profile_ref(binding):
+    """The profile a stored binding names: its API group and version, its namespace or None for the binding's own, and
+    its name. A profile is of a language's binding vocabulary, and nothing else is fetched as one."""
+    what, fields = _group(binding, BIND, BINDING_FIELDS)
+    ref = fields.get("profile")
+    if not isinstance(ref, dict) or not isinstance(ref.get("name"), str) or ref.get("kind") != "Profile" \
+            or not str(ref.get("apiVersion") or "").startswith(BIND + "-"):
+        raise FlowExportError(f"{what}: profile: expected a reference to a Profile of a language's vocabulary, such as flow-bind-py.chthonios.org/v1")
+    return ref["apiVersion"], ref.get("namespace") or None, ref["name"]
+
+
+def bound_flow(binding):
+    """The name of the flow a stored binding is of."""
+    what, fields = _group(binding, BIND, BINDING_FIELDS)
+    name = _name(fields.get("binds"))
+    if name is None:
+        raise FlowExportError(f"{what}: binds: expected a reference to a Flow")
+    return name
+
+
 def direction_refs(binding, profile):
     """Every direction a stored binding and its profile name, as (namespace, name) in small letters, each once."""
     return sorted({_direction_key(what, ref) for what, ref in _each_direction(binding, profile)})

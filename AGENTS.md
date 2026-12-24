@@ -31,10 +31,14 @@ are in `chthonios-session-work`.
   calls it, and it calls only Chthonios. It keeps no state.
 - **Nothing may make the service hear its own writes.** No Route passes a `FlowCheck` or a `FlowEmit`, and `events.py`
   ignores both.
-- **The verbs are in two places:** `flow/verbs.yaml` in `chthonios-context` and `service/flow_service/app.py`. Change them
+- **The verbs are in two places:** `flow/verbs.yaml` and `flow-bind/verbs.yaml` in `chthonios-context`, and
+  `service/flow_service/app.py`. Change them
   together. `deploy/e2e.sh` tests them on the demo stack.
+- **A write of a `Binding`, a `Profile` or a `Direction` starts no work.** No Route passes one to the service, and
+  `events.py` ignores them. The `check` verb of a `Binding` stores nothing.
 - **The exporter, `service/flow_service/resources.py`, only reshapes.** It never parses, checks or evaluates
-  the flow language. If it needs to know what a text field means, the work belongs in Lean.
+  the flow language. If it needs to know what a text field means, the work belongs in Lean. For a binding it resolves
+  references and copies fields, and never asks whether a direction fits its slot.
 - **The service keeps no files and no digest of its own.** A `FlowEmit` holds what the program printed: the graph's
   digest, the output's, the verdict. The service never hashes a flow or a package itself.
 - **A binding holds no source.** It names, and it refers to directions. A determined direction is a row in
