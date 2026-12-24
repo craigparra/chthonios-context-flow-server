@@ -191,6 +191,185 @@ def proofs(resources):
     return sorted(found, key=lambda p: p["name"])
 
 
+BIND_API = "flow-bind.chthonios.org/v1"
+BIND = "flow-bind"
+# Every field a Binding and a Profile may have. Anything else is refused, so a misspelt field isn't dropped.
+BINDING_FIELDS = ["binds", "profile", "package", "exports", "bodies"]
+PROFILE_SLOTS = ["language", "component", "naming", "layout", "tests"]
+PROFILE_FIELDS = PROFILE_SLOTS + ["provides", "bodies"]
+
+
+def _group(doc, group, fields):
+    """The fields of a stored binding or profile, which are under its vocabulary's prefix."""
+    what = f"the {doc.get('kind')} {(doc.get('metadata') or {}).get('name')}"
+    found = (doc.get("spec") or {}).get(group)
+    if not isinstance(found, dict):
+        raise FlowExportError(f"{what}: it has no fields under {group}")
+    for k in found:
+        if k not in fields:
+            raise FlowExportError(f"{what}: unknown field {k}. It has {', '.join(fields)}")
+    return what, {k: v for k, v in found.items() if v is not None}
+
+
+def _direction_key(what, ref):
+    if not isinstance(ref, dict) or not isinstance(ref.get("name"), str) or not isinstance(ref.get("namespace"), str):
+        raise FlowExportError(f"{what}: expected a reference to a Direction, with its namespace and its name")
+    return ref["namespace"].lower(), ref["name"].lower()
+
+
+def _each_direction(binding, profile):
+    """Every reference to a direction in the two, as (where it is, the reference)."""
+    what, fields = _group(binding, BIND, BINDING_FIELDS)
+    pwhat, pfields = _group(profile, _prefix(profile), PROFILE_FIELDS)
+    for slot in PROFILE_SLOTS:
+        if slot in pfields:
+            yield f"{pwhat}: {slot}", pfields[slot]
+    for interface, ref in _mapping(f"{pwhat}: provides", pfields.get("provides")).items():
+        yield f"{pwhat}: provides: {interface}", ref
+    for ref in _listing(f"{pwhat}: bodies", pfields.get("bodies")):
+        yield f"{pwhat}: bodies", ref
+    for node, refs in _mapping(f"{what}: bodies", fields.get("bodies")).items():
+        for ref in _listing(f"{what}: the body of {node}", refs):
+            yield f"{what}: the body of {node}", ref
+
+
+def _prefix(doc):
+    """A kind's fields are under the first part of its API group: flow-bind-py for flow-bind-py.chthonios.org/v1."""
+    return str(doc.get("apiVersion") or "").split(".")[0]
+
+
+def _mapping(what, value):
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise FlowExportError(f"{what}: expected an object")
+    return value
+
+
+def _listing(what, value):
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise FlowExportError(f"{what}: expected a list")
+    return value
+
+
+def direction_refs(binding, profile):
+    """Every direction a stored binding and its profile name, as (namespace, name) in small letters, each once."""
+    return sorted({_direction_key(what, ref) for what, ref in _each_direction(binding, profile)})
+
+
+def export_binding(binding, profile, directions):
+    """The stored Binding, its Profile and the Directions they name, as the file `flow emit --binding` reads.
+
+    `directions` maps (namespace, name), in small letters, to the stored Direction. Each reference becomes the
+    direction's term, slot, mode, label, comment and interface, copied as they are stored. Nothing is read for what it
+    means: only the Lean program decides whether a direction may stand where it is.
+    """
+    what, fields = _group(binding, BIND, BINDING_FIELDS)
+    pwhat, pfields = _group(profile, _prefix(profile), PROFILE_FIELDS)
+
+    def direction(where, ref):
+        ns, name = _direction_key(where, ref)
+        doc = directions.get((ns, name))
+        if doc is None:
+            raise FlowExportError(f"{where}: it names the direction {ns}/{name}, and no Direction is there")
+        spec = doc.get("spec") or {}
+        said, words = spec.get(BIND) or {}, spec.get("rdfs") or {}
+        out = {"term": f"{ns}:{name}"}
+        for key, source in (("slot", said), ("mode", said), ("label", words), ("comment", words), ("interface", said)):
+            if source.get(key) is not None:
+                out[key] = source[key]
+        return out
+
+    def flow_name(where, ref):
+        if not isinstance(ref, dict) or not isinstance(ref.get("name"), str):
+            raise FlowExportError(f"{where}: expected a reference to a Flow")
+        return ref["name"]
+
+    out_profile = {"name": profile["metadata"]["name"]}
+    for slot in PROFILE_SLOTS:
+        if slot in pfields:
+            out_profile[slot] = direction(f"{pwhat}: {slot}", pfields[slot])
+    provides = _mapping(f"{pwhat}: provides", pfields.get("provides"))
+    if provides:
+        out_profile["provides"] = {i: direction(f"{pwhat}: provides: {i}", ref) for i, ref in provides.items()}
+    bodies = _listing(f"{pwhat}: bodies", pfields.get("bodies"))
+    if bodies:
+        out_profile["bodies"] = [direction(f"{pwhat}: bodies", ref) for ref in bodies]
+
+    out = {"binding": binding["metadata"]["name"]}
+    if "binds" in fields:
+        out["flow"] = flow_name(f"{what}: binds", fields["binds"])
+    if "package" in fields:
+        out["package"] = fields["package"]
+    exports = _listing(f"{what}: exports", fields.get("exports"))
+    if exports:
+        out["exports"] = []
+        for e in exports:
+            if not isinstance(e, dict):
+                raise FlowExportError(f"{what}: exports: expected an object with a name and its flows")
+            flows = [flow_name(f"{what}: exports: {e.get('name')}", ref) for ref in _listing(f"{what}: exports", e.get("flows"))]
+            out["exports"].append({"name": e.get("name"), "flows": flows})
+    own = _mapping(f"{what}: bodies", fields.get("bodies"))
+    if own:
+        out["bodies"] = {node: [direction(f"{what}: the body of {node}", ref) for ref in _listing(f"{what}: the body of {node}", refs)]
+                         for node, refs in own.items()}
+    out["profile"] = out_profile
+    return out
+
+
+def _terms(exported):
+    """Every direction in an exported binding."""
+    profile = exported.get("profile") or {}
+    found = [profile[s] for s in PROFILE_SLOTS if s in profile]
+    found += list((profile.get("provides") or {}).values()) + list(profile.get("bodies") or [])
+    for ts in (exported.get("bodies") or {}).values():
+        found += ts
+    return found
+
+
+def _direction_ref(term):
+    ns, name = term["term"].split(":", 1)
+    return {"apiVersion": BIND_API, "kind": "Direction", "namespace": ns, "name": name}
+
+
+def direction_resources(exported):
+    """The Directions an exported binding holds, as they are stored: each in the namespace its term names."""
+    out = {}
+    for t in _terms(exported):
+        ns, name = t["term"].split(":", 1)
+        said = {k: t[k] for k in ("slot", "mode", "interface") if k in t}
+        words = {k: t[k] for k in ("label", "comment") if k in t}
+        out[ns, name] = {"apiVersion": BIND_API, "kind": "Direction", "metadata": {"name": name, "namespace": ns},
+                         "spec": {"rdfs": words, BIND: said}}
+    return [out[k] for k in sorted(out)]
+
+
+def binding_resources(exported, namespace):
+    """The Profile and the Binding that store an exported binding in `namespace`: what `export_binding` reads back.
+    The profile is of its language's vocabulary, which is where its `language` direction is."""
+    p = exported["profile"]
+    language = p["language"]["term"].split(":", 1)[0]
+    fields = {s: _direction_ref(p[s]) for s in PROFILE_SLOTS if s in p}
+    if p.get("provides"):
+        fields["provides"] = {i: _direction_ref(t) for i, t in p["provides"].items()}
+    if p.get("bodies"):
+        fields["bodies"] = [_direction_ref(t) for t in p["bodies"]]
+    profile = {"apiVersion": f"{language}.chthonios.org/v1", "kind": "Profile",
+               "metadata": {"name": p["name"], "namespace": namespace}, "spec": {language: fields}}
+    bound = {"binds": _ref("Flow", exported["flow"]),
+             "profile": {"apiVersion": profile["apiVersion"], "kind": "Profile", "name": p["name"]},
+             "package": exported["package"]}
+    if exported.get("exports"):
+        bound["exports"] = [{"name": e["name"], "flows": [_ref("Flow", f) for f in e["flows"]]} for e in exported["exports"]]
+    if exported.get("bodies"):
+        bound["bodies"] = {node: [_direction_ref(t) for t in ts] for node, ts in exported["bodies"].items()}
+    binding = {"apiVersion": BIND_API, "kind": "Binding", "metadata": {"name": exported["binding"], "namespace": namespace},
+               "spec": {BIND: bound}}
+    return [profile, binding]
+
+
 def _ref(kind, name):
     return {"apiVersion": FLOW_API, "kind": kind, "name": name}
 

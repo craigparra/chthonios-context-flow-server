@@ -59,3 +59,60 @@ class DirectionsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(HAVE_YAML, "PyYAML isn't installed")
+@unittest.skipUnless((PACK / "flow-bind-py").exists(), "chthonios-context, with flow-bind-py, isn't beside this repository")
+class StoredBindingsTest(unittest.TestCase):
+    """Each example binding, stored as resources and exported with the pack's own Directions, is the checked-in file. So
+    the words in examples/bindings are the vocabulary's, and the exporter writes what `flow emit --binding` reads."""
+
+    @classmethod
+    def setUpClass(cls):
+        import sys
+        sys.path.insert(0, str(ROOT / "service"))
+        from flow_service import resources
+        cls.resources = resources
+        cls.pack = {}
+        for vocab in ("flow-bind", "flow-bind-py"):
+            for d in yaml.safe_load_all((PACK / vocab / "instances.yaml").read_text()):
+                if d and d["kind"] == "Direction":
+                    cls.pack[vocab, d["metadata"]["name"].lower()] = d
+        cls.files = sorted(p for p in (ROOT / "examples" / "bindings").glob("*.json") if p.name != "rows.json")
+
+    def stored(self, path):
+        file = json.loads(path.read_text())
+        profile, binding = self.resources.binding_resources(file, "examples")
+        # A direction of no vocabulary, which only an example has, comes from the file itself.
+        own = {(d["metadata"]["namespace"], d["metadata"]["name"]): d for d in self.resources.direction_resources(file)
+               if d["metadata"]["namespace"] not in ("flow-bind", "flow-bind-py")}
+        return file, profile, binding, own
+
+    def test_there_is_a_binding_for_each_checked_in_package(self):
+        self.assertEqual(sorted(p.stem for p in self.files), sorted(p.name for p in (ROOT / "examples" / "emitted").iterdir() if p.is_dir()))
+
+    def test_each_exports_to_its_file_with_the_vocabulary_s_words(self):
+        for path in self.files:
+            file, profile, binding, own = self.stored(path)
+            with self.subTest(path.stem):
+                self.assertEqual(self.resources.export_binding(binding, profile, {**self.pack, **own}), file)
+
+    def test_only_shapes_has_a_direction_of_no_vocabulary(self):
+        self.assertEqual({path.stem: sorted(self.stored(path)[3]) for path in self.files if self.stored(path)[3]},
+                         {"shapes": [("flow-bind-example", "awkward-text")]})
+
+    def test_each_stored_document_fits_the_pack_s_schema(self):
+        try:
+            import sys
+            sys.path.insert(0, str(PACK / "tools"))
+            import test_shape
+            from jsonschema import Draft202012Validator
+        except ImportError:
+            self.skipTest("jsonschema isn't installed: run this with chthonios-context's .venv/bin/python")
+        kinds, registry = test_shape.load_schemas()
+        for path in self.files:
+            _, profile, binding, own = self.stored(path)
+            for doc in [profile, binding] + list(own.values()):
+                with self.subTest(f"{path.stem}: {doc['kind']}"):
+                    errors = [e.message[:160] for e in Draft202012Validator(kinds[doc["apiVersion"], doc["kind"]], registry=registry).iter_errors(doc)]
+                    self.assertEqual(errors, [])
