@@ -82,8 +82,7 @@ structure Export where
   flows : List String
   deriving Repr, BEq
 
-/-- What a flow is emitted as. With a package alone it is the three words of piece 2: Python, a library, and the
-standard profile. -/
+/-- What a flow is emitted as. With a package alone it follows Python's standard profile. -/
 structure Binding where
   package : String
   name : String := ""
@@ -297,22 +296,7 @@ private def readExports (j : Json) : Except String (List Export) :=
       pure { name, flows : Export })
   | _ => throw "the binding: exports: expected a list"
 
-/-- The three words of piece 2: Python, a library, and a package. They read as the standard profile. -/
-private def readWords (default : String) (j : Json) : Except String Binding := do
-  let fields ← match j with
-    | .obj kvs => pure kvs.toList
-    | _ => throw "the binding: expected an object"
-  for (k, _) in fields do
-    if !["language", "component", "package"].contains k then
-      throw s!"the binding: unknown field {k}. It has language, component and package, or a profile"
-  let language ← textOf "the binding" fields "language" (some "python")
-  let component ← textOf "the binding" fields "component" (some "library")
-  if language != "python" then throw s!"the binding: flow emit has no language {language} yet. It has python"
-  if component != "library" then throw s!"the binding: flow emit has no component {component} yet. It has library"
-  pure { package := ← textOf "the binding" fields "package" (some default) }
-
-/-- The binding in `j`: the exported binding when it has a profile, and the three words of piece 2 otherwise. With
-none, it is the standard profile and a package named after the flow file. -/
+/-- The exported binding in `j`. With none, it is the standard profile and a package named after the flow file. -/
 def Binding.read (fileName : String) (j : Option Json) : Except String Binding := do
   let stem := ((fileName.splitOn "/").getLastD fileName).splitOn "." |>.headD fileName
   let b ← match j with
@@ -341,7 +325,8 @@ def Binding.read (fileName : String) (j : Option Json) : Except String Binding :
                  | none => pure []
                  | some es => readExports es),
                bodies, profile := ← readProfile ((j.getObjVal? "profile").toOption.getD .null) }
-      else readWords (snake stem) j
+      else throw ("the binding: it has no profile, so it isn't an exported binding. An exported binding has binding, flow, "
+        ++ "package, exports, bodies and profile, and examples/bindings has one for each example")
   if !isPackageName b.package then
     throw s!"the binding: {b.package} can't be a Python package. Use small letters, digits and _, starting with a letter"
   if stdlibModules.contains b.package then

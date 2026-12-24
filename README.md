@@ -687,8 +687,8 @@ Only `package`, and the profile's `language` and `component`, are required.
   instructed one with its text, and nothing for a direction that is the standard one. Two bindings with the same digest
   give the same package. The other way doesn't always hold: a node written as `<node>` and as `<flow>/<node>`, or a
   direction for an interface no flow calls, changes the digest and nothing else. It is `bindingDigest` in the manifest and in what the command prints.
-- **Without a profile,** the file is the three words of the first generator: `language`, `component` and `package`.
-  They read as Python's standard directions. The `emit` verb still sends them.
+- **A file with no profile is refused.** The three words of the first generator, `language`, `component` and
+  `package`, are no longer a binding.
 
 These are refused, each with the name in the message:
 

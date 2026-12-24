@@ -88,11 +88,14 @@ def run : IO Unit := do
   expectError "a binding without a package" (read (binding [("package", .null)])) ["package"]
   expectError "a package Python can't name" (read (binding [("package", .str "Fading-Echo")])) ["Fading-Echo"]
   expectError "an interface's name that is none" (read (withProvides [("Regex Matches", supplied)])) ["Regex Matches"]
-  -- The three words of piece 2 are the standard profile
-  let old := (Emit.Binding.read "x.json" (some (parse "{\"package\":\"fading_echo\",\"language\":\"python\",\"component\":\"library\"}"))).toOption
-  expectEq "the three words of piece 2 read as Python's standard profile" old (some { package := "fading_echo" })
-  expectEq "whose directions are the standard ones" (old.map (fun b => (b.profile.language.term, b.profile.component.term, (b.answers "zone.to_instant").term)))
-    (some ("flow-bind-py:python-3-12", "flow-bind:library", "flow-bind-py:earlier-instant"))
+  -- The three words of piece 2 are no binding now
+  expectError "a file with no profile isn't a binding"
+    (Emit.Binding.read "x.json" (some (parse "{\"package\":\"fading_echo\",\"language\":\"python\",\"component\":\"library\"}"))) ["profile", "exported binding"]
+  expectError "nor is one that isn't an object" (Emit.Binding.read "x.json" (some (.str "fading_echo"))) ["profile"]
+  let bare := (Emit.Binding.read "some/dir/Fading-Echo.json" none).toOption
+  expectEq "with no binding at all it is Python's standard profile, and the package is named after the flow file"
+    (bare.map (fun b => (b.package, b.profile.language.term, b.profile.component.term, (b.answers "zone.to_instant").term)))
+    (some ("fading_echo", "flow-bind-py:python-3-12", "flow-bind:library", "flow-bind-py:earlier-instant"))
   expectEq "the three words, as the emit record holds them" (b.map (·.words.compress))
     (some "{\"component\":\"library\",\"language\":\"python\",\"package\":\"fading_echo\"}")
   -- The digest

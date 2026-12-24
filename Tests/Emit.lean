@@ -410,14 +410,6 @@ def runPackage : IO Unit := do
   -- The binding
   expectEq "the default binding is named after the file"
     (Emit.Binding.read "examples/fading-echo.json" none).toOption (some echoBinding)
-  expectEq "a binding may name the package"
-    (Emit.Binding.read "x.json" (some (parse "{\"package\":\"echo\",\"language\":\"python\"}"))).toOption
-    (some { package := "echo" })
-  expectError "another language is refused" (Emit.Binding.read "x.json" (some (parse "{\"language\":\"go\"}"))) ["go", "python"]
-  expectError "another component is refused" (Emit.Binding.read "x.json" (some (parse "{\"component\":\"cli\"}"))) ["cli", "library"]
-  expectError "an unknown field is refused" (Emit.Binding.read "x.json" (some (parse "{\"idioms\":[]}"))) ["unknown field idioms"]
-  expectError "a package Python can't name is refused" (Emit.Binding.read "x.json" (some (parse "{\"package\":\"Fading-Echo\"}")))
-    ["Fading-Echo"]
   expectError "nor one Python keeps for itself" (Emit.Binding.read "class.json" none) ["class"]
 
 /-- Every file under `dir`, as a path from it, but Python's caches. -/
