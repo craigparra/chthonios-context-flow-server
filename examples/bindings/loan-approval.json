@@ -1,0 +1,85 @@
+{
+ "binding": "loan-approval-python",
+ "flow": "loan-approval",
+ "package": "loan_approval",
+ "profile": {
+  "name": "python-interfaces",
+  "language": {
+   "term": "flow-bind-py:python-3-12",
+   "slot": "language",
+   "mode": "determined",
+   "label": "Python 3.12",
+   "comment": "The package is written for Python 3.12 or later. It uses nothing that an earlier version lacks and nothing that a later one removes."
+  },
+  "component": {
+   "term": "flow-bind:library",
+   "slot": "component",
+   "mode": "determined",
+   "label": "library",
+   "comment": "The flow is emitted as a library: a package that other code imports and calls. An interface, where the binding has one, is a thin layer over it."
+  },
+  "naming": {
+   "term": "flow-bind-py:pep-8",
+   "slot": "naming",
+   "mode": "determined",
+   "label": "PEP 8",
+   "comment": "Names follow PEP 8: modules, functions and fields are in lower case with underscores, and classes are in capitalised words. A name that Python reserves gains a trailing underscore."
+  },
+  "layout": {
+   "term": "flow-bind-py:src-layout",
+   "slot": "layout",
+   "mode": "determined",
+   "label": "src layout",
+   "comment": "The package's modules are in a folder named src and its tests are in a folder named tests beside it, so that the tests run against the package as it is installed."
+  },
+  "tests": {
+   "term": "flow-bind-py:unittest",
+   "slot": "tests",
+   "mode": "determined",
+   "label": "unittest",
+   "comment": "The tests are written for the standard library's unittest and are found by its discovery. Nothing is installed to run them."
+  },
+  "command": {
+   "term": "flow-bind-py:argparse",
+   "slot": "command",
+   "mode": "determined",
+   "label": "argparse",
+   "comment": "A command line is built with the standard library's argparse and is installed as a script of the package. Each field of the flow's input is a switch, plain text follows the switches or arrives on standard input, and the exit code says how the run rested. Nothing is installed to run it."
+  },
+  "api": {
+   "term": "flow-bind-py:fastapi",
+   "slot": "api",
+   "mode": "determined",
+   "label": "FastAPI",
+   "comment": "An API is a FastAPI application with a route for each operation and Pydantic models of what it reads. It serves the OpenAPI description the generator wrote, takes JSON, takes plain text where the binding names a content field, and its status says how the run rested. FastAPI has to be installed to run it, and the library and the command need nothing."
+  }
+ },
+ "exports": [
+  {
+   "name": "decide",
+   "flows": [
+    "loan-approval"
+   ]
+  }
+ ],
+ "interfaces": [
+  {
+   "kind": "command",
+   "name": "loan-approval",
+   "operations": [
+    {
+     "flow": "loan-approval"
+    }
+   ]
+  },
+  {
+   "kind": "api",
+   "name": "Loan approval",
+   "operations": [
+    {
+     "flow": "loan-approval"
+    }
+   ]
+  }
+ ]
+}

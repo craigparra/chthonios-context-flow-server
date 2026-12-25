@@ -1,4 +1,5 @@
 import Flow.Goal
+import Flow.Proofs.Decimal
 import Flow.Theorems.Soundness
 import Flow.Theorems.Text
 import Flow.Theorems.Order

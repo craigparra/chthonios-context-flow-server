@@ -43,6 +43,7 @@ RUN mkdir -p /packed/bin /packed/lean/lib/lean && strip -o /packed/bin/flow .lak
        done < /packed/modules.txt \
     && LEAN_SYSROOT=/packed/lean /packed/bin/flow check examples/fading-echo.json --proofs examples/fading-echo.proofs.json \
     && LEAN_SYSROOT=/packed/lean /packed/bin/flow check examples/order.json --proofs examples/order.proofs.json \
+    && LEAN_SYSROOT=/packed/lean /packed/bin/flow check examples/loan-approval.json --proofs examples/loan-approval.proofs.json \
     && LEAN_SYSROOT=/packed/lean /packed/bin/flow check examples/label.json --proofs examples/label.proofs.json
 
 FROM python:3.12-slim AS service
@@ -77,6 +78,7 @@ RUN set -e; python -c "import fastapi, httpx2"; \
     again corpus-check /examples/corpus-check.json corpus-check; \
     again ops /examples/emitted/ops.json ops; \
     again order /examples/order.json order-total --proofs /examples/order.proofs.json; \
+    again loan-approval /examples/loan-approval.json loan-approval --proofs /examples/loan-approval.proofs.json; \
     again label /examples/label.json label-file --proofs /examples/label.proofs.json; \
     again zones /examples/zones.json zones; \
     again zones-later /examples/zones.json zones; \

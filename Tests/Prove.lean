@@ -80,6 +80,21 @@ unsafe def run : IO Unit := do
     | .refused r => check s!"the stored proof proves the order's ensures ({r})" false
   | _, _ => check "the order has ensures:total and one proof" false
 
+  -- The loan's proofs: every eligible loan goes exactly one way, and the policy holds of each answer.
+  let loanProofs ← storedIn "examples/loan-approval.proofs.json"
+  expectEq "the loan's proofs file names its proofs" (loanProofs.map (fun p => (p.flow, p.obligation)))
+    [("loan-approval", "guards:assess:Eligible"), ("loan-approval", "ensures:assess")]
+  for p in loanProofs do
+    match ← goalOf "examples/loan-approval.json" p.flow p.obligation with
+    | some g =>
+      match ← Prove.prove env g p.lean with
+      | .proved axioms =>
+        check s!"the stored proof proves the loan's {p.obligation}" true
+        expectEq s!"the proof of the loan's {p.obligation} uses none but the three standard axioms"
+          (axioms.filter (fun a => !Prove.allowedAxioms.contains a)) []
+      | .refused r => check s!"the stored proof proves the loan's {p.obligation} ({r})" false
+    | none => check s!"the loan has {p.obligation}" false
+
   -- Stored proofs
   let stored ← storedIn "examples/fading-echo.proofs.json"
   expectEq "the echo's proofs file names three proofs" (stored.map (fun p => (p.flow, p.name, p.obligation)))

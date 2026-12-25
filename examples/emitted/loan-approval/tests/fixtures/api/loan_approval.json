@@ -1,0 +1,1445 @@
+{"generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "0cbf35bee7964080b5b38ed1e8b21d11940bd3307a1c3ce0260b09f0ef81f90a",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "cases":
+ [{"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-0-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-0-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-1-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":1,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-1-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":1,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-2-json",
+   "json":
+   {"value":
+    {"reasons": [{"tag": "FigureNotPossible"}, {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":255,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-2-json-accept-text",
+   "json":
+   {"value":
+    {"reasons": [{"tag": "FigureNotPossible"}, {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":255,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-3-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "HasDefault"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":1,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-3-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "HasDefault"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":1,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-4-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "HasDefault"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":255,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-4-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "HasDefault"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":255,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-5-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"1\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-5-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"1\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-6-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"-1\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-6-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"-1\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-7-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0.5\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-7-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0.5\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-8-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"-0.5\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-8-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"-0.5\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-9-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"2.50\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-9-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"2.50\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-10-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0.01\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-10-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0.01\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-11-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0.00\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-11-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0.00\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-12-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"1\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-12-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"1\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-13-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"-1\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-13-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"-1\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-14-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0.5\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-14-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0.5\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-15-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"-0.5\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-15-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"-0.5\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-16-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"2.50\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-16-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"2.50\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-17-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0.01\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-17-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0.01\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-18-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0.00\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-18-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0.00\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-19-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"1\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-19-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"1\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-20-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"-1\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-20-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"-1\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-21-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0.5\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-21-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0.5\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-22-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"-0.5\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-22-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"-0.5\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-23-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"2.50\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-23-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"2.50\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-24-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0.01\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-24-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0.01\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-25-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0.00\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-25-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0.00\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-26-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"1\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-26-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"1\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-27-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"-1\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-27-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"-1\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-28-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0.5\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-28-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0.5\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-29-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"-0.5\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-29-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"-0.5\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-30-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"2.50\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-30-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"2.50\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-31-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0.01\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-31-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0.01\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-32-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0.00\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-32-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0.00\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-33-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"1\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-33-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"1\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-34-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"-1\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-34-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"-1\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-35-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0.5\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-35-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0.5\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-36-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"-0.5\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-36-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"-0.5\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-37-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"2.50\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-37-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"2.50\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-38-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0.01\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-38-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0.01\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-39-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0.00\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-39-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0.00\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-40-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "HasDefault"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":255,\"amount\":\"0.00\",\"commitments\":\"0.00\",\"defaults\":255,\"expenses\":\"0.00\",\"income\":\"0.00\",\"repayment\":\"0.00\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-40-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "HasDefault"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":255,\"amount\":\"0.00\",\"commitments\":\"0.00\",\"defaults\":255,\"expenses\":\"0.00\",\"income\":\"0.00\",\"repayment\":\"0.00\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-41-json",
+   "json":
+   {"value": {"spare": "2640.00", "repayment": "510.00", "amount": "25000"},
+    "ended": "approve",
+    "case": "Approved"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":34,\"amount\":\"25000\",\"commitments\":\"650.00\",\"defaults\":0,\"expenses\":\"2400.00\",\"income\":\"6200.00\",\"repayment\":\"510.00\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-41-json-accept-text",
+   "json":
+   {"value": {"spare": "2640.00", "repayment": "510.00", "amount": "25000"},
+    "ended": "approve",
+    "case": "Approved"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":34,\"amount\":\"25000\",\"commitments\":\"650.00\",\"defaults\":0,\"expenses\":\"2400.00\",\"income\":\"6200.00\",\"repayment\":\"510.00\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-42-json",
+   "json":
+   {"value": {"spare": "300.00", "repayment": "1020.00", "amount": "50000"},
+    "ended": "approve",
+    "case": "Approved"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":18,\"amount\":\"50000\",\"commitments\":\"650.00\",\"defaults\":0,\"expenses\":\"4230.00\",\"income\":\"6200.00\",\"repayment\":\"1020.00\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-42-json-accept-text",
+   "json":
+   {"value": {"spare": "300.00", "repayment": "1020.00", "amount": "50000"},
+    "ended": "approve",
+    "case": "Approved"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":18,\"amount\":\"50000\",\"commitments\":\"650.00\",\"defaults\":0,\"expenses\":\"4230.00\",\"income\":\"6200.00\",\"repayment\":\"1020.00\"}",
+   "accept": "text/plain"},
+  {"status": 202,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-43-json",
+   "json":
+   {"input": {"spare": "2130.00", "repayment": "1020.00", "amount": "50000.01"},
+    "handedOff": "credit-officer"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":34,\"amount\":\"50000.01\",\"commitments\":\"650.00\",\"defaults\":0,\"expenses\":\"2400.00\",\"income\":\"6200.00\",\"repayment\":\"1020.00\"}",
+   "accept": null},
+  {"status": 202,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-43-json-accept-text",
+   "json":
+   {"input": {"spare": "2130.00", "repayment": "1020.00", "amount": "50000.01"},
+    "handedOff": "credit-officer"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":34,\"amount\":\"50000.01\",\"commitments\":\"650.00\",\"defaults\":0,\"expenses\":\"2400.00\",\"income\":\"6200.00\",\"repayment\":\"1020.00\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-44-json",
+   "json":
+   {"value": {"reasons": [{"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":34,\"amount\":\"25000\",\"commitments\":\"650.00\",\"defaults\":0,\"expenses\":\"4740.01\",\"income\":\"6200.00\",\"repayment\":\"510.00\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-44-json-accept-text",
+   "json":
+   {"value": {"reasons": [{"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":34,\"amount\":\"25000\",\"commitments\":\"650.00\",\"defaults\":0,\"expenses\":\"4740.01\",\"income\":\"6200.00\",\"repayment\":\"510.00\"}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-45-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "HasDefault"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":17,\"amount\":\"0\",\"commitments\":\"650.00\",\"defaults\":2,\"expenses\":\"6000.00\",\"income\":\"6200.00\",\"repayment\":\"510.00\"}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/loan-approval",
+   "name": "loan-approval-boundary-45-json-accept-text",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "HasDefault"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "contentType": "application/json",
+   "body":
+   "{\"age\":17,\"amount\":\"0\",\"commitments\":\"650.00\",\"defaults\":2,\"expenses\":\"6000.00\",\"income\":\"6200.00\",\"repayment\":\"510.00\"}",
+   "accept": "text/plain"}],
+ "api": "Loan approval"}

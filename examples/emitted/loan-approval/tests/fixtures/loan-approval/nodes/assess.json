@@ -1,0 +1,455 @@
+{"node": "assess",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "0cbf35bee7964080b5b38ed1e8b21d11940bd3307a1c3ce0260b09f0ef81f90a",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "flow": "loan-approval",
+ "cut": true,
+ "cases":
+ [{"why": "example",
+   "out":
+   {"value": {"spare": "2640.00", "repayment": "510.00", "amount": "25000"},
+    "tag": "Eligible"},
+   "next":
+   {"node": "approve",
+    "input": {"spare": "2640.00", "repayment": "510.00", "amount": "25000"}},
+   "name": "example-0",
+   "in":
+   {"repayment": "510.00",
+    "income": "6200.00",
+    "expenses": "2400.00",
+    "defaults": 0,
+    "commitments": "650.00",
+    "amount": "25000",
+    "age": 34},
+   "edge": "within-limit"},
+  {"why": "example",
+   "out":
+   {"value": {"spare": "300.00", "repayment": "1020.00", "amount": "50000"},
+    "tag": "Eligible"},
+   "next":
+   {"node": "approve",
+    "input": {"spare": "300.00", "repayment": "1020.00", "amount": "50000"}},
+   "name": "example-1",
+   "in":
+   {"repayment": "1020.00",
+    "income": "6200.00",
+    "expenses": "4230.00",
+    "defaults": 0,
+    "commitments": "650.00",
+    "amount": "50000",
+    "age": 18},
+   "edge": "within-limit"},
+  {"why": "example",
+   "out":
+   {"value": {"spare": "2130.00", "repayment": "1020.00", "amount": "50000.01"},
+    "tag": "Eligible"},
+   "next":
+   {"node": "credit-officer",
+    "input":
+    {"spare": "2130.00", "repayment": "1020.00", "amount": "50000.01"}},
+   "name": "example-2",
+   "in":
+   {"repayment": "1020.00",
+    "income": "6200.00",
+    "expenses": "2400.00",
+    "defaults": 0,
+    "commitments": "650.00",
+    "amount": "50000.01",
+    "age": 34},
+   "edge": "above-limit"},
+  {"why": "example",
+   "out":
+   {"value": {"reasons": [{"tag": "TooLittleToSpare"}]}, "tag": "Declined"},
+   "next": null,
+   "name": "example-3",
+   "in":
+   {"repayment": "510.00",
+    "income": "6200.00",
+    "expenses": "4740.01",
+    "defaults": 0,
+    "commitments": "650.00",
+    "amount": "25000",
+    "age": 34},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "HasDefault"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "tag": "Declined"},
+   "next": null,
+   "name": "example-4",
+   "in":
+   {"repayment": "510.00",
+    "income": "6200.00",
+    "expenses": "6000.00",
+    "defaults": 2,
+    "commitments": "650.00",
+    "amount": "0",
+    "age": 17},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "tag": "Declined"},
+   "next": null,
+   "name": "boundary-0",
+   "in":
+   {"repayment": "0",
+    "income": "0",
+    "expenses": "0",
+    "defaults": 0,
+    "commitments": "0",
+    "amount": "0",
+    "age": 0},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "tag": "Declined"},
+   "next": null,
+   "name": "boundary-1",
+   "in":
+   {"repayment": "0",
+    "income": "0",
+    "expenses": "0",
+    "defaults": 0,
+    "commitments": "0",
+    "amount": "0",
+    "age": 1},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"reasons": [{"tag": "FigureNotPossible"}, {"tag": "TooLittleToSpare"}]},
+    "tag": "Declined"},
+   "next": null,
+   "name": "boundary-2",
+   "in":
+   {"repayment": "0",
+    "income": "0",
+    "expenses": "0",
+    "defaults": 0,
+    "commitments": "0",
+    "amount": "0",
+    "age": 255},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "HasDefault"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "tag": "Declined"},
+   "next": null,
+   "name": "boundary-3",
+   "in":
+   {"repayment": "0",
+    "income": "0",
+    "expenses": "0",
+    "defaults": 1,
+    "commitments": "0",
+    "amount": "0",
+    "age": 0},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "HasDefault"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "tag": "Declined"},
+   "next": null,
+   "name": "boundary-4",
+   "in":
+   {"repayment": "0",
+    "income": "0",
+    "expenses": "0",
+    "defaults": 255,
+    "commitments": "0",
+    "amount": "0",
+    "age": 0},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "tag": "Declined"},
+   "next": null,
+   "name": "boundary-5",
+   "in":
+   {"repayment": "0",
+    "income": "1",
+    "expenses": "0",
+    "defaults": 0,
+    "commitments": "0",
+    "amount": "0",
+    "age": 0},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "tag": "Declined"},
+   "next": null,
+   "name": "boundary-6",
+   "in":
+   {"repayment": "0",
+    "income": "-1",
+    "expenses": "0",
+    "defaults": 0,
+    "commitments": "0",
+    "amount": "0",
+    "age": 0},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "tag": "Declined"},
+   "next": null,
+   "name": "boundary-7",
+   "in":
+   {"repayment": "0",
+    "income": "0.5",
+    "expenses": "0",
+    "defaults": 0,
+    "commitments": "0",
+    "amount": "0",
+    "age": 0},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "tag": "Declined"},
+   "next": null,
+   "name": "boundary-8",
+   "in":
+   {"repayment": "0",
+    "income": "-0.5",
+    "expenses": "0",
+    "defaults": 0,
+    "commitments": "0",
+    "amount": "0",
+    "age": 0},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "tag": "Declined"},
+   "next": null,
+   "name": "boundary-9",
+   "in":
+   {"repayment": "0",
+    "income": "2.50",
+    "expenses": "0",
+    "defaults": 0,
+    "commitments": "0",
+    "amount": "0",
+    "age": 0},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "tag": "Declined"},
+   "next": null,
+   "name": "boundary-10",
+   "in":
+   {"repayment": "0",
+    "income": "0.01",
+    "expenses": "0",
+    "defaults": 0,
+    "commitments": "0",
+    "amount": "0",
+    "age": 0},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "tag": "Declined"},
+   "next": null,
+   "name": "boundary-11",
+   "in":
+   {"repayment": "0",
+    "income": "0.00",
+    "expenses": "0",
+    "defaults": 0,
+    "commitments": "0",
+    "amount": "0",
+    "age": 0},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "tag": "Declined"},
+   "next": null,
+   "name": "boundary-12",
+   "in":
+   {"repayment": "0",
+    "income": "0",
+    "expenses": "1",
+    "defaults": 0,
+    "commitments": "0",
+    "amount": "0",
+    "age": 0},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "tag": "Declined"},
+   "next": null,
+   "name": "boundary-13",
+   "in":
+   {"repayment": "0",
+    "income": "0",
+    "expenses": "-1",
+    "defaults": 0,
+    "commitments": "0",
+    "amount": "0",
+    "age": 0},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "tag": "Declined"},
+   "next": null,
+   "name": "boundary-14",
+   "in":
+   {"repayment": "0",
+    "income": "0",
+    "expenses": "0.5",
+    "defaults": 0,
+    "commitments": "0",
+    "amount": "0",
+    "age": 0},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "tag": "Declined"},
+   "next": null,
+   "name": "boundary-15",
+   "in":
+   {"repayment": "0",
+    "income": "0",
+    "expenses": "-0.5",
+    "defaults": 0,
+    "commitments": "0",
+    "amount": "0",
+    "age": 0},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "tag": "Declined"},
+   "next": null,
+   "name": "boundary-16",
+   "in":
+   {"repayment": "0",
+    "income": "0",
+    "expenses": "2.50",
+    "defaults": 0,
+    "commitments": "0",
+    "amount": "0",
+    "age": 0},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "tag": "Declined"},
+   "next": null,
+   "name": "boundary-17",
+   "in":
+   {"repayment": "0",
+    "income": "0",
+    "expenses": "0.01",
+    "defaults": 0,
+    "commitments": "0",
+    "amount": "0",
+    "age": 0},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "tag": "Declined"},
+   "next": null,
+   "name": "boundary-18",
+   "in":
+   {"repayment": "0",
+    "income": "0",
+    "expenses": "0.00",
+    "defaults": 0,
+    "commitments": "0",
+    "amount": "0",
+    "age": 0},
+   "edge": null}]}

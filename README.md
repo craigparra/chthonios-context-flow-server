@@ -424,6 +424,19 @@ flow echo-text: sound
 
 Without `--proofs` the three `ensures` are `open`.
 
+The fourth example, [examples/loan-approval.json](examples/loan-approval.json), decides a loan by an invented policy. It
+declines an application with every rule it breaks, approves one that breaks none up to 50,000, and hands a larger one
+to a credit officer. It promises that an approval meets the policy, that a refusal names exactly the rules broken, and
+that every eligible loan goes exactly one way. Its proofs are in
+[examples/loan-approval.proofs.json](examples/loan-approval.proofs.json):
+
+```bash
+docker run --rm chthonios/context-flow-server:local check /examples/loan-approval.json \
+  --proofs /examples/loan-approval.proofs.json
+docker run --rm chthonios/context-flow-server:local run /examples/loan-approval.json loan-approval \
+  /examples/loan-approval-in.json
+```
+
 To write a proof, print what it must prove, then try your tactics until they pass:
 
 ```bash
@@ -448,6 +461,7 @@ The tactics and lemmas a proof can use are in [Flow/Proofs/](Flow/Proofs/):
 | `eval_ite_true`, `eval_ite_false`, `eval_record_some`, `evalFields_cons_some`, `eval_call_some`, `evalList_cons_some` | One step of an `if`, a record or a call, so that a proof can take a transform apart without evaluating all of it |
 | `hasType_scalar`, `Scalar.holds_bounds`, `Scalar.holds_int`, `Scalar.holds_decimal` and their kin | What a value of a scalar type is: a number within its bounds, a decimal, text that passed its test |
 | `hasType_map`, `hasType_set`, `ascending_iff`, `insertK_asc`, `length_insertK` | A map as its entries in order, and that `put` and `add` keep the order and add at most one |
+| `Decimal.le_at`, `Decimal.lt_at`, `Decimal.at_add`, `Decimal.at_sub`, `Decimal.lt_eq_not_le` | Decimals of different scales as whole numbers at one scale, so that `omega` can finish, and that `<` and `<=` leave no gap |
 | `Calendar.dateOf_holds` | That the day of an instant is a date |
 | `eval_provided_some` | One step of a call of a provided interface: its arguments' values, and that the world answered |
 | `World.fits_call`, `World.fits_answer` | That the world answers a call with a value of the result type, and that an answer it gave has that type |

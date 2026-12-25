@@ -1,0 +1,16 @@
+{
+  "proofs": [
+    {
+      "name": "every-loan-goes-one-way",
+      "flow": "loan-approval",
+      "obligation": "guards:assess:Eligible",
+      "lean": "flow_intro\nrename_i amount hamount repayment hrepayment spare hspare heval\nclear heval\nobtain ⟨u, s, rfl⟩ := Scalar.holds_decimal.mp hamount\nflow_eval\nrw [Decimal.lt_eq_not_le]\ncases Decimal.le (u, s) (50000, 0) <;> simp"
+    },
+    {
+      "name": "approval-meets-policy-and-refusal-says-why",
+      "flow": "loan-approval",
+      "obligation": "ensures:assess",
+      "lean": "flow_intro\nrename_i o age hage defaults hdefaults income hincome expenses hexpenses commitments hcommitments amount hamount repayment hrepayment ho heval\nobtain ⟨g, rfl, -, -⟩ := (Scalar.holds_bounds (by rfl)).mp hage\nobtain ⟨d, rfl, hd, -⟩ := (Scalar.holds_bounds (by rfl)).mp hdefaults\nobtain ⟨iu, is, rfl⟩ := Scalar.holds_decimal.mp hincome\nobtain ⟨eu, es, rfl⟩ := Scalar.holds_decimal.mp hexpenses\nobtain ⟨cu, cs, rfl⟩ := Scalar.holds_decimal.mp hcommitments\nobtain ⟨au, as, rfl⟩ := Scalar.holds_decimal.mp hamount\nobtain ⟨ru, rs, rfl⟩ := Scalar.holds_decimal.mp hrepayment\nhave spare : Decimal.le (300, 0) (Decimal.sub (Decimal.sub (Decimal.sub (iu, is) (eu, es)) (cu, cs)) (ru, rs)) =\n    Decimal.le (Decimal.add (Decimal.add (Decimal.add (eu, es) (cu, cs)) (ru, rs)) (300, 0)) (iu, is) := by\n  have hi : is ≤ is + es + cs + rs := by omega\n  have he : es ≤ is + es + cs + rs := by omega\n  have hc : cs ≤ is + es + cs + rs := by omega\n  have hr : rs ≤ is + es + cs + rs := by omega\n  generalize is + es + cs + rs = s at hi he hc hr\n  rw [Decimal.le_at (s := s) (Nat.zero_le _) (by simp [Decimal.scale_sub]; omega),\n    Decimal.le_at (s := s) (by simp [Decimal.scale_add]; omega) hi,\n    Decimal.at_sub (by simp [Decimal.scale_sub]; omega) hr, Decimal.at_sub (by simp [Decimal.scale_sub]; omega) hc,\n    Decimal.at_sub hi he, Decimal.at_add (by simp [Decimal.scale_add]; omega) (Nat.zero_le _),\n    Decimal.at_add (by simp [Decimal.scale_add]; omega) hr, Decimal.at_add he hc, decide_eq_decide]\n  omega\nflow_eval at heval\nsimp only [show ∀ p : Int × Nat, (p.1, p.2) = p from fun _ => rfl, spare, Decimal.lt_eq_not_le] at heval\nby_cases h1 : 18 ≤ g <;> by_cases h2 : d = 0 <;>\n  rcases Bool.eq_false_or_eq_true (Decimal.le (au, as) (0, 0)) with h3 | h3 <;>\n  rcases Bool.eq_false_or_eq_true (Decimal.le (ru, rs) (0, 0)) with h4 | h4 <;>\n  rcases Bool.eq_false_or_eq_true (Decimal.le (0, 0) (iu, is)) with h5 | h5 <;>\n  rcases Bool.eq_false_or_eq_true (Decimal.le (0, 0) (eu, es)) with h6 | h6 <;>\n  rcases Bool.eq_false_or_eq_true (Decimal.le (0, 0) (cu, cs)) with h7 | h7 <;>\n  rcases Bool.eq_false_or_eq_true (Decimal.le (Decimal.add (Decimal.add (Decimal.add (eu, es) (cu, cs)) (ru, rs)) (300, 0)) (iu, is)) with h8 | h8 <;>\n  simp [h1, h2, h3, h4, h5, h6, h7, h8] at heval <;> subst heval <;> flow_eval <;>\n  simp [Decimal.lt_eq_not_le, h1, h2, h3, h4, h5, h6, h7, h8] <;> omega"
+    }
+  ]
+}

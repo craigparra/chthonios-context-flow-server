@@ -1,0 +1,166 @@
+{
+  "flows": [
+    {
+      "name": "loan-approval",
+      "start": "assess",
+      "types": "type Reason = | UnderAge | HasDefault | FigureNotPossible | TooLittleToSpare",
+      "nodes": [
+        {
+          "name": "assess",
+          "kind": "function",
+          "in": "{ age: UInt8, defaults: UInt8, income: Decimal, expenses: Decimal, commitments: Decimal, amount: Decimal, repayment: Decimal }",
+          "out": "| Eligible { amount: Decimal, repayment: Decimal, spare: Decimal } | Declined { reasons: List Reason }",
+          "ends": [
+            "Declined"
+          ],
+          "transform": "let spare = in.income - in.expenses - in.commitments - in.repayment in\nlet adult = 18 <= to_int(in.age) in\nlet clean = to_int(in.defaults) == 0 in\nlet possible = Decimal \"0\" < in.amount and Decimal \"0\" < in.repayment and Decimal \"0\" <= in.income and Decimal \"0\" <= in.expenses and Decimal \"0\" <= in.commitments in\nlet affordable = Decimal \"300\" <= spare in\nif adult and clean and possible and affordable\nthen Eligible { amount: in.amount, repayment: in.repayment, spare: spare }\nelse Declined { reasons: (if adult then [] else [UnderAge])\n  ++ (if clean then [] else [HasDefault])\n  ++ (if possible then [] else [FigureNotPossible])\n  ++ (if affordable then [] else [TooLittleToSpare]) }",
+          "ensures": "match out {\n  Eligible e => e.amount == in.amount and e.repayment == in.repayment\n    and 18 <= to_int(in.age) and to_int(in.defaults) == 0\n    and Decimal \"0\" < in.amount and Decimal \"0\" < in.repayment\n    and in.expenses + in.commitments + in.repayment + Decimal \"300\" <= in.income\n  Declined d => 0 < length(d.reasons)\n    and contains(d.reasons, UnderAge) == (to_int(in.age) < 18)\n    and contains(d.reasons, HasDefault) == (0 < to_int(in.defaults))\n    and contains(d.reasons, FigureNotPossible) == (in.amount <= Decimal \"0\" or in.repayment <= Decimal \"0\" or in.income < Decimal \"0\" or in.expenses < Decimal \"0\" or in.commitments < Decimal \"0\")\n    and contains(d.reasons, TooLittleToSpare) == (in.income < in.expenses + in.commitments + in.repayment + Decimal \"300\") }",
+          "examples": [
+            {
+              "in": {
+                "age": 34,
+                "defaults": 0,
+                "income": "6200.00",
+                "expenses": "2400.00",
+                "commitments": "650.00",
+                "amount": "25000",
+                "repayment": "510.00"
+              },
+              "out": {
+                "tag": "Eligible",
+                "value": {
+                  "amount": "25000",
+                  "repayment": "510.00",
+                  "spare": "2640.00"
+                }
+              }
+            },
+            {
+              "in": {
+                "age": 18,
+                "defaults": 0,
+                "income": "6200.00",
+                "expenses": "4230.00",
+                "commitments": "650.00",
+                "amount": "50000",
+                "repayment": "1020.00"
+              },
+              "out": {
+                "tag": "Eligible",
+                "value": {
+                  "amount": "50000",
+                  "repayment": "1020.00",
+                  "spare": "300.00"
+                }
+              }
+            },
+            {
+              "in": {
+                "age": 34,
+                "defaults": 0,
+                "income": "6200.00",
+                "expenses": "2400.00",
+                "commitments": "650.00",
+                "amount": "50000.01",
+                "repayment": "1020.00"
+              },
+              "out": {
+                "tag": "Eligible",
+                "value": {
+                  "amount": "50000.01",
+                  "repayment": "1020.00",
+                  "spare": "2130.00"
+                }
+              }
+            },
+            {
+              "in": {
+                "age": 34,
+                "defaults": 0,
+                "income": "6200.00",
+                "expenses": "4740.01",
+                "commitments": "650.00",
+                "amount": "25000",
+                "repayment": "510.00"
+              },
+              "out": {
+                "tag": "Declined",
+                "value": {
+                  "reasons": [
+                    {
+                      "tag": "TooLittleToSpare"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "in": {
+                "age": 17,
+                "defaults": 2,
+                "income": "6200.00",
+                "expenses": "6000.00",
+                "commitments": "650.00",
+                "amount": "0",
+                "repayment": "510.00"
+              },
+              "out": {
+                "tag": "Declined",
+                "value": {
+                  "reasons": [
+                    {
+                      "tag": "UnderAge"
+                    },
+                    {
+                      "tag": "HasDefault"
+                    },
+                    {
+                      "tag": "FigureNotPossible"
+                    },
+                    {
+                      "tag": "TooLittleToSpare"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "approve",
+          "kind": "function",
+          "in": "{ amount: Decimal, repayment: Decimal, spare: Decimal }",
+          "out": "| Approved { amount: Decimal, repayment: Decimal, spare: Decimal }",
+          "ends": [
+            "Approved"
+          ],
+          "transform": "Approved(in)",
+          "ensures": "match out { Approved a => a == in }"
+        },
+        {
+          "name": "credit-officer",
+          "kind": "handoff",
+          "in": "{ amount: Decimal, repayment: Decimal, spare: Decimal }"
+        }
+      ],
+      "edges": [
+        {
+          "name": "within-limit",
+          "from": "assess",
+          "case": "Eligible",
+          "to": "approve",
+          "guard": "out.amount <= Decimal \"50000\"",
+          "bind": "out"
+        },
+        {
+          "name": "above-limit",
+          "from": "assess",
+          "case": "Eligible",
+          "to": "credit-officer",
+          "guard": "Decimal \"50000\" < out.amount",
+          "bind": "out"
+        }
+      ]
+    }
+  ]
+}

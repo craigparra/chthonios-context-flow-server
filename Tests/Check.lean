@@ -91,6 +91,28 @@ def run : IO Unit := do
   | .error e, _ => check s!"the order loads ({e})" false
   | _, .error e => check s!"the order's input loads ({e})" false
 
+  -- The loan. An application that meets the policy is approved up to the limit and goes to a credit officer above it.
+  -- One that doesn't is declined with each rule it breaks.
+  let loan ← checksOf "loan-approval.json"
+  expectEq "the loan: no faults" (loan.flatMap (fun c => c.faults.map (·.message))) []
+  expectEq "the loan: the search leaves these open"
+    (loan.map (fun c => (c.flow, c.obligations.map (fun o => (o.id, kindOfStatus o.status)))))
+    [("loan-approval", [("guards:assess:Eligible", "open"), ("ensures:assess", "open"), ("ensures:approve", "open")])]
+  match (Lean.Json.parse (← IO.FS.readFile "examples/loan-approval.json")).bind loadFlows,
+      Lean.Json.parse (← IO.FS.readFile "examples/loan-approval-in.json") with
+  | .ok flows, .ok input =>
+    let rest := fun (input : Lean.Json) => ((runRequest flows "loan-approval" input none).map
+        (fun j => ((j.getObjVal? "rest").map (·.compress)).toOption.getD "")).toOption.getD ""
+    check "the loan: it is approved" (has (rest input) "\"case\":\"Approved\"")
+    check "the loan: the limit itself is approved" (has (rest (input.setObjVal! "amount" "50000")) "\"case\":\"Approved\"")
+    check "the loan: a cent above the limit goes to a credit officer"
+      (has (rest (input.setObjVal! "amount" "50000.01")) "\"handedOff\":\"credit-officer\"")
+    check "the loan: 300 to spare is enough" (has (rest (input.setObjVal! "expenses" "4740.00")) "\"case\":\"Approved\"")
+    check "the loan: a cent less is declined, and says so"
+      (has (rest (input.setObjVal! "expenses" "4740.01")) "\"reasons\":[{\"tag\":\"TooLittleToSpare\"}]")
+  | .error e, _ => check s!"the loan loads ({e})" false
+  | _, .error e => check s!"the loan's input loads ({e})" false
+
   -- The fading echo. `echo-words` takes pieces, where an empty piece isn't a word. `echo-text` splits a text and
   -- runs `echo-words`. Each line drops the last word of the one before, and keeps the delimiters as written.
   let echo ← checksOf "fading-echo.json"
