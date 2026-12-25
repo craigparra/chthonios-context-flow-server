@@ -11,5 +11,6 @@ import Emit.Answers
 import Emit.Fixtures
 import Emit.Interface
 import Emit.Cli
+import Emit.OpenApi
 import Emit.Package
 import Emit.Write

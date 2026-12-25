@@ -96,6 +96,54 @@
      "transform": "Done({ n: 1 })"
     }
    ]
+  },
+  {
+   "name": "open",
+   "start": "take",
+   "nodes": [
+    {
+     "name": "take",
+     "kind": "function",
+     "in": "{ cache: Text, no_cache: Text }",
+     "out": "| Done { n: Int }",
+     "ends": [
+      "Done"
+     ],
+     "transform": "Done({ n: 1 })"
+    }
+   ]
+  },
+  {
+   "name": "super",
+   "start": "take",
+   "nodes": [
+    {
+     "name": "take",
+     "kind": "function",
+     "in": "{ cache: Text, no_cache: Text }",
+     "out": "| Done { n: Int }",
+     "ends": [
+      "Done"
+     ],
+     "transform": "Done({ n: 1 })"
+    }
+   ]
+  },
+  {
+   "name": "type",
+   "start": "take",
+   "nodes": [
+    {
+     "name": "take",
+     "kind": "function",
+     "in": "{ cache: Text, no_cache: Text }",
+     "out": "| Done { n: Int }",
+     "ends": [
+      "Done"
+     ],
+     "transform": "Done({ n: 1 })"
+    }
+   ]
   }
  ]
 }
