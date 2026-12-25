@@ -19,6 +19,7 @@ import Tests.EmitRest
 import Tests.Binding
 import Tests.Cli
 import Tests.OpenApi
+import Tests.Api
 open Tests
 
 unsafe def main : IO UInt32 := do
@@ -68,4 +69,5 @@ unsafe def main : IO UInt32 := do
   Tests.Cli.run
   Tests.Cli.runCases
   Tests.OpenApi.run
+  Tests.Api.run
   finish

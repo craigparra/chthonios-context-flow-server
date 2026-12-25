@@ -128,9 +128,11 @@ def test_a_binding_without_its_group_is_refused():
 
 def test_an_interface_is_stored_with_a_reference_to_its_flow():
     binding, profile, _ = stored("fading-echo")
-    assert binding["spec"]["flow-bind"]["interfaces"] == [{"kind": "command", "name": "fading-echo", "operations": [
-        {"flow": {"apiVersion": "flow.chthonios.org/v1", "kind": "Flow", "name": "echo-text"}, "content": "text",
-         "plain": {"Spoken": "text"}, "quiet": ["echo-words/silent"]}]}]
+    operations = [{"flow": {"apiVersion": "flow.chthonios.org/v1", "kind": "Flow", "name": "echo-text"}, "content": "text",
+                   "plain": {"Spoken": "text"}, "quiet": ["echo-words/silent"]}]
+    assert binding["spec"]["flow-bind"]["interfaces"] == [{"kind": "command", "name": "fading-echo", "operations": operations},
+                                                          {"kind": "api", "name": "Fading echo", "operations": operations}]
+    assert profile["spec"]["flow-bind-py"]["api"]["name"] == "fastapi"
     assert profile["spec"]["flow-bind-py"]["command"] == {
         "apiVersion": "flow-bind.chthonios.org/v1", "kind": "Direction", "namespace": "flow-bind-py", "name": "argparse"}
     assert ("flow-bind-py", "argparse") in direction_refs(binding, profile)

@@ -600,6 +600,9 @@ give the same bytes.
 | `src/<package>/_exports.py` | The names [the binding](#the-binding) exports, when it exports any |
 | `src/<package>/cli.py` | A function for each command [the binding](#an-interface) has, when it has any. Each is a script in `pyproject.toml` |
 | `tests/fixtures/cli/<command>.json`, `tests/test_cli.py` | For each run fixture of the command's flow: the arguments and standard input it is given, the exit code, and what it writes |
+| `src/<package>/openapi.json` | The OpenAPI 3.1 description of the API [the binding](#an-api) has, when it has one. The generator writes it from the flow's types, and the application serves it |
+| `src/<package>/api.py`, `src/<package>/api_models.py` | The FastAPI application, with a route for each operation, and Pydantic models of what it reads |
+| `tests/fixtures/api/<package>.json`, `tests/test_api.py` | For each run fixture of each operation's flow: what is sent, as JSON and as plain text, and the status and body that come back. Skipped where FastAPI isn't installed |
 | `src/<package>/codec.py` | Each type from and to the JSON that `flow run` reads and prints |
 | `src/<package>/_runtime.py` | The rests, and the scalar classes and operations this package uses and no others |
 | `tests/fixtures/<flow>/nodes/<node>.json` | Inputs of the node, each with the output and the edge the evaluator gives, and what the edge's bind gives the next node |
@@ -610,7 +613,8 @@ give the same bytes.
 | `flow-directions.json` | What whoever writes the rest is told: each `effect` or `relation` node and each interface with no default, with its [directions](#the-binding) |
 | `flow-manifest.json` | The generator's version, the graph's digest, the binding's digest and what the binding says, the verdict, every file with its SHA-256, each body file with its directions, each provided interface with its direction and its default, and each fixture that couldn't be computed, with the reason |
 
-The package imports only Python's standard library, and needs Python 3.12.
+The package imports only Python's standard library, and needs Python 3.12. An API's two modules are the exception: they
+need FastAPI, which `pip install '<package>[api]'` installs, and nothing else imports them.
 
 - **Importing the package lifts Python's limit on the digits of a whole number,** for the whole process, with
   `sys.set_int_max_str_digits(0)`. A whole number of the flow language has no limit, and with Python's limit of
@@ -671,6 +675,7 @@ Only `package`, and the profile's `language` and `component`, are required.
 | `component` | `flow-bind:library` | The package is a library |
 | `naming`, `layout`, `tests` | `flow-bind-py:pep-8`, `src-layout`, `unittest` | What the generator does. Each has one direction yet |
 | `command` | `flow-bind-py:argparse` | How a command line is built. A binding has a command only when its profile has this |
+| `api` | `flow-bind-py:fastapi` | How an API is built. A binding has an API only when its profile has this |
 | `provides` | `flow-bind-py:standard-library`, `earlier-instant`, `later-instant`, and `flow-bind:supplied` | Says what answers a [provided interface](#what-you-supply) |
 | `body` | Any, each `instructed` | Tells the author of a body how to write it |
 
@@ -766,13 +771,59 @@ rest as `flow run` prints it.
 A command runs its flow with the body files and with `Standard`. Its tests have a case for each run fixture of a
 flow that needs neither, and none for a flow that does: those fixtures were run with answers the command hasn't.
 
-These are refused, each with the name in the message: an interface that is no `command`, since nothing builds an
-`api` yet; a command with a profile that has no `command` direction; a name that isn't of small letters, digits and
+These are refused, each with the name in the message: an interface that is no `command` or `api`; a command with a profile that has no `command` direction; a name that isn't of small letters, digits and
 `-`; a flow the package doesn't hold; a `content` or `plain` field that isn't there or isn't `Text`; a `plain` or
 `fails` case that ends no run; a `quiet` node that isn't a handoff; and a field whose switch would be `--json`,
 `--input`, `--help` or another field's.
 
 A binding with no interfaces emits the files it did before there were any, and has the same digest.
+
+### An API
+
+A binding has one API at most. Its `name` is its title, and it fronts one flow or more, each once, with the same
+four fields a command's operation has:
+
+```json
+{ "kind": "api", "name": "Fading echo",
+  "operations": [ { "flow": "echo-text", "content": "text",
+                    "plain": { "Spoken": "text" }, "quiet": ["echo-words/silent"] } ] }
+```
+
+Each operation is `POST /<flow>`. The generator writes `openapi.json` from the flow's types, with a schema for each
+type by its name in `types.py`, and the application serves that document at `/openapi.json` and derives none of its
+own. A schema says a type's JSON form and is never stricter than the library: it names a scalar's `format`, and the
+library decides.
+
+| Request | Is |
+|---|---|
+| `application/json` | The flow's input |
+| `text/plain`, where `content` is named | The content field, as UTF-8, less one final newline. The input's other fields are query parameters, named as the fields are. A `Text` field, or a scalar written as a JSON string, is the parameter's text, and a `Bool` or a whole number is read as JSON. An optional field of another type is left out |
+
+A Pydantic model sees a body first and the library's codec reads it after, from the bytes that were sent, so the
+library alone decides what a value is. The reply is written by the codec.
+
+| Reply | Is |
+|---|---|
+| JSON | The rest, as `flow run` prints it |
+| Plain text | An ending's `plain` field, exactly. It is given when `Accept` names `text/plain` and not `application/json`. When `Accept` names neither or both, the reply is in the request's content type |
+
+| Status | When |
+|---|---|
+| 200 | The run ended |
+| 204 | It handed off quietly. No body |
+| 400 | It ended at an ending in `fails`. The body is the rest |
+| 415 | The content type isn't one the operation takes |
+| 422 | The input isn't of the flow's type, isn't JSON or isn't UTF-8, or a body broke its node's contract. The body is in the shape FastAPI gives its own refusals |
+| 202 | It rests waiting, or handed off where it isn't quiet. The body is the rest |
+| 501 | It rests unanswered or with no edge, or a body nobody has written was reached |
+
+`pyproject.toml` gains two groups: `api`, which is FastAPI, and `api-tests`, which is the HTTP library its test client
+needs. No server is a dependency. To serve one by hand: `pip install '.[api]' uvicorn`, then
+`uvicorn <package>.api:app`.
+
+These are refused as well: a second API; a flow twice in one; an API with a profile that has no `api` direction; a
+title that is empty, longer than 80 characters or of more than one line; and `content` where a needed field of the
+input fits no query parameter.
 
 ### What each type becomes
 

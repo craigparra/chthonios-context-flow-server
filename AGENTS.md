@@ -42,6 +42,8 @@ are in `chthonios-session-work`.
   field, a case or a node the flow has.
 - **The service keeps no files and no digest of its own.** A `FlowEmit` holds what the program printed: the graph's
   digest, the output's, the verdict. The service never hashes a flow or a package itself.
+- **Only an API's modules import what has to be installed.** `api.py` and `api_models.py` import FastAPI and Pydantic.
+  The library and `cli.py` import only the standard library, and nothing imports the API's modules.
 - **A binding holds no source.** It names, and it refers to directions. A determined direction is a row in
   `Emit/Binding.lean`, with its Python in the generator, and gets one only with a checked-in package whose fixtures
   exercise it. An instructed direction decides no byte of the code.

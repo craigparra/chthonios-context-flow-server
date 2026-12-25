@@ -1,0 +1,409 @@
+{"generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "8089da4b40800a8f7f9da3a50a92ba43243ca4d549e593b825accf4c14d32678",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "cases":
+ [{"status": 202,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-0-json",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "1970-01-01T00:00:00Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[],\"placed\":\"1970-01-01T00:00:00Z\",\"terms\":0}",
+   "accept": null},
+  {"status": 202,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-0-json-accept-text",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "1970-01-01T00:00:00Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[],\"placed\":\"1970-01-01T00:00:00Z\",\"terms\":0}",
+   "accept": "text/plain"},
+  {"status": 202,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-1-json",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "1970-01-01T00:00:00Z",
+     "lines": [],
+     "id": "123e4567-e89b-12d3-a456-426614174000"},
+    "handedOff": "empty-order"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"123e4567-e89b-12d3-a456-426614174000\",\"lines\":[],\"placed\":\"1970-01-01T00:00:00Z\",\"terms\":0}",
+   "accept": null},
+  {"status": 202,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-1-json-accept-text",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "1970-01-01T00:00:00Z",
+     "lines": [],
+     "id": "123e4567-e89b-12d3-a456-426614174000"},
+    "handedOff": "empty-order"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"123e4567-e89b-12d3-a456-426614174000\",\"lines\":[],\"placed\":\"1970-01-01T00:00:00Z\",\"terms\":0}",
+   "accept": "text/plain"},
+  {"status": 202,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-2-json",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "1970-01-01T00:00:00Z",
+     "lines": [],
+     "id": "ffffffff-ffff-ffff-ffff-ffffffffffff"},
+    "handedOff": "empty-order"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"ffffffff-ffff-ffff-ffff-ffffffffffff\",\"lines\":[],\"placed\":\"1970-01-01T00:00:00Z\",\"terms\":0}",
+   "accept": null},
+  {"status": 202,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-2-json-accept-text",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "1970-01-01T00:00:00Z",
+     "lines": [],
+     "id": "ffffffff-ffff-ffff-ffff-ffffffffffff"},
+    "handedOff": "empty-order"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"ffffffff-ffff-ffff-ffff-ffffffffffff\",\"lines\":[],\"placed\":\"1970-01-01T00:00:00Z\",\"terms\":0}",
+   "accept": "text/plain"},
+  {"status": 202,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-3-json",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "1970-01-01T00:00:00.000000001Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[],\"placed\":\"1970-01-01T00:00:00.000000001Z\",\"terms\":0}",
+   "accept": null},
+  {"status": 202,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-3-json-accept-text",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "1970-01-01T00:00:00.000000001Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[],\"placed\":\"1970-01-01T00:00:00.000000001Z\",\"terms\":0}",
+   "accept": "text/plain"},
+  {"status": 202,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-4-json",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "1969-12-31T23:59:59.999999999Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[],\"placed\":\"1969-12-31T23:59:59.999999999Z\",\"terms\":0}",
+   "accept": null},
+  {"status": 202,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-4-json-accept-text",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "1969-12-31T23:59:59.999999999Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[],\"placed\":\"1969-12-31T23:59:59.999999999Z\",\"terms\":0}",
+   "accept": "text/plain"},
+  {"status": 202,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-5-json",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "0001-01-01T00:00:00Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[],\"placed\":\"0001-01-01T00:00:00Z\",\"terms\":0}",
+   "accept": null},
+  {"status": 202,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-5-json-accept-text",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "0001-01-01T00:00:00Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[],\"placed\":\"0001-01-01T00:00:00Z\",\"terms\":0}",
+   "accept": "text/plain"},
+  {"status": 202,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-6-json",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "9999-12-31T23:59:59.999999999Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[],\"placed\":\"9999-12-31T23:59:59.999999999Z\",\"terms\":0}",
+   "accept": null},
+  {"status": 202,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-6-json-accept-text",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "9999-12-31T23:59:59.999999999Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[],\"placed\":\"9999-12-31T23:59:59.999999999Z\",\"terms\":0}",
+   "accept": "text/plain"},
+  {"status": 202,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-7-json",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "1969-12-31T00:00:00Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[],\"placed\":\"1969-12-31T00:00:00Z\",\"terms\":0}",
+   "accept": null},
+  {"status": 202,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-7-json-accept-text",
+   "json":
+   {"input":
+    {"terms": 0,
+     "placed": "1969-12-31T00:00:00Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[],\"placed\":\"1969-12-31T00:00:00Z\",\"terms\":0}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-8-json",
+   "json":
+   {"value": {"units": {"": 0}, "total": "0.00", "due": "1970-01-01"},
+    "ended": "total",
+    "case": "Priced"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[{\"price\":\"0\",\"quantity\":0,\"sku\":\"\"}],\"placed\":\"1970-01-01T00:00:00Z\",\"terms\":0}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-8-json-accept-text",
+   "json":
+   {"value": {"units": {"": 0}, "total": "0.00", "due": "1970-01-01"},
+    "ended": "total",
+    "case": "Priced"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[{\"price\":\"0\",\"quantity\":0,\"sku\":\"\"}],\"placed\":\"1970-01-01T00:00:00Z\",\"terms\":0}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-9-json",
+   "json":
+   {"value":
+    {"units": {"é ☃": 0, "a": 0, "": 0}, "total": "0.00", "due": "1970-01-01"},
+    "ended": "total",
+    "case": "Priced"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[{\"price\":\"0\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0\",\"quantity\":0,\"sku\":\"a\"},{\"price\":\"0\",\"quantity\":0,\"sku\":\"é ☃\"}],\"placed\":\"1970-01-01T00:00:00Z\",\"terms\":0}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-9-json-accept-text",
+   "json":
+   {"value":
+    {"units": {"é ☃": 0, "a": 0, "": 0}, "total": "0.00", "due": "1970-01-01"},
+    "ended": "total",
+    "case": "Priced"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[{\"price\":\"0\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0\",\"quantity\":0,\"sku\":\"a\"},{\"price\":\"0\",\"quantity\":0,\"sku\":\"é ☃\"}],\"placed\":\"1970-01-01T00:00:00Z\",\"terms\":0}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-10-json",
+   "json":
+   {"value":
+    {"units": {"é ☃": 65535, "": 65536}, "total": "0.00", "due": "1970-01-01"},
+    "ended": "total",
+    "case": "Priced"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[{\"price\":\"1\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"-1\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0.5\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"-0.5\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"2.50\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0.01\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0.00\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0\",\"quantity\":1,\"sku\":\"\"},{\"price\":\"0\",\"quantity\":65535,\"sku\":\"\"},{\"price\":\"0.00\",\"quantity\":65535,\"sku\":\"é ☃\"}],\"placed\":\"1970-01-01T00:00:00Z\",\"terms\":0}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-10-json-accept-text",
+   "json":
+   {"value":
+    {"units": {"é ☃": 65535, "": 65536}, "total": "0.00", "due": "1970-01-01"},
+    "ended": "total",
+    "case": "Priced"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[{\"price\":\"1\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"-1\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0.5\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"-0.5\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"2.50\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0.01\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0.00\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0\",\"quantity\":1,\"sku\":\"\"},{\"price\":\"0\",\"quantity\":65535,\"sku\":\"\"},{\"price\":\"0.00\",\"quantity\":65535,\"sku\":\"é ☃\"}],\"placed\":\"1970-01-01T00:00:00Z\",\"terms\":0}",
+   "accept": "text/plain"},
+  {"status": 202,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-11-json",
+   "json":
+   {"input":
+    {"terms": 1,
+     "placed": "1970-01-01T00:00:00Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[],\"placed\":\"1970-01-01T00:00:00Z\",\"terms\":1}",
+   "accept": null},
+  {"status": 202,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-11-json-accept-text",
+   "json":
+   {"input":
+    {"terms": 1,
+     "placed": "1970-01-01T00:00:00Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[],\"placed\":\"1970-01-01T00:00:00Z\",\"terms\":1}",
+   "accept": "text/plain"},
+  {"status": 202,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-12-json",
+   "json":
+   {"input":
+    {"terms": 255,
+     "placed": "1970-01-01T00:00:00Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[],\"placed\":\"1970-01-01T00:00:00Z\",\"terms\":255}",
+   "accept": null},
+  {"status": 202,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-12-json-accept-text",
+   "json":
+   {"input":
+    {"terms": 255,
+     "placed": "1970-01-01T00:00:00Z",
+     "lines": [],
+     "id": "00000000-0000-0000-0000-000000000000"},
+    "handedOff": "empty-order"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[],\"placed\":\"1970-01-01T00:00:00Z\",\"terms\":255}",
+   "accept": "text/plain"},
+  {"status": 200,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-13-json",
+   "json":
+   {"value":
+    {"units": {"é ☃": 65535, "": 65536}, "total": "0.00", "due": "1970-09-12"},
+    "ended": "total",
+    "case": "Priced"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"ffffffff-ffff-ffff-ffff-ffffffffffff\",\"lines\":[{\"price\":\"1\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"-1\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0.5\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"-0.5\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"2.50\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0.01\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0.00\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0\",\"quantity\":1,\"sku\":\"\"},{\"price\":\"0\",\"quantity\":65535,\"sku\":\"\"},{\"price\":\"0.00\",\"quantity\":65535,\"sku\":\"é ☃\"}],\"placed\":\"1969-12-31T00:00:00Z\",\"terms\":255}",
+   "accept": null},
+  {"status": 200,
+   "query": {},
+   "path": "/order-total",
+   "name": "order-total-boundary-13-json-accept-text",
+   "json":
+   {"value":
+    {"units": {"é ☃": 65535, "": 65536}, "total": "0.00", "due": "1970-09-12"},
+    "ended": "total",
+    "case": "Priced"},
+   "contentType": "application/json",
+   "body":
+   "{\"id\":\"ffffffff-ffff-ffff-ffff-ffffffffffff\",\"lines\":[{\"price\":\"1\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"-1\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0.5\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"-0.5\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"2.50\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0.01\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0.00\",\"quantity\":0,\"sku\":\"\"},{\"price\":\"0\",\"quantity\":1,\"sku\":\"\"},{\"price\":\"0\",\"quantity\":65535,\"sku\":\"\"},{\"price\":\"0.00\",\"quantity\":65535,\"sku\":\"é ☃\"}],\"placed\":\"1969-12-31T00:00:00Z\",\"terms\":255}",
+   "accept": "text/plain"}],
+ "api": "Order total"}

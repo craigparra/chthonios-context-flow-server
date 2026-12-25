@@ -63,9 +63,10 @@ RUN cd /src/service && FLOW_EXAMPLES=/examples pytest -q -p no:cacheprovider
 # The packed program emits each checked-in package again, byte for byte, with its binding in examples/bindings, and
 # each package's own tests pass. Their expected answers are what Lean's evaluator gave. The shapes are emitted open: one of their guards calls a provided
 # interface, and nothing proves the two guards apart.
+# The test stage has FastAPI and the test client's HTTP library, so each API's tests run here and aren't skipped.
 # The echo is then installed, and its command is run as a script: with its words on standard input, with them after
 # the switches, and with none, which is a quiet handoff.
-RUN set -e; \
+RUN set -e; python -c "import fastapi, httpx"; \
     again() { name="$1"; shift; \
       flow emit "$@" --binding "/examples/bindings/$name.json" --out "/tmp/emitted/$name"; \
       diff -r "/tmp/emitted/$name" "/examples/emitted/$name"; \
@@ -82,6 +83,7 @@ RUN set -e; \
     test "$(echo 'one two three' | fading-echo)" = "$(printf 'one two three\none two\none')"; \
     test "$(fading-echo one two three)" = "$(printf 'one two three\none two\none')"; \
     test -z "$(printf '' | fading-echo)"; \
+    python -W ignore -c "from fastapi.testclient import TestClient; from fading_echo.api import app; c = TestClient(app); r = c.post('/echo-text', content=b'one two three', headers={'content-type': 'text/plain'}); assert (r.status_code, r.text) == (200, 'one two three\none two\none'), r.text; assert c.post('/echo-text', content=b'', headers={'content-type': 'text/plain'}).status_code == 204"; \
     touch /tested
 
 FROM service

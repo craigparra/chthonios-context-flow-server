@@ -11,13 +11,13 @@
      "label": "supplied",
      "comment":
      "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]}],
- "profile": "python-command",
+ "profile": "python-interfaces",
  "generated":
  {"note": "Change the flow or the binding, and emit again.",
   "graph": "b68bb01ee9813bf0f74addb1b516fbd035c6284c43908493e340bec0fb727226",
   "generator": "0.3.0",
   "by": "flow emit"},
- "digest": "42abf9c0499a42e39b10417c7332e0cd8ed923ad714ef35ce52b2ec9ede85455",
+ "digest": "4d55d2f1a9592313713c6739d9b9d1ee895222cd2afa05d412a5b42ffc78d1f1",
  "bodies":
  [{"node": "pick",
    "kind": "relation",
