@@ -73,6 +73,61 @@ curl -X POST 'http://127.0.0.1:18080/iac/namespaces/context-flows/Flow/corpus-ch
   -H 'Content-Type: application/json' -d '{}'
 ```
 
+## Deliver flows
+
+The agent server delivers a flow's package when a request asks for the task `deliver-flow`: it commits the package on
+the binding's own branch and pushes it to a bare repository. No model is called. `deploy/compose.demo.yml` gives the
+agent server the volume `deliver` at `/deliver`, and names `/deliver/flows.git` as the remote. The agent server's
+[container page](../../chthonios-context-agents-server/docs/container.md#deliver-flows-with-git) lists the settings.
+
+The repository is in a volume, not in a folder of this machine. On a Mac, git reads a file in a folder that Docker
+Desktop shares wrongly now and then, and a delivery then fails at `fetch` or `push`.
+
+It needs the `chthonios-context-agents-server`, `chthonios-context-agents`, `chthonios-context-praxes` and
+`chthonios-context` checkouts beside this one.
+
+```sh
+# 1. The agent server's image, with git. Skip the second build once the image's own toolkit has the tool deliver_flow:
+#    it installs this machine's toolkit over the one the image pins.
+docker build -t chthonios/context-agents-server:5b ../chthonios-context-agents-server
+mkdir -p /tmp/agents-image && (cd ../chthonios-context-agents && npm pack --pack-destination /tmp/agents-image)
+(cd /tmp/agents-image && mv chthonios-context-agents-*.tgz toolkit.tgz && docker build -t chthonios/context-agents-server:local -f - . <<'EOF'
+FROM chthonios/context-agents-server:5b
+USER root
+COPY toolkit.tgz /tmp/toolkit.tgz
+RUN npm install --omit=dev --ignore-scripts --no-save /tmp/toolkit.tgz && npm cache clean --force && rm /tmp/toolkit.tgz
+USER node
+EOF
+)
+
+# 2. The agent server's container, and no other. The env file holds the stack's keys: never print it.
+AGENTS_TAG=local docker compose --env-file ~/.local/share/chthonios-demo/stack.env \
+  -f ../chthonios-context-agents-server/deploy/compose.yml -f deploy/compose.demo.yml up -d --no-deps agents
+
+# 3. The repository, in the volume, owned by the container's user
+docker run --rm -u root -v chthonios-agents_deliver:/deliver --entrypoint sh chthonios/context-agents-server:local \
+  -c 'git init --bare /deliver/flows.git && chown -R node:node /deliver'
+
+# 4. The kinds: a route's timeout, and the record of a delivery
+(cd ../chthonios-context && .venv/bin/python -I tools/apply.py --base http://127.0.0.1:18080/iac \
+  agent/CustomResourceDefinitions.yaml prov/ref-schemas.yaml flow/CustomResourceDefinitions.yaml)
+
+# 5. The praxis, which is one route
+(cd ../chthonios-context-praxes && node ../chthonios-context-agents/bin/cli.js praxis install delivery --base http://127.0.0.1:18080/iac)
+```
+
+Ask the Secretary to deliver a binding, such as `echo-python` in `context-flows-echo`. Then read its branch, or copy
+the repository out and clone from the copy:
+
+```sh
+docker exec chthonios-agents-agents-1 git --git-dir /deliver/flows.git log --oneline flow/context-flows-echo/echo-python
+docker cp chthonios-agents-agents-1:/deliver/flows.git /tmp/flows.git
+git clone --branch flow/context-flows-echo/echo-python /tmp/flows.git /tmp/echo
+```
+
+A delivery writes a `FlowDelivery` beside the flow, with the branch and the commit. No Route passes one to the flow
+service or to the agent server, so the write starts nothing.
+
 ## Test
 
 ```sh
@@ -81,7 +136,7 @@ deploy/e2e.sh
 
 It stores the example flows in a namespace of its own, `flow-e2e`, tests the checks, the verbs and the proofs through
 the Chthonios server, and deletes the namespace. It stores good proofs, wrong ones and ones that cheat, and changes a
-flow under a good proof. It stores the order, whose types are the scalars and a map, and runs it. It stores bindings, emits by their names, changes one and emits again, and makes a direction of its own in the namespace `flow-bind-e2e`, which it also deletes. It runs the echo's command and calls its API from the emitted folder, checks that an API without its direction and one with a flow twice are refused, and checks that a command without its direction, one of two operations and a quiet handoff that is no handoff are each refused. It takes about five minutes and exits 1 at the first thing that differs.
+flow under a good proof. It stores the order, whose types are the scalars and a map, and runs it. It stores bindings, emits by their names, changes one and emits again, and makes a direction of its own in the namespace `flow-bind-e2e`, which it also deletes. It runs the echo's command and calls its API from the emitted folder, checks that an API without its direction and one with a flow twice are refused, and checks that a command without its direction, one of two operations and a quiet handoff that is no handoff are each refused. When the agent server is set up to deliver, it asks for the echo's delivery with requests, as the Secretary does, and checks the branch, the record and the failures. It reads the repository inside the agent server's container, and removes its own branch and requests. Otherwise it prints `skipped: delivery`. It takes about five minutes and exits 1 at the first thing that differs.
 
 ## The Routes
 

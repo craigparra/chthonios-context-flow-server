@@ -82,7 +82,16 @@ only() { grep -E "\"kind\": \"($(IFS='|'; echo "$*"))\"" | awk 'NR > 1 { print "
 
 # Deletes the namespace and everything in it, and the namespace of the direction this script makes.
 directions_ns=flow-bind-e2e
-clean() { delete "$base/namespaces/$ns?limit=500"; delete "$base/namespaces/$directions_ns?limit=500"; }
+# It also deletes the requests the delivery section wrote, and their results.
+clean() {
+  delete "$base/namespaces/$ns?limit=500"; delete "$base/namespaces/$directions_ns?limit=500"
+  for r in "$work"/request-*.json; do
+    [ -e "$r" ] || continue
+    r="$(basename "${r%.result.json}" .json)"
+    delete "$base/namespaces/context-requests/Event/$r?apiVersion=iac.chthonios.org/v1"
+    delete "$base/namespaces/context-requests/Event/result-$r?apiVersion=iac.chthonios.org/v1"
+  done
+}
 trap 'clean; rm -rf "$work"' EXIT
 
 curl -sS -o /dev/null "$base/kinds/Namespace?limit=1" || fail "no Chthonios server at $base"
@@ -343,6 +352,108 @@ pass "a stored binding says what its file says: $(digest_of "$work/echo")"
 $chth flow emit echo-text --base "$base" --namespace "$ns" --binding echo-python --out "$work/echo" > "$work/emit.json"
 grep -q '"written": 0' "$work/emit.json" || fail "a second emit wrote: $(cat "$work/emit.json")"
 pass "a second emit writes nothing"
+
+# Delivery through a request, as the Secretary asks for one: the agent server takes the request, its route names the
+# toolkit's deliver_flow, and the package lands on the binding's branch of the stack's repository. It needs the agent
+# server set up to deliver: see deploy/README.md. No model is called.
+agents="${AGENTS_CONTAINER:-chthonios-agents-agents-1}"
+remote="$(docker inspect "$agents" --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^FLOW_DELIVER_REMOTE=//p')"
+if [ -z "$remote" ]; then
+  echo "skipped: delivery, because the container $agents has no FLOW_DELIVER_REMOTE"
+else
+  # The repository is in a volume of the stack, so git reads it inside the agent server's container.
+  rgit() { docker exec "$agents" git --git-dir "$remote" "$@"; }
+  rgit rev-parse --git-dir > /dev/null || fail "the stack's repository isn't at $remote in the container $agents"
+  event_api='apiVersion=iac.chthonios.org/v1'
+  delivery_since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  # ask KIND APIVERSION NAME: writes a request for the task deliver-flow with one ref, and prints the request's name.
+  # The agent server takes only a request named request-<uuid>.
+  ask() {
+    local name="request-$(uuidgen | tr 'A-Z' 'a-z')"
+    python3 -I -c '
+import json, sys, time
+name, ns, kind, api, ref = sys.argv[1:]
+print(json.dumps({"apiVersion": "iac.chthonios.org/v1", "kind": "Event",
+  "metadata": {"namespace": "context-requests", "name": name, "annotations": {
+    "context.chthonios.org/protocol": "1", "context.chthonios.org/process": "task", "context.chthonios.org/transition": "requested"}},
+  "spec": {"type": "Normal", "reason": "TaskRequested", "time": int(time.time() * 1000), "note": "flow e2e",
+    "context": {"task": "deliver-flow", "refs": [{"apiVersion": api, "kind": kind, "namespace": ns, "name": ref}]}}}))' \
+      "$name" "$ns" "$1" "$2" "$3" > "$work/$name.json"
+    curl -sS --fail-with-body -o "$work/apply.txt" -X POST "$base/resources" -H 'Content-Type: application/json' --data-binary "@$work/$name.json" \
+      || fail "the request $name: $(cat "$work/apply.txt")"
+    echo "$name"
+  }
+  # result REQUEST: waits up to 420 seconds, the route's timeout, for the request's result, and saves it.
+  result() {
+    for _ in $(seq 420); do
+      if [ "$(curl -sS -o "$work/$1.result.json" -w '%{http_code}' "$base/namespaces/context-requests/Event/result-$1?$event_api")" = 200 ]; then return; fi
+      sleep 1
+    done
+    fail "the request $1 has no result after 420 seconds"
+  }
+  # said REQUEST PATH: a value inside the result's spec, or "absent".
+  said() {
+    python3 -I -c '
+import json, sys
+value = json.load(open(sys.argv[1]))["spec"]
+try:
+    for key in sys.argv[2].split("."):
+        value = value[key]
+    print(json.dumps(value) if isinstance(value, (dict, list, bool)) else value)
+except (KeyError, TypeError):
+    print("absent")' "$work/$1.result.json" "$2"
+  }
+  branch="flow/$ns/echo-python"
+  head_of() { rgit rev-parse --verify -q "refs/heads/$1" || echo absent; }
+  # The test's own branch, which an earlier run may have left. The first delivery below then starts it.
+  forget() { rgit update-ref -d "refs/heads/$branch"; }
+  forget
+
+  first="$(ask Binding flow-bind.chthonios.org/v1 echo-python)"
+  result "$first"
+  [ "$(said "$first" reason)" = TaskCompleted ] || fail "the delivery failed: $(cat "$work/$first.result.json")"
+  commit="$(said "$first" context.output.commit)"
+  [ "$(said "$first" context.output.branch)" = "$branch" ] || fail "the delivery's branch is $(said "$first" context.output.branch)"
+  [[ "$commit" =~ ^[0-9a-f]{40}$ ]] && [ "$commit" = "$(head_of "$branch")" ] \
+    || fail "the result's commit is $commit, and the branch is at $(head_of "$branch")"
+  [ "$(curl -sS "$base/namespaces/$ns/FlowDelivery/echo-python?$flow_api" | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["spec"]["flow"]["commit"])')" = "$commit" ] \
+    || fail "the FlowDelivery doesn't hold the commit $commit"
+  [ "$(said "$first" context.output.committed)" = true ] || fail "the first delivery made no commit: $(cat "$work/$first.result.json")"
+  [ "$(said "$first" context.calls)" = 0 ] || fail "the delivery called a model $(said "$first" context.calls) times"
+  [[ "$(said "$first" context.answer)" == *"$branch"* ]] || fail "the delivery's answer is: $(said "$first" context.answer)"
+  [ "$(rgit show "$commit:flow-manifest.json" | shasum -a 256 | cut -d' ' -f1)" = "$(emitted echo-python output)" ] \
+    || fail "the branch's manifest isn't the emit record's output"
+  pass "a request delivers the echo to $branch at ${commit:0:12}, with no model call"
+
+  one="$(ask Binding flow-bind.chthonios.org/v1 echo-python)"
+  two="$(ask Binding flow-bind.chthonios.org/v1 echo-python)"
+  for r in "$one" "$two"; do
+    result "$r"
+    [ "$(said "$r" reason)" = TaskCompleted ] && [ "$(said "$r" context.output.committed)" = false ] && [ "$(said "$r" context.output.commit)" = "$commit" ] \
+      || fail "a delivery of the same package: $(cat "$work/$r.result.json")"
+  done
+  [ "$(head_of "$branch")" = "$commit" ] || fail "the branch moved to $(head_of "$branch")"
+  pass "two more requests at once make no commit, and name the same one"
+
+  wrong="$(ask Flow flow.chthonios.org/v1 echo-text)"
+  result "$wrong"
+  [ "$(said "$wrong" reason)" = TaskFailed ] && [ "$(said "$wrong" context.failure)" = 'task input' ] \
+    || fail "a request with a Flow for its ref: $(cat "$work/$wrong.result.json")"
+  pass "a request whose ref isn't a Binding fails at task input"
+
+  missing="$(ask Binding flow-bind.chthonios.org/v1 echo-missing)"
+  result "$missing"
+  [ "$(said "$missing" reason)" = TaskFailed ] && [ "$(said "$missing" context.failure)" = prepare ] \
+    && [[ "$(said "$missing" context.detail)" == 'delivery failed at emit'* ]] && [ "$(said "$missing" context.calls)" = 0 ] \
+    || fail "a request for a binding that isn't stored: $(cat "$work/$missing.result.json")"
+  [ "$(head_of "flow/$ns/echo-missing")" = absent ] || fail "a failed delivery made a branch"
+  pass "a request for a binding that isn't stored fails at emit, and makes no branch"
+
+  if cat "$work"/request-*.result.json | grep -qF -e "$remote"; then fail "a result holds the repository's path"; fi
+  if docker logs --since "$delivery_since" "$agents" 2>&1 | grep -qF -e "$remote"; then fail "the agent server's log holds the repository's path"; fi
+  pass "no result and no log line names the repository"
+  forget
+fi
 image="${FLOW_IMAGE:-chthonios/context-flow-server:local}"
 docker run --rm -v "$work/echo:/p:ro" -w /p --entrypoint python "$image" \
   -B -m unittest discover -s tests > "$work/tests.txt" 2>&1 || fail "the emitted package's tests: $(tail -5 "$work/tests.txt")"

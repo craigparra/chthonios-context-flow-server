@@ -1,4 +1,4 @@
-# Adds the flow service to the demo stack. Use it after the agents server's own Compose file: see deploy/README.md.
+# Adds the flow service to the demo stack, and gives the agent server a git repository to deliver flows to. Use it after the agents server's own Compose file: see deploy/README.md.
 # No port is published. Only the Chthonios server calls it.
 services:
   flow:
@@ -13,3 +13,13 @@ services:
     # the FlowCheck says it didn't finish.
     mem_limit: 4g
     restart: unless-stopped
+
+  # The agent server delivers a flow's package to a bare repository in a volume of the stack. See deploy/README.md.
+  # A folder of a Mac, shared by Docker Desktop, isn't used: git there reads a file wrongly now and then.
+  agents:
+    environment:
+      FLOW_DELIVER_REMOTE: /deliver/flows.git
+    volumes: ["deliver:/deliver"]
+
+volumes:
+  deliver: {}
