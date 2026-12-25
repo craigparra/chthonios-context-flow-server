@@ -9,7 +9,10 @@
      "kind": "function",
      "in": "{ flag: Bool, count: Int?, items: List Text, maxLines: Int, note: Text }",
      "out": "| Taken { n: Int, note: Text } | Refused { why: Text }",
-     "ends": ["Taken", "Refused"],
+     "ends": [
+      "Taken",
+      "Refused"
+     ],
      "transform": "if in.flag then Taken({ n: length(in.items), note: in.note }) else Refused({ why: in.note })"
     }
    ]
@@ -23,7 +26,9 @@
      "kind": "function",
      "in": "{ json: Text }",
      "out": "| Done { t: Text }",
-     "ends": ["Done"],
+     "ends": [
+      "Done"
+     ],
      "transform": "Done({ t: in.json })"
     }
    ]
@@ -37,7 +42,9 @@
      "kind": "function",
      "in": "{ maxLines: Int, max_lines: Int }",
      "out": "| Done { n: Int }",
-     "ends": ["Done"],
+     "ends": [
+      "Done"
+     ],
      "transform": "Done({ n: in.maxLines + in.max_lines })"
     }
    ]
@@ -51,8 +58,42 @@
      "kind": "function",
      "in": "Text",
      "out": "| Done { t: Text }",
-     "ends": ["Done"],
+     "ends": [
+      "Done"
+     ],
      "transform": "Done({ t: in })"
+    }
+   ]
+  },
+  {
+   "name": "pair",
+   "start": "take",
+   "nodes": [
+    {
+     "name": "take",
+     "kind": "function",
+     "in": "{ cache: Text, no_cache: Text }",
+     "out": "| Done { n: Int }",
+     "ends": [
+      "Done"
+     ],
+     "transform": "Done({ n: 1 })"
+    }
+   ]
+  },
+  {
+   "name": "opposed",
+   "start": "take",
+   "nodes": [
+    {
+     "name": "take",
+     "kind": "function",
+     "in": "{ flag: Bool, no_flag: Text }",
+     "out": "| Done { n: Int }",
+     "ends": [
+      "Done"
+     ],
+     "transform": "Done({ n: 1 })"
     }
    ]
   }

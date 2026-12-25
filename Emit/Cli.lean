@@ -82,7 +82,9 @@ private def listed (xs : List String) : String := if xs.isEmpty then "none" else
 
 /-- The names `cli.py` has at its top, which a command's function can't take. -/
 def cliNames : List String :=
-  ["argparse", "os", "sys", "Any", "BinaryIO", "codec", "ContractBroken", "Ended", "HandedOff", "Rest", "annotations"]
+  ["argparse", "os", "sys", "Any", "BinaryIO", "codec", "ContractBroken", "Ended", "HandedOff", "Rest", "annotations",
+   -- Builtins the module itself calls or names: a function of that name would take the builtin's place.
+   "open", "super", "getattr", "object", "exit", "help", "id", "print", "type", "repr", "next", "iter", "hasattr"]
 
 /-- The binding's commands, or why one can't be. Each word the binding gives is held to the flow: the flow, the
 content field, the plain fields, the failing endings and the quiet handoffs. -/
@@ -114,12 +116,15 @@ def checkCommands (b : Binding) (flows emitted : List Flow) : Except String (Lis
     let fields := match start.inTy with
       | .record fs => fs.names.filter (fun n => some n != o.content)
       | _ => []
+    let isBool (g : String) : Bool := match start.inTy with
+      | .record fs => (match fs.find? g with | some .bool => true | _ => false)
+      | _ => false
     for field in fields do
       let switch := switchName field
       if switch == "--" then throw s!"{what}: the field {field} of {f.name} has no letter or digit to name a switch by"
       if ["--json", "--input", "--help"].contains switch then
         throw s!"{what}: the field {field} of {f.name} would be the switch {switch}, which is the command's own"
-      if switch.startsWith "--no-" && fields.any (fun g => "--no-" ++ ((switchName g).drop 2).toString == switch) then
+      if switch.startsWith "--no-" && fields.any (fun g => isBool g && "--no-" ++ ((switchName g).drop 2).toString == switch) then
         throw s!"{what}: the field {field} of {f.name} would be the switch {switch}, which another field's switch has as its opposite"
       if let some other := fields.find? (fun g => g != field && switchName g == switch) then
         throw s!"{what}: the fields {field} and {other} of {f.name} would both be the switch {switch}"

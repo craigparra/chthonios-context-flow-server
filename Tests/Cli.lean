@@ -67,6 +67,13 @@ def run : IO Unit := do
   -- What is refused, each by name
   expectError "a field whose switch is the command's own" (← emit "Tests/data/cli-fields.json" "clash" "p" [command "c" (op "clash")]) ["json", "--json"]
   expectError "two fields with one switch" (← emit "Tests/data/cli-fields.json" "twins" "p" [command "c" (op "twins")]) ["maxLines", "max_lines", "--max-lines"]
+  expectError "a Bool's opposite that is another field's switch" (← emit "Tests/data/cli-fields.json" "opposed" "p" [command "c" (op "opposed")]) ["no_flag", "--no-flag", "opposite"]
+  check "two fields that are no Bool may be x and no_x" (has (text ((← emit "Tests/data/cli-fields.json" "pair" "p" [command "c" (op "pair")]).toOption.getD []) "src/p/cli.py") "\"--no-cache\"")
+  -- A command named as a builtin the module uses doesn't take the builtin's place
+  for builtin in ["open", "super", "getattr"] do
+    let named := (← emit "Tests/data/cli-fields.json" "pair" "p" [command builtin (op "pair")]).toOption.getD []
+    check s!"a command named {builtin} keeps its script and leaves the builtin"
+      (has (text named "pyproject.toml") s!"{builtin} = \"p.cli:" && !has (text named "src/p/cli.py") s!"def {builtin}(")
   expectError "a flow the package doesn't hold" (← echo (op "order-total")) ["order-total", "echo-text"]
   expectError "content that the input lacks" (← echo (op "echo-text" [("content", .str "words")])) ["words", "text", "delimiter"]
   expectError "content that isn't text" (← fields "fields" (op "fields" [("content", .str "items")])) ["items", "Text"]
