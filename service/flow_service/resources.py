@@ -196,7 +196,7 @@ BIND_API = "flow-bind.chthonios.org/v1"
 BIND = "flow-bind"
 # Every field a Binding and a Profile may have. Anything else is refused, so a misspelt field isn't dropped.
 BINDING_FIELDS = ["binds", "profile", "package", "exports", "bodies", "interfaces"]
-PROFILE_SLOTS = ["language", "component", "naming", "layout", "tests", "command"]
+PROFILE_SLOTS = ["language", "component", "naming", "layout", "tests", "command", "api"]
 INTERFACE_FIELDS = ["kind", "name", "operations"]
 OPERATION_FIELDS = ["flow", "content", "plain", "fails", "quiet"]
 PROFILE_FIELDS = PROFILE_SLOTS + ["provides", "bodies"]

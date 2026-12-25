@@ -11,6 +11,7 @@
   {"term": "flow-bind-py:earlier-instant",
    "slot": "provides",
    "interface": "zone.to_instant"},
+  {"term": "flow-bind-py:fastapi", "slot": "api"},
   {"term": "flow-bind-py:later-instant",
    "slot": "provides",
    "interface": "zone.to_instant"},

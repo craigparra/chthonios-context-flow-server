@@ -37,6 +37,7 @@ def rows : List Row := [
   ⟨"flow-bind:library", "component", none⟩,
   ⟨"flow-bind-py:argparse", "command", none⟩,
   ⟨"flow-bind-py:earlier-instant", "provides", some "zone.to_instant"⟩,
+  ⟨"flow-bind-py:fastapi", "api", none⟩,
   ⟨"flow-bind-py:later-instant", "provides", some "zone.to_instant"⟩,
   ⟨"flow-bind-py:pep-8", "naming", none⟩,
   ⟨"flow-bind-py:python-3-12", "language", none⟩,
@@ -73,6 +74,8 @@ structure Profile where
   tests : Term := determined "flow-bind-py:unittest" "tests"
   /-- How a command line is built. Without it, a binding has none. -/
   command : Option Term := none
+  /-- How an API is built. Without it, a binding has none. -/
+  api : Option Term := none
   /-- By the interface's name. One that isn't here takes `standardAnswer`. -/
   provides : List (String × Term) := []
   /-- For the author of every node the generator can't write. -/
@@ -167,7 +170,8 @@ def Binding.toJson (b : Binding) : Json :=
       ("naming", p.naming.toJson), ("layout", p.layout.toJson), ("tests", p.tests.toJson),
       ("provides", Json.mkObj (provides.map (fun (i, t) => (i, t.toJson)))),
       ("bodies", .arr (p.bodies.map Term.toJson).toArray)]
-      ++ (p.command.map (fun t => [("command", t.toJson)])).getD []))]
+      ++ (p.command.map (fun t => [("command", t.toJson)])).getD []
+      ++ (p.api.map (fun t => [("api", t.toJson)])).getD []))]
     ++ (b.flow.map (fun f => [("flow", Json.str f.toLower)])).getD []
     -- A binding with no interface says what it said before there were any, and has the digest it had.
     ++ (if interfaces.isEmpty then [] else [("interfaces", Json.arr interfaces.toArray)]))
@@ -300,7 +304,7 @@ private def readBodies (what : String) (j : Json) : Except String (List Term) :=
 
 private def readProfile (j : Json) : Except String Profile := do
   let what := "the profile"
-  let fields ← fieldsOf what ["name", "language", "component", "naming", "layout", "tests", "command", "provides", "bodies"] j
+  let fields ← fieldsOf what ["name", "language", "component", "naming", "layout", "tests", "command", "api", "provides", "bodies"] j
   let standard : Profile := {}
   let name ← textOf what fields "name" (some standard.name)
   if !isPlainName name then
@@ -313,6 +317,9 @@ private def readProfile (j : Json) : Except String Profile := do
          command := ← (match fields.lookup "command" with
            | none => pure none
            | some _ => some <$> readSlot what "command" fields none),
+         api := ← (match fields.lookup "api" with
+           | none => pure none
+           | some _ => some <$> readSlot what "api" fields none),
          provides := ← (match fields.lookup "provides" with
            | none => pure []
            | some p => readProvides what p),
@@ -400,19 +407,32 @@ private def readInterfaces (profile : Profile) (j : Json) : Except String (List 
       throw s!"{what}: {(kind.take 80).toString.quote} is no kind of interface. An interface is a command or an api"
     let name ← textOf what fields "name"
     let shown := (name.take 80).toString.quote
-    if kind == "api" then
-      throw s!"{what}: {shown} is an api, and flow emit has no direction for api yet. It builds a command"
-    if !isCommandName name then
+    let isApi := kind == "api"
+    -- An API's name is its title. It is free text, and reaches a file only quoted.
+    if isApi && (name.isEmpty || name.length > 80 || name.toList.any (fun (c : Char) => c.toNat < 32 || c.toNat == 127)) then
+      throw s!"{what}: an API's name is its title: 1 to 80 characters on one line. This one is {shown}"
+    if !isApi && !isCommandName name then
       throw s!"{what}: {shown} can't be a command's name. Use small letters, digits and -, starting with a letter, and at most 63"
-    let here := s!"{what}: the command {name}"
-    let operations ← match fields.lookup "operations" with
+    let here := if isApi then s!"{what}: the API {name}" else s!"{what}: the command {name}"
+    let operations : List Operation ← (match fields.lookup "operations" with
       | some (.arr os) => os.toList.mapM (readOperation here)
-      | _ => throw s!"{here}: it needs its operations, as a list"
-    if operations.length != 1 then
-      throw s!"{here}: a command fronts one flow, and this has {operations.length} operations"
-    if out.any (fun i => i.kind == kind && i.name == name) then throw s!"{what}: the command {name} is there twice"
-    if profile.command.isNone then
-      throw s!"{here}: the profile {profile.name} has no command direction, which says how a command is built"
+      | _ => throw s!"{here}: it needs its operations, as a list" : Except String (List Operation))
+    if isApi then
+      if operations.isEmpty then throw s!"{here}: an API fronts one flow or more, and this has no operation"
+      match operations.find? (fun (o : Operation) => (operations.filter (fun (p : Operation) => p.flow.toLower == o.flow.toLower)).length > 1) with
+      | some o => throw s!"{here}: the flow {o.flow.toLower} is there twice. Names ignore case, so give a flow one operation"
+      | none => pure ()
+      match out.find? (fun (i : Interface) => i.kind == "api") with
+      | some first => throw s!"{what}: the APIs {first.name} and {name}: a binding has one API, which fronts as many flows as it names"
+      | none => pure ()
+      if profile.api.isNone then
+        throw s!"{here}: the profile {profile.name} has no api direction, which says how an API is built"
+    else
+      if operations.length != 1 then
+        throw s!"{here}: a command fronts one flow, and this has {operations.length} operations"
+      if out.any (fun i => i.kind == kind && i.name == name) then throw s!"{what}: the command {name} is there twice"
+      if profile.command.isNone then
+        throw s!"{here}: the profile {profile.name} has no command direction, which says how a command is built"
     out := out ++ [({ kind, name, operations } : Interface)]
   pure out
 

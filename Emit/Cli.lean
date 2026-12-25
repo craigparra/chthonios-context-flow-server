@@ -1,5 +1,4 @@
-import Emit.Fixtures
-import Emit.Binding
+import Emit.Interface
 /-!
 A flow as a command line.
 
@@ -65,21 +64,6 @@ def Command.isRecord (c : Command) : Bool :=
   | .record _ => true
   | _ => false
 
-/-- The flows a run of `f` can be in: `f`, and every flow it runs. -/
-def covered (flows : List Flow) (f : Flow) : List Flow :=
-  let names := closure (flowRefs flows) flows.length [f.name]
-  flows.filter (fun g => names.contains g.name)
-
-private def kindWord (k : NodeKind) : String :=
-  match k with
-  | .function => "function"
-  | .handoff => "handoff"
-  | .flow => "flow"
-  | .relation => "relation"
-  | .effect => "effect"
-
-private def listed (xs : List String) : String := if xs.isEmpty then "none" else ", ".intercalate xs
-
 /-- The names `cli.py` has at its top, which a command's function can't take. -/
 def cliNames : List String :=
   ["argparse", "os", "sys", "Any", "BinaryIO", "codec", "ContractBroken", "Ended", "HandedOff", "Rest", "annotations",
@@ -97,21 +81,9 @@ def checkCommands (b : Binding) (flows emitted : List Flow) : Except String (Lis
     let o ← match i.operations with
       | [o] => pure o
       | _ => throw s!"{what}: a command fronts one flow"
-    let f ← match emitted.find? (·.name == o.flow.toLower) with
-      | some f => pure f
-      | none => throw s!"{what}: it fronts the flow {o.flow.toLower}, which the package doesn't hold. It holds {listed (emitted.map (·.name))}"
-    let start ← match f.node? f.start with
-      | some n => pure n
-      | none => throw s!"{what}: the flow {f.name} has no start"
-    -- The content field is a field of the input, and is text.
-    if let some field := o.content then
-      match start.inTy with
-      | .record fs =>
-        match fs.find? field with
-        | none => throw s!"{what}: content is {field}, and the input of {f.name} has no such field. It has {listed fs.names}"
-        | some .text => pure ()
-        | some _ => throw s!"{what}: content is {field}, which isn't Text in the input of {f.name}. Plain text can fill only a Text field"
-      | _ => throw s!"{what}: content is {field}, and the input of {f.name} is no record, so it has no fields. Leave content out: the command takes JSON"
+    let fronted ← checkOperation what o flows emitted
+    let f := fronted.flow
+    let start := fronted.start
     -- Each field that is a switch has its own, and none has the command's.
     let fields := match start.inTy with
       | .record fs => fs.names.filter (fun n => some n != o.content)
@@ -128,39 +100,7 @@ def checkCommands (b : Binding) (flows emitted : List Flow) : Except String (Lis
         throw s!"{what}: the field {field} of {f.name} would be the switch {switch}, which another field's switch has as its opposite"
       if let some other := fields.find? (fun g => g != field && switchName g == switch) then
         throw s!"{what}: the fields {field} and {other} of {f.name} would both be the switch {switch}"
-    -- The endings: each case that ends a run of the flow, with what it carries.
-    let endings := f.nodes.flatMap (fun n => n.ends.map (fun c => (c, (n.out.find? c).getD Ty.unit)))
-    let cases := (endings.map (·.1)).eraseDups
-    for (c, field) in o.plain do
-      if !cases.contains c then
-        throw s!"{what}: plain names the case {c}, which ends no run of {f.name}. Its endings are {listed cases}"
-      for (_, t) in endings.filter (·.1 == c) do
-        match t with
-        | .record fs =>
-          match fs.find? field with
-          | none => throw s!"{what}: plain gives {field} for the ending {c}, which has no such field. It has {listed fs.names}"
-          | some .text => pure ()
-          | some _ => throw s!"{what}: plain gives {field} for the ending {c}, and that field isn't Text"
-        | _ => throw s!"{what}: plain gives {field} for the ending {c}, which carries no record, so it has no fields"
-    for c in o.fails do
-      if !cases.contains c then
-        throw s!"{what}: fails names the case {c}, which ends no run of {f.name}. Its endings are {listed cases}"
-    -- The quiet handoffs: each a handoff of the flow, or of a flow it runs.
-    let reach := covered flows f
-    let handoffs := reach.flatMap (fun g => (g.nodes.filter (·.kind == .handoff)).map (fun n => (g.name, n.name)))
-    let shown := fun ((g, n) : String × String) => if g == f.name then n else s!"{g}/{n}"
-    let mut quiet : List (String × String) := []
-    for q in o.quiet do
-      let (g, n) := match q.toLower.splitOn "/" with
-        | [g, n] => (g, n)
-        | _ => (f.name.toLower, q.toLower)
-      match (reach.find? (·.name.toLower == g)).bind (fun flow => (flow.nodes.find? (·.name.toLower == n)).map (fun node => (flow, node))) with
-      | none => throw s!"{what}: quiet names {q.toLower}, and a run of {f.name} has no such node. Its handoffs are {listed (handoffs.map shown)}"
-      | some (flow, node) =>
-        if node.kind != .handoff then
-          throw s!"{what}: quiet names {q.toLower}, which is a {kindWord node.kind} node and no handoff. The handoffs of {f.name} are {listed (handoffs.map shown)}"
-        quiet := quiet ++ [(flow.name, node.name)]
-    out := out ++ [{ name := i.name, function, flow := f, start, operation := o, quiet, handoffs }]
+    out := out ++ [{ name := i.name, function, flow := f, start, operation := o, quiet := fronted.quiet, handoffs := fronted.handoffs }]
   pure out
 
 /-- What `cli.py` holds whatever its commands are. -/

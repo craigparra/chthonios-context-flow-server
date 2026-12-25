@@ -127,7 +127,7 @@ def run : IO Unit := do
   let rows ← IO.FS.readFile "examples/bindings/rows.json"
   expectEq "examples/bindings/rows.json is what the generator follows" rows (Emit.rowsJson.pretty ++ "\n")
   expectEq "a row for each determined direction of Python's and the core's" (Emit.rows.map (·.term))
-    ["flow-bind:library", "flow-bind-py:argparse", "flow-bind-py:earlier-instant", "flow-bind-py:later-instant", "flow-bind-py:pep-8", "flow-bind-py:python-3-12",
+    ["flow-bind:library", "flow-bind-py:argparse", "flow-bind-py:earlier-instant", "flow-bind-py:fastapi", "flow-bind-py:later-instant", "flow-bind-py:pep-8", "flow-bind-py:python-3-12",
      "flow-bind-py:src-layout", "flow-bind-py:standard-library", "flow-bind-py:unittest"]
 
 def opsWith (provides : List (String × Json)) : IO (List Emit.File) := do
@@ -423,8 +423,26 @@ def runInterfaces : IO Unit := do
   expectError "two commands of one name" (read (bound [command "echo" [op []], command "echo" [op []]] withCommand)) ["echo", "twice"]
   expectError "a command with a profile that has no command direction" (read (bound [command "fading-echo" [echoOp]] profile))
     ["fading-echo", "command", "python-library"]
-  expectError "an API, which no direction builds yet"
-    (read (bound [Json.mkObj [("kind", .str "api"), ("name", .str "Fading echo"), ("operations", .arr #[op []])]] withCommand)) ["api", "Fading echo"]
+  -- An API
+  let api := fun (name : String) (ops : List Json) => Json.mkObj [("kind", .str "api"), ("name", .str name), ("operations", .arr ops.toArray)]
+  let other := Json.mkObj [("flow", Json.str "echo-words")]
+  let withApi := profile [("api", py "fastapi" "api")]
+  let both := profile [("command", argparse), ("api", py "fastapi" "api")]
+  let a := (read (bound [command "fading-echo" [echoOp], api "Fading \"echo\"" [echoOp, other]] both)).toOption
+  expectEq "an API is read beside a command: its title and its flows"
+    (a.map (fun b => (b.interfaces.filter (·.kind == "api")).map (fun i => (i.name, i.operations.map (·.flow))))) (some [("Fading \"echo\"", ["echo-text", "echo-words"])])
+  expectEq "the profile's api direction" (a.map (fun b => b.profile.api.map (·.term))) (some (some "flow-bind-py:fastapi"))
+  check "a profile's api changes the digest" (digest binding != digest (binding [] withApi) && digest (binding [] withApi) != digest (binding [] withCommand))
+  check "so does an API" (digest (binding [] withApi) != digest (bound [api "Echo" [echoOp]] withApi))
+  expectError "an API with a profile that has no api direction" (read (bound [api "Fading echo" [op []]] withCommand)) ["Fading echo", "api", "python-library"]
+  expectError "an API of no flow" (read (bound [api "Echo" []] withApi)) ["Echo", "operation"]
+  expectError "an API with one flow twice, whatever its case" (read (bound [api "Echo" [op [], Json.mkObj [("flow", Json.str "Echo-Text")]]] withApi)) ["echo-text", "twice"]
+  expectError "two APIs" (read (bound [api "One" [op []], api "Two" [op []]] withApi)) ["One", "Two", "one API"]
+  expectError "an API with no name" (read (bound [api "" [op []]] withApi)) ["name"]
+  expectError "an API's name with a line break" (read (bound [api "a\nb" [op []]] withApi)) ["name"]
+  expectError "an API's name of 81 characters" (read (bound [api (String.ofList (List.replicate 81 'a')) [op []]] withApi)) ["80"]
+  expectError "a direction for another slot as the api" (read (binding [] (profile [("api", argparse)]))) ["api", "flow-bind-py:argparse"]
+  check "the rows have fastapi, for an API" (Emit.rows.any (fun r => r.term == "flow-bind-py:fastapi" && r.slot == "api"))
   expectError "a field of an interface it doesn't have" (read (bound [(command "c" [op []]).setObjVal! "path" (.str "/x")] withCommand)) ["path"]
   expectError "a field of an operation it doesn't have" (read (bound [command "c" [op [("script", .str "x")]]] withCommand)) ["script"]
   expectError "an operation with no flow" (read (bound [command "c" [Json.mkObj [("content", .str "text")]]] withCommand)) ["flow"]

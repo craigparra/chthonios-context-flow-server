@@ -170,3 +170,14 @@ def test_interfaces_that_are_no_list_are_refused():
     binding["spec"]["flow-bind"]["interfaces"] = {"kind": "command"}
     with pytest.raises(FlowExportError, match="interfaces"):
         export_binding(binding, profile, directions)
+
+
+def test_a_profile_s_api_direction_is_stored_and_exported():
+    file = exported("fading-echo")
+    file["profile"]["api"] = {"term": "flow-bind-py:fastapi", "slot": "api", "mode": "determined", "label": "FastAPI", "comment": "An API."}
+    profile, binding = binding_resources(file, "here")
+    assert profile["spec"]["flow-bind-py"]["api"] == {
+        "apiVersion": "flow-bind.chthonios.org/v1", "kind": "Direction", "namespace": "flow-bind-py", "name": "fastapi"}
+    directions = {(d["metadata"]["namespace"], d["metadata"]["name"]): d for d in direction_resources(file)}
+    assert ("flow-bind-py", "fastapi") in direction_refs(binding, profile)
+    assert export_binding(binding, profile, directions) == file
