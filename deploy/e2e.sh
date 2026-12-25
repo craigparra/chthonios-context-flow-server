@@ -147,6 +147,17 @@ write("command-of-two", two)
 loud, operations = another("quiet-an-ending")
 operations[0]["quiet"] = ["echo-words/join"]
 write("quiet-an-ending", loud)
+# The echo's binding has an API too. Two more of it: with a profile that has no api direction, and with one flow twice.
+bare_profile = json.loads(json.dumps(next(d for d in echo if d["kind"] == "Profile")))
+bare_profile["metadata"]["name"] = "python-no-api"
+del bare_profile["spec"]["flow-bind-py"]["api"]
+unbuilt, _ = another("api-no-direction")
+unbuilt["spec"]["flow-bind"]["profile"]["name"] = "python-no-api"
+write("api-no-direction", bare_profile, unbuilt)
+twice, _ = another("api-flow-twice")
+served = twice["spec"]["flow-bind"]["interfaces"][1]["operations"]
+served.append(json.loads(json.dumps(served[0])))
+write("api-flow-twice", twice)
 PY
 python3 -I tools/flow_store.py examples/fading-echo.json --namespace "$ns" --proofs examples/fading-echo.proofs.json \
   | grep '"kind": "Proof"' > "$work/proofs.jsonl"
@@ -319,7 +330,7 @@ verb echo-words emit '{"binding":"echo-python"}' 400 'binds the flow echo-text'
 chth="${CHTH_CTX:-node ../chthonios-context-agents/bin/cli.js}"
 $chth flow emit echo-text --base "$base" --namespace "$ns" --binding echo-python --out "$work/echo" > "$work/emit.json" \
   || fail "chth-ctx flow emit: $(cat "$work/emit.json")"
-grep -q '"written": 23' "$work/emit.json" || fail "the first emit wrote: $(cat "$work/emit.json")"
+grep -q '"written": 28' "$work/emit.json" || fail "the first emit wrote: $(cat "$work/emit.json")"
 [ "$(shasum -a 256 "$work/echo/flow-manifest.json" | cut -d' ' -f1)" = "$(emitted echo-python output)" ] \
   || fail "the folder's manifest isn't the record's output"
 pass "the folder is the emit the record names"
@@ -366,6 +377,39 @@ pass "a command of two operations is refused when it is written"
 apply "$work/quiet-an-ending.yaml"
 asks quiet-an-ending '{}' '"emits":false'
 grep -qF 'echo-words/join, which is a function node and no handoff' "$work/asked.json" || fail "the check doesn't say why: $(cat "$work/asked.json")"
+
+# An API. The echo's binding has one, Fading echo, over echo-text. The emit holds the application and the description
+# Lean wrote. Text sent is text back, JSON sent is JSON back, and a run that rests at the quiet handoff is a 204.
+verb echo-text emit '{"binding":"echo-python"}' 200 'src/fading_echo/api.py'
+grep -qF 'src/fading_echo/openapi.json' "$work/reply.txt" || fail "the emit holds no description"
+grep -qF '"/echo-text"' "$work/echo/src/fading_echo/openapi.json" || fail "the description has no path for the echo"
+docker run --rm -v "$work/echo:/p:ro" -w /p -e PYTHONPATH=src --entrypoint python "$image" -B -W ignore -c '
+import json
+from fastapi.testclient import TestClient
+from fading_echo.api import app
+c = TestClient(app)
+text = c.post("/echo-text", content=b"one two three", headers={"content-type": "text/plain"})
+assert (text.status_code, text.headers["content-type"].split(";")[0], text.text) == (200, "text/plain", "one two three\none two\none"), text.text
+comma = c.post("/echo-text?delimiter=,", content=b"one,two", headers={"content-type": "text/plain"})
+assert comma.text == "one,two\none", comma.text
+body = json.dumps({"text": "one two", "delimiter": " ", "separator": None})
+said = c.post("/echo-text", content=body, headers={"content-type": "application/json"})
+assert (said.status_code, said.json()) == (200, {"ended": "echo", "case": "Spoken", "value": {"text": "one two\none", "lines": 2}}), said.text
+quiet = c.post("/echo-text", content=b"", headers={"content-type": "text/plain"})
+assert (quiet.status_code, quiet.content) == (204, b""), quiet.text
+assert c.post("/echo-text", content=b"{", headers={"content-type": "application/json"}).status_code == 422
+assert c.get("/openapi.json").json()["info"]["title"] == "Fading echo"
+' > "$work/api.txt" 2>&1 || fail "the emitted API: $(tail -5 "$work/api.txt")"
+pass "the API echoes text as text and JSON as JSON, and replies 204 to nothing"
+# An API needs a profile that says how one is built.
+apply "$work/api-no-direction.yaml"
+asks api-no-direction '{}' '"emits":false'
+grep -qF 'no api direction' "$work/asked.json" || fail "the check doesn't name the api direction: $(cat "$work/asked.json")"
+verb echo-text emit '{"binding":"api-no-direction"}' 400 'no api direction'
+# An API fronts a flow once. The schema can't compare two references, so the program says.
+apply "$work/api-flow-twice.yaml"
+asks api-flow-twice '{}' '"emits":false'
+grep -qF 'the flow echo-text is there twice' "$work/asked.json" || fail "the check doesn't say why: $(cat "$work/asked.json")"
 
 # A binding that changes. zones has one node, which asks what instant a local time is. Its binding follows a profile,
 # and another profile says the later instant where a local time comes twice. Nothing is checked or emitted when the

@@ -81,7 +81,7 @@ deploy/e2e.sh
 
 It stores the example flows in a namespace of its own, `flow-e2e`, tests the checks, the verbs and the proofs through
 the Chthonios server, and deletes the namespace. It stores good proofs, wrong ones and ones that cheat, and changes a
-flow under a good proof. It stores the order, whose types are the scalars and a map, and runs it. It stores bindings, emits by their names, changes one and emits again, and makes a direction of its own in the namespace `flow-bind-e2e`, which it also deletes. It runs the echo's command from the emitted folder, and checks that a command without its direction, one of two operations and a quiet handoff that is no handoff are each refused. It takes about five minutes and exits 1 at the first thing that differs.
+flow under a good proof. It stores the order, whose types are the scalars and a map, and runs it. It stores bindings, emits by their names, changes one and emits again, and makes a direction of its own in the namespace `flow-bind-e2e`, which it also deletes. It runs the echo's command and calls its API from the emitted folder, checks that an API without its direction and one with a flow twice are refused, and checks that a command without its direction, one of two operations and a quiet handoff that is no handoff are each refused. It takes about five minutes and exits 1 at the first thing that differs.
 
 ## The Routes
 
