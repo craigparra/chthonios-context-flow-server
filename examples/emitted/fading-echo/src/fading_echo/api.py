@@ -54,9 +54,19 @@ def _wants_text(request: Request, kind: str) -> bool:
     return text if text != structured else kind == _TEXT
 
 
+def _bounded(number: str) -> float:
+    """Refuses a number with an exponent of five digits or more. The library would read it exactly, and that takes
+    time that grows with the square of the exponent: a few bytes from anyone could hold a worker for a minute."""
+    if len(number.lower().partition("e")[2].lstrip("+-")) > 4:
+        raise ValueError(f"the exponent of {number[:40]} is too large for a request")
+    return 0.0
+
+
 def _loads(text: str, where: list) -> Any:
     try:
-        return codec.loads(text)
+        j = codec.loads(text)
+        json.loads(text, parse_float=_bounded)
+        return j
     except (ValueError, RecursionError) as fault:
         raise _Refused(_problem(422, "json_invalid", where, f"it isn't JSON the flow can read: {fault}")) from None
 

@@ -57,7 +57,7 @@ RUN pip install --no-cache-dir /src/service && useradd --system --uid 10001 flow
 ENV CHTHONIOS_BASE=http://chthonios:8080/iac FLOW_DEBOUNCE_SECONDS=2
 
 FROM service AS tested
-RUN pip install --no-cache-dir "/src/service[test]"
+RUN pip install --no-cache-dir "/src/service[test]" "httpx2>=2,<3"
 COPY service/tests /src/service/tests
 RUN cd /src/service && FLOW_EXAMPLES=/examples pytest -q -p no:cacheprovider
 # The packed program emits each checked-in package again, byte for byte, with its binding in examples/bindings, and
@@ -66,11 +66,12 @@ RUN cd /src/service && FLOW_EXAMPLES=/examples pytest -q -p no:cacheprovider
 # The test stage has FastAPI and the test client's HTTP library, so each API's tests run here and aren't skipped.
 # The echo is then installed, and its command is run as a script: with its words on standard input, with them after
 # the switches, and with none, which is a quiet handoff.
-RUN set -e; python -c "import fastapi, httpx"; \
+RUN set -e; python -c "import fastapi, httpx2"; \
     again() { name="$1"; shift; \
       flow emit "$@" --binding "/examples/bindings/$name.json" --out "/tmp/emitted/$name"; \
       diff -r "/tmp/emitted/$name" "/examples/emitted/$name"; \
-      (cd "/tmp/emitted/$name" && python -B -m unittest discover -s tests); }; \
+      (cd "/tmp/emitted/$name" && python -B -m unittest discover -s tests && \
+        if [ -f tests/test_api.py ]; then python -B -m unittest tests.test_api > /tmp/api.txt 2>&1 && ! grep -q skipped /tmp/api.txt; fi); }; \
     again fading-echo /examples/fading-echo.json echo-text --proofs /examples/fading-echo.proofs.json; \
     again shapes /examples/emitted/shapes.json json --allow-open; \
     again corpus-check /examples/corpus-check.json corpus-check; \

@@ -144,6 +144,22 @@
      "transform": "Done({ n: 1 })"
     }
    ]
+  },
+  {
+   "name": "typed",
+   "start": "take",
+   "nodes": [
+    {
+     "name": "take",
+     "kind": "function",
+     "in": "{ str: Text?, int: Int?, list: (List Text)?, name: Text }",
+     "out": "| Done { n: Int }",
+     "ends": [
+      "Done"
+     ],
+     "transform": "Done({ n: 1 })"
+    }
+   ]
   }
  ]
 }

@@ -15,7 +15,9 @@ open Lean (Json)
 /-- Names a model's field can't take: Pydantic's own, which a field of that name would shadow. -/
 def modelMembers : List String :=
   ["copy", "dict", "json", "schema", "validate", "construct", "parse_obj", "parse_raw", "parse_file", "from_orm", "schema_json",
-   "update_forward_refs", "tag", "value"]
+   "update_forward_refs", "tag", "value",
+   -- The types an annotation names. `str: str | None = None` would read its own default as the type.
+   "str", "int", "float", "bool", "list"]
 
 /-- Whether a field keeps its JSON name as its name in a model. -/
 def plainField (f : String) : Bool :=
@@ -56,9 +58,11 @@ partial def modelsIn (nm : Named) (t : Ty) (seen : List (String × List String))
       if seen.any (·.1 == name) then seen
       else
         let seen := fs.toList.foldl (fun acc (_, ft) => modelsIn nm ft acc) seen
+        -- A field named as a model is in the same case: its annotation may name that model.
+        let named := nm.records.map (·.2) ++ nm.cases.map (·.2) ++ nm.unions.map (·.2)
         let lines := (fs.toList.zip (List.range fs.toList.length)).map (fun ((f, ft), i) =>
           let optional := ft.optOf?.isSome
-          if plainField f then s!"{f}: {modelType nm ft}{if optional then " = None" else ""}"
+          if plainField f && !named.contains f then s!"{f}: {modelType nm ft}{if optional then " = None" else ""}"
           else s!"field_{i}: {modelType nm ft} = _p.Field({if optional then "default=None, " else ""}alias={pyString f})")
         seen ++ [(name, [s!"class {name}(_Model):"] ++ indent (if lines.isEmpty then ["pass"] else lines))]
     | none => fs.toList.foldl (fun acc (_, ft) => modelsIn nm ft acc) seen
@@ -134,9 +138,19 @@ def _wants_text(request: Request, kind: str) -> bool:
     return text if text != structured else kind == _TEXT
 
 
+def _bounded(number: str) -> float:
+    """Refuses a number with an exponent of five digits or more. The library would read it exactly, and that takes
+    time that grows with the square of the exponent: a few bytes from anyone could hold a worker for a minute."""
+    if len(number.lower().partition("e")[2].lstrip("+-")) > 4:
+        raise ValueError(f"the exponent of {number[:40]} is too large for a request")
+    return 0.0
+
+
 def _loads(text: str, where: list) -> Any:
     try:
-        return codec.loads(text)
+        j = codec.loads(text)
+        json.loads(text, parse_float=_bounded)
+        return j
     except (ValueError, RecursionError) as fault:
         raise _Refused(_problem(422, "json_invalid", where, f"it isn't JSON the flow can read: {fault}")) from None
 
@@ -388,6 +402,12 @@ class ApiTest(unittest.TestCase):
             self.assertEqual(reply.status_code, 415, reply.text)
             self.assertEqual(reply.json()["detail"][0]["loc"], ["header", "content-type"])
 
+    def test_a_number_with_a_huge_exponent_is_refused_unread(self) -> None:
+        for path in api.app.openapi()["paths"]:
+            reply = self.client.post(path, content=b"[1e2000000]", headers={"content-type": "application/json"})
+            self.assertEqual(reply.status_code, 422, reply.text)
+            self.assertIn("exponent", reply.json()["detail"][0]["msg"])
+
     def test_a_body_that_is_no_json_is_refused(self) -> None:
         for path in api.app.openapi()["paths"]:
             for body in (b"{", b"\xff", b""):
@@ -397,7 +417,7 @@ class ApiTest(unittest.TestCase):
 "#
   let cases := ((fixtures.getObjValAs? (Array Json) "cases").toOption.getD #[]).toList.filterMap (fun k => (k.getObjValAs? String "name").toOption)
   let taken := ["check", "setUp", "client", "test_the_description_served_is_the_one_generated", "test_each_path_described_has_its_route_and_no_other",
-    "test_the_documentation_page_loads", "test_a_body_of_another_content_type_is_refused", "test_a_body_that_is_no_json_is_refused"]
+    "test_the_documentation_page_loads", "test_a_body_of_another_content_type_is_refused", "test_a_body_that_is_no_json_is_refused", "test_a_number_with_a_huge_exponent_is_refused_unread"]
   let methods := distinct (cases.map (fun n => s!"test_{snake n}")) taken
   head ++ String.join ((methods.zip cases).map (fun (m, n) => s!"\n    def {m}(self) -> None:\n        self.check({pyString n})\n"))
     ++ "\n\nif __name__ == \"__main__\":\n    unittest.main()\n"

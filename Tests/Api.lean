@@ -59,6 +59,12 @@ def run : IO Unit := do
     check s!"a model holds {part}" (has fmodels part)
   check "a failing ending's case is a 400" ((casesOf taken "tests/fixtures/api/fields_pkg.json").any (fun c => word c "status" == "400"))
   check "a JSON-only operation has no text case" (!(casesOf taken "tests/fixtures/api/fields_pkg.json").any (fun c => word c "contentType" == "\"text/plain\""))
+  -- A field named as a type the annotations use can't keep its name: `str: str | None = None` would read None as the type.
+  let typed := text ((← emit "Tests/data/cli-fields.json" "typed" "p" [api "T" [op "typed"]]).toOption.getD []) "src/p/api_models.py"
+  check "a field named str, int or list has another name in its model, and its own in JSON"
+    (has typed "alias=\"str\"" && has typed "alias=\"int\"" && has typed "alias=\"list\"" && !has typed "    str: " && !has typed "    int: " && !has typed "    list: " && has typed "    name: str")
+  check "the application refuses a number whose exponent is beyond any value's, before the library reads it" (has app "def _bounded(" && has app "parse_float=_bounded")
+  check "and its tests send one" (has (text files "tests/test_api.py") "1e2000000")
   for builtin in ["open", "super", "type"] do
     let named := (← emit "Tests/data/cli-fields.json" builtin "p" [api "T" [op builtin]]).toOption.getD []
     check s!"a flow named {builtin} has a route that leaves the builtin" (has (text named "src/p/api.py") s!"def {builtin}_" && !has (text named "src/p/api.py") s!"def {builtin}(")

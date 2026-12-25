@@ -67,6 +67,12 @@ class ApiTest(unittest.TestCase):
             self.assertEqual(reply.status_code, 415, reply.text)
             self.assertEqual(reply.json()["detail"][0]["loc"], ["header", "content-type"])
 
+    def test_a_number_with_a_huge_exponent_is_refused_unread(self) -> None:
+        for path in api.app.openapi()["paths"]:
+            reply = self.client.post(path, content=b"[1e2000000]", headers={"content-type": "application/json"})
+            self.assertEqual(reply.status_code, 422, reply.text)
+            self.assertIn("exponent", reply.json()["detail"][0]["msg"])
+
     def test_a_body_that_is_no_json_is_refused(self) -> None:
         for path in api.app.openapi()["paths"]:
             for body in (b"{", b"\xff", b""):
