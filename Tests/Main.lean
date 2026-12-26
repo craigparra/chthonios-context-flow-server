@@ -27,6 +27,7 @@ import Tests.JsEmit
 import Tests.RsVocabulary
 import Tests.RsEmit
 import Tests.RsCli
+import Tests.RsApi
 open Tests
 
 unsafe def main : IO UInt32 := do
@@ -85,4 +86,5 @@ unsafe def main : IO UInt32 := do
   Tests.RsVocabulary.run
   Tests.RsEmit.run
   Tests.RsCli.run
+  Tests.RsApi.run
   finish

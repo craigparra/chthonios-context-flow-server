@@ -2,6 +2,8 @@
 //! fading-echo: the flow echo-text as a Rust library.
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "api")]
+pub mod api;
 #[cfg(feature = "cli")]
 pub mod cli;
 pub mod codec;

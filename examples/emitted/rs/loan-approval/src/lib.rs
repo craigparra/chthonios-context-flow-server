@@ -2,6 +2,8 @@
 //! loan-approval: the flow loan-approval as a Rust library.
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "api")]
+pub mod api;
 #[cfg(feature = "cli")]
 pub mod cli;
 pub mod codec;

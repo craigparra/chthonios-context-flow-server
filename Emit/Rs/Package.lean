@@ -6,7 +6,7 @@ import Emit.Sha256
 import Emit.Rs.Vocabulary
 import Emit.Rs.Checks
 import Emit.Rs.Library
-import Emit.Rs.Cli
+import Emit.Rs.Api
 /-!
 A whole Rust package for a flow: `Cargo.toml`, the library, its tests and their fixtures, and a manifest that lists
 every file with its SHA-256.
@@ -138,11 +138,10 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   let top ← match findFlow flows flowName.toLower with
     | some f => pure f
     | none => throw s!"no flow {flowName}"
-  if b.interfaces.any (·.kind == "api") then
-    throw "the binding: flow emit writes no API in Rust yet. Leave the API out of interfaces"
   let digest := digestOf file
   let emitted := flowsFor flows top
   let commands ← checkCommands b flows emitted
+  let served ← checkApi b flows emitted
   let mods := flowMods emitted
   let lib := libName b.package
   let ds ← calledProvided emitted
@@ -177,7 +176,7 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   let rs := fun (text : String) => headerLine digest ++ "\n" ++ text
   let packageVersion := s!"0.0.0+{(digest.take 12).toString}"
   -- A layer's crates are behind its feature, which is on unless whoever builds the package turns it off.
-  let layers : List Layer := (if commands.isEmpty then [] else [cliLayer])
+  let layers : List Layer := (if commands.isEmpty then [] else [cliLayer]) ++ (if served.isSome then [apiLayer] else [])
   let needed := sortedNames (["num-bigint"] ++ ds.flatMap (fun d => ((defaultOf b d.name).map (·.crates)).getD []))
   let crateLine := fun (c : String) => s!"{c} = \"={(crates.lookup c).getD "0.0.0"}\""
   let cargo := "\n".intercalate ([
@@ -188,6 +187,7 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     ++ devTable layers ++ [""])
   let exportNames := sortedNames (exports.flatMap (fun e => [e.name] ++ (if e.flows.length > 1 then [exportTrait e] else [])))
   let libText := "\n".intercalate ([s!"//! {docText b.package}: the flow {docText top.name} as a Rust library.", "#![forbid(unsafe_code)]", ""]
+    ++ (if served.isSome then ["#[cfg(feature = \"api\")]", "pub mod api;"] else [])
     ++ (if written.isEmpty then [] else ["pub mod bodies;"]) ++ (if commands.isEmpty then [] else ["#[cfg(feature = \"cli\")]", "pub mod cli;"])
     ++ ["pub mod codec;"] ++ (if exports.isEmpty then [] else ["pub mod exports;"])
     ++ ["/// A module for each flow.", "pub mod flows {"] ++ (sortedNames (emitted.map (fun f => flowMod mods f.name))).map (fun m => s!"    pub mod {ident m};")
@@ -246,6 +246,11 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
       ⟨"tests/cli.rs", rs (cliTestModule lib flows commands), false⟩]
       ++ commands.map (fun c => ⟨binPath c, rs (binModule lib c), false⟩)
       ++ commands.map (fun c => ⟨s!"tests/fixtures/cli/{c.name}.json", jsonFile digest (cliFixtures flows c (runsOf c.flow)), false⟩)
+  if let some a := served then
+    let document := (openApi (typeNames nm) flows a packageVersion).setObjVal! "x-generated" (generatedJson digest)
+    files := files ++ [⟨"src/api.rs", rs (apiModule b mods a inputOf), false⟩, ⟨"src/openapi.json", document.pretty ++ "\n", false⟩,
+      ⟨"tests/api.rs", rs (apiTestModule lib b flows a), false⟩,
+      ⟨s!"tests/fixtures/api/{b.package}.json", jsonFile digest (apiFixtures flows a allRuns), false⟩]
   -- What whoever writes the rest is told: each node with no transform and each interface with no default, with its
   -- directions. It is prose for a reader, and decides no byte of the code.
   let toldJson := fun (ts : List Term) => Json.arr (ts.map (fun t =>
