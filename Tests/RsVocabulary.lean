@@ -21,9 +21,9 @@ def read (j : Json) : Except String Emit.Binding := Emit.Binding.read "x.json" (
 def run : IO Unit := do
   let v := Emit.Rs.vocabulary
   expectEq "Rust's rows are its determined directions, each with its slot" (v.rows.map (fun r => (r.term, r.slot, r.interface)))
-    [("flow-bind-rs:cargo", "layout", none), ("flow-bind-rs:cargo-test", "tests", none),
+    [("flow-bind-rs:axum", "api", none), ("flow-bind-rs:cargo", "layout", none), ("flow-bind-rs:cargo-test", "tests", none),
      ("flow-bind-rs:chrono-tz-earlier-instant", "provides", none), ("flow-bind-rs:chrono-tz-later-instant", "provides", none),
-     ("flow-bind-rs:flate2-crate", "provides", none), ("flow-bind-rs:regex-crate", "provides", none),
+     ("flow-bind-rs:clap", "command", none), ("flow-bind-rs:flate2-crate", "provides", none), ("flow-bind-rs:regex-crate", "provides", none),
      ("flow-bind-rs:rust-2021", "language", none), ("flow-bind-rs:rust-api-guidelines", "naming", none),
      ("flow-bind-rs:sha2-crate", "provides", none), ("flow-bind-rs:standard-library", "provides", none)]
   expectEq "it is the vocabulary of its language direction" ((Emit.vocabularyOf "flow-bind-rs:rust-2021").map (·.group)) (some "flow-bind-rs")
@@ -42,8 +42,9 @@ def run : IO Unit := do
      "float.sub", "float.to_decimal", "hash.sha256", "regex.matches", "regex.replace", "zone.to_instant", "zone.to_local"]
   -- A package's name
   expectEq "a name in capitals, a reserved word, an empty name and one that starts with a digit are refused"
-    (["Fading-Echo", "match", "", "9lives", "self", "regex", "num_bigint", "a b"].map (fun p => (v.refusesPackage p).isSome))
-    [true, true, true, true, true, true, true, true]
+    (["Fading-Echo", "match", "", "9lives", "self", "regex", "num_bigint", "a b", "clap", "axum", "tokio", "tower", "http-body-util"].map
+      (fun p => (v.refusesPackage p).isSome))
+    [true, true, true, true, true, true, true, true, true, true, true, true, true]
   expectEq "the nine packages' names pass"
     (["fading-echo", "shapes", "ops", "corpus-check", "order", "loan-approval", "label", "zones", "zones_later"].filter (fun p => (v.refusesPackage p).isSome)) []
   expectError "the refusal says the rule" (read (binding profile "Fading-Echo")) ["Fading-Echo", "Rust", "small letters", "starting with a letter"]
@@ -58,8 +59,37 @@ def run : IO Unit := do
     ["flow-bind-py:standard-library", "flow-bind-rs"]
   expectError "and as a body's direction"
     (read (binding (profile [("bodies", .arr #[term "flow-bind-py:no-network" "body" "instructed"])]))) ["flow-bind-py:no-network", "flow-bind-rs"]
-  expectError "a command has no direction of Rust's yet"
-    (read (binding (profile [("command", rs "clap" "command")]))) ["flow-bind-rs:clap"]
+  -- The command and the API
+  let op := Json.mkObj [("flow", .str "echo-text")]
+  let interface := fun (kind name : String) => Json.mkObj [("kind", .str kind), ("name", .str name), ("operations", .arr #[op])]
+  let bound := fun (fields : List (String × Json)) (interfaces : List Json) =>
+    read (Json.mkObj [("binding", .str "echo-rust"), ("flow", .str "echo-text"), ("package", .str "fading-echo"),
+      ("profile", profile fields), ("interfaces", .arr interfaces.toArray)])
+  let both := [("command", rs "clap" "command"), ("api", rs "axum" "api")]
+  expectEq "a profile takes clap for its command and axum for its API"
+    ((read (binding (profile both))).toOption.map (fun b => (b.profile.command.map (·.term), b.profile.api.map (·.term))))
+    (some (some "flow-bind-rs:clap", some "flow-bind-rs:axum"))
+  expectEq "and a binding with both directions has its command and its API"
+    ((bound both [interface "command" "fading-echo", interface "api" "Fading echo"]).toOption.map (fun b => b.interfaces.map (·.kind)))
+    (some ["command", "api"])
+  expectError "a binding with a command and no command direction is refused"
+    (bound [("api", rs "axum" "api")] [interface "command" "fading-echo"]) ["the command fading-echo", "rust-library", "no command direction"]
+  expectError "a binding with an API and no api direction is refused"
+    (bound [("command", rs "clap" "command")] [interface "api" "Fading echo"]) ["the API Fading echo", "rust-library", "no api direction"]
+  expectError "clap is no direction for an API"
+    (read (binding (profile [("api", rs "clap" "api")]))) ["flow-bind-rs:clap", "command", "api"]
+  expectError "and axum is none for a command"
+    (read (binding (profile [("command", rs "axum" "command")]))) ["flow-bind-rs:axum", "api", "command"]
+  expectError "a direction of a slot the profile doesn't give it in is refused"
+    (read (binding (profile [("command", rs "cargo" "command")]))) ["flow-bind-rs:cargo", "layout", "command"]
+  expectError "Python's command direction is refused as a Rust profile's"
+    (read (binding (profile [("command", term "flow-bind-py:argparse" "command" "determined")]))) ["flow-bind-py:argparse", "flow-bind-rs"]
+  expectError "and Python's API direction"
+    (read (binding (profile [("api", term "flow-bind-py:fastapi" "api" "determined")]))) ["flow-bind-py:fastapi", "flow-bind-rs"]
+  expectError "and JavaScript's"
+    (read (binding (profile [("command", term "flow-bind-js:node-22" "command" "determined")]))) ["flow-bind-js:node-22", "flow-bind-rs"]
+  expectError "an instructed direction decides no command"
+    (read (binding (profile [("command", term "flow-bind-rs:my-own" "command" "instructed")]))) ["flow-bind-rs:my-own", "instructed", "command"]
   -- What can't answer an interface
   let provides := fun (i name : String) => read (binding (profile [("provides", Json.mkObj [(i, rs name "provides")])]))
   expectError "the standard library answers only floats" (provides "regex.matches" "standard-library")

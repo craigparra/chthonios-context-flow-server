@@ -2,7 +2,11 @@
 //! shapes: the flow json as a Rust library.
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "api")]
+pub mod api;
 pub mod bodies;
+#[cfg(feature = "cli")]
+pub mod cli;
 pub mod codec;
 /// A module for each flow.
 pub mod flows {

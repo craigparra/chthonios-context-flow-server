@@ -78,13 +78,16 @@ def runPackage : IO Unit := do
   check "no file of the echo is made once" (files.all (fun f => !f.once && !Emit.Rs.isBody f.path))
   let cargo := text files "Cargo.toml"
   check "Cargo.toml names the package and its library" (has cargo "name = \"fading-echo\"" && has cargo "name = \"fading_echo\"")
-  check "and num-bigint with its exact version, and no other crate"
-    (has cargo "[dependencies]\nnum-bigint = \"=0.5.1\"\n" && !has cargo "regex" && !has cargo "serde")
+  check "and num-bigint with its exact version, and no crate that answers an interface"
+    (has cargo "\nnum-bigint = \"=0.5.1\"\n" && !has cargo "regex" && !has cargo "serde")
   let sources := files.filter (fun f => f.path.startsWith "src/")
   check "the library forbids unsafe code" (has (text files "src/lib.rs") "#![forbid(unsafe_code)]")
+  -- A module's own tests may panic: the API's makes a run panic to see the 500. What is above them may not.
+  let shipped := fun (f : Emit.File) => ((f.content.splitOn "\n#[cfg(test)]\n").headD "")
   check "and holds none, and nothing that panics"
-    (sources.all (fun f => !has f.content "unsafe {" && !has f.content "unsafe fn" && !has f.content ".unwrap()" && !has f.content ".expect("
-      && !has f.content "panic!(" && !has f.content "todo!(" && !has f.content "unimplemented!(" && !has f.content "unreachable!("))
+    (sources.all (fun f => !has f.content "unsafe {" && !has f.content "unsafe fn" && !has (shipped f) ".unwrap()" && !has (shipped f) ".expect("
+      && !has (shipped f) "panic!(" && !has f.content "todo!(" && !has f.content "unimplemented!(" && !has f.content "unreachable!("))
+  check "only the API's module has tests of its own beside it" ((sources.filter (fun f => has f.content "#[cfg(test)]")).map (·.path) == ["src/api.rs"])
   check "a record is a struct that derives Clone, Debug and PartialEq"
     (has (text files "src/types.rs") "#[derive(Clone, Debug, PartialEq)]\npub struct SplitTextInput {\n    pub text: String,\n    pub delimiter: Option<String>,\n    pub separator: Option<String>,\n}")
   check "a union is an enum, and the same structure shares a type"
@@ -95,11 +98,6 @@ def runPackage : IO Unit := do
       && has (text files "src/exports.rs") "impl EchoInput for types::SplitTextInput {"
       && has (text files "src/exports.rs") "impl EchoInput for types::FadeInput {")
   golden "fading-echo" files
-  let echo ← flowsOf "examples/fading-echo.json"
-  let bound := (Emit.Binding.read "x" (some (← readFile "examples/bindings/rs/fading-echo.json"))).toOption.getD { package := "x" }
-  expectError "a binding of Rust with a command is refused until Rust has one"
-    ((Emit.Rs.package (← readFile "examples/fading-echo.json") echo "echo-text"
-      { bound with interfaces := [{ kind := "command", name := "echo", operations := [] }] } "sound").map (·.length)) ["no command or API"]
   for (name, source) in Emit.Rs.runtimeSources do
     expectEq s!"the generator holds Emit/Rs/runtime/{name} as it is. Build Emit.Rs.Runtime again after a change to it"
       (source == (← IO.FS.readFile s!"Emit/Rs/runtime/{name}")) true

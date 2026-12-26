@@ -11,13 +11,13 @@
      "label": "supplied",
      "comment":
      "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]}],
- "profile": "rust-library",
+ "profile": "rust-interfaces",
  "generated":
  {"note": "Change the flow or the binding, and emit again.",
   "graph": "b68bb01ee9813bf0f74addb1b516fbd035c6284c43908493e340bec0fb727226",
   "generator": "0.3.0",
   "by": "flow emit"},
- "digest": "adbdb72d64c390c71fdc0928ecbf3d6439d86ccd022da49d7cc59ce4f3aede3d",
+ "digest": "a4e3af77565aadc0d8e140d11baa3f6ad0c9d41de755037f33d1a425496d60de",
  "bodies":
  [{"node": "pick",
    "kind": "relation",

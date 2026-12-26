@@ -13,8 +13,19 @@ def restSource : String := include_str "runtime/rest.rs"
 /-- The part of `tests/common/mod.rs` that is the same in every package. -/
 def commonSource : String := include_str "runtime/common.rs"
 
+/-- The part of `cli.rs` that is the same in every package: how a command's arguments become its flow's input, and
+how a rest becomes what the command writes and its exit code. -/
+def cliSource : String := include_str "runtime/cli.rs"
+/-- The part of `tests/cli.rs` that is the same in every package. -/
+def cliTestSource : String := include_str "runtime/cli_test.rs"
+/-- What every package's `api.rs` holds, whatever its routes. -/
+def apiSource : String := include_str "runtime/api.rs"
+/-- What every package's `tests/api.rs` holds, whatever its routes. -/
+def apiTestSource : String := include_str "runtime/api_test.rs"
+
 /-- Each file of the runtime, by its name under `Emit/Rs/runtime/`. -/
 def runtimeSources : List (String × String) :=
-  [("json.rs", jsonSource), ("rt.rs", rtSource), ("ops.rs", opsSource), ("rest.rs", restSource), ("common.rs", commonSource)]
+  [("json.rs", jsonSource), ("rt.rs", rtSource), ("ops.rs", opsSource), ("rest.rs", restSource), ("common.rs", commonSource),
+   ("cli.rs", cliSource), ("cli_test.rs", cliTestSource), ("api.rs", apiSource), ("api_test.rs", apiTestSource)]
 
 end Emit.Rs

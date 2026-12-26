@@ -1,0 +1,56 @@
+{"x-generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "35cdc2471cc9da429fac8983e6d07fec99d4077b67a63eb9eb16d7201779a1fb",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "paths":
+ {"/corpus-check":
+  {"post":
+   {"summary": "Runs the flow corpus-check.",
+    "responses":
+    {"501":
+     {"description":
+      "The flow rests where nothing answers yet. The body says where.",
+      "content": {"application/json": {"schema": {"type": "object"}}}},
+     "422":
+     {"description": "The input isn't of the flow's input type.",
+      "content":
+      {"application/json":
+       {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+     "415":
+     {"description":
+      "The request's content type isn't one the operation takes.",
+      "content":
+      {"application/json":
+       {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+     "202":
+     {"description":
+      "The flow rests without ending: it waits, or it handed off. The body says where.",
+      "content": {"application/json": {"schema": {"type": "object"}}}}},
+    "requestBody":
+    {"required": true,
+     "content":
+     {"application/json":
+      {"schema": {"$ref": "#/components/schemas/CheckCorpusInput"}}}},
+    "operationId": "corpus_check"}}},
+ "openapi": "3.1.0",
+ "info": {"version": "0.0.0+35cdc2471cc9", "title": "Corpus check"},
+ "components":
+ {"schemas":
+  {"Problem":
+   {"type": "object",
+    "required": ["detail"],
+    "properties":
+    {"detail":
+     {"type": "array",
+      "items":
+      {"type": "object",
+       "required": ["type", "loc", "msg"],
+       "properties":
+       {"type": {"type": "string"},
+        "msg": {"type": "string"},
+        "loc": {"type": "array"}}}}}},
+   "CheckCorpusInput":
+   {"type": "object",
+    "required": ["corpus"],
+    "properties": {"corpus": {"type": "string"}}}}}}

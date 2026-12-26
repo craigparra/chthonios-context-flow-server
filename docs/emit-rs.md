@@ -1,9 +1,10 @@
-# Emit a flow as a Rust library
+# Emit a flow as a Rust package
 
 `flow emit` writes a Rust package when its binding's profile names `flow-bind-rs:rust-2021`. The generator is
 `Emit/Rs/`. Read [Emit a flow in another language](emit-a-language.md) first: it gives the rule every generator keeps.
 
-A Rust package is a library. A binding of Rust with `interfaces`, a `command` or an `api` is refused.
+A Rust package is a library. A binding that names a command adds [a command](#a-command) over it, and one that names
+an API adds [an API](#an-api). Each is a thin layer: the library names neither, and builds without them.
 
 ## Emit and test
 
@@ -47,6 +48,7 @@ change to one of those files. A test says so, and this builds the module again:
 |---|---|
 | `Cargo.toml` | The package, its library and its crates, each with an exact version |
 | `src/lib.rs` | The modules, and `#![forbid(unsafe_code)]` |
+| `src/cli.rs`, `src/bin/`, `src/api.rs`, `src/openapi.json` | [A command](#a-command) and [an API](#an-api), where the binding names one |
 | `src/types.rs` | A struct for each record and an enum for each union |
 | `src/codec.rs` | Each type's JSON, and `from_text` and `to_text` |
 | `src/flows/<flow>.rs` | A function for each node and each edge, and `run` |
@@ -110,6 +112,21 @@ The reader differs from Lean's in two limits, so that no text can exhaust the st
 
 `tests/runtime.rs` holds the reader to both.
 
+A number is kept as it was written: its digits and its power of ten. Reading one computes nothing, so a number that
+no typed field asks for costs its length. A typed field does the work when it reads the number.
+
+The library itself still accepts all of this, since a flow's own values may be large:
+
+- A number of any length. An `Int` field that reads one of two million digits converts every digit.
+- An exponent up to 100,000. An `Int` or a `Float64` field that reads `1e100000` computes that power of ten.
+- A `Json` field holds a number written out in full, as Lean writes it. `1e9999` in a `Json` field is 10,000
+  characters.
+
+Whoever passes the library text from a stranger calls `json::bounded` on it first, as the command and the API do. It
+refuses a number of more than 4,300 digits and an exponent of five digits or more, which are the limits of Python's
+layers. It reads the text once and computes nothing. A flow with a `Json` field in its input is still given what a
+request holds, written out, so a deployment that serves one sets a smaller body limit.
+
 `upper` and `lower` change only `a` to `z`. The calendar is the runtime's own code.
 
 ## Directions
@@ -122,6 +139,8 @@ A binding takes the standard profile's directions unless it names others.
 | `flow-bind-rs:rust-api-guidelines` | naming | Modules, functions and fields in `snake_case`, types and variants in `CamelCase` |
 | `flow-bind-rs:cargo` | layout | A Cargo library, with `num-bigint` at `=0.5.1` |
 | `flow-bind-rs:cargo-test` | tests | Tests for Cargo's own runner, with no crate added |
+| `flow-bind-rs:clap` | command | A command line with `clap` at `=4.6.10`, behind the feature `cli` |
+| `flow-bind-rs:axum` | api | A router with `axum` at `=0.8.9` and `tokio` at `=1.55.0`, behind the feature `api`. Its tests add `tower` at `=0.5.3` and `http-body-util` at `=0.1.5` |
 | `flow-bind-rs:standard-library` | provides | Answers `float.*` with `f64` |
 | `flow-bind-rs:regex-crate` | provides | Answers `regex.*` with `regex` at `=1.13.2` |
 | `flow-bind-rs:sha2-crate` | provides | Answers `hash.sha256` with `sha2` at `=0.11.3` |
@@ -178,6 +197,193 @@ stream ends, whatever the size, so a caller that inflates bytes it doesn't trust
 - Before a zone's first rule, the answer is the zone's local mean time, as the zone's data gives it. Noon on 1 July
   1800 in `America/New_York` is `1800-07-01T16:56:02Z`.
 - A zone the crate doesn't have gives none, and so does a local time that the clocks skip.
+
+## A command
+
+A profile that takes `flow-bind-rs:clap` for `command` lets its binding name commands. Each command is a binary of
+the package, a function in the library's module `cli`, and a file of cases.
+
+| Path | Holds |
+|---|---|
+| `src/cli.rs` | A function for each command, named after it: `cli::fading_echo` for `fading-echo` |
+| `src/bin/<command>.rs` | The binary. It calls the command's function and exits with its code |
+| `tests/cli.rs` | The command's tests |
+| `tests/fixtures/cli/<command>.json` | Lean's cases: the arguments, standard input, the exit code and what is written |
+
+A command's function takes the arguments without the program's name, and standard input, output and error. It gives
+the exit code. It exits nothing and reads no environment, so a test calls it in its own process.
+
+```rust
+pub fn fading_echo<I, T>(args: I, stdin: &mut dyn Read, stdout: &mut dyn Write, stderr: &mut dyn Write) -> i32
+```
+
+The command reads its arguments as [Python's command](../README.md#an-interface) does: a switch for each field,
+`--json` and `--input FILE` for the whole input as JSON, and the content field's text after the switches or on
+standard input. A switch given twice takes the last value. JSON from a stranger is held to
+[a request's limits](#types) before it is read. The exit codes are the same:
+
+| Code | Means |
+|---|---|
+| 0 | The flow ended, or handed off quietly. A quiet handoff writes nothing |
+| 1 | The flow ended in a case the binding lists under `fails`, or the result couldn't be written |
+| 2 | The arguments are wrong. clap writes the message |
+| 3 | The input isn't the flow's input: not UTF-8, not JSON, or of another type |
+| 4 | The run rests without ending |
+| 5 | The run reached a body that isn't written. The message names the node |
+| 141 | Nobody reads the output |
+
+The help is clap's, so its text differs from Python's. clap's `--version` is off. `--help` beside a switch the
+command hasn't gives the help and 0, as Python's does.
+
+clap reads some arguments as argparse doesn't:
+
+- `--count -1e3` gives the field `-1e3`. Python's command takes `-1e3` for a switch and gives 2.
+- `--count -.5` is 2, since clap takes `-.` for a switch. Python's gives 3: `-.5` isn't JSON.
+- The content's words may have switches between them: `a --flag b` is the content `a b`. Python's gives 2.
+- `--help` gives 0 even where its text can't be written, as to a full disk.
+
+A command runs with `Context::standard()`. Where the package has an interface with no default, the command gives it
+no answer, and a run that calls it rests with code 4.
+
+Run the echo's command in the image:
+
+```sh
+. tools/lang-images.env
+docker run --rm -v flow-cargo-rs:/usr/local/cargo/registry -v flow-target-rs:/target \
+  -e CARGO_TARGET_DIR=/target/fading-echo -v "$PWD/examples/emitted/rs/fading-echo":/package:ro "$RS_IMAGE" \
+  sh -c "rm -rf /work && cp -r /package /work && cd /work && cargo run --quiet --bin fading-echo -- --separator ', ' 'hello there world'"
+```
+
+It prints:
+
+```text
+hello there world, hello there, hello
+```
+
+clap is built with its features `error-context`, `help`, `std` and `usage` only, so it writes no colour.
+
+## An API
+
+A profile that takes `flow-bind-rs:axum` for `api` lets its binding name an API. The API is a function that gives an
+axum `Router`. It binds no port: whoever calls it serves the router.
+
+| Path | Holds |
+|---|---|
+| `src/api.rs` | `router`, a function for each operation, and `OPENAPI` |
+| `src/openapi.json` | The description, which the generator writes from the flows' types |
+| `tests/api.rs` | The API's tests. They call the router in their own process and bind no port |
+| `tests/fixtures/api/<package>.json` | Lean's cases: the request, the status and the body |
+
+```rust
+pub fn router<P, S>(provided: P, supplied: S) -> Router
+where
+    P: Provided + Send + Sync + 'static,
+    S: Supplied + Send + Sync + 'static,
+```
+
+`provided` answers the provided interfaces, and `supplied` answers for the effect and relation nodes. Pass the
+library's `Standard`, where the package has one, and `Bodies`, or your own. The router keeps both, and each request's
+run borrows them as its `Context`.
+
+The routes are `POST /<flow>` for each operation and `GET /openapi.json`. A request and a reply are as
+[Python's API](../README.md#an-api) has them:
+
+| Status | Means |
+|---|---|
+| 200 | The flow ended. The body is the rest as JSON, or an ending's plain field as `text/plain` |
+| 202 | The run rests without ending: it waits, or it handed off |
+| 204 | A quiet handoff. There is no body |
+| 400 | The flow ended in a case the binding lists under `fails` |
+| 404, 405 | No such path, or a method the path doesn't take |
+| 413 | The body is larger than the router takes |
+| 415 | The content type isn't one the operation takes |
+| 422 | The body or a query parameter isn't the flow's input, or holds a number beyond [a request's limits](#types). `detail` says which and why |
+| 500 | The run panicked, as a body someone wrote might. The server goes on |
+| 501 | The run rests where nothing answers, or reached a body that isn't written. The message names the node |
+
+A handler takes the request's bytes and reads them with the package's own reader of JSON. It never uses axum's `Json`
+or `Query`, and the package's own code uses no `serde`. axum itself brings `serde_core`.
+
+A run is computed on tokio's blocking pool, so a body that waits holds none of the server's own threads. The router
+must be served on a tokio runtime.
+
+### Serve it
+
+The package names axum without its default features, so a binary that serves the router adds `tokio` and `http1` to
+axum, and `net` to tokio:
+
+```toml
+[dependencies]
+fading-echo = { path = "../fading-echo", default-features = false, features = ["api"] }
+axum = { version = "=0.8.9", default-features = false, features = ["tokio", "http1"] }
+tokio = { version = "=1.55.0", features = ["rt", "net"] }
+```
+
+```rust
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_io().build()?;
+    runtime.block_on(async {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:3000").await?;
+        axum::serve(listener, fading_echo::api::router(fading_echo::Standard, fading_echo::Bodies)).await?;
+        Ok(())
+    })
+}
+```
+
+Served so in the image, with `curl` in the same container:
+
+```text
+$ curl -X POST 'http://127.0.0.1:3000/echo-text?separator=%2C+' -H 'content-type: text/plain' --data-binary 'hello there world'
+200 text/plain; charset=utf-8
+hello there world, hello there, hello
+$ curl -X POST http://127.0.0.1:3000/echo-text -H 'content-type: application/json' -d '{"text":5}'
+422 application/json
+{"detail":[{"loc":["body"],"msg":"field text: expected Text, got 5","type":"value_error"}]}
+```
+
+### What a deployment may set
+
+- **The size of a body.** The router takes up to 2 MiB, which is axum's default. Add
+  `axum::extract::DefaultBodyLimit::max(bytes)` as a layer to change it.
+- **Everything about serving.** The address, TLS, timeouts, logging and how many requests run at once belong to the
+  binary that serves the router. Add them as tower layers. The package sets none: a run has no time limit of its own.
+  Runs are on tokio's blocking pool, which has 512 threads unless the runtime's builder sets `max_blocking_threads`,
+  and a queue with no limit behind them. A deployment that must shed load adds a concurrency limit or a timeout.
+- **The answers.** Pass `router` your own `Provided` and `Supplied`.
+
+A deployment can't change a route, a status or a body's shape. Change the binding and emit again.
+
+### Where it differs from Python's
+
+- `router` is a function, and Python's `app` is a value. Python builds its own answers, and Rust is given them.
+- There is no `/docs` page. `GET /openapi.json` serves the description.
+- A path with a slash after it is 404. FastAPI redirects it.
+- A body over 2 MiB is 413. FastAPI sets no limit of its own.
+- The package's codec is the only reader of a body. A value of the wrong type is 422 with `loc` `["body"]`, and
+  the message names the field. Python's models give the field in `loc`.
+- A number of a request is held to Python's limits: 4,300 digits, and an exponent of four. Python counts the digits
+  of a whole number only, and Rust counts those of any number, so a decimal with more than 4,300 places is 422 here.
+- Text nested up to 513 levels is read, where nothing reads the field it is in. Python refuses it far sooner: 500
+  levels in a field the flow doesn't have are 422 there and are read past here.
+- A lone surrogate written as `\ud800` in a body is read as U+FFFD. Python's API gives 422.
+- A path with a letter, a digit, `-`, `.`, `_` or `~` escaped is the same path, as in Python's. Any other escape
+  stays as it is written: `/echo-text%2F` is 404.
+- The description names its schemas with Rust's types. A case's value has the name of its struct.
+- The query is read by the module's own code. `&` separates, `+` is a space, and the last of a name is taken.
+
+## Features
+
+Each layer's crates are behind a feature: `cli` for the command and `api` for the API. A feature is on by default
+when the binding names its layer. Build the library alone with `cargo build --lib --no-default-features`: it then
+builds no clap, no axum, no tokio and no binary. `cargo test --no-default-features` runs the library's tests. It
+still builds tower and http-body-util where the binding names an API, since Cargo has no feature for a
+dev-dependency.
+
+## A binary and no Cargo.lock
+
+A package has no `Cargo.lock`. A binary built from it takes whatever versions Cargo chooses that day for the crates
+that clap, axum and tokio depend on, so two builds of one package can hold different code. Whoever ships a binary
+keeps a `Cargo.lock` with their own build and builds with `cargo build --locked`.
 
 ## What a reader may edit
 

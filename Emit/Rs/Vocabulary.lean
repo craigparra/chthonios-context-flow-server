@@ -12,7 +12,8 @@ def rsKeywords : List String :=
 
 /-- The crates a direction can add to a package, each with its exact version. -/
 def crates : List (String × String) :=
-  [("chrono", "0.4.46"), ("chrono-tz", "0.10.4"), ("flate2", "1.1.11"), ("num-bigint", "0.5.1"), ("regex", "1.13.2"), ("sha2", "0.11.3")]
+  [("axum", "0.8.9"), ("chrono", "0.4.46"), ("chrono-tz", "0.10.4"), ("clap", "4.6.10"), ("flate2", "1.1.11"),
+   ("http-body-util", "0.1.5"), ("num-bigint", "0.5.1"), ("regex", "1.13.2"), ("sha2", "0.11.3"), ("tokio", "1.55.0"), ("tower", "0.5.3")]
 
 /-- Each family of interfaces, and the direction that answers it when a profile names none. -/
 def families : List (String × String) :=
@@ -61,10 +62,12 @@ def packageFor (name : String) : String :=
 def vocabulary : Vocabulary :=
   { language := "flow-bind-rs:rust-2021", group := "flow-bind-rs", word := "rust",
     rows := [
+      ⟨"flow-bind-rs:axum", "api", none⟩,
       ⟨"flow-bind-rs:cargo", "layout", none⟩,
       ⟨"flow-bind-rs:cargo-test", "tests", none⟩,
       ⟨"flow-bind-rs:chrono-tz-earlier-instant", "provides", none⟩,
       ⟨"flow-bind-rs:chrono-tz-later-instant", "provides", none⟩,
+      ⟨"flow-bind-rs:clap", "command", none⟩,
       ⟨"flow-bind-rs:flate2-crate", "provides", none⟩,
       ⟨"flow-bind-rs:regex-crate", "provides", none⟩,
       ⟨"flow-bind-rs:rust-2021", "language", none⟩,

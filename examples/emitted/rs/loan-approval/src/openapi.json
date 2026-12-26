@@ -1,0 +1,115 @@
+{"x-generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "0cbf35bee7964080b5b38ed1e8b21d11940bd3307a1c3ce0260b09f0ef81f90a",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "paths":
+ {"/loan-approval":
+  {"post":
+   {"summary": "Runs the flow loan-approval.",
+    "responses":
+    {"501":
+     {"description":
+      "The flow rests where nothing answers yet. The body says where.",
+      "content": {"application/json": {"schema": {"type": "object"}}}},
+     "422":
+     {"description": "The input isn't of the flow's input type.",
+      "content":
+      {"application/json":
+       {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+     "415":
+     {"description":
+      "The request's content type isn't one the operation takes.",
+      "content":
+      {"application/json":
+       {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+     "202":
+     {"description":
+      "The flow rests without ending: it waits, or it handed off. The body says where.",
+      "content": {"application/json": {"schema": {"type": "object"}}}},
+     "200":
+     {"description": "The flow ended.",
+      "content":
+      {"application/json":
+       {"schema":
+        {"oneOf":
+         [{"type": "object",
+           "required": ["ended", "case", "value"],
+           "properties":
+           {"value": {"$ref": "#/components/schemas/DeclinedValue"},
+            "ended": {"const": "assess"},
+            "case": {"const": "Declined"}}},
+          {"type": "object",
+           "required": ["ended", "case", "value"],
+           "properties":
+           {"value": {"$ref": "#/components/schemas/EligibleValue"},
+            "ended": {"const": "approve"},
+            "case": {"const": "Approved"}}}]}}}}},
+    "requestBody":
+    {"required": true,
+     "content":
+     {"application/json":
+      {"schema": {"$ref": "#/components/schemas/AssessInput"}}}},
+    "operationId": "loan_approval"}}},
+ "openapi": "3.1.0",
+ "info": {"version": "0.0.0+0cbf35bee796", "title": "Loan approval"},
+ "components":
+ {"schemas":
+  {"Reason":
+   {"oneOf":
+    [{"type": "object",
+      "required": ["tag"],
+      "properties": {"tag": {"const": "UnderAge"}}},
+     {"type": "object",
+      "required": ["tag"],
+      "properties": {"tag": {"const": "HasDefault"}}},
+     {"type": "object",
+      "required": ["tag"],
+      "properties": {"tag": {"const": "FigureNotPossible"}}},
+     {"type": "object",
+      "required": ["tag"],
+      "properties": {"tag": {"const": "TooLittleToSpare"}}}]},
+   "Problem":
+   {"type": "object",
+    "required": ["detail"],
+    "properties":
+    {"detail":
+     {"type": "array",
+      "items":
+      {"type": "object",
+       "required": ["type", "loc", "msg"],
+       "properties":
+       {"type": {"type": "string"},
+        "msg": {"type": "string"},
+        "loc": {"type": "array"}}}}}},
+   "EligibleValue":
+   {"type": "object",
+    "required": ["amount", "repayment", "spare"],
+    "properties":
+    {"spare": {"type": "string", "format": "decimal"},
+     "repayment": {"type": "string", "format": "decimal"},
+     "amount": {"type": "string", "format": "decimal"}}},
+   "DeclinedValue":
+   {"type": "object",
+    "required": ["reasons"],
+    "properties":
+    {"reasons":
+     {"type": "array", "items": {"$ref": "#/components/schemas/Reason"}}}},
+   "AssessInput":
+   {"type": "object",
+    "required":
+    ["age",
+     "defaults",
+     "income",
+     "expenses",
+     "commitments",
+     "amount",
+     "repayment"],
+    "properties":
+    {"repayment": {"type": "string", "format": "decimal"},
+     "income": {"type": "string", "format": "decimal"},
+     "expenses": {"type": "string", "format": "decimal"},
+     "defaults": {"type": "integer", "minimum": 0, "maximum": 255},
+     "commitments": {"type": "string", "format": "decimal"},
+     "amount": {"type": "string", "format": "decimal"},
+     "age": {"type": "integer", "minimum": 0, "maximum": 255}}}}}}
