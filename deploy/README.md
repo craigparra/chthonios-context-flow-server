@@ -18,16 +18,20 @@ Run every command from the root of this repository.
 docker build -t chthonios/context-flow-server:local .
 
 # 2. The flow vocabulary, whose Flow kind has the verbs, and the binding vocabularies: their kinds, and the
-#    Directions that a profile and a binding name. The two namespaces come first, from default/Namespace/index.yaml.
+#    Directions that a profile and a binding name: the core, and each language's. Their namespaces come first, from
+#    default/Namespace/index.yaml.
 (cd ../chthonios-context && .venv/bin/python -I - > /tmp/flow-bind-namespaces.yaml <<'PY'
 import json, yaml
-docs = [d for d in yaml.safe_load_all(open("default/Namespace/index.yaml")) if d and d["metadata"]["name"] in ("flow-bind", "flow-bind-py")]
+docs = [d for d in yaml.safe_load_all(open("default/Namespace/index.yaml")) if d and d["metadata"]["name"].startswith("flow-bind")]
 print("\n---\n".join(json.dumps(d) for d in docs))
 PY
 .venv/bin/python -I tools/apply.py --base http://127.0.0.1:18080/iac /tmp/flow-bind-namespaces.yaml \
   flow/ref-schemas.yaml flow/CustomResourceDefinitions.yaml \
-  flow-bind/ref-schemas.yaml flow-bind/CustomResourceDefinitions.yaml flow-bind-py/CustomResourceDefinitions.yaml \
-  flow-bind/instances.yaml flow-bind-py/instances.yaml)
+  flow-bind/ref-schemas.yaml flow-bind/CustomResourceDefinitions.yaml flow-bind/instances.yaml \
+  flow-bind-py/CustomResourceDefinitions.yaml flow-bind-py/instances.yaml \
+  flow-bind-js/CustomResourceDefinitions.yaml flow-bind-js/instances.yaml \
+  flow-bind-java/CustomResourceDefinitions.yaml flow-bind-java/instances.yaml \
+  flow-bind-rs/CustomResourceDefinitions.yaml flow-bind-rs/instances.yaml)
 
 # 3. The container
 OPENCODE_API_KEY=unused docker compose --env-file ~/.local/share/chthonios-demo/stack.env \
@@ -137,7 +141,7 @@ deploy/e2e.sh
 
 It stores the example flows in a namespace of its own, `flow-e2e`, tests the checks, the verbs and the proofs through
 the Chthonios server, and deletes the namespace. It stores good proofs, wrong ones and ones that cheat, and changes a
-flow under a good proof. It stores the order, whose types are the scalars and a map, and runs it. It stores bindings, emits by their names, changes one and emits again, and makes a direction of its own in the namespace `flow-bind-e2e`, which it also deletes. It runs the echo's command and calls its API from the emitted folder, checks that an API without its direction and one with a flow twice are refused, and checks that a command without its direction, one of two operations and a quiet handoff that is no handoff are each refused. When the agent server is set up to deliver, it asks for the echo's delivery with requests, as the Secretary does, and checks the branch, the record and the failures. It reads the repository inside the agent server's container, and removes its own branch and requests. Otherwise it prints `skipped: delivery`. It takes about five minutes and exits 1 at the first thing that differs.
+flow under a good proof. It stores the order, whose types are the scalars and a map, and runs it. It stores bindings, emits by their names, checks that a binding to a language with no emitter is refused by name and that the server refuses a profile of it that isn't its own, changes one and emits again, and makes a direction of its own in the namespace `flow-bind-e2e`, which it also deletes. It runs the echo's command and calls its API from the emitted folder, checks that an API without its direction and one with a flow twice are refused, and checks that a command without its direction, one of two operations and a quiet handoff that is no handoff are each refused. When the agent server is set up to deliver, it asks for the echo's delivery with requests, as the Secretary does, and checks the branch, the record and the failures. It reads the repository inside the agent server's container, and removes its own branch and requests. Otherwise it prints `skipped: delivery`. It takes about five minutes and exits 1 at the first thing that differs.
 
 ## The Routes
 

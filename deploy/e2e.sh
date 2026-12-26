@@ -120,6 +120,21 @@ orphan = json.loads(json.dumps(binding))
 orphan["metadata"]["name"] = "orphan"
 orphan["spec"]["flow-bind"]["profile"]["name"] = "no-such-profile"
 write("orphan", orphan)
+# The corpus check bound to a language the generator has no emitter for yet, with that language's own profile. Two
+# profiles of it that the server must refuse: with a field it has no direction for, and with another's language.
+def direction(namespace, name):
+    return {"apiVersion": "flow-bind.chthonios.org/v1", "kind": "Direction", "namespace": namespace, "name": name}
+def javascript(name, **more):
+    fields = {"language": direction("flow-bind-js", "node-22"), "component": direction("flow-bind", "library"), **more}
+    return {"apiVersion": "flow-bind-js.chthonios.org/v1", "kind": "Profile", "metadata": {"name": name, "namespace": ns},
+            "spec": {"flow-bind-js": fields}}
+unwritten = json.loads(json.dumps(binding))
+unwritten["metadata"]["name"] = "corpus-check-javascript"
+unwritten["spec"]["flow-bind"]["profile"] = {"apiVersion": "flow-bind-js.chthonios.org/v1", "kind": "Profile", "name": "javascript-library"}
+unwritten["spec"]["flow-bind"].pop("bodies", None)
+write("javascript", javascript("javascript-library"), unwritten)
+write("javascript-with-naming", javascript("javascript-named", naming=direction("flow-bind-py", "pep-8")))
+write("javascript-of-python", javascript("javascript-of-python", language=direction("flow-bind-py", "python-3-12")))
 odd = json.loads(json.dumps(binding))
 odd["metadata"]["name"] = "with-odd"
 odd["spec"]["flow-bind"]["bodies"]["summarise-check"].append(
@@ -254,6 +269,18 @@ asks foreign '{}' '"emits":false'
 # A binding's name is a name: one that ends in a new line isn't looked for.
 verb corpus-check emit '{"binding":"orphan\n"}' 400 'must be the name of a Binding'
 grep -qF 'no-such-profile' "$work/asked.json" || fail "the check doesn't name the profile: $(cat "$work/asked.json")"
+# A language the generator has no emitter for yet. Its profile and a binding to it are stored, and the emit and the
+# check both say which language it is. The server refuses a profile of it that isn't its own.
+apply "$work/javascript.yaml"
+verb corpus-check emit '{"binding":"corpus-check-javascript"}' 400 'flow emit has no emitter for flow-bind-js:node-22 yet'
+asks corpus-check-javascript '{}' '"emits":false'
+grep -qF 'no emitter for flow-bind-js:node-22' "$work/asked.json" || fail "the check doesn't name the language: $(cat "$work/asked.json")"
+[ "$(emitted corpus-check-javascript graph)" = absent ] || fail "a refused emit in another language kept a record"
+for refused in javascript-with-naming javascript-of-python; do
+  code="$(curl -sS -o "$work/apply.txt" -w '%{http_code}' -X POST "$base/resources" -H 'Content-Type: application/yaml' --data-binary "@$work/$refused.yaml")"
+  [ "$code" != 200 ] || fail "the server kept the profile $refused"
+done
+pass "a profile of another language that names what isn't its own is refused when it is written"
 # A direction of this script's own. As it is stored, it is an instruction, and its text reaches the package as written.
 apply "$work/odd-instructed.yaml"
 apply "$work/with-odd.yaml"
