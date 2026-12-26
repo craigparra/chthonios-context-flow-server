@@ -230,13 +230,17 @@ def openApi (nm : TypeNames) (flows : List Flow) (a : Api) (version : String) : 
 /-- What an API refuses, whatever its flows mean: the request, and the status. Every language's API is held to these,
 so an operation with no case still has them. A number of more than 4,300 digits, or with an exponent of five digits
 or more, is refused unread: read exactly, either could hold a worker for a time that grows with its square. -/
-def apiRefusals (a : Api) : List Json :=
+def apiRefusals (a : Api) (runs : List (String × Json)) : List Json :=
   let refusal := fun (name method path : String) (contentType : Option String) (body : String) (status : Nat) =>
     Json.mkObj [("name", .str name), ("method", .str method), ("path", .str path),
       ("contentType", (contentType.map Json.str).getD .null), ("body", .str body), ("status", .num status)]
   let json := some "application/json"
   a.ops.flatMap (fun o =>
     let f := o.fronted.flow.name
+    -- Each number is in a field the flow hasn't, of an input it would take, wherever a run gives one: then only the
+    -- rule about numbers refuses it.
+    let sample := (runs.lookup f).getD .null
+    let nines := String.ofList (List.replicate 4301 '9')
     let isRecord := match o.fronted.start.inTy with
       | .record _ => true
       | _ => false
@@ -244,8 +248,8 @@ def apiRefusals (a : Api) : List Json :=
      refusal s!"{f}-another-content-type" "POST" o.path (some "application/x-www-form-urlencoded") "a=b" 415,
      refusal s!"{f}-not-json" "POST" o.path json "{" 422,
      refusal s!"{f}-empty" "POST" o.path json "" 422,
-     refusal s!"{f}-huge-exponent" "POST" o.path json "[1e2000000]" 422,
-     refusal s!"{f}-long-number" "POST" o.path json ("[" ++ String.ofList (List.replicate 4301 '9') ++ "]") 422]
+     refusal s!"{f}-huge-exponent" "POST" o.path json ((withUnread sample "1e2000000").getD "[1e2000000]") 422,
+     refusal s!"{f}-long-number" "POST" o.path json ((withUnread sample nines).getD s!"[{nines}]") 422]
     ++ (if isRecord then [refusal s!"{f}-not-the-input" "POST" o.path json "[]" 422] else [])
     ++ (if o.fronted.operation.content.isNone then [refusal s!"{f}-text" "POST" o.path (some "text/plain") "a" 415] else []))
   ++ [refusal "no-such-route" "POST" "/no-such-route-as-this" json "{}" 404]
@@ -306,6 +310,6 @@ def apiFixtures (flows : List Flow) (a : Api) (runs : List (String × Json)) : J
             | some t => if carried then [sent "text" "text/plain" query t none true,
                                          sent "text-accept-json" "text/plain" query t (some "application/json") false] else []
             | none => [])))
-  Json.mkObj [("api", .str a.title), ("cases", .arr cases.toArray), ("refusals", .arr (apiRefusals a).toArray)]
+  Json.mkObj [("api", .str a.title), ("cases", .arr cases.toArray), ("refusals", .arr (apiRefusals a runs).toArray)]
 
 end Emit

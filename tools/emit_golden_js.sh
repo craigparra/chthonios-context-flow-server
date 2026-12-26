@@ -18,7 +18,9 @@ source_of() {
     *) echo "tools/emit_golden_js.sh: no flow file is known for the binding $1" >&2; return 1 ;;
   esac
 }
-commands="lake build flow >/dev/null"
+# The program holds the texts under Emit/Js/runtime from when Emit.Js.Runtime was built, and Lake doesn't see a change
+# to one, so that module is built again here.
+commands="rm -f .lake/build/lib/lean/Emit/Js/Runtime.* .lake/build/ir/Emit/Js/Runtime.* && lake build flow >/dev/null"
 for binding in examples/bindings/js/*.json; do
   name="$(basename "$binding" .json)"
   commands="$commands && lake env .lake/build/bin/flow emit $(source_of "$name") --binding $binding --out examples/emitted/js/$name"

@@ -68,6 +68,8 @@ def run : IO Unit := do
              ("\"echo-text-long-number\"", "\"POST\"", "\"application/json\"", "422"),
              ("\"echo-text-not-the-input\"", "\"POST\"", "\"application/json\"", "422"),
              ("\"no-such-route\"", "\"POST\"", "\"application/json\"", "404")]
+  check "a number too large is in a field the flow hasn't, of an input it would take"
+    ((refusalsOf files path).any (fun c => word c "name" == "\"echo-text-long-number\"" && has (word c "body") "x-unread" && has (word c "body") "text"))
   check "an operation that takes no text refuses text" ((refusalsOf taken "tests/fixtures/api/fields_pkg.json").any (fun c =>
     word c "name" == "\"fields-text\"" && word c "status" == "415"))
   check "Python's tests send each refusal" (has (text files "tests/test_api.py") "def test_refusals(self)")

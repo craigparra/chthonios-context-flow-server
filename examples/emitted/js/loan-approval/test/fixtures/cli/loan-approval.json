@@ -4,7 +4,8 @@
    "exit": 2,
    "args": ["--no-such-switch-as-this"]},
   {"stdin": "{", "name": "not-json", "exit": 3, "args": ["--json"]},
-  {"stdin": "[1e2000000]",
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\",\"x-unread\":1e2000000}",
    "name": "huge-exponent",
    "exit": 3,
    "args": ["--json"]},

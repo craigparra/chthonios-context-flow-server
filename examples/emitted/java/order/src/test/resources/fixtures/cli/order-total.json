@@ -4,7 +4,8 @@
    "exit": 2,
    "args": ["--no-such-switch-as-this"]},
   {"stdin": "{", "name": "not-json", "exit": 3, "args": ["--json"]},
-  {"stdin": "[1e2000000]",
+  {"stdin":
+   "{\"id\":\"00000000-0000-0000-0000-000000000000\",\"lines\":[],\"placed\":\"1970-01-01T00:00:00Z\",\"terms\":0,\"x-unread\":1e2000000}",
    "name": "huge-exponent",
    "exit": 3,
    "args": ["--json"]},

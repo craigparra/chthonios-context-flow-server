@@ -8,7 +8,8 @@
    "exit": 2,
    "args": ["--json", "--", "a"]},
   {"stdin": "{", "name": "not-json", "exit": 3, "args": ["--json"]},
-  {"stdin": "[1e2000000]",
+  {"stdin":
+   "{\"delimiter\":null,\"separator\":null,\"text\":\"\",\"x-unread\":1e2000000}",
    "name": "huge-exponent",
    "exit": 3,
    "args": ["--json"]},

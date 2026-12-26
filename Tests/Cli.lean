@@ -138,7 +138,7 @@ def runCases : IO Unit := do
     refused [("\"unknown-switch\"", "[\"--no-such-switch-as-this\"]", "null", "2"),
              ("\"json-beside-content\"", "[\"--json\",\"--\",\"a\"]", "\"{}\"", "2"),
              ("\"not-json\"", "[\"--json\"]", "\"{\"", "3"),
-             ("\"huge-exponent\"", "[\"--json\"]", "\"[1e2000000]\"", "3"),
+             ("\"huge-exponent\"", "[\"--json\"]", js (.str "{\"delimiter\":null,\"separator\":null,\"text\":\"\",\"x-unread\":1e2000000}"), "3"),
              ("\"not-the-input\"", "[\"--json\"]", "\"[]\"", "3")]
   check "a command with no case still has its refusals" (!(refusalsOf corpus "tests/fixtures/cli/corpus-check.json").isEmpty)
   check "Python's tests run each refusal" (has (text files "tests/test_cli.py") "def test_refusals(self)")

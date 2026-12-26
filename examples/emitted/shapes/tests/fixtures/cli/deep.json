@@ -4,7 +4,7 @@
    "exit": 2,
    "args": ["--no-such-switch-as-this"]},
   {"stdin": "{", "name": "not-json", "exit": 3, "args": ["--json"]},
-  {"stdin": "[1e2000000]",
+  {"stdin": "{\"n\":0,\"x-unread\":1e2000000}",
    "name": "huge-exponent",
    "exit": 3,
    "args": ["--json"]},

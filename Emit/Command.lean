@@ -93,17 +93,29 @@ def checkCommands (functionsFor : List String → List String) (b : Binding) (fl
     out := out ++ [{ name := i.name, function, flow := f, start, operation := o, quiet := fronted.quiet, handoffs := fronted.handoffs }]
   pure out
 
+/-- An input a flow would take, as JSON text with one more field, which holds `number` as it is written. A record's
+codec reads past a field it hasn't, so only a rule about the number itself can refuse this. `none` where no run's
+input is a record. -/
+def withUnread (runs : Json) (number : String) : Option String :=
+  let inputs := ((runs.getObjValAs? (Array Json) "cases").toOption.getD #[]).toList.filterMap (fun run => (run.getObjVal? "in").toOption)
+  (inputs.find? (fun j => match j with | .obj _ => true | _ => false)).map (fun j =>
+    let text := j.compress
+    let inner := ((text.drop 1).dropEnd 1).toString
+    "{" ++ inner ++ (if inner.isEmpty then "" else ",") ++ s!"\"x-unread\":{number}" ++ "}")
+
 /-- What a command refuses, whatever its flow means: the arguments and standard input, and the exit code. Nothing is
 written to standard output, and something to standard error. Every language's command is held to these, so a
-command with no case still has them. 2 is for the arguments, and 3 for an input that isn't the flow's. -/
-def cliRefusals (c : Command) : List Json :=
+command with no case still has them. 2 is for the arguments, and 3 for an input that isn't the flow's. The huge
+exponent is in a field the flow hasn't, of an input it would take, wherever a run gives one: then only the rule about
+exponents refuses it. -/
+def cliRefusals (c : Command) (runs : Json) : List Json :=
   let refusal := fun (name : String) (args : List String) (stdin : Json) (code : Nat) =>
     Json.mkObj [("name", .str name), ("args", .arr (args.map Json.str).toArray), ("stdin", stdin), ("exit", .num code)]
   [refusal "unknown-switch" ["--no-such-switch-as-this"] .null 2]
   ++ (if c.operation.content.isSome then [refusal "json-beside-content" ["--json", "--", "a"] (.str "{}") 2] else [])
   ++ [refusal "not-json" ["--json"] (.str "{") 3,
       -- Read exactly, it would take time that grows with the square of the exponent.
-      refusal "huge-exponent" ["--json"] (.str "[1e2000000]") 3]
+      refusal "huge-exponent" ["--json"] (.str ((withUnread runs "1e2000000").getD "[1e2000000]")) 3]
   ++ (if c.isRecord then [refusal "not-the-input" ["--json"] (.str "[]") 3] else [])
 
 /-- `tests/fixtures/cli/<command>.json`: for each run fixture of the command's flow, how it is given to the command and
@@ -155,6 +167,6 @@ def cliFixtures (flows : List Flow) (c : Command) (runs : Json) : Json :=
           | some t => [case_ "words" (args ++ ["--", t]) .null shown]
           | none => []))
   Json.mkObj [("command", .str c.name), ("flow", .str c.flow.name), ("cases", .arr cases.toArray),
-    ("refusals", .arr (cliRefusals c).toArray)]
+    ("refusals", .arr (cliRefusals c runs).toArray)]
 
 end Emit

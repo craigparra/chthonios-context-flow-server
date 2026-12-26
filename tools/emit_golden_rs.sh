@@ -4,7 +4,10 @@
 #   tools/emit_golden_rs.sh
 set -e
 cd "$(dirname "$0")/.."
+# The program holds the texts under Emit/Rs/runtime from when Emit.Rs.Runtime was built, and Lake doesn't see a change
+# to one, so that module is built again here.
 ./dev.sh sh -c '
+  rm -f .lake/build/lib/lean/Emit/Rs/Runtime.* .lake/build/ir/Emit/Rs/Runtime.* &&
   lake build flow >/dev/null &&
   lake env .lake/build/bin/flow emit examples/fading-echo.json echo-text --proofs examples/fading-echo.proofs.json --binding examples/bindings/rs/fading-echo.json --out examples/emitted/rs/fading-echo &&
   lake env .lake/build/bin/flow emit examples/emitted/shapes.json json --allow-open --binding examples/bindings/rs/shapes.json --out examples/emitted/rs/shapes &&
