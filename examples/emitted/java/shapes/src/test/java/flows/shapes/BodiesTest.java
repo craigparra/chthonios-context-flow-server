@@ -10,14 +10,23 @@ import org.junit.jupiter.api.TestFactory;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Each body, held to its node's types and its ensures on the inputs of the node's fixtures. An unwritten body gives no answer. */
+/** Each body, held to its node's types and its ensures on the inputs of the node's fixtures. The test of an unwritten body is skipped. */
 class BodiesTest {
     /** The body of pick in choose, held to the node's types and its ensures. */
     @TestFactory
     Stream<DynamicTest> choosePick() {
         return Fixtures.tests("choose/nodes/pick.json", (file, fixture) -> {
             CountInput input = Codec.COUNT_INPUT.read(fixture.at("in"));
-            Optional<Picked> answer = flows.shapes.bodies.choose.PickBody.pick(input);
+            Optional<Picked> answer;
+            try {
+                answer = flows.shapes.bodies.choose.PickBody.pick(input);
+            } catch (UnsupportedOperationException unwritten) {
+                if (!"pick of choose has no body yet".equals(unwritten.getMessage())) {
+                    throw unwritten;
+                }
+                Assumptions.assumeTrue(false, "no body yet");
+                return;
+            }
             if (answer.isEmpty()) {
                 return; // no answer
             }
@@ -32,7 +41,16 @@ class BodiesTest {
     Stream<DynamicTest> askInnerAsk() {
         return Fixtures.tests("ask-inner/nodes/ask.json", (file, fixture) -> {
             AskInput input = Codec.ASK_INPUT.read(fixture.at("in"));
-            Optional<AskOutput> answer = flows.shapes.bodies.askinner.AskBody.ask(input);
+            Optional<AskOutput> answer;
+            try {
+                answer = flows.shapes.bodies.askinner.AskBody.ask(input);
+            } catch (UnsupportedOperationException unwritten) {
+                if (!"ask of ask-inner has no body yet".equals(unwritten.getMessage())) {
+                    throw unwritten;
+                }
+                Assumptions.assumeTrue(false, "no body yet");
+                return;
+            }
             if (answer.isEmpty()) {
                 return; // no answer
             }
@@ -47,7 +65,16 @@ class BodiesTest {
     Stream<DynamicTest> askTopAsk() {
         return Fixtures.tests("ask-top/nodes/ask.json", (file, fixture) -> {
             AskInput input = Codec.ASK_INPUT.read(fixture.at("in"));
-            Optional<AskOutput> answer = flows.shapes.bodies.asktop.AskBody2.ask(input);
+            Optional<AskOutput> answer;
+            try {
+                answer = flows.shapes.bodies.asktop.AskBody2.ask(input);
+            } catch (UnsupportedOperationException unwritten) {
+                if (!"ask of ask-top has no body yet".equals(unwritten.getMessage())) {
+                    throw unwritten;
+                }
+                Assumptions.assumeTrue(false, "no body yet");
+                return;
+            }
             if (answer.isEmpty()) {
                 return; // no answer
             }
@@ -62,7 +89,16 @@ class BodiesTest {
     Stream<DynamicTest> askTopAskInner() {
         return Fixtures.tests("ask-top/nodes/ask-inner.json", (file, fixture) -> {
             AskInput input = Codec.ASK_INPUT.read(fixture.at("in"));
-            Optional<Go> answer = flows.shapes.bodies.asktop.AskInnerBody.askInner(input);
+            Optional<Go> answer;
+            try {
+                answer = flows.shapes.bodies.asktop.AskInnerBody.askInner(input);
+            } catch (UnsupportedOperationException unwritten) {
+                if (!"ask-inner of ask-top has no body yet".equals(unwritten.getMessage())) {
+                    throw unwritten;
+                }
+                Assumptions.assumeTrue(false, "no body yet");
+                return;
+            }
             if (answer.isEmpty()) {
                 return; // no answer
             }
@@ -77,7 +113,16 @@ class BodiesTest {
     Stream<DynamicTest> calledImage() {
         return Fixtures.tests("called/nodes/image.json", (file, fixture) -> {
             ImageInput input = Codec.IMAGE_INPUT.read(fixture.at("in"));
-            Optional<Named> answer = flows.shapes.bodies.called.ImageBody.image(input);
+            Optional<Named> answer;
+            try {
+                answer = flows.shapes.bodies.called.ImageBody.image(input);
+            } catch (UnsupportedOperationException unwritten) {
+                if (!"image of called has no body yet".equals(unwritten.getMessage())) {
+                    throw unwritten;
+                }
+                Assumptions.assumeTrue(false, "no body yet");
+                return;
+            }
             if (answer.isEmpty()) {
                 return; // no answer
             }

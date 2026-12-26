@@ -3,19 +3,29 @@ package flows.corpuscheck;
 
 import java.util.Optional;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Each body, held to its node's types and its ensures on the inputs of the node's fixtures. An unwritten body gives no answer. */
+/** Each body, held to its node's types and its ensures on the inputs of the node's fixtures. The test of an unwritten body is skipped. */
 class BodiesTest {
     /** The body of check-claim in check-item, held to the node's types and its ensures. */
     @TestFactory
     Stream<DynamicTest> checkItemCheckClaim() {
         return Fixtures.tests("check-item/nodes/check-claim.json", (file, fixture) -> {
             ClaimValue input = Codec.CLAIM_VALUE.read(fixture.at("in"));
-            Optional<CheckClaimOutput> answer = flows.corpuscheck.bodies.checkitem.CheckClaimBody.checkClaim(input);
+            Optional<CheckClaimOutput> answer;
+            try {
+                answer = flows.corpuscheck.bodies.checkitem.CheckClaimBody.checkClaim(input);
+            } catch (UnsupportedOperationException unwritten) {
+                if (!"check-claim of check-item has no body yet".equals(unwritten.getMessage())) {
+                    throw unwritten;
+                }
+                Assumptions.assumeTrue(false, "no body yet");
+                return;
+            }
             if (answer.isEmpty()) {
                 return; // no answer
             }
@@ -30,7 +40,16 @@ class BodiesTest {
     Stream<DynamicTest> checkItemCheckUnit() {
         return Fixtures.tests("check-item/nodes/check-unit.json", (file, fixture) -> {
             ClaimValue input = Codec.CLAIM_VALUE.read(fixture.at("in"));
-            Optional<CheckClaimOutput> answer = flows.corpuscheck.bodies.checkitem.CheckUnitBody.checkUnit(input);
+            Optional<CheckClaimOutput> answer;
+            try {
+                answer = flows.corpuscheck.bodies.checkitem.CheckUnitBody.checkUnit(input);
+            } catch (UnsupportedOperationException unwritten) {
+                if (!"check-unit of check-item has no body yet".equals(unwritten.getMessage())) {
+                    throw unwritten;
+                }
+                Assumptions.assumeTrue(false, "no body yet");
+                return;
+            }
             if (answer.isEmpty()) {
                 return; // no answer
             }
@@ -45,7 +64,16 @@ class BodiesTest {
     Stream<DynamicTest> corpusCheckCheckCorpus() {
         return Fixtures.tests("corpus-check/nodes/check-corpus.json", (file, fixture) -> {
             CheckCorpusInput input = Codec.CHECK_CORPUS_INPUT.read(fixture.at("in"));
-            Optional<CheckCorpusOutput> answer = flows.corpuscheck.bodies.corpuscheck.CheckCorpusBody.checkCorpus(input);
+            Optional<CheckCorpusOutput> answer;
+            try {
+                answer = flows.corpuscheck.bodies.corpuscheck.CheckCorpusBody.checkCorpus(input);
+            } catch (UnsupportedOperationException unwritten) {
+                if (!"check-corpus of corpus-check has no body yet".equals(unwritten.getMessage())) {
+                    throw unwritten;
+                }
+                Assumptions.assumeTrue(false, "no body yet");
+                return;
+            }
             if (answer.isEmpty()) {
                 return; // no answer
             }
@@ -60,7 +88,16 @@ class BodiesTest {
     Stream<DynamicTest> corpusCheckSummariseCheck() {
         return Fixtures.tests("corpus-check/nodes/summarise-check.json", (file, fixture) -> {
             SummariseValue input = Codec.SUMMARISE_VALUE.read(fixture.at("in"));
-            Optional<SummariseCheckOutput> answer = flows.corpuscheck.bodies.corpuscheck.SummariseCheckBody.summariseCheck(input);
+            Optional<SummariseCheckOutput> answer;
+            try {
+                answer = flows.corpuscheck.bodies.corpuscheck.SummariseCheckBody.summariseCheck(input);
+            } catch (UnsupportedOperationException unwritten) {
+                if (!"summarise-check of corpus-check has no body yet".equals(unwritten.getMessage())) {
+                    throw unwritten;
+                }
+                Assumptions.assumeTrue(false, "no body yet");
+                return;
+            }
             if (answer.isEmpty()) {
                 return; // no answer
             }

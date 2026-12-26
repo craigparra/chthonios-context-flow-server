@@ -7,7 +7,7 @@ import java.util.Optional;
 
 /**
  * The effect node summarise-check of corpus-check. Give an empty Optional when there is no answer: the run then rests
- * at this node, unanswered.
+ * at this node, unanswered. Until the body is written it throws, and so does a run that reaches it.
  *
  * Directions, from the binding corpus-check-java:
  * - flow-bind-java:standard-library-only: Write the body with the JDK's own library alone. Use nothing that has to be added as a dependency.
@@ -17,6 +17,6 @@ public final class SummariseCheckBody {
     private SummariseCheckBody() {}
 
     public static Optional<SummariseCheckOutput> summariseCheck(SummariseValue input) {
-        return Optional.empty();
+        throw new UnsupportedOperationException("summarise-check of corpus-check has no body yet");
     }
 }

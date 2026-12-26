@@ -142,8 +142,10 @@ digests Lean computes.
 ## What a reader may edit
 
 Edit only the body files under `bodies/`. `flow emit --out` keeps a body file that is there, and writes every other
-file again. An unwritten body returns `Optional.empty()`, so a run rests `Unanswered` at its node and the package's
-tests pass. `BodiesTest` holds a written body to its node's types and `ensures`.
+file again. An unwritten body throws `UnsupportedOperationException`, with the message `<node> of <flow> has no body
+yet`, and a run that reaches it throws the same. A body that is written returns `Optional.empty()` when it has no
+answer, and the run rests `Unanswered` at its node. The package's tests pass with no body written: they answer from
+the fixtures, and `BodiesTest` skips an unwritten body. It holds a written body to its node's types and `ensures`.
 
 `flow-directions.json` lists each body with the binding's directions for it, and each interface with no default.
 

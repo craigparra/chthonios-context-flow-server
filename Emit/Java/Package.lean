@@ -95,7 +95,11 @@ def bodyPackage (b : Binding) (nm : Named) (f : Flow) : String := s!"{b.package}
 def bodyPath (b : Binding) (nm : Named) (f : Flow) (n : Node) : String :=
   s!"src/main/java/{packagePath (bodyPackage b nm f)}/{bodyClass nm f n}.java"
 
-/-- A node's body file: made once, with a method that gives no answer yet. -/
+/-- What an unwritten body says when it is called. Python's says the same. -/
+def unwritten (f : Flow) (n : Node) : String := s!"{n.name} of {f.name} has no body yet"
+
+/-- A node's body file: made once, with a method that throws until it is written. No answer is a result of a body
+that is there, and never of one that isn't. -/
 def bodyFile (b : Binding) (nm : Named) (top : String) (f : Flow) (n : Node) : Except String File := do
   let inT ← javaTypeOf nm n.inTy
   let outT ← javaTypeOf nm (.union n.outW)
@@ -106,8 +110,9 @@ def bodyFile (b : Binding) (nm : Named) (top : String) (f : Flow) (n : Node) : E
     | told => [" *", s!" * Directions, from the binding {docProse b.name}:"] ++ told.map (fun t => s!" * - {t.term}: {docProse t.comment}")
   let cls := bodyClass nm f n
   let text := ["/**", s!" * The {kind} node {docText n.name} of {docText f.name}. Give an empty Optional when there is no answer: the run then rests",
-    " * at this node, unanswered."] ++ told ++ [" */", s!"public final class {cls} " ++ "{", s!"    private {cls}() " ++ "{}", "", sig,
-    "        return Optional.empty();", "    }", "}"]
+    " * at this node, unanswered. Until the body is written it throws, and so does a run that reaches it."] ++ told
+    ++ [" */", s!"public final class {cls} " ++ "{", s!"    private {cls}() " ++ "{}", "", sig,
+    s!"        throw new UnsupportedOperationException({javaString (unwritten f n)});", "    }", "}"]
   let types := sortedNames ((nm.typeNames.filter (wordsIn sig).contains).map (fun t => s!"{b.package}.{t}"))
   let imports := importsFor b.package sig types
   pure { path := bodyPath b nm f n, once := true,
@@ -289,7 +294,11 @@ def bodiesTestClass (nm : Named) (b : Binding) (written : List (Flow × Node)) :
     blocks := blocks ++ [factory s!"The body of {docText n.name} in {docText f.name}, held to the node's types and its ensures."
       fn s!"{f.name}/nodes/{n.name}.json"
       ([s!"{inT} input = {inW}.read(fixture.at(\"in\"));",
-        s!"Optional<{outT}> answer = {bodyPackage b nm f}.{bodyClass nm f n}.{nodeFn f n}(input);",
+        s!"Optional<{outT}> answer;", "try {",
+        s!"    answer = {bodyPackage b nm f}.{bodyClass nm f n}.{nodeFn f n}(input);",
+        "} catch (UnsupportedOperationException unwritten) {",
+        s!"    if (!{javaString (unwritten f n)}.equals(unwritten.getMessage())) " ++ "{", "        throw unwritten;", "    }",
+        "    Assumptions.assumeTrue(false, \"no body yet\");", "    return;", "}",
         "if (answer.isEmpty()) {", "    return; // no answer", "}",
         s!"{outT} output = answer.get();",
         (if jsonLoses (.union n.outW) then s!"Fixtures.same({outW}.write({outW}.read({outW}.write(output))), {outW}.write(output));"
@@ -298,7 +307,7 @@ def bodiesTestClass (nm : Named) (b : Binding) (written : List (Flow × Node)) :
         "boolean kept;", "try {", s!"    kept = {main}.{ensuresFn f n}(input, output, new Standard());", "} catch (NoAnswer none) {",
         "    Assumptions.assumeTrue(false, \"a provided interface has no default\");", "    return;", "}", "assertTrue(kept);"]
         else [s!"assertTrue({main}.{ensuresFn f n}(input, output));"]))]
-  pure (["/** Each body, held to its node's types and its ensures on the inputs of the node's fixtures. An unwritten body gives no answer. */",
+  pure (["/** Each body, held to its node's types and its ensures on the inputs of the node's fixtures. The test of an unwritten body is skipped. */",
     "class BodiesTest {"] ++ ((blocks.map indent).intersperse [""] |>.flatten) ++ ["}"])
 
 /-- A flow's test class, after its package and imports: a test for each fixture of each node, and of whole runs. -/

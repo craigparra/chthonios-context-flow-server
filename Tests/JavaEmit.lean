@@ -325,7 +325,14 @@ def runGiven : IO Unit := do
     (((valOf first "directions").getArr?.toOption.getD #[]).toList.all (fun t => has body (t.getStr?.toOption.getD "?")))
   check "a body says it is the reader's, and not that it is generated"
     (has body "Made once by flow emit" && !has body "Change the flow or the binding, and emit again.")
-  check "an unwritten body gives no answer, so a run rests unanswered at its node" (has body "return Optional.empty();")
+  check "an unwritten body says so, as Python's does, and gives no empty answer that a run would take for none"
+    (has body (s!"        throw new UnsupportedOperationException(\"{strOf first "node"} of {strOf first "flow"} has no body yet\");")
+      && !has body "return Optional.empty();")
+  let btests := text cfiles "src/test/java/flows/corpuscheck/BodiesTest.java"
+  check "the test of an unwritten body is skipped, so a package with no bodies passes its tests"
+    (has btests "} catch (UnsupportedOperationException unwritten) {" && has btests "Assumptions.assumeTrue(false, \"no body yet\");")
+  check "a run doesn't catch what an unwritten body throws: it isn't a rest"
+    (!has (text cfiles "src/main/java/flows/corpuscheck/CorpusCheck.java") "UnsupportedOperationException")
   let cmain := text cfiles "src/main/java/flows/corpuscheck/CorpusCheck.java"
   check "a run takes what answers the nodes, and without it the body files answer"
     (has cmain "    public interface Supplied {" && has cmain "    public static Rest run(" && has cmain "return run(input, bodies());")

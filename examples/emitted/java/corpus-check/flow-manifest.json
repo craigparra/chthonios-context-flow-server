@@ -70,19 +70,19 @@
    "path": "src/main/java/flows/corpuscheck/Verdict.java"},
   {"sha256": "5305294e84328c1a955896c3fa5cc16f15a0fddd6f7bb97218f2d5054d843fcc",
    "path": "src/main/java/flows/corpuscheck/Wait.java"},
-  {"sha256": "c68f1472a6cace079c5bd8f653b636f1cf438e47ce735ea6cb9f73a8b628f0b7",
+  {"sha256": "cc5d0f3078b2a7983c07f27b4704fe218e79a1a152c184a6ef16059d9f51fdda",
    "path":
    "src/main/java/flows/corpuscheck/bodies/checkitem/CheckClaimBody.java",
    "once": true},
-  {"sha256": "231eb0d06e9ca24e1e58e26ee48a48ba3c72d6dc7ddbd7ed85ab339e14aec4f4",
+  {"sha256": "a3d5d5eb8a6c655739f8b7884f4c0af6b7feb1b9fba6dc978c4c87ea6b2d4105",
    "path":
    "src/main/java/flows/corpuscheck/bodies/checkitem/CheckUnitBody.java",
    "once": true},
-  {"sha256": "75cbe6ff74667414120c17b772d989cf36170771c15fac0519bb992854675f6c",
+  {"sha256": "49fa9e613e54c8a5e72b72769a7b5ae4d07ca2561041e7cb56f47b9f499771e8",
    "path":
    "src/main/java/flows/corpuscheck/bodies/corpuscheck/CheckCorpusBody.java",
    "once": true},
-  {"sha256": "a6bc6981840afa9d5de9e850295e0b80fac0b1e6be95c4ab6c93e5c827fedc00",
+  {"sha256": "01ca1ec8f2895fb186d709c7be62101e4aca82d1461ffe4b38f3a4015d96e59b",
    "path":
    "src/main/java/flows/corpuscheck/bodies/corpuscheck/SummariseCheckBody.java",
    "once": true},
@@ -112,7 +112,7 @@
    "path": "src/main/java/flows/corpuscheck/runtime/Uri.java"},
   {"sha256": "961df2f340ab7a56abafb0f196db045d48d2d4b36924fb82bbdb3c83f1b6be10",
    "path": "src/main/java/flows/corpuscheck/runtime/Wire.java"},
-  {"sha256": "9012198d8698851a3d2f7bee4a9a61100f7d9ad80a9c8acab85759d25b91a42f",
+  {"sha256": "2039ff17e468148eea5fadc4455cfde74b634f77d484e435ec4fb76f3ab97472",
    "path": "src/test/java/flows/corpuscheck/BodiesTest.java"},
   {"sha256": "bd8192380e77597cf40cd40ca45ad19ed4dac846a3f04a4587963d815624a45a",
    "path": "src/test/java/flows/corpuscheck/CheckItemTest.java"},
