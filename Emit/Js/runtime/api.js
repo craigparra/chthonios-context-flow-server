@@ -75,14 +75,14 @@ function decoded(bytes) {
   }
 }
 
-/** The most digits a request's number may be written with, before its exponent. */
+/** The most digits a request's whole number may be written with. */
 const DIGITS = 4300;
 
 /**
- * Refuses a number written with an exponent of five digits or more, or with more than 4,300 digits, before anything
- * reads it. The library would read either exactly: a number of a few bytes is then a hundred thousand digits, and one
- * of a million digits takes the time of its length squared to become a value. A small request from anyone could hold
- * the process, and all it serves.
+ * Refuses a number written with an exponent of five digits or more, and a whole number written with more than 4,300
+ * digits, before anything reads it. They are what Python's API refuses. The library would read either exactly, and a
+ * number of a few bytes is then a hundred thousand digits: a small request from anyone could hold the process, and
+ * all it serves. A number written with a point or an exponent is kept as it was written, whatever its length.
  */
 function bounded(text, where) {
   let quoted = false;
@@ -95,13 +95,15 @@ function bounded(text, where) {
       quoted = true;
     } else if (c >= "0" && c <= "9") {
       let end = at;
-      let digits = 0;
-      while (end < text.length && ((text[end] >= "0" && text[end] <= "9") || text[end] === ".")) {
-        if (text[end] !== ".") digits += 1;
-        end += 1;
+      while (end < text.length && text[end] >= "0" && text[end] <= "9") end += 1;
+      const whole = text[end] !== "." && text[end] !== "e" && text[end] !== "E";
+      if (whole && end - at > DIGITS) {
+        throw new Turned(problem(422, "json_invalid", where, `it isn't JSON the flow can read: a whole number has more than ${DIGITS} digits, which is too many for a request`));
       }
-      if (digits > DIGITS) {
-        throw new Turned(problem(422, "json_invalid", where, `it isn't JSON the flow can read: a number has more than ${DIGITS} digits, which is too many for a request`));
+      // The digits after a point are skipped with it, so that they are never taken for a whole number.
+      if (text[end] === ".") {
+        end += 1;
+        while (end < text.length && text[end] >= "0" && text[end] <= "9") end += 1;
       }
       at = end - 1;
     } else if (c === "e" || c === "E") {

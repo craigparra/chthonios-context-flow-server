@@ -242,7 +242,18 @@ test("the layer: a reader that has gone is 141, for the result and for the help,
  * given, the exit code it gives, and what it writes. Then held where no case reaches: to what it can't take.
  */
 function command(name, entry, spec) {
-  const cases = $.parseJson(readFileSync(new URL(`./fixtures/cli/${name}.json`, import.meta.url), "utf8")).get("cases");
+  const fixture = $.parseJson(readFileSync(new URL(`./fixtures/cli/${name}.json`, import.meta.url), "utf8"));
+  const cases = fixture.get("cases");
+  // What every language's command refuses, whatever its flow means. A command with no case has these too.
+  const refusals = fixture.get("refusals");
+  test(`command ${name}: what every command refuses, with its exit code, nothing written, and what is wrong said`, async () => {
+    assert.ok(Array.isArray(refusals) && refusals.length > 0, "the fixture has no refusal");
+    for (const held of refusals) {
+      const got = await call(entry, held.get("args"), held.get("stdin"));
+      assert.deepEqual([BigInt(got.code), got.out], [held.get("exit").whole(), ""], `${held.get("name")}: ${got.err}`);
+      said(got.err);
+    }
+  });
   if (cases.length === 0) {
     // Lean derived no case: the flow needs a body or a provided interface, and its runs had answers the command
     // hasn't. So the command is held to the library itself, on each input of the flow's own runs.

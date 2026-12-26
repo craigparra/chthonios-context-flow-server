@@ -219,8 +219,10 @@ curl -s http://127.0.0.1:8000/openapi.json
 - **A flow's name must be a route as it is written:** letters, digits, `-`, `_`, `.` and `~`. `flow emit` refuses an
   API for a flow with any other name, and for one named `openapi.json`.
 - **A number written with an exponent of five digits or more is a 422,** before anything reads it, as in Python's
-  API. So is a number written with more than 4,300 digits before its exponent, counting those after the point. Text
-  that holds such a number is not. The command has neither limit.
+  API. So is a whole number written with more than 4,300 digits, which is what Python's `json.loads` refuses. A number
+  written with a point or an exponent is read whatever its length, and kept as it was written: a fraction of
+  3,000,000 digits is read in a quarter of a second. Text that holds a number is never refused for it. The command
+  has neither limit.
 - **A number in a field the flow doesn't read costs its length.** The library keeps a number as it was written, and
   multiplies ten to its exponent only when a codec asks for it. A body of a million `1e9999` in such a field is read in
   a third of a second.
@@ -228,6 +230,10 @@ curl -s http://127.0.0.1:8000/openapi.json
   sent. The fault is written with `console.error`, in both frameworks, so whoever runs the application reads it.
 - **In an Express application whose reply has begun,** a fault is passed on with `next(fault)`, for the application it
   is mounted in to end.
+- **Every API is held to the neutral refusals,** the `refusals` of `test/fixtures/api/<package>.json`, which every
+  language's API is given: each is a request and its status. A command is held to the `refusals` of its own fixture:
+  the arguments, the exit code, nothing on standard output and something on standard error. A test fails where a
+  fixture has none.
 - **A flow with no case of Lean's** has its operation held to the library, as its command is. A body that isn't
   written is exactly a 501 that names the node.
 - **There is no `/docs` page.** Python's API has FastAPI's.

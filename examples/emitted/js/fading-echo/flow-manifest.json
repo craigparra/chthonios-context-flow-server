@@ -30,7 +30,7 @@
    "path": "src/runtime.js"},
   {"sha256": "8db53c314c5b83c71de371c94f915207d249f429c86952b2de1a130cddf78884",
    "path": "src/types.js"},
-  {"sha256": "0eff786a3cc1e821227fa75f2cc8aa1d94a643b37ee89501bbfdc6e0d182c9ba",
+  {"sha256": "e5d037b612e94d050b92b9ccc814d9cf446cf9076722cd7b170c0903d501af96",
    "path": "test/cli.test.js"},
   {"sha256": "cd32c89d7a954adb3b9c7799e22a4cd8492ba07e6fe861bec7a2f296a3748082",
    "path": "test/exports.test.js"},
