@@ -70,12 +70,19 @@ public final class Scalars {
 
     // A date, a time, an instant, a duration
 
+    /** A whole number that isn't negative, in ASCII digits, with zeros before it up to a width. It is written by hand:
+    `String.format` writes the digits of the machine's locale, which the flow language doesn't read. */
+    static String padded(long number, int width) {
+        String digits = Long.toString(number);
+        return "0".repeat(Math.max(0, width - digits.length())) + digits;
+    }
+
     /** A point and the nanoseconds without zeros at the end, or nothing when there are none. */
     static String fractionText(int nanos) {
         if (nanos == 0) {
             return "";
         }
-        String digits = String.format("%09d", nanos);
+        String digits = padded(nanos, 9);
         int end = digits.length();
         while (digits.charAt(end - 1) == '0') {
             end--;
@@ -103,7 +110,7 @@ public final class Scalars {
     }
 
     public static String dateText(LocalDate day) {
-        return String.format("%04d-%02d-%02d", day.getYear(), day.getMonthValue(), day.getDayOfMonth());
+        return padded(day.getYear(), 4) + "-" + padded(day.getMonthValue(), 2) + "-" + padded(day.getDayOfMonth(), 2);
     }
 
     /** Whether a day is in years 1 to 9999. */
@@ -132,7 +139,7 @@ public final class Scalars {
     }
 
     public static String timeText(LocalTime time) {
-        return String.format("%02d:%02d:%02d", time.getHour(), time.getMinute(), time.getSecond()) + fractionText(time.getNano());
+        return padded(time.getHour(), 2) + ":" + padded(time.getMinute(), 2) + ":" + padded(time.getSecond(), 2) + fractionText(time.getNano());
     }
 
     /** Whether an instant is on a day in years 1 to 9999. */

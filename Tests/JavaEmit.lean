@@ -42,6 +42,12 @@ def goldens : List (String × String × String × String) := [
   ("label", "examples/label.json", "label-file", "sound"), ("zones", "examples/zones.json", "zones", "sound"),
   ("zones-later", "examples/zones.json", "zones", "sound")]
 
+/-- Calls that write or read text as the machine's default locale would. The library has none: a date in Arabic
+digits isn't the flow language's text. -/
+def localeSensitive : List String :=
+  ["String.format(", ".formatted(", "printf(", "Formatter", "NumberFormat.", "DecimalFormat", "MessageFormat", "Collator",
+   "Scanner", "toUpperCase", "toLowerCase", "Locale.getDefault"]
+
 def runPackage : IO Unit := do
   let file ← readFile "examples/fading-echo.json"
   let echo ← flowsOf "examples/fading-echo.json"
@@ -65,7 +71,7 @@ def runPackage : IO Unit := do
      "echo-words/run.json", "reads.json"]
   expectEq "a test class for each flow, and what they share"
     ((paths.filter (·.startsWith test)).map (fun p => (p.drop test.length).toString))
-    ["EchoTextTest.java", "EchoWordsTest.java", "ExportsTest.java", "Fixtures.java", "ReadsTest.java"]
+    ["EchoTextTest.java", "EchoWordsTest.java", "ExportsTest.java", "Fixtures.java", "ReadsTest.java", "RuntimeTest.java"]
   check "the manifest and the directions are there, under Python's names"
     (paths.contains "flow-manifest.json" && paths.contains "flow-directions.json")
   expectEq "the files are in order of path" paths (paths.toArray.qsort (· < ·)).toList
@@ -117,7 +123,8 @@ def runPackage : IO Unit := do
   let mut stale : List String := []
   for (name, source) in Emit.Java.runtimeSources do
     if (← IO.FS.readFile s!"Emit/Java/runtime/{name}.java") != source then stale := stale ++ [name]
-  for (name, source) in [("Fixtures", Emit.Java.fixturesSource), ("ReadsTest", Emit.Java.readsTestSource), ("ScalarsTest", Emit.Java.scalarsTestSource)] do
+  for (name, source) in [("Fixtures", Emit.Java.fixturesSource), ("ReadsTest", Emit.Java.readsTestSource), ("ScalarsTest", Emit.Java.scalarsTestSource),
+      ("RuntimeTest", Emit.Java.runtimeTestSource)] do
     if (← IO.FS.readFile s!"Emit/Java/tests/{name}.java") != source then stale := stale ++ [name]
   expectEq "the generator holds each of its Java sources as the file is now. Run tools/emit_golden_java.sh, which builds it again" stale []
   expectEq "and the runtime's folder holds no file the generator leaves out"
@@ -151,6 +158,9 @@ def runPackage : IO Unit := do
       check s!"java/{name}: the library never calls what would lose a scale or change a letter outside a to z"
         ((files.filter (fun f => f.path.startsWith "src/main/java/")).all (fun f =>
           !has f.content "stripTrailingZeros" && !has f.content "toUpperCase" && !has f.content "toLowerCase"))
+      expectEq s!"java/{name}: nor what writes text as the machine's locale would"
+        ((files.filter (fun f => f.path.startsWith "src/main/java/")).flatMap (fun f =>
+          (localeSensitive.filter (has f.content)).map (fun call => s!"{f.path}: {call}"))) []
     | .error e => check s!"java/{name} is emitted with its binding ({e})" false
 
 /-- Review focus 1: a name Java keeps for itself, and names that differ only in case or in a separator, each get a

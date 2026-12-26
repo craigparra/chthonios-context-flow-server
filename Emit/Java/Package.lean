@@ -56,6 +56,8 @@ def runtimeSources : List (String × String) := [
 def fixturesSource : String := include_str "tests/Fixtures.java"
 def readsTestSource : String := include_str "tests/ReadsTest.java"
 def scalarsTestSource : String := include_str "tests/ScalarsTest.java"
+/-- The runtime's own tests, for what no fixture reaches. -/
+def runtimeTestSource : String := include_str "tests/RuntimeTest.java"
 
 /-- A source of the generator's own, as a file of the package. -/
 def ownSource (digest package source : String) : String :=
@@ -498,7 +500,8 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     { path := "pom.xml", content := pom digest b top },
     { path := s!"{main}/Codec.java", content := java "" codec },
     { path := s!"{test}/Fixtures.java", content := ownSource digest b.package fixturesSource },
-    { path := s!"{test}/ReadsTest.java", content := ownSource digest b.package readsTestSource }]
+    { path := s!"{test}/ReadsTest.java", content := ownSource digest b.package readsTestSource },
+    { path := s!"{test}/RuntimeTest.java", content := ownSource digest b.package runtimeTestSource }]
     ++ runtimeSources.map (fun (name, source) => { path := s!"{main}/runtime/{name}.java", content := ownSource digest b.package source })
     ++ nm.defs.map (fun d => { path := s!"{main}/{d.name}.java", content := java "" (nm.classText d) })
     ++ bodies

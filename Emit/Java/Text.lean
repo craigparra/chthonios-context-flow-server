@@ -24,7 +24,7 @@ def javaTypes : List String :=
    "Map", "Objects", "Optional", "Set", "UUID",
    "Bytes", "Case", "ContractBroken", "Duration", "Json", "NoAnswer", "Ops", "Order", "Rest", "Scalars", "Step", "Uri",
    "Wire", "Codec", "Provided", "Standard", "Contracts", "Exports", "Supplied", "State", "Fixtures", "Given",
-   "Test", "TestFactory", "DynamicTest", "Stream", "Assertions", "ReadsTest", "ScalarsTest", "ProvidedTest", "BodiesTest",
+   "Test", "TestFactory", "DynamicTest", "Stream", "Assertions", "ReadsTest", "ScalarsTest", "ProvidedTest", "BodiesTest", "RuntimeTest",
    "ExportsTest"]
 
 /-- What a generated class imports, when its text names one: the package's runtime, then Java's own library. -/
