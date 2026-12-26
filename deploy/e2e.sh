@@ -357,7 +357,7 @@ pass "a second emit writes nothing"
 # toolkit's deliver_flow, and the package lands on the binding's branch of the stack's repository. It needs the agent
 # server set up to deliver: see deploy/README.md. No model is called.
 agents="${AGENTS_CONTAINER:-chthonios-agents-agents-1}"
-remote="$(docker inspect "$agents" --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^FLOW_DELIVER_REMOTE=//p')"
+remote="$(docker inspect "$agents" --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^FLOW_DELIVER_REMOTE=//p' || true)"
 if [ -z "$remote" ]; then
   echo "skipped: delivery, because the container $agents has no FLOW_DELIVER_REMOTE"
 else
@@ -449,8 +449,10 @@ except (KeyError, TypeError):
   [ "$(head_of "flow/$ns/echo-missing")" = absent ] || fail "a failed delivery made a branch"
   pass "a request for a binding that isn't stored fails at emit, and makes no branch"
 
-  if cat "$work"/request-*.result.json | grep -qF -e "$remote"; then fail "a result holds the repository's path"; fi
-  if docker logs --since "$delivery_since" "$agents" 2>&1 | grep -qF -e "$remote"; then fail "the agent server's log holds the repository's path"; fi
+  # grep reads files, not a pipe: with pipefail, a writer cut off at the first match would read as no match.
+  if grep -qF -e "$remote" "$work"/request-*.result.json; then fail "a result holds the repository's path"; fi
+  docker logs --since "$delivery_since" "$agents" > "$work/agents.log" 2>&1 || fail "the agent server's log can't be read"
+  if grep -qF -e "$remote" "$work/agents.log"; then fail "the agent server's log holds the repository's path"; fi
   pass "no result and no log line names the repository"
   forget
 fi

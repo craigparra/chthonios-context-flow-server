@@ -80,8 +80,8 @@ the binding's own branch and pushes it to a bare repository. No model is called.
 agent server the volume `deliver` at `/deliver`, and names `/deliver/flows.git` as the remote. The agent server's
 [container page](../../chthonios-context-agents-server/docs/container.md#deliver-flows-with-git) lists the settings.
 
-The repository is in a volume, not in a folder of this machine. On a Mac, git reads a file in a folder that Docker
-Desktop shares wrongly now and then, and a delivery then fails at `fetch` or `push`.
+The repository is in a volume, not in a folder of this machine. On this stack, on a Mac, git now and then read a sound
+file as corrupt in a folder that Docker Desktop shares, and a delivery then failed at `fetch` or `push`.
 
 It needs the `chthonios-context-agents-server`, `chthonios-context-agents`, `chthonios-context-praxes` and
 `chthonios-context` checkouts beside this one.
@@ -90,7 +90,7 @@ It needs the `chthonios-context-agents-server`, `chthonios-context-agents`, `cht
 # 1. The agent server's image, with git. Skip the second build once the image's own toolkit has the tool deliver_flow:
 #    it installs this machine's toolkit over the one the image pins.
 docker build -t chthonios/context-agents-server:5b ../chthonios-context-agents-server
-mkdir -p /tmp/agents-image && (cd ../chthonios-context-agents && npm pack --pack-destination /tmp/agents-image)
+rm -rf /tmp/agents-image && mkdir -p /tmp/agents-image && (cd ../chthonios-context-agents && npm pack --pack-destination /tmp/agents-image)
 (cd /tmp/agents-image && mv chthonios-context-agents-*.tgz toolkit.tgz && docker build -t chthonios/context-agents-server:local -f - . <<'EOF'
 FROM chthonios/context-agents-server:5b
 USER root
@@ -121,6 +121,7 @@ the repository out and clone from the copy:
 
 ```sh
 docker exec chthonios-agents-agents-1 git --git-dir /deliver/flows.git log --oneline flow/context-flows-echo/echo-python
+rm -rf /tmp/flows.git /tmp/echo
 docker cp chthonios-agents-agents-1:/deliver/flows.git /tmp/flows.git
 git clone --branch flow/context-flows-echo/echo-python /tmp/flows.git /tmp/echo
 ```
