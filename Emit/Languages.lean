@@ -23,7 +23,9 @@ structure Emitter where
 def emitters : List Emitter := [
   { language := Py.vocabulary.language, once := Py.isBody,
     package := fun file flows flowName b verdict =>
-      (Py.package file flows flowName b verdict).map (·.map (fun f => { path := f.path, content := f.content, once := f.once })) }]
+      (Py.package file flows flowName b verdict).map (·.map (fun f => { path := f.path, content := f.content, once := f.once })) },
+  { language := "flow-bind-js:node-22", once := fun _ => false,
+    package := fun _ _ flowName _ _ => throw s!"flow {flowName}: the JavaScript emitter isn't written yet" }]
 
 /-- The emitter of the binding's language. -/
 def emitterOf (b : Binding) : Option Emitter := emitters.find? (·.language == b.profile.language.term)

@@ -1,4 +1,5 @@
 import Emit.Py.Vocabulary
+import Emit.Js.Vocabulary
 /-!
 The languages a binding may name, each by its vocabulary. This is the first of the two places a language registers:
 it adds its own line to `vocabularies`, and nothing else here.
@@ -13,7 +14,7 @@ private def named (language group word : String) : Vocabulary :=
 
 def vocabularies : List Vocabulary := [
   Py.vocabulary,
-  named "flow-bind-js:node-22" "flow-bind-js" "javascript",
+  Js.vocabulary,
   named "flow-bind-java:java-21" "flow-bind-java" "java",
   named "flow-bind-rs:rust-2021" "flow-bind-rs" "rust"]
 
