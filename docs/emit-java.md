@@ -102,6 +102,9 @@ name and different payloads are two records, the second with a number.
 `upper` and `lower` change only `a` to `z`. The package never calls `toUpperCase`, `toLowerCase` or
 `stripTrailingZeros`.
 
+A `BigDecimal` has at most 2,147,483,647 places, and fewer when its digits are many. Past that, `divide` and
+`float.to_decimal` have no answer, and `round` throws `ArithmeticException`: Lean's number is one no machine holds.
+
 ## Run a flow
 
 `<Flow>.run(input)` follows the graph until the run rests, and gives a `Rest`: `Ended`, `HandedOff`, `NoEdge`,

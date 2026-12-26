@@ -161,6 +161,9 @@ def runPackage : IO Unit := do
       expectEq s!"java/{name}: nor what writes text as the machine's locale would"
         ((files.filter (fun f => f.path.startsWith "src/main/java/")).flatMap (fun f =>
           (localeSensitive.filter (has f.content)).map (fun call => s!"{f.path}: {call}"))) []
+      if name == "ops" then
+        check "java/ops: float.to_decimal has no answer at a scale no BigDecimal holds"
+          (has (text files "src/main/java/flows/ops/Standard.java") "return Ops.rounded(new BigDecimal(x), scale, mode.tag());")
     | .error e => check s!"java/{name} is emitted with its binding ({e})" false
 
 /-- Review focus 1: a name Java keeps for itself, and names that differ only in case or in a separator, each get a

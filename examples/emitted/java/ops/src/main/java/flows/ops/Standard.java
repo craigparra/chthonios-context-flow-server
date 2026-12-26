@@ -96,7 +96,8 @@ public class Standard implements Provided {
             return Optional.empty();
         }
         // A double is a whole number of halvings, so BigDecimal holds it exactly.
-        return Optional.of(Ops.round(new BigDecimal(x), scale.max(BigInteger.ZERO), mode.tag()));
+        // Nothing, too, at a scale past a BigDecimal's reach.
+        return Ops.rounded(new BigDecimal(x), scale, mode.tag());
     }
 
     /** hash.sha256, by the JDK's java.security.MessageDigest: the binding's choice. */

@@ -585,19 +585,38 @@ public final class Ops {
         }
     }
 
-    private static int places(BigInteger scale) {
-        return scale.signum() <= 0 ? 0 : scale.intValueExact();
+    /** The decimal at `scale` places, or nothing when no `BigDecimal` holds that many: a scale is an `int`, and the
+    digits are of a `BigInteger`. A scale below 0 is 0. */
+    public static Optional<BigDecimal> rounded(BigDecimal value, BigInteger scale, String mode) {
+        if (scale.signum() > 0 && scale.bitLength() > 31) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(value.setScale(Math.max(scale.intValue(), 0), mode(mode)));
+        } catch (ArithmeticException tooLong) {
+            return Optional.empty();
+        }
     }
 
     /** The decimal at `scale` places, rounded as the mode says: HalfEven, HalfUp, Down, Up, Floor or Ceiling. A scale
-    below 0 is 0, and a larger scale adds zeros. */
+    below 0 is 0, and a larger scale adds zeros. Lean's answer at a scale past a `BigDecimal`'s reach is a number no
+    machine holds, and `round` has no other to give, so it says so. */
     public static BigDecimal round(BigDecimal value, BigInteger scale, String mode) {
-        return value.setScale(places(scale), mode(mode));
+        return rounded(value, scale, mode).orElseThrow(
+            () -> new ArithmeticException("round to " + scale + " places gives more digits than a BigDecimal holds"));
     }
 
-    /** `a / b` at `scale` places, rounded as the mode says, or nothing when `b` is zero. A scale below 0 is 0. */
+    /** `a / b` at `scale` places, rounded as the mode says, or nothing when `b` is zero. A scale below 0 is 0. There is
+    nothing, too, at a scale past a `BigDecimal`'s reach. */
     public static Optional<BigDecimal> divide(BigDecimal a, BigDecimal b, BigInteger scale, String mode) {
-        return b.signum() == 0 ? Optional.empty() : Optional.of(a.divide(b, places(scale), mode(mode)));
+        if (b.signum() == 0 || (scale.signum() > 0 && scale.bitLength() > 31)) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(a.divide(b, Math.max(scale.intValue(), 0), mode(mode)));
+        } catch (ArithmeticException tooLong) {
+            return Optional.empty();
+        }
     }
 
     /** The whole number as a decimal with no places. */

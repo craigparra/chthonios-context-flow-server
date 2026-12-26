@@ -85,4 +85,16 @@ class RuntimeTest {
         // Lean reads this one. No BigDecimal holds it, so it is refused, as text that isn't JSON is.
         assertThrows(IllegalArgumentException.class, () -> Json.parse("1e-99999999999999999999"));
     }
+
+    /** A scale no BigDecimal can hold: `divide` has no answer, and `round`, whose type has none to give, says why. */
+    @Test
+    void aScaleBeyondAnIntIsNotAFault() {
+        BigInteger far = BigInteger.ONE.shiftLeft(40);
+        assertEquals(Optional.empty(), Ops.divide(BigDecimal.ONE, BigDecimal.TEN, far, "HalfEven"));
+        assertEquals(Optional.empty(), Ops.divide(BigDecimal.ONE, BigDecimal.ZERO, far, "HalfEven"));
+        ArithmeticException refused = assertThrows(ArithmeticException.class, () -> Ops.round(BigDecimal.ONE, far, "HalfEven"));
+        assertTrue(refused.getMessage().contains("places"), refused.getMessage());
+        assertEquals(new BigDecimal("1"), Ops.round(new BigDecimal("1.4"), far.negate(), "HalfEven"));
+        assertEquals(Optional.of(new BigDecimal("0")), Ops.divide(BigDecimal.ONE, BigDecimal.TEN, far.negate(), "HalfEven"));
+    }
 }

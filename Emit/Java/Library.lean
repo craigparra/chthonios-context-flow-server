@@ -59,7 +59,8 @@ def standardDefault (name : String) : Option Default :=
   | "float.of_decimal" => some { source := ["// The nearest float, ties to even. One past the greatest is an infinity.", "return d.doubleValue();"], uses := "BigDecimal" }
   | "float.to_decimal" => some { source := ["if (!Double.isFinite(x)) {", "    return Optional.empty();", "}",
         "// A double is a whole number of halvings, so BigDecimal holds it exactly.",
-        "return Optional.of(Ops.round(new BigDecimal(x), scale.max(BigInteger.ZERO), mode.tag()));"], uses := "BigDecimal" }
+        "// Nothing, too, at a scale past a BigDecimal's reach.",
+        "return Ops.rounded(new BigDecimal(x), scale, mode.tag());"], uses := "BigDecimal" }
   | "hash.sha256" => some {
       imports := ["java.security.MessageDigest", "java.security.NoSuchAlgorithmException"], uses := "java.security.MessageDigest",
       source := ["try {", "    return Bytes.of(MessageDigest.getInstance(\"SHA-256\").digest(data.toArray()));",
