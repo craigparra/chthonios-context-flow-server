@@ -47,7 +47,7 @@ def run : IO Unit := do
     (has pom "<artifactId>maven-jar-plugin</artifactId>\n        <version>3.5.0</version>" && !has (text bare "pom.xml") "maven-jar-plugin")
   check "no plugin repackages the jar" (!has pom "spring-boot-maven-plugin" && has pom "<packaging>jar</packaging>")
   check "each file of the starter says it is generated, but the description, which says it inside"
-    (layer.all (fun p => has (lineOf (text files p) 0 ++ lineOf (text files p) 1 ++ lineOf (text files p) 2) "enerated" || (p.endsWith ".json" && has (text files p) "\"x-generated\"")))
+    (layer.all (fun p => has (lineOf (text files p) 0 ++ lineOf (text files p) 1 ++ lineOf (text files p) 2) "enerated" || (p.endsWith ".json" && has (text files p) "\"generated\":")))
   expectEq "no library file imports Spring, Jakarta or Jackson, and none is in api"
     ((files.filter (fun f => f.path.startsWith "src/main/java/" && !has f.path "/api/")).filter (fun f =>
       has f.content "springframework" || has f.content "jakarta." || has f.content "jackson")).length 0
