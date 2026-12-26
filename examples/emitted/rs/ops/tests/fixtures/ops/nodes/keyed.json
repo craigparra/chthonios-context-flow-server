@@ -1,0 +1,243 @@
+{"node": "keyed",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "672086c54908b0d6c341a935014b875e078612fcdd3385e9d402f1e8a872d8b4",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "flow": "ops",
+ "cut": false,
+ "cases":
+ [{"why": "example",
+   "out":
+   {"value":
+    {"ids":
+     ["123e4567-e89b-12d3-a456-426614174000",
+      "ffffffff-ffff-ffff-ffff-ffffffffffff"],
+     "days": ["1999-12-31", "2000-01-01", "2024-02-29"],
+     "byNumber":
+     [{"value": "minus two", "key": -2},
+      {"value": "nine", "key": 9},
+      {"value": "ten", "key": 10}],
+     "byDay":
+     [{"value": false, "key": "1999-12-31"},
+      {"value": true, "key": "2024-02-29"}],
+     "bare": false},
+    "tag": "Keyed"},
+   "next": null,
+   "name": "example-0",
+   "in":
+   {"ids":
+    ["123e4567-e89b-12d3-a456-426614174000",
+     "ffffffff-ffff-ffff-ffff-ffffffffffff"],
+    "days": ["1999-12-31", "2000-01-01", "2024-02-29"],
+    "byNumber":
+    [{"value": "minus two", "key": -2},
+     {"value": "nine", "key": 9},
+     {"value": "ten", "key": 10}],
+    "byDay":
+    [{"value": false, "key": "1999-12-31"},
+     {"value": true, "key": "2024-02-29"}]},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"ids": [], "days": null, "byNumber": [], "byDay": [], "bare": true},
+    "tag": "Keyed"},
+   "next": null,
+   "name": "boundary-0",
+   "in": {"ids": [], "days": null, "byNumber": [], "byDay": []},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"ids": [],
+     "days": null,
+     "byNumber": [{"value": "", "key": 0}],
+     "byDay": [],
+     "bare": true},
+    "tag": "Keyed"},
+   "next": null,
+   "name": "boundary-1",
+   "in":
+   {"ids": [],
+    "days": null,
+    "byNumber": [{"value": "", "key": 0}],
+    "byDay": []},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"ids": [],
+     "days": null,
+     "byNumber":
+     [{"value": "é ☃", "key": -1},
+      {"value": "", "key": 0},
+      {"value": "a", "key": 1}],
+     "byDay": [],
+     "bare": true},
+    "tag": "Keyed"},
+   "next": null,
+   "name": "boundary-2",
+   "in":
+   {"ids": [],
+    "days": null,
+    "byNumber":
+    [{"value": "é ☃", "key": -1},
+     {"value": "", "key": 0},
+     {"value": "a", "key": 1}],
+    "byDay": []},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"ids": [],
+     "days": null,
+     "byNumber": [],
+     "byDay": [{"value": true, "key": "1970-01-01"}],
+     "bare": true},
+    "tag": "Keyed"},
+   "next": null,
+   "name": "boundary-3",
+   "in":
+   {"ids": [],
+    "days": null,
+    "byNumber": [],
+    "byDay": [{"value": true, "key": "1970-01-01"}]},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"ids": [],
+     "days": null,
+     "byNumber": [],
+     "byDay":
+     [{"value": true, "key": "1969-12-31"},
+      {"value": true, "key": "1970-01-01"},
+      {"value": false, "key": "1970-01-02"}],
+     "bare": true},
+    "tag": "Keyed"},
+   "next": null,
+   "name": "boundary-4",
+   "in":
+   {"ids": [],
+    "days": null,
+    "byNumber": [],
+    "byDay":
+    [{"value": true, "key": "1969-12-31"},
+     {"value": true, "key": "1970-01-01"},
+     {"value": false, "key": "1970-01-02"}]},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"ids": ["00000000-0000-0000-0000-000000000000"],
+     "days": null,
+     "byNumber": [],
+     "byDay": [],
+     "bare": true},
+    "tag": "Keyed"},
+   "next": null,
+   "name": "boundary-5",
+   "in":
+   {"ids": ["00000000-0000-0000-0000-000000000000"],
+    "days": null,
+    "byNumber": [],
+    "byDay": []},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"ids":
+     ["00000000-0000-0000-0000-000000000000",
+      "123e4567-e89b-12d3-a456-426614174000",
+      "ffffffff-ffff-ffff-ffff-ffffffffffff"],
+     "days": null,
+     "byNumber": [],
+     "byDay": [],
+     "bare": true},
+    "tag": "Keyed"},
+   "next": null,
+   "name": "boundary-6",
+   "in":
+   {"ids":
+    ["00000000-0000-0000-0000-000000000000",
+     "123e4567-e89b-12d3-a456-426614174000",
+     "ffffffff-ffff-ffff-ffff-ffffffffffff"],
+    "days": null,
+    "byNumber": [],
+    "byDay": []},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"ids": [], "days": [], "byNumber": [], "byDay": [], "bare": false},
+    "tag": "Keyed"},
+   "next": null,
+   "name": "boundary-7",
+   "in": {"ids": [], "days": [], "byNumber": [], "byDay": []},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"ids": [],
+     "days": ["1970-01-01"],
+     "byNumber": [],
+     "byDay": [],
+     "bare": false},
+    "tag": "Keyed"},
+   "next": null,
+   "name": "boundary-8",
+   "in": {"ids": [], "days": ["1970-01-01"], "byNumber": [], "byDay": []},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"ids": [],
+     "days": ["1969-12-31", "1970-01-01", "1970-01-02"],
+     "byNumber": [],
+     "byDay": [],
+     "bare": false},
+    "tag": "Keyed"},
+   "next": null,
+   "name": "boundary-9",
+   "in":
+   {"ids": [],
+    "days": ["1969-12-31", "1970-01-01", "1970-01-02"],
+    "byNumber": [],
+    "byDay": []},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"ids":
+     ["00000000-0000-0000-0000-000000000000",
+      "123e4567-e89b-12d3-a456-426614174000",
+      "ffffffff-ffff-ffff-ffff-ffffffffffff"],
+     "days": ["1969-12-31", "1970-01-01", "1970-01-02"],
+     "byNumber":
+     [{"value": "é ☃", "key": -1},
+      {"value": "", "key": 0},
+      {"value": "a", "key": 1}],
+     "byDay":
+     [{"value": true, "key": "1969-12-31"},
+      {"value": true, "key": "1970-01-01"},
+      {"value": false, "key": "1970-01-02"}],
+     "bare": false},
+    "tag": "Keyed"},
+   "next": null,
+   "name": "boundary-10",
+   "in":
+   {"ids":
+    ["00000000-0000-0000-0000-000000000000",
+     "123e4567-e89b-12d3-a456-426614174000",
+     "ffffffff-ffff-ffff-ffff-ffffffffffff"],
+    "days": ["1969-12-31", "1970-01-01", "1970-01-02"],
+    "byNumber":
+    [{"value": "é ☃", "key": -1},
+     {"value": "", "key": 0},
+     {"value": "a", "key": 1}],
+    "byDay":
+    [{"value": true, "key": "1969-12-31"},
+     {"value": true, "key": "1970-01-01"},
+     {"value": false, "key": "1970-01-02"}]},
+   "edge": null}]}

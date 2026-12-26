@@ -1,0 +1,43 @@
+{"node": "spans",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "672086c54908b0d6c341a935014b875e078612fcdd3385e9d402f1e8a872d8b4",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "flow": "ops",
+ "cut": false,
+ "cases":
+ [{"why": "example",
+   "out":
+   {"value": {"secs": "PT90S", "nanos": "PT0.00000009S"}, "tag": "Spans"},
+   "next": null,
+   "name": "example-0",
+   "in": {"n": 90},
+   "edge": null},
+  {"why": "example",
+   "out":
+   {"value": {"secs": "-PT3601S", "nanos": "-PT0.000003601S"}, "tag": "Spans"},
+   "next": null,
+   "name": "example-1",
+   "in": {"n": -3601},
+   "edge": null},
+  {"why": "boundary",
+   "out": {"value": {"secs": "PT0S", "nanos": "PT0S"}, "tag": "Spans"},
+   "next": null,
+   "name": "boundary-0",
+   "in": {"n": 0},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value": {"secs": "PT1S", "nanos": "PT0.000000001S"}, "tag": "Spans"},
+   "next": null,
+   "name": "boundary-1",
+   "in": {"n": 1},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value": {"secs": "-PT1S", "nanos": "-PT0.000000001S"}, "tag": "Spans"},
+   "next": null,
+   "name": "boundary-2",
+   "in": {"n": -1},
+   "edge": null}]}
