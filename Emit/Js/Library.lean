@@ -16,13 +16,28 @@ after the class of the interface's result where `classed` says the function make
 structure Default where
   fn : String
   classed : Bool := false
+  /-- The function rounds: it is given the class of each way to round first. -/
+  rounding : Bool := false
   uses : String
 
-/-- The runtime's answer for a standard interface, or none. -/
+/-- The runtime's answer for a standard interface, or none: `locale.*` needs data the language doesn't promise.
+`zone.to_instant` gives the earlier instant here, and the direction `later-instant` gives the later. -/
 def standardDefault (name : String) : Option Default :=
   match name with
   | "regex.matches" => some { fn := "regexMatches", uses := "RegExp" }
   | "regex.replace" => some { fn := "regexReplace", uses := "RegExp" }
+  | "float.add" => some { fn := "floatAdd", uses := "number" }
+  | "float.sub" => some { fn := "floatSub", uses := "number" }
+  | "float.mul" => some { fn := "floatMul", uses := "number" }
+  | "float.div" => some { fn := "floatDiv", uses := "number" }
+  | "float.sqrt" => some { fn := "floatSqrt", uses := "Math.sqrt" }
+  | "float.of_decimal" => some { fn := "floatOfDecimal", uses := "bigint" }
+  | "float.to_decimal" => some { fn := "floatToDecimal", rounding := true, uses := "bigint" }
+  | "hash.sha256" => some { fn := "sha256", uses := "the runtime's own SHA-256" }
+  | "zone.to_local" => some { fn := "zoneToLocal", classed := true, uses := "Intl.DateTimeFormat" }
+  | "zone.to_instant" => some { fn := "zoneToInstantEarlier", uses := "Intl.DateTimeFormat" }
+  | "compress.deflate" => some { fn := "deflate", uses := "the runtime's own DEFLATE" }
+  | "compress.inflate" => some { fn := "inflate", uses := "the runtime's own DEFLATE" }
   | _ => none
 
 end Emit.Js

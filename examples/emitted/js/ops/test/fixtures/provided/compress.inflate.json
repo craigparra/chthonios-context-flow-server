@@ -7,4 +7,6 @@
  "cases":
  [{"name": "boundary-0", "in": {"data": ""}},
   {"name": "boundary-1", "in": {"data": "AA=="}},
-  {"name": "boundary-2", "in": {"data": "/w=="}}]}
+  {"name": "boundary-2", "in": {"data": "/w=="}},
+  {"name": "boundary-3", "in": {"data": "AAEC"}},
+  {"name": "boundary-4", "in": {"data": "//8="}}]}

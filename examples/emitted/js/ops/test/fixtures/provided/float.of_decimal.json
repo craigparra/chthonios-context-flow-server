@@ -7,4 +7,9 @@
  "cases":
  [{"name": "boundary-0", "in": {"d": "0"}},
   {"name": "boundary-1", "in": {"d": "1"}},
-  {"name": "boundary-2", "in": {"d": "-1"}}]}
+  {"name": "boundary-2", "in": {"d": "-1"}},
+  {"name": "boundary-3", "in": {"d": "0.5"}},
+  {"name": "boundary-4", "in": {"d": "-0.5"}},
+  {"name": "boundary-5", "in": {"d": "2.50"}},
+  {"name": "boundary-6", "in": {"d": "0.01"}},
+  {"name": "boundary-7", "in": {"d": "0.00"}}]}

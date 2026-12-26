@@ -3,7 +3,7 @@
  "flow": "ops",
  "package": "ops",
  "profile": {
-  "name": "javascript-supplied",
+  "name": "javascript-library",
   "language": {
    "term": "flow-bind-js:node-22",
    "slot": "language",
@@ -38,127 +38,6 @@
    "mode": "determined",
    "label": "Node test runner",
    "comment": "The tests are written for Node's own test runner and are found by its discovery. Nothing is installed to run them."
-  },
-  "provides": {
-   "regex.matches": {
-    "term": "flow-bind:supplied",
-    "slot": "provides",
-    "mode": "instructed",
-    "label": "supplied",
-    "comment": "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."
-   },
-   "regex.replace": {
-    "term": "flow-bind:supplied",
-    "slot": "provides",
-    "mode": "instructed",
-    "label": "supplied",
-    "comment": "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."
-   },
-   "float.add": {
-    "term": "flow-bind:supplied",
-    "slot": "provides",
-    "mode": "instructed",
-    "label": "supplied",
-    "comment": "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."
-   },
-   "float.sub": {
-    "term": "flow-bind:supplied",
-    "slot": "provides",
-    "mode": "instructed",
-    "label": "supplied",
-    "comment": "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."
-   },
-   "float.mul": {
-    "term": "flow-bind:supplied",
-    "slot": "provides",
-    "mode": "instructed",
-    "label": "supplied",
-    "comment": "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."
-   },
-   "float.div": {
-    "term": "flow-bind:supplied",
-    "slot": "provides",
-    "mode": "instructed",
-    "label": "supplied",
-    "comment": "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."
-   },
-   "float.sqrt": {
-    "term": "flow-bind:supplied",
-    "slot": "provides",
-    "mode": "instructed",
-    "label": "supplied",
-    "comment": "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."
-   },
-   "float.of_decimal": {
-    "term": "flow-bind:supplied",
-    "slot": "provides",
-    "mode": "instructed",
-    "label": "supplied",
-    "comment": "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."
-   },
-   "float.to_decimal": {
-    "term": "flow-bind:supplied",
-    "slot": "provides",
-    "mode": "instructed",
-    "label": "supplied",
-    "comment": "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."
-   },
-   "hash.sha256": {
-    "term": "flow-bind:supplied",
-    "slot": "provides",
-    "mode": "instructed",
-    "label": "supplied",
-    "comment": "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."
-   },
-   "zone.to_local": {
-    "term": "flow-bind:supplied",
-    "slot": "provides",
-    "mode": "instructed",
-    "label": "supplied",
-    "comment": "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."
-   },
-   "zone.to_instant": {
-    "term": "flow-bind:supplied",
-    "slot": "provides",
-    "mode": "instructed",
-    "label": "supplied",
-    "comment": "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."
-   },
-   "locale.upper": {
-    "term": "flow-bind:supplied",
-    "slot": "provides",
-    "mode": "instructed",
-    "label": "supplied",
-    "comment": "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."
-   },
-   "locale.lower": {
-    "term": "flow-bind:supplied",
-    "slot": "provides",
-    "mode": "instructed",
-    "label": "supplied",
-    "comment": "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."
-   },
-   "locale.compare": {
-    "term": "flow-bind:supplied",
-    "slot": "provides",
-    "mode": "instructed",
-    "label": "supplied",
-    "comment": "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."
-   },
-   "compress.deflate": {
-    "term": "flow-bind:supplied",
-    "slot": "provides",
-    "mode": "instructed",
-    "label": "supplied",
-    "comment": "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."
-   },
-   "compress.inflate": {
-    "term": "flow-bind:supplied",
-    "slot": "provides",
-    "mode": "instructed",
-    "label": "supplied",
-    "comment": "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."
-   }
   }
  }
 }

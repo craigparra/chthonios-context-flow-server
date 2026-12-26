@@ -1,0 +1,54 @@
+{"provided": [],
+ "profile": "javascript-careful",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "35cdc2471cc9da429fac8983e6d07fec99d4077b67a63eb9eb16d7201779a1fb",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "digest": "0d85876b361c9e9f2b1ba36edf9f022563bff698eb8ee205b53bd76431d05ad5",
+ "bodies":
+ [{"node": "check-claim",
+   "kind": "effect",
+   "flow": "check-item",
+   "file": "src/bodies/check-item/check-claim.js",
+   "directions":
+   [{"term": "flow-bind-js:web-standards-only",
+     "label": "web standards only",
+     "comment":
+     "Write the body with what web standards give alone. Use no module of Node's own and nothing that has to be installed."},
+    {"term": "flow-bind-js:no-network",
+     "label": "no network",
+     "comment":
+     "The body opens no network connection of any kind and looks up no host name. Whatever it needs from outside arrives in its input."}]},
+  {"node": "check-unit",
+   "kind": "effect",
+   "flow": "check-item",
+   "file": "src/bodies/check-item/check-unit.js",
+   "directions":
+   [{"term": "flow-bind-js:web-standards-only",
+     "label": "web standards only",
+     "comment":
+     "Write the body with what web standards give alone. Use no module of Node's own and nothing that has to be installed."}]},
+  {"node": "check-corpus",
+   "kind": "effect",
+   "flow": "corpus-check",
+   "file": "src/bodies/corpus-check/check-corpus.js",
+   "directions":
+   [{"term": "flow-bind-js:web-standards-only",
+     "label": "web standards only",
+     "comment":
+     "Write the body with what web standards give alone. Use no module of Node's own and nothing that has to be installed."}]},
+  {"node": "summarise-check",
+   "kind": "effect",
+   "flow": "corpus-check",
+   "file": "src/bodies/corpus-check/summarise-check.js",
+   "directions":
+   [{"term": "flow-bind-js:web-standards-only",
+     "label": "web standards only",
+     "comment":
+     "Write the body with what web standards give alone. Use no module of Node's own and nothing that has to be installed."},
+    {"term": "flow-bind-js:idempotent",
+     "label": "idempotent",
+     "comment":
+     "Running the body twice with one input leaves the world as running it once does, and gives the same output both times."}]}],
+ "binding": "corpus-check-javascript"}

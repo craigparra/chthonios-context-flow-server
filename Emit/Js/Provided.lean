@@ -15,6 +15,7 @@ Each determined `provides` row has its JavaScript here. -/
 def defaultOf (b : Binding) (interface : String) : Option Default :=
   let t := b.answers interface
   if t.mode != "determined" then none
+  else if t.term == "flow-bind-js:later-instant" then (standardDefault interface).map (fun d => { d with fn := "zoneToInstantLater" })
   else standardDefault interface
 
 /-- The provided interfaces the flows' emitted code calls, each once: the standard ones in their own order, then the
@@ -77,6 +78,9 @@ def providedModule (b : Binding) (ds : List Provided) : M String := do
       let cls ← if !dflt.classed then pure [] else match d.res.optOf?.getD d.res with
         | .record fs => do pure [s!"T.{← classOf (providedHint d ++ "Result") fs}"]
         | _ => pure []
+      let cls ← if !dflt.rounding then pure cls else do
+        let modes ← roundingCases.mapM (fun (c, ct) => do pure s!"{c}: T.{← caseClass c ct}")
+        pure (["{ " ++ ", ".intercalate modes ++ " }"] ++ cls)
       methods := methods ++ [[s!"/** {commentText d.name}, by the runtime's own answer, made from {dflt.uses}: the binding's choice. */",
         s!"{providedFn d.name}({params}) " ++ "{", s!"  return $.{dflt.fn}({", ".intercalate (cls ++ names)});", "},"]]
     | none =>

@@ -1,0 +1,10 @@
+{"provided": [],
+ "profile": "javascript-library",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "0cbf35bee7964080b5b38ed1e8b21d11940bd3307a1c3ce0260b09f0ef81f90a",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "digest": "d24268be834a6e1588615fa6810ac54c8a41576c8488e4fe83c4ec01bba7d065",
+ "bodies": [],
+ "binding": "loan-approval-javascript"}

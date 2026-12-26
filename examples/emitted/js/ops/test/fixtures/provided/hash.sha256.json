@@ -28,4 +28,20 @@
     {"out": "AA==", "holds": false},
     {"out": "/w==", "holds": false},
     {"out": "AAEC", "holds": false}],
-   "in": {"data": "/w=="}}]}
+   "in": {"data": "/w=="}},
+  {"out": "rksygOVuL6+D9BSm49q+nV++GJdlRMBf7RIazLhbU/w=",
+   "name": "boundary-3",
+   "keeps":
+   [{"out": "", "holds": false},
+    {"out": "AA==", "holds": false},
+    {"out": "/w==", "holds": false},
+    {"out": "AAEC", "holds": false}],
+   "in": {"data": "AAEC"}},
+  {"out": "yi/QD6ABGQdEwVwxdkOrCS5wSM4IaiQ+K+lDfImN4bs=",
+   "name": "boundary-4",
+   "keeps":
+   [{"out": "", "holds": false},
+    {"out": "AA==", "holds": false},
+    {"out": "/w==", "holds": false},
+    {"out": "AAEC", "holds": false}],
+   "in": {"data": "//8="}}]}

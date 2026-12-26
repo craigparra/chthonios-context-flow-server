@@ -6,76 +6,64 @@ import * as $ from "./runtime.js";
 import * as T from "./types.js";
 
 const STANDARD = Object.freeze({
-  /** regex.matches has no default: there is no answer until the caller gives one.
-   * flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract. */
+  /** regex.matches, by the runtime's own answer, made from RegExp: the binding's choice. */
   regexMatches(pattern, text) {
-    throw new $.NoAnswer("regex.matches", [pattern, text]);
+    return $.regexMatches(pattern, text);
   },
 
-  /** regex.replace has no default: there is no answer until the caller gives one.
-   * flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract. */
+  /** regex.replace, by the runtime's own answer, made from RegExp: the binding's choice. */
   regexReplace(pattern, text, replacement) {
-    throw new $.NoAnswer("regex.replace", [pattern, text, replacement]);
+    return $.regexReplace(pattern, text, replacement);
   },
 
-  /** float.add has no default: there is no answer until the caller gives one.
-   * flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract. */
+  /** float.add, by the runtime's own answer, made from number: the binding's choice. */
   floatAdd(a, b) {
-    throw new $.NoAnswer("float.add", [a, b]);
+    return $.floatAdd(a, b);
   },
 
-  /** float.sub has no default: there is no answer until the caller gives one.
-   * flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract. */
+  /** float.sub, by the runtime's own answer, made from number: the binding's choice. */
   floatSub(a, b) {
-    throw new $.NoAnswer("float.sub", [a, b]);
+    return $.floatSub(a, b);
   },
 
-  /** float.mul has no default: there is no answer until the caller gives one.
-   * flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract. */
+  /** float.mul, by the runtime's own answer, made from number: the binding's choice. */
   floatMul(a, b) {
-    throw new $.NoAnswer("float.mul", [a, b]);
+    return $.floatMul(a, b);
   },
 
-  /** float.div has no default: there is no answer until the caller gives one.
-   * flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract. */
+  /** float.div, by the runtime's own answer, made from number: the binding's choice. */
   floatDiv(a, b) {
-    throw new $.NoAnswer("float.div", [a, b]);
+    return $.floatDiv(a, b);
   },
 
-  /** float.sqrt has no default: there is no answer until the caller gives one.
-   * flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract. */
+  /** float.sqrt, by the runtime's own answer, made from Math.sqrt: the binding's choice. */
   floatSqrt(x) {
-    throw new $.NoAnswer("float.sqrt", [x]);
+    return $.floatSqrt(x);
   },
 
-  /** float.of_decimal has no default: there is no answer until the caller gives one.
-   * flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract. */
+  /** float.of_decimal, by the runtime's own answer, made from bigint: the binding's choice. */
   floatOfDecimal(d) {
-    throw new $.NoAnswer("float.of_decimal", [d]);
+    return $.floatOfDecimal(d);
   },
 
-  /** float.to_decimal has no default: there is no answer until the caller gives one.
-   * flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract. */
+  /** float.to_decimal, by the runtime's own answer, made from bigint: the binding's choice. */
   floatToDecimal(x, scale, mode) {
-    throw new $.NoAnswer("float.to_decimal", [x, scale, mode]);
+    return $.floatToDecimal({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, x, scale, mode);
   },
 
-  /** hash.sha256 has no default: there is no answer until the caller gives one.
-   * flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract. */
+  /** hash.sha256, by the runtime's own answer, made from the runtime's own SHA-256: the binding's choice. */
   hashSha256(data) {
-    throw new $.NoAnswer("hash.sha256", [data]);
+    return $.sha256(data);
   },
 
-  /** zone.to_local has no default: there is no answer until the caller gives one.
-   * flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract. */
+  /** zone.to_local, by the runtime's own answer, made from Intl.DateTimeFormat: the binding's choice. */
   zoneToLocal(at, zone) {
-    throw new $.NoAnswer("zone.to_local", [at, zone]);
+    return $.zoneToLocal(T.ZonesCalledValueLocal, at, zone);
   },
 
-  /** zone.to_instant has no default: there is no answer until the caller gives one.
-   * flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract. */
+  /** zone.to_instant, by the runtime's own answer, made from Intl.DateTimeFormat: the binding's choice. */
   zoneToInstant(date, time, zone) {
-    throw new $.NoAnswer("zone.to_instant", [date, time, zone]);
+    return $.zoneToInstantEarlier(date, time, zone);
   },
 
   /** locale.upper has no default: there is no answer until the caller gives one.
@@ -96,16 +84,14 @@ const STANDARD = Object.freeze({
     throw new $.NoAnswer("locale.compare", [a, b, locale]);
   },
 
-  /** compress.deflate has no default: there is no answer until the caller gives one.
-   * flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract. */
+  /** compress.deflate, by the runtime's own answer, made from the runtime's own DEFLATE: the binding's choice. */
   compressDeflate(data) {
-    throw new $.NoAnswer("compress.deflate", [data]);
+    return $.deflate(data);
   },
 
-  /** compress.inflate has no default: there is no answer until the caller gives one.
-   * flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract. */
+  /** compress.inflate, by the runtime's own answer, made from the runtime's own DEFLATE: the binding's choice. */
   compressInflate(data) {
-    throw new $.NoAnswer("compress.inflate", [data]);
+    return $.inflate(data);
   },
 
   /** ops.even has no default: there is no answer until the caller gives one.

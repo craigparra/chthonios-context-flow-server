@@ -141,10 +141,29 @@ def runOps : IO Unit := do
   let named := (Flow.Op.all.flatMap (fun op => (Tests.EmitRest.acceptedBy op).filterMap (jsFn op))).eraseDups
   expectEq "and each row names a function the runtime has" (named.filter (fun name => !has Emit.Js.runtimeModule s!"export function {name}(")) []
 
+def runProvided : IO Unit := do
+  let answered := Emit.Js.vocabulary.libraryAnswers
+  expectEq "every interface the vocabulary says the runtime answers has an answer, and no other standard interface has"
+    ((Flow.standardProvided.map (·.name)).filter (fun i => (Emit.Js.standardDefault i).isSome)) (Flow.standardProvided.map (·.name) |>.filter answered.contains)
+  expectEq "and each answer names a function the runtime has"
+    ((answered.filterMap Emit.Js.standardDefault).map (·.fn) |>.filter (fun name => !has Emit.Js.runtimeModule s!"export function {name}(")) []
+  let ops ← golden "ops" "examples/emitted/ops.json" "ops" "sound"
+  let manifest := (Json.parse (contentOf ops "flow-manifest.json")).toOption.getD .null
+  let provided := ((manifest.getObjValAs? (Array Json) "provided").toOption.getD #[]).toList
+  expectEq "ops: the manifest says which interfaces the package answers itself, and which it leaves"
+    ((provided.filter (fun p => (p.getObjValAs? String "default").toOption.isNone)).map (strOf · "interface"))
+    ["locale.upper", "locale.lower", "locale.compare", "ops.even", "ops.next"]
+  check "the runtime's answer is a method of the standard provided" (has (contentOf ops "src/provided.js") "return $.sha256(data);")
+  let _ ← golden "corpus-check" "examples/corpus-check.json" "corpus-check" "sound"
+  let _ ← golden "order" "examples/order.json" "order-total" "sound"
+  let _ ← golden "loan-approval" "examples/loan-approval.json" "loan-approval" "sound"
+  let _ ← golden "label" "examples/label.json" "label-file" "sound"
+
 def run : IO Unit := do
   runEcho
   runNames
   runScalars
   runOps
+  runProvided
 
 end Tests.JsEmit
