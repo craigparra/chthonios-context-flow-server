@@ -84,6 +84,10 @@ def run : IO Unit := do
       "each(\"api/fading-echo.json\", &|file, case| {", "described(&[(\"/echo-text\", \"echo_text\")]);", "let operations: [(&str, bool, &[&str]); 1] = [(\"/echo-text\", true, &[])];", "refused(&operations);",
       "tokio::runtime::Builder::new_current_thread()", "router().oneshot(request)", "use tower::ServiceExt;", "use http_body_util::BodyExt;"] do
     check s!"the API's tests hold {part}" (has tests part)
+  check "the API's tests send each refusal Lean lists, and fail where there is none"
+    (has tests "fn listed_refusals() {\n    listed(\"api/fading-echo.json\");\n}"
+      && has tests "let listed = part(&file, \"refusals\").as_array().cloned().unwrap_or_default();\n    assert!(!listed.is_empty(), "
+      && has tests "part(case, \"status\")" && has tests "send(word(\"method\"), word(\"path\"), &headers, word(\"body\").as_bytes())")
   check "the tests bind no port" (!has tests "TcpListener" && !has tests "127.0.0.1" && !has tests "localhost")
   check "a flow that needs nothing has no test without answers" (!has tests "without_answers")
   -- The description: the neutral module's, with the names Rust gives the types

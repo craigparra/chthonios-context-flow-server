@@ -160,6 +160,24 @@ fn described(operations: &[(&str, &str)]) {
     assert_eq!((lost.status, lost.json().text()), (404, "{\"detail\":\"Not Found\"}".to_string()));
 }
 
+/// What the API refuses, as Lean lists it in the API's fixture. Each refusal is sent as it is listed, with no
+/// content type where that is null, and the reply must have the status listed. A fixture that lists no refusal fails.
+fn listed(path: &str) {
+    let file = common::fixture(path);
+    let listed = part(&file, "refusals").as_array().cloned().unwrap_or_default();
+    assert!(!listed.is_empty(), "{} lists no refusal", path);
+    let mut failed = Vec::new();
+    for case in listed.iter() {
+        let word = |part_name: &str| part(case, part_name).as_str().unwrap_or("");
+        let headers: Vec<(&str, &str)> = part(case, "contentType").as_str().iter().map(|kind| ("content-type", *kind)).collect();
+        let reply = send(word("method"), word("path"), &headers, word("body").as_bytes());
+        if part(case, "status").text() != reply.status.to_string() {
+            failed.push(format!("{}, refusal {}: the status is {}, not {}: {}", path, word("name"), reply.status, part(case, "status").text(), reply.text()));
+        }
+    }
+    assert!(failed.is_empty(), "\n{}\n", failed.join("\n"));
+}
+
 /// What every operation refuses. `operations` is each path with whether it takes plain text, and the query
 /// parameters a request of plain text must give.
 fn refused(operations: &[(&str, bool, &[&str])]) {
@@ -185,7 +203,7 @@ fn refused(operations: &[(&str, bool, &[&str])]) {
             assert!(message.contains(kind.unwrap_or("not said")), "{}", message);
         }
         // A body that is no JSON, or isn't UTF-8, and numbers a request may not hold: an exponent of five digits or
-        // more, and more than 4,300 digits. They are refused before they are read.
+        // more, and a whole number of more than 4,300 digits. They are refused before they are read.
         let long = format!("{{\"unread\":{}}}", "9".repeat(4301));
         let bodies: [(&[u8], &str, &str); 9] = [(b"{", "json_invalid", ""), (b"\xff", "string_unicode", "UTF-8"), (b"", "json_invalid", ""),
             (b"{} {}", "json_invalid", ""), (b"[1e2000000]", "json_invalid", "for a request"), (b"[1e10000]", "json_invalid", "for a request"),
@@ -200,8 +218,9 @@ fn refused(operations: &[(&str, bool, &[&str])]) {
                 assert!(!message.is_empty() && message.contains(word), "{}", message);
             }
         }
-        // A number within a request's limits isn't refused for its size.
-        let within = send("POST", path, &[("content-type", "application/json")], format!("[1e9999, {}]", "9".repeat(4300)).as_bytes());
+        // A number within a request's limits isn't refused for its size, and a number that isn't whole has no limit
+        // of digits: it is as long as the text that gives it.
+        let within = send("POST", path, &[("content-type", "application/json")], format!("[1e9999, {}, 0.{}, {}e0]", "9".repeat(4300), "9".repeat(5000), "9".repeat(5000)).as_bytes());
         assert!(!within.text().contains("for a request"), "{}", within.text());
         // A body at the size the router takes is read, and one byte more is refused unread: 413.
         let limit = 2 * 1024 * 1024;
@@ -276,4 +295,10 @@ fn description() {
 fn refusals() {
     let operations: [(&str, bool, &[&str]); 1] = [("/order-total", false, &[])];
     refused(&operations);
+}
+
+/// The API refuses what Lean lists for it, each with its status.
+#[test]
+fn listed_refusals() {
+    listed("api/order.json");
 }

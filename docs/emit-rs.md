@@ -123,9 +123,27 @@ The library itself still accepts all of this, since a flow's own values may be l
   characters.
 
 Whoever passes the library text from a stranger calls `json::bounded` on it first, as the command and the API do. It
-refuses a number of more than 4,300 digits and an exponent of five digits or more, which are the limits of Python's
-layers. It reads the text once and computes nothing. A flow with a `Json` field in its input is still given what a
-request holds, written out, so a deployment that serves one sets a smaller body limit.
+refuses a whole number of more than 4,300 digits and an exponent of five digits or more, which are the limits of
+Python's layers. A whole number is one written with no point and no exponent. A number with a point is read at any
+length, as Python reads it: it is kept as its digits and costs what its text does. `json::bounded` reads the text
+once and computes nothing.
+
+A flow with a `Json` field in its input is still given what a request holds, written out. Each `1e9999` in that
+field is seven bytes of the body and about 20 kB of memory. A deployment that serves such a flow sets a smaller
+[body limit](#what-a-deployment-may-set): at 64 KiB a request can hold about 180 MB.
+
+These are measured on the API of a release build, with one request to a router just started:
+
+| Body | Reply | Time | Peak memory |
+|---|---|---|---|
+| `{"text":"a"}` | 200 | under 1 ms | 3 MB |
+| A decimal of 2,097,100 places, in a field the flow doesn't have | 200 | 9 ms | 20 MB |
+| The same decimal in a `Json` field | 200 | 10 ms | 20 MB |
+| A whole number of 4,301 digits | 422 | under 1 ms | 3 MB |
+| 299,000 of `1e9999`, 2 MiB, in a field the flow doesn't have | 200 | 36 ms | 34 MB |
+| 10,000 of `1e9999`, 70 kB, in a `Json` field | 200 | 33 ms | 199 MB |
+| 100,000 of `1e9999`, 700 kB, in a `Json` field | 200 | 0.43 s | 1.97 GB |
+| 299,000 of `1e9999`, 2 MiB, in a `Json` field | none | 1.3 s | The process is stopped at a limit of 6 GB |
 
 `upper` and `lower` change only `a` to `z`. The calendar is the runtime's own code.
 
@@ -208,7 +226,7 @@ the package, a function in the library's module `cli`, and a file of cases.
 | `src/cli.rs` | A function for each command, named after it: `cli::fading_echo` for `fading-echo` |
 | `src/bin/<command>.rs` | The binary. It calls the command's function and exits with its code |
 | `tests/cli.rs` | The command's tests |
-| `tests/fixtures/cli/<command>.json` | Lean's cases: the arguments, standard input, the exit code and what is written |
+| `tests/fixtures/cli/<command>.json` | Lean's cases: the arguments, standard input, the exit code and what is written. Its `refusals` are what every language's command refuses, each with its exit code |
 
 A command's function takes the arguments without the program's name, and standard input, output and error. It gives
 the exit code. It exits nothing and reads no environment, so a test calls it in its own process.
@@ -272,7 +290,7 @@ axum `Router`. It binds no port: whoever calls it serves the router.
 | `src/api.rs` | `router`, a function for each operation, and `OPENAPI` |
 | `src/openapi.json` | The description, which the generator writes from the flows' types |
 | `tests/api.rs` | The API's tests. They call the router in their own process and bind no port |
-| `tests/fixtures/api/<package>.json` | Lean's cases: the request, the status and the body |
+| `tests/fixtures/api/<package>.json` | Lean's cases: the request, the status and the body. Its `refusals` are what every language's API refuses, each with its status |
 
 ```rust
 pub fn router<P, S>(provided: P, supplied: S) -> Router
@@ -344,7 +362,8 @@ $ curl -X POST http://127.0.0.1:3000/echo-text -H 'content-type: application/jso
 ### What a deployment may set
 
 - **The size of a body.** The router takes up to 2 MiB, which is axum's default. Add
-  `axum::extract::DefaultBodyLimit::max(bytes)` as a layer to change it.
+  `axum::extract::DefaultBodyLimit::max(bytes)` as a layer to change it. Set it lower where a flow's input has a
+  `Json` field: [a number in that field](#types) can cost about 2,800 times its length in memory.
 - **Everything about serving.** The address, TLS, timeouts, logging and how many requests run at once belong to the
   binary that serves the router. Add them as tower layers. The package sets none: a run has no time limit of its own.
   Runs are on tokio's blocking pool, which has 512 threads unless the runtime's builder sets `max_blocking_threads`,
@@ -361,8 +380,8 @@ A deployment can't change a route, a status or a body's shape. Change the bindin
 - A body over 2 MiB is 413. FastAPI sets no limit of its own.
 - The package's codec is the only reader of a body. A value of the wrong type is 422 with `loc` `["body"]`, and
   the message names the field. Python's models give the field in `loc`.
-- A number of a request is held to Python's limits: 4,300 digits, and an exponent of four. Python counts the digits
-  of a whole number only, and Rust counts those of any number, so a decimal with more than 4,300 places is 422 here.
+- A number of a request is held to Python's limits: a whole number of 4,300 digits, and an exponent of four digits.
+  A number with a point is read at any length, as it is there.
 - Text nested up to 513 levels is read, where nothing reads the field it is in. Python refuses it far sooner: 500
   levels in a field the flow doesn't have are 422 there and are read past here.
 - A lone surrogate written as `\ud800` in a body is read as U+FFFD. Python's API gives 422.

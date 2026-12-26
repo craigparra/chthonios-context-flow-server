@@ -153,7 +153,9 @@ def apiTestModule (lib : String) (b : Binding) (flows : List Flow) (mods : List 
      s!"    described(&[{", ".intercalate (a.ops.map (fun o => s!"({rsString o.path}, {rsString o.function})"))}]);", "}"],
     ["/// What every operation refuses, each with its status and a body that says why, never with a panic.", "#[test]",
      "fn refusals() {", s!"    let operations: [(&str, bool, &[&str]); {a.ops.length}] = [{", ".intercalate (a.ops.map operationRow)}];",
-     "    refused(&operations);", "}"]]
+     "    refused(&operations);", "}"],
+    ["/// The API refuses what Lean lists for it, each with its status.", "#[test]", "fn listed_refusals() {",
+     s!"    listed({rsString s!"api/{b.package}.json"});", "}"]]
     ++ without.map (fun (o, name) =>
       [s!"/// {docText o.fronted.flow.name} needs what the tests' router hasn't, so Lean has no case for it. Sent each input Lean ran, the",
        "/// API replies as the library does on the same input: with exactly 501 and the node's name where a body isn't written.", "#[test]",

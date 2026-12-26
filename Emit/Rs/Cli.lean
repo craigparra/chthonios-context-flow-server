@@ -185,6 +185,8 @@ def cliTestModule (lib : String) (flows : List Flow) (mods : List (String × Str
       [s!"check({entry}, case)"],
      [s!"/// The command {docText c.name} says how it is used, and refuses what it can't take, each with its exit code.", "#[test]",
       s!"fn {name}_arguments() " ++ "{", s!"    arguments({entry}, &[{", ".intercalate (longs.map rsString)}], &[{", ".intercalate (other.map rsString)}]);", "}"]]
+    ++ [[s!"/// The command {docText c.name} refuses what Lean lists for it, each with its exit code, nothing written, and a message.", "#[test]",
+      s!"fn {name}_refusals() " ++ "{", s!"    listed({rsString s!"cli/{c.name}.json"}, {entry});", "}"]]
     ++ (if needs.supplied || needs.provided then
       [[s!"/// {docText c.flow.name} needs what the command hasn't, so Lean has no case for it. Given each input Lean ran, the command",
         "/// stops as the library does on the same input: with exactly 5 and the node's name where a body isn't written.", "#[test]",
