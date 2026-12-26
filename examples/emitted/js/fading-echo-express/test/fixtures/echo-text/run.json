@@ -1,0 +1,96 @@
+{"generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "0119a750a2cdaa25bb3d0d47b25242b6c5d1205d9e990aafa9d2f468c25f0239",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "flow": "echo-text",
+ "cut": false,
+ "cases":
+ [{"rest":
+   {"input": {"words": [""], "separator": "\n", "joiner": " "},
+    "handedOff": "silent"},
+   "name": "boundary-0",
+   "in": {"text": "", "separator": null, "delimiter": null}},
+  {"rest":
+   {"value": {"text": "a", "lines": 1}, "ended": "echo", "case": "Spoken"},
+   "name": "boundary-1",
+   "in": {"text": "a", "separator": null, "delimiter": null}},
+  {"rest":
+   {"value": {"text": "é ☃é𝄞\né", "lines": 2},
+    "ended": "echo",
+    "case": "Spoken"},
+   "name": "boundary-2",
+   "in": {"text": "é ☃é𝄞", "separator": null, "delimiter": null}},
+  {"rest":
+   {"value": {"text": "one  two three\none  two\none", "lines": 3},
+    "ended": "echo",
+    "case": "Spoken"},
+   "name": "boundary-3",
+   "in": {"text": "one  two three", "separator": null, "delimiter": null}},
+  {"rest":
+   {"value": {"text": "one\n\ntwo\nthree", "lines": 1},
+    "ended": "echo",
+    "case": "Spoken"},
+   "name": "boundary-4",
+   "in": {"text": "one\n\ntwo\nthree", "separator": null, "delimiter": null}},
+  {"rest":
+   {"input": {"words": [""], "separator": "\n", "joiner": ""},
+    "handedOff": "silent"},
+   "name": "boundary-5",
+   "in": {"text": "", "separator": null, "delimiter": ""}},
+  {"rest":
+   {"input": {"words": [""], "separator": "\n", "joiner": "a"},
+    "handedOff": "silent"},
+   "name": "boundary-6",
+   "in": {"text": "", "separator": null, "delimiter": "a"}},
+  {"rest":
+   {"input": {"words": [""], "separator": "\n", "joiner": "é ☃é𝄞"},
+    "handedOff": "silent"},
+   "name": "boundary-7",
+   "in": {"text": "", "separator": null, "delimiter": "é ☃é𝄞"}},
+  {"rest":
+   {"input": {"words": [""], "separator": "\n", "joiner": "one  two three"},
+    "handedOff": "silent"},
+   "name": "boundary-8",
+   "in": {"text": "", "separator": null, "delimiter": "one  two three"}},
+  {"rest":
+   {"input": {"words": [""], "separator": "\n", "joiner": "one\n\ntwo\nthree"},
+    "handedOff": "silent"},
+   "name": "boundary-9",
+   "in": {"text": "", "separator": null, "delimiter": "one\n\ntwo\nthree"}},
+  {"rest":
+   {"input": {"words": [""], "separator": "", "joiner": " "},
+    "handedOff": "silent"},
+   "name": "boundary-10",
+   "in": {"text": "", "separator": "", "delimiter": null}},
+  {"rest":
+   {"input": {"words": [""], "separator": "a", "joiner": " "},
+    "handedOff": "silent"},
+   "name": "boundary-11",
+   "in": {"text": "", "separator": "a", "delimiter": null}},
+  {"rest":
+   {"input": {"words": [""], "separator": "é ☃é𝄞", "joiner": " "},
+    "handedOff": "silent"},
+   "name": "boundary-12",
+   "in": {"text": "", "separator": "é ☃é𝄞", "delimiter": null}},
+  {"rest":
+   {"input": {"words": [""], "separator": "one  two three", "joiner": " "},
+    "handedOff": "silent"},
+   "name": "boundary-13",
+   "in": {"text": "", "separator": "one  two three", "delimiter": null}},
+  {"rest":
+   {"input": {"words": [""], "separator": "one\n\ntwo\nthree", "joiner": " "},
+    "handedOff": "silent"},
+   "name": "boundary-14",
+   "in": {"text": "", "separator": "one\n\ntwo\nthree", "delimiter": null}},
+  {"rest":
+   {"input":
+    {"words": ["", ""],
+     "separator": "one\n\ntwo\nthree",
+     "joiner": "one\n\ntwo\nthree"},
+    "handedOff": "silent"},
+   "name": "boundary-15",
+   "in":
+   {"text": "one\n\ntwo\nthree",
+    "separator": "one\n\ntwo\nthree",
+    "delimiter": "one\n\ntwo\nthree"}}]}

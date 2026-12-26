@@ -43,6 +43,13 @@ def importsOnlyItsOwn (f : Emit.File) : Bool :=
     && !(code.splitOn "\n").any (fun l => (lstrip l).startsWith "import \"" || (lstrip l).startsWith "import '")
     && !(Emit.Js.wordsIn code).any (["process", "Buffer", "__dirname", "__filename", "global", "require"].contains ·)
 
+/-- Whether a path is of a layer over the library: the command's module, or the API's. The manifest's binding says
+which the package has, and each is named for what it is. -/
+def isLayer (files : List Emit.File) (path : String) : Bool :=
+  let has := fun (p : String) => files.any (·.path == p)
+  (path.startsWith "src/cli" && path.endsWith ".js" && has "test/cli.test.js" && (files.find? (·.path == path)).any (fun f => Tests.Emit.has f.content "parseArgs"))
+    || (path.startsWith "src/api-" && path.endsWith ".js" && has "test/api.test.js")
+
 /-- Whether each line `starts` picks has `wants` in the comment that ends on the line above it. -/
 def documented (text : String) (starts : String → Bool) (wants : String) : Bool :=
   let lines := text.splitOn "\n"
@@ -63,7 +70,7 @@ def golden (name path flow verdict : String) : IO (List Emit.File) := do
   | .ok files => do
     Tests.Emit.golden s!"js/{name}" files
     check s!"js/{name}: no file of the library imports from Node, or from another package"
-      ((files.filter (·.path.startsWith "src/")).all importsOnlyItsOwn)
+      ((files.filter (fun f => f.path.startsWith "src/" && !isLayer files f.path)).all importsOnlyItsOwn)
     let own := files.filter (fun f => f.path.startsWith "src/" && f.path != "src/runtime.js")
     expectEq s!"js/{name}: no line of the package's own modules runs to a thousand characters"
       (own.filterMap (fun f => ((f.content.splitOn "\n").find? (·.length >= 1000)).map (fun l => (f.path, l.length)))) []
@@ -87,8 +94,8 @@ def awkward : String :=
 def runEcho : IO Unit := do
   let files ← golden "fading-echo" "examples/fading-echo.json" "echo-text" "sound"
   expectEq "the echo's package has the design's files" (files.map (·.path))
-    ["flow-directions.json", "flow-manifest.json", "package.json", "src/codec.js", "src/echo-text.js", "src/echo-words.js",
-     "src/index.js", "src/runtime.js", "src/types.js", "test/exports.test.js", "test/fixtures/echo-text/nodes/split-text.json",
+    ["bin/fading-echo.js", "flow-directions.json", "flow-manifest.json", "package.json", "src/cli.js", "src/codec.js", "src/echo-text.js", "src/echo-words.js",
+     "src/index.js", "src/runtime.js", "src/types.js", "test/cli.test.js", "test/exports.test.js", "test/fixtures/cli/fading-echo.json", "test/fixtures/echo-text/nodes/split-text.json",
      "test/fixtures/echo-text/run.json", "test/fixtures/echo-words/nodes/fade.json", "test/fixtures/echo-words/nodes/join.json",
      "test/fixtures/echo-words/run.json", "test/fixtures/reads.json", "test/flow-echo-text.test.js",
      "test/flow-echo-words.test.js", "test/harness.js", "test/reads.test.js", "test/runtime.test.js"]
@@ -102,7 +109,9 @@ def runEcho : IO Unit := do
     (Emit.digestOf file, Emit.version, "sound", "javascript")
   let header := Emit.Js.headerLine (Emit.digestOf file)
   check "every JavaScript file starts with the header, which names the digest and the version"
-    (files.all (fun f => !f.path.endsWith ".js" || f.content.startsWith (header ++ "\n")) && has header (Emit.digestOf file) && has header Emit.version)
+    (files.all (fun f => !f.path.endsWith ".js" || f.content.startsWith (header ++ "\n")
+        || (f.path.startsWith "bin/" && f.content.startsWith ("#!/usr/bin/env node\n" ++ header ++ "\n")))
+      && has header (Emit.digestOf file) && has header Emit.version)
   check "and every JSON file says it is generated" (files.all (fun f => !f.path.endsWith ".json" || has f.content "\"generated\""))
   check "a function node is a function of its module" (has (contentOf files "src/echo-text.js") "export function splitText(input) {")
   check "a flow that runs another imports its module" (has (contentOf files "src/echo-text.js") "import * as sub_echoWords from \"./echo-words.js\";")
@@ -121,7 +130,7 @@ def runEcho : IO Unit := do
 def runNames : IO Unit := do
   let source := Tests.Command.parse awkward
   let echo ← bindingOf "fading-echo"
-  let b : Emit.Binding := { echo with package := "awkward", flow := none, exports := [] }
+  let b : Emit.Binding := { echo with package := "awkward", flow := none, exports := [], interfaces := [] }
   match (loaded awkward).bind (fun flows => Emit.package source flows "class" b "open") with
   | .error e => check s!"a flow with awkward names is emitted ({e})" false
   | .ok files => do
@@ -180,7 +189,7 @@ def emitted (source : String) (flow : String) (b : Emit.Binding) : Except String
 
 def runReview : IO Unit := do
   let echo ← bindingOf "fading-echo"
-  let plain : Emit.Binding := { echo with package := "plain", flow := none, exports := [] }
+  let plain : Emit.Binding := { echo with package := "plain", flow := none, exports := [], interfaces := [] }
   -- Finding 6: a let is a block that names its value before the code that uses it.
   match emitted letFlow "lets" plain with
   | .error e => check s!"a flow with lets is emitted ({e})" false
@@ -237,7 +246,7 @@ def runReview : IO Unit := do
     (has (contentOf fading "src/index.js") (" * @param {T.SplitTextInput | T.FadeInput} input\n * @param {{ supplied?: object, provided?: object }} [given]\n"
       ++ " * @returns {Promise<import(\"./runtime.js\").Rest>}\n */\nexport function echo(input, given) {"))
   check "the runtime names how a run rests" (has Emit.Js.runtimeModule "@typedef {Ended | HandedOff | NoEdge | Waiting | Unanswered | UnansweredCall} Rest")
-  -- Finding 12: a JavaScript package is a library, and a binding that asks for more is refused.
+  -- A direction of another language's is refused, by the reader and by the generator itself.
   let python ← readFile "examples/bindings/fading-echo.json"
   let js ← readFile "examples/bindings/js/fading-echo.json"
   let part := fun (j : Json) (name : String) => (j.getObjVal? name).toOption.getD .null
@@ -245,22 +254,17 @@ def runReview : IO Unit := do
   let flows ← flowsOf "examples/fading-echo.json"
   for slot in ["command", "api"] do
     let asked := js.setObjVal! "profile" ((part js "profile").setObjVal! slot (part (part python "profile") slot))
-    check s!"a JavaScript binding whose profile gives a direction for {slot} is refused"
+    check s!"a JavaScript binding whose profile gives Python's direction for {slot} is refused"
       (match Emit.Binding.read "echo" (some asked) with
         | .error _ => true
         | .ok b => (Emit.package source flows "echo-text" b "sound").toOption.isNone)
-  let withInterfaces := js.setObjVal! "interfaces" (part python "interfaces")
-  check "a JavaScript binding that has interfaces is refused"
-    (match Emit.Binding.read "echo" (some withInterfaces) with
-      | .error _ => true
-      | .ok b => (Emit.package source flows "echo-text" b "sound").toOption.isNone)
   for slot in ["command", "api"] do
     let term := some echo.profile.naming
     let profile : Emit.Profile := if slot == "command" then { echo.profile with command := term } else { echo.profile with api := term }
     let forced : Emit.Binding := { echo with profile := profile }
     match Emit.Js.package source flows "echo-text" forced "sound" with
-    | .ok _ => check s!"the JavaScript generator itself refuses a binding with a direction for {slot}" false
-    | .error e => check s!"the JavaScript generator itself refuses a binding with a direction for {slot}, and says a package is a library ({e})" (has e "library")
+    | .ok _ => check s!"the JavaScript generator itself refuses a direction for {slot} that isn't one of its own" false
+    | .error e => check s!"the JavaScript generator itself refuses a direction for {slot} that isn't one of its own ({e})" (has e "library")
 
 def jsFn (op : Flow.Op) (ts : List Flow.Ty) : Option String :=
   (Emit.Js.Op.js op ts).map (fun

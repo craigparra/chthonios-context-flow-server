@@ -26,6 +26,8 @@ import Tests.JavaCli
 import Tests.JavaApi
 import Tests.JsVocabulary
 import Tests.JsEmit
+import Tests.JsCli
+import Tests.JsApi
 import Tests.RsVocabulary
 import Tests.RsEmit
 import Tests.RsCli
@@ -87,6 +89,8 @@ unsafe def main : IO UInt32 := do
   Tests.JavaApi.run
   Tests.JsVocabulary.run
   Tests.JsEmit.run
+  Tests.JsCli.run
+  Tests.JsApi.run
   Tests.RsVocabulary.run
   Tests.RsEmit.run
   Tests.RsCli.run

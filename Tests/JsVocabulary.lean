@@ -24,11 +24,12 @@ def run : IO Unit := do
   let v := Emit.Js.vocabulary
   expectEq "JavaScript's rows are its determined directions, each with its slot" (v.rows.map (fun r => (r.term, r.slot, r.interface)))
     [("flow-bind-js:camel-case", "naming", none), ("flow-bind-js:earlier-instant", "provides", some "zone.to_instant"),
+     ("flow-bind-js:express", "api", none), ("flow-bind-js:hono", "api", none),
      ("flow-bind-js:later-instant", "provides", some "zone.to_instant"), ("flow-bind-js:node-22", "language", none),
      ("flow-bind-js:node-test", "tests", none), ("flow-bind-js:package-exports", "layout", none),
-     ("flow-bind-js:runtime", "provides", none)]
+     ("flow-bind-js:parse-args", "command", none), ("flow-bind-js:runtime", "provides", none)]
   expectEq "its language, its group and its word" (v.language, v.group, v.word) ("flow-bind-js:node-22", "flow-bind-js", "javascript")
-  expectEq "it is the vocabulary registered for its language" ((Emit.vocabularyOf "flow-bind-js:node-22").map (·.rows.length)) (some 7)
+  expectEq "it is the vocabulary registered for its language" ((Emit.vocabularyOf "flow-bind-js:node-22").map (·.rows.length)) (some 10)
   let b := (read binding).toOption
   expectEq "a profile that names no naming, layout or tests takes the standard ones"
     (b.map (fun b => (b.profile.naming.term, b.profile.layout.term, b.profile.tests.term)))
@@ -58,7 +59,31 @@ def run : IO Unit := do
     ["flow-bind-py:standard-library"]
   expectError "and Python's direction for a body"
     (read (binding (profile [("bodies", .arr #[term "flow-bind-py:no-network" "body" "instructed"])]))) ["flow-bind-py:no-network"]
-  expectError "a profile of JavaScript has no command yet"
-    (read (binding (profile [("command", term "flow-bind-py:argparse" "command" "determined")]))) ["flow-bind-py:argparse"]
+  -- The command and the API
+  let op := Json.mkObj [("flow", .str "echo-text")]
+  let command := Json.mkObj [("kind", .str "command"), ("name", .str "fading-echo"), ("operations", .arr #[op])]
+  let api := Json.mkObj [("kind", .str "api"), ("name", .str "Fading echo"), ("operations", .arr #[op])]
+  let withInterfaces := fun (prof : Json) (interfaces : List Json) => (binding prof).setObjVal! "interfaces" (.arr interfaces.toArray)
+  expectEq "a profile takes parse-args for its command, and express or hono for its API"
+    ((["express", "hono"].map (fun a => (read (binding (profile [("command", js "parse-args" "command"), ("api", js a "api")]))).toOption.map (fun b =>
+      (b.profile.command.map (·.term), b.profile.api.map (·.term))))))
+    [some (some "flow-bind-js:parse-args", some "flow-bind-js:express"), some (some "flow-bind-js:parse-args", some "flow-bind-js:hono")]
+  check "a binding with a command and a command direction is read"
+    ((read (withInterfaces (profile [("command", js "parse-args" "command")]) [command])).isOk)
+  check "and one with an API and an api direction"
+    ((read (withInterfaces (profile [("api", js "hono" "api")]) [api])).isOk)
+  expectError "a binding with a command and no command direction is refused"
+    (read (withInterfaces (profile [("api", js "express" "api")]) [command])) ["fading-echo", "command direction"]
+  expectError "a binding with an API and no api direction is refused"
+    (read (withInterfaces (profile [("command", js "parse-args" "command")]) [api])) ["Fading echo", "api direction"]
+  expectError "an api direction as the command is refused" (read (binding (profile [("command", js "express" "api")]))) ["flow-bind-js:express"]
+  expectError "and so is one in the command's field that says it is a command" (read (binding (profile [("command", js "hono" "command")]))) ["flow-bind-js:hono"]
+  expectError "the command direction as the API is refused" (read (binding (profile [("api", js "parse-args" "command")]))) ["flow-bind-js:parse-args"]
+  expectError "and a naming direction as the API" (read (binding (profile [("api", js "camel-case" "api")]))) ["flow-bind-js:camel-case"]
+  expectError "Python's command direction in a JavaScript profile is refused"
+    (read (binding (profile [("command", term "flow-bind-py:argparse" "command" "determined")]))) ["flow-bind-py:argparse", "flow-bind-js"]
+  expectError "and Python's API direction"
+    (read (binding (profile [("api", term "flow-bind-py:fastapi" "api" "determined")]))) ["flow-bind-py:fastapi", "flow-bind-js"]
+  expectError "an instructed direction can't be the command" (read (binding (profile [("command", term "flow-bind-js:parse-args" "command" "instructed")]))) ["command"]
 
 end Tests.JsVocabulary

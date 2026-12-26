@@ -55,6 +55,30 @@ test("JSON: an exponent of 100000 is read, however it is written", () => {
   assert.equal($.writeJson($.parseJson("0e100000")), "0");
 });
 
+test("JSON: a number is kept as it was written, and ten to its exponent is made only when something asks", () => {
+  // The work is held here, not the time: no number of an unread field is ever multiplied out.
+  const read = $.parseJson(`{"text":"a","x":[${Array(2000).fill("1e9999").join(",")}],"y":[25e3,1.50e1,-7E+100000,0e77]}`);
+  for (const held of read.get("x")) assert.deepEqual([held.mantissa, held.exponent], [1n, -9999n]);
+  assert.deepEqual(read.get("y").map((held) => [held.mantissa, held.exponent]), [[25n, -3n], [150n, 1n], [-7n, -100000n], [0n, -77n]]);
+  // Asked for, each is the number it was before: as a whole number, as a float, and as its text.
+  assert.equal(read.get("x")[0].whole(), 10n ** 9999n);
+  assert.deepEqual(read.get("y").slice(0, 2).map((held) => held.whole()), [25000n, 15n]);
+  assert.equal(read.get("y")[3].whole(), 0n);
+  assert.equal($.intCodec.read($.parseJson("1.5e3")), 1500n);
+  assert.equal($.writeJson($.parseJson("[1.5e3,-25e2,1e0,120e-1,0e5,1.0e1]")), "[1500,-2500,1,12,0,10]");
+  assert.equal($.writeJson($.parseJson("1e9999")), "1" + "0".repeat(9999));
+  assert.equal($.writeJson($.parseJson("-12.5e9999")), "-125" + "0".repeat(9998));
+  assert.equal($.float64Codec.read($.parseJson("1e3")), 1000);
+  assert.equal($.float64Codec.read($.parseJson("-1.5e300")), -1.5e300);
+  assert.equal($.float64Codec.read($.parseJson("17976931348623157e292")), Number.MAX_VALUE);
+  assert.equal($.float32Codec.read($.parseJson("1e10")), Math.fround(1e10));
+  for (const text of ["1e309", "1e400", "1e401", "-1e9999", "1e100000"]) {
+    assert.throws(() => $.float64Codec.read($.parseJson(text)), $.Refused, text);
+    assert.throws(() => $.float32Codec.read($.parseJson(text)), $.Refused, text);
+  }
+  assert.equal($.Json.of("[1e3, 1000]").text, "[1000,1000]");
+});
+
 test("JSON: a negative exponent has no limit, and costs nothing it needn't", () => {
   for (const text of ["1e-999999", "1e-5000000", "1e-1000000000", "-25e-99999999999999999999999"]) {
     const read = within(1000, () => $.parseJson(text));

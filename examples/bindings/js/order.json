@@ -3,7 +3,7 @@
  "flow": "order-total",
  "package": "order",
  "profile": {
-  "name": "javascript-library",
+  "name": "javascript-express",
   "language": {
    "term": "flow-bind-js:node-22",
    "slot": "language",
@@ -38,6 +38,20 @@
    "mode": "determined",
    "label": "Node test runner",
    "comment": "The tests are written for Node's own test runner and are found by its discovery. Nothing is installed to run them."
+  },
+  "command": {
+   "term": "flow-bind-js:parse-args",
+   "slot": "command",
+   "mode": "determined",
+   "label": "parseArgs",
+   "comment": "A command line is built with parseArgs, which Node gives in its own util module, and is installed as a bin of the package. Each field of the flow's input is a switch, plain text follows the switches or arrives on standard input, and the exit code says how the run rested. Nothing is installed to run it."
+  },
+  "api": {
+   "term": "flow-bind-js:express",
+   "slot": "api",
+   "mode": "determined",
+   "label": "Express",
+   "comment": "An API is an Express application with a route for each operation, made by a function the package exports. It needs express 5.3.0, which the package's dependencies name exactly. It serves the OpenAPI description the generator wrote, takes JSON, takes plain text where the binding names a content field, and its status says how the run rested. It reads each body as the bytes that were sent and gives their text to the package's own reader, so that no number is lost. Express has to be installed to run it, and the library and the command need nothing."
   }
  },
  "exports": [
@@ -45,6 +59,26 @@
    "name": "total",
    "flows": [
     "order-total"
+   ]
+  }
+ ],
+ "interfaces": [
+  {
+   "kind": "command",
+   "name": "order-total",
+   "operations": [
+    {
+     "flow": "order-total"
+    }
+   ]
+  },
+  {
+   "kind": "api",
+   "name": "Order total",
+   "operations": [
+    {
+     "flow": "order-total"
+    }
    ]
   }
  ]
