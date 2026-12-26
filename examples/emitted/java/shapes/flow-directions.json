@@ -11,13 +11,13 @@
      "label": "supplied",
      "comment":
      "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]}],
- "profile": "java-library",
+ "profile": "java-interfaces",
  "generated":
  {"note": "Change the flow or the binding, and emit again.",
   "graph": "b68bb01ee9813bf0f74addb1b516fbd035c6284c43908493e340bec0fb727226",
   "generator": "0.3.0",
   "by": "flow emit"},
- "digest": "9422b9540d3e016ab8fe19ce4aae5868a84efc8f597059872ae217af8272ea96",
+ "digest": "e278526735b19491076f14a246ad3815ab2631c8a3617d522257351b81d8111b",
  "bodies":
  [{"node": "pick",
    "kind": "relation",

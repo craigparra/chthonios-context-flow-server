@@ -3,7 +3,7 @@
  "flow": "json",
  "package": "flows.shapes",
  "profile": {
-  "name": "java-library",
+  "name": "java-interfaces",
   "language": {
    "term": "flow-bind-java:java-21",
    "slot": "language",
@@ -38,6 +38,13 @@
    "mode": "determined",
    "label": "JUnit 5",
    "comment": "The tests are written for JUnit 5 and are run by Maven's Surefire. Each fixture is a test of its own, made when the tests run, and named after its case. JUnit is needed only to run the tests, and the library depends on nothing."
+  },
+  "command": {
+   "term": "flow-bind-java:picocli",
+   "slot": "command",
+   "mode": "determined",
+   "label": "picocli",
+   "comment": "A command line is built with picocli 4.7.7, in a class of its own beside the library. Each field of the flow's input is a switch, plain text follows the switches or arrives on standard input, and the exit code says how the run rested. The package depends on picocli, and no class of the library uses it."
   }
  },
  "bodies": {
@@ -50,5 +57,19 @@
     "comment": "Text that is hard to carry: a \"quote\", a \\ backslash, three quotes \"\"\" in a row,\na second line, é ☃ 😀,\tand a tab."
    }
   ]
- }
+ },
+ "interfaces": [
+  {
+   "kind": "command",
+   "name": "deep",
+   "operations": [
+    {
+     "flow": "deep",
+     "fails": [
+      "Stop"
+     ]
+    }
+   ]
+  }
+ ]
 }
