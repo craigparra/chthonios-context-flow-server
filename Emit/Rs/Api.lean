@@ -19,7 +19,8 @@ def apiNames : List String :=
   ["Body", "Bytes", "BytesRejection", "RawQuery", "State", "HeaderMap", "HeaderName", "HeaderValue", "StatusCode", "Response", "Router",
    "ACCEPT", "CONTENT_TYPE", "Arc", "Context", "Fault", "Rest", "Wire", "Provided", "Supplied", "flows", "json", "rt", "types", "get", "post",
    "JSON", "TEXT", "OPENAPI", "Query", "Shape", "Given", "Sent", "Run", "replied", "reply", "problem", "told", "not_found", "not_allowed",
-   "description", "header", "sent", "wants_text", "unquoted", "parameter", "decoded", "parsed", "input", "finish", "serve", "blocking", "router"]
+   "description", "header", "sent", "wants_text", "unquoted", "parameter", "decoded", "parsed", "input", "finish", "serve", "blocking", "router",
+   "Method", "Uri", "elsewhere", "unreserved", "tests"]
 
 /-- Where the router serves the description. -/
 def descriptionPath : String := "/openapi.json"
@@ -91,20 +92,41 @@ def apiModule (b : Binding) (mods : List (String × String)) (a : Api) (inputOf 
     "use crate::provided::Provided;", "use crate::rest::{Context, Fault, Rest};", "use crate::rt::Wire;", "use crate::supplied::Supplied;",
     "use crate::{flows, json, rt, types};",
     "use axum::body::{Body, Bytes};", "use axum::extract::rejection::BytesRejection;", "use axum::extract::{RawQuery, State};",
-    "use axum::http::header::{HeaderName, ACCEPT, CONTENT_TYPE};", "use axum::http::{HeaderMap, HeaderValue, StatusCode};",
+    "use axum::http::header::{HeaderName, ACCEPT, CONTENT_TYPE};", "use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri};",
     "use axum::response::Response;", "use axum::routing::{get, post};", "use axum::Router;", "use std::sync::Arc;"]
   let routes := a.ops.map (fun o => s!"        .route({rsString o.path}, post({o.function}::<P, S>))")
+  let elsewhere := ["/// A path no route has, as it is written. Where it is a route's path with a letter, a digit, `-`, `.`, `_` or `~`",
+    "/// escaped, it is that route's path, and the route answers.",
+    "async fn elsewhere<P, S>(",
+    "    State(given): State<Arc<Given<P, S>>>,",
+    "    method: Method,",
+    "    uri: Uri,",
+    "    headers: HeaderMap,",
+    "    RawQuery(query): RawQuery,",
+    "    body: Result<Bytes, BytesRejection>,",
+    ") -> Response"] ++ givenBounds ++ [
+    "    let path = unreserved(uri.path());",
+    "    if path == uri.path() {",
+    "        return not_found().await;",
+    "    }",
+    "    match (path.as_str(), method == Method::POST) {",
+    s!"        ({rsString descriptionPath}, _) if method == Method::GET || method == Method::HEAD => description().await,",
+    s!"        ({rsString descriptionPath}, _) => not_allowed().await,"]
+    ++ a.ops.flatMap (fun o => [
+      s!"        ({rsString o.path}, true) => {o.function}(State(given), headers, RawQuery(query), body).await,",
+      s!"        ({rsString o.path}, false) => not_allowed().await,"])
+    ++ ["        _ => not_found().await,", "    }", "}"]
   let router := ["/// The routes of the API: `POST` for each operation, and the description at `GET /openapi.json`. A run is given",
     "/// `provided`, which answers the provided interfaces, and `supplied`, which answers for the effect and relation",
     "/// nodes: the library's `Standard`, where the package has one, and `Bodies`, or the caller's own. Nothing is bound",
     "/// or served here.",
     "pub fn router<P, S>(provided: P, supplied: S) -> Router"] ++ givenBounds ++ [
     "    Router::new()", "        .route(\"/openapi.json\", get(description))"] ++ routes ++ [
-    "        .fallback(not_found)", "        .method_not_allowed_fallback(not_allowed)",
+    "        .fallback(elsewhere::<P, S>)", "        .method_not_allowed_fallback(not_allowed)",
     "        .with_state(Arc::new(Given { provided, supplied }))", "}"]
   "\n".intercalate head ++ "\n\n" ++ apiSource
     ++ String.join (a.ops.map (fun o => "\n" ++ "\n".intercalate (routeFunction mods o (inputOf o.fronted.flow)) ++ "\n"))
-    ++ "\n" ++ "\n".intercalate router ++ "\n"
+    ++ "\n" ++ "\n".intercalate elsewhere ++ "\n\n" ++ "\n".intercalate router ++ "\n"
 
 /-- The API's layer: axum, with no feature of its own, and tokio, for work that blocks. Its tests add tower and
 http-body-util. -/
@@ -118,7 +140,7 @@ def apiLayer : Layer :=
 /-- `tests/api.rs`, without its header: the router, held to its cases. The test compares, and decides nothing. An
 operation whose flow needs a body or a supplied interface has no case, so each run fixture's input is sent to it
 instead, and the reply must be one the API gives: a 501 that names the node where a body isn't written. -/
-def apiTestModule (lib : String) (b : Binding) (flows : List Flow) (a : Api) : String :=
+def apiTestModule (lib : String) (b : Binding) (flows : List Flow) (mods : List (String × String)) (inputOf : Flow → String) (a : Api) : String :=
   let names := distinctBy "_" (a.ops.map (·.function))
   let without := (a.ops.zip names).filter (fun (o, _) => let needs := flowNeeds flows o.fronted.flow; needs.supplied || needs.provided)
   let operationRow := fun (o : ApiOp) =>
@@ -134,13 +156,18 @@ def apiTestModule (lib : String) (b : Binding) (flows : List Flow) (a : Api) : S
      "    refused(&operations);", "}"]]
     ++ without.map (fun (o, name) =>
       [s!"/// {docText o.fronted.flow.name} needs what the tests' router hasn't, so Lean has no case for it. Sent each input Lean ran, the",
-       "/// API still replies as an API does, and names the node where a body isn't written.", "#[test]",
+       "/// API replies as the library does on the same input: with exactly 501 and the node's name where a body isn't written.", "#[test]",
        s!"fn {name}_without_answers() " ++ "{",
-       s!"    each({rsString s!"{o.fronted.flow.name}/run.json"}, &|file, case| unanswered({rsString o.path}, case));", "}"])
+       s!"    each({rsString s!"{o.fronted.flow.name}/run.json"}, &|file, case| " ++ "{",
+       s!"        unanswered({rsString o.path}, case, &|j| " ++ "{",
+       s!"            let input = <{inputOf o.fronted.flow} as Wire>::from_json(j)?;",
+       s!"            Ok(flows::{ident (flowMod mods o.fronted.flow.name)}::run(&input, &Context::new(&common::Defaults, &::{lib}::supplied::Bodies)))",
+       "        })", "    });", "}"])
   let head := ["//! The API, called in the test's own process: no port is bound. Each request is given to the router as a",
     "//! tower service, on a tokio runtime of the test's own thread.", "#![cfg(feature = \"api\")]", testAllowed, "", "mod common;", "",
     "use axum::body::Body;", "use axum::http::{Request, StatusCode};", "use common::{each, part, same};", "use http_body_util::BodyExt;",
-    "use tower::ServiceExt;", s!"use ::{lib}::" ++ "{api, json};", "",
+    "use tower::ServiceExt;", s!"use ::{lib}::rest::" ++ "{Context, Fault, Rest};", s!"use ::{lib}::rt::Wire;",
+    s!"use ::{lib}::" ++ "{api, flows, json, rt, types};", "",
     "/// The router the tests call: the package's own answer for each provided interface that has one, and the body files.",
     "fn router() -> axum::Router {", s!"    api::router(common::Defaults, ::{lib}::supplied::Bodies)", "}"]
   "\n".intercalate head ++ "\n\n" ++ apiTestSource ++ "\n" ++ "\n\n".intercalate (tests.map (fun t => "\n".intercalate t)) ++ "\n"

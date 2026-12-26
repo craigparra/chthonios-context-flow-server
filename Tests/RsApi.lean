@@ -47,7 +47,9 @@ def run : IO Unit := do
   expectEq "four cases for each of the echo's sixteen runs" (casesOf files "tests/fixtures/api/fading-echo.json").length 64
   for part in ["pub fn router<P, S>(provided: P, supplied: S) -> Router", "    P: Provided + Send + Sync + 'static,", "    S: Supplied + Send + Sync + 'static,",
       ".route(\"/openapi.json\", get(description))", ".route(\"/echo-text\", post(echo_text::<P, S>))", "async fn echo_text<P, S>(",
-      ".fallback(not_found)", ".method_not_allowed_fallback(not_allowed)", "body: Result<Bytes, BytesRejection>,", "RawQuery(query): RawQuery,",
+      ".fallback(elsewhere::<P, S>)", "(\"/echo-text\", true) => echo_text(State(given), headers, RawQuery(query), body).await,",
+      "(\"/echo-text\", false) => not_allowed().await,", "(\"/openapi.json\", _) if method == Method::GET || method == Method::HEAD => description().await,",
+      "json::bounded(text)", ".method_not_allowed_fallback(not_allowed)", "body: Result<Bytes, BytesRejection>,", "RawQuery(query): RawQuery,",
       "content: Some(\"text\"),", "Query { name: \"delimiter\", required: false, as_json: false },", "Query { name: \"separator\", required: false, as_json: false },",
       "plain: &[(\"Spoken\", \"text\")],", "fails: &[],", "quiet: &[(\"echo-words\", \"silent\")],",
       "let cx = Context::new(&given.provided, &given.supplied);", "let input = <types::SplitTextInput as Wire>::from_json(j)?;",
@@ -57,7 +59,7 @@ def run : IO Unit := do
     check s!"the echo's API holds {part}" (has app part)
   check "the content field is no query parameter" (!has app "Query { name: \"text\"")
   check "the module binds no port and has no main" (!has app "fn main" && !has app "TcpListener" && !has app "serve(listener" && !has app "bind(")
-  check "the module holds nothing that panics, no serde, and never axum's Json" (!panics app && !has app "serde" && !has app "axum::Json" && !has app "Json(")
+  check "the module holds nothing that panics, no serde, and never axum's Json" (!panics ((app.splitOn "#[cfg(test)]").headD "") && has app "#[cfg(test)]\nmod tests {" && !has app "serde" && !has app "axum::Json" && !has app "Json(")
   for f in files do
     if f.path.startsWith "src/" && !["src/api.rs", "src/lib.rs", "src/openapi.json"].contains f.path then
       check s!"{f.path} knows nothing of an API" (!has f.content "axum" && !has f.content "tokio" && !has f.content "crate::api" && !has f.content "StatusCode"
@@ -145,7 +147,8 @@ def run : IO Unit := do
   let ops := (← emit "examples/emitted/ops.json" "ops" "ops" [api "Ops" [op "ops"]] both).toOption.getD []
   check "a flow that calls a provided interface gives its API no case, and a test without answers"
     ((casesOf ops "tests/fixtures/api/ops.json").isEmpty && has (text ops "tests/api.rs") "fn ops_without_answers() {"
-      && has (text ops "tests/api.rs") "each(\"ops/run.json\", &|file, case| unanswered(\"/ops\", case));")
+      && has (text ops "tests/api.rs") "each(\"ops/run.json\", &|file, case| {\n        unanswered(\"/ops\", case, &|j| {"
+      && has (text ops "tests/api.rs") "Ok(flows::ops::run(&input, &Context::new(&common::Defaults, &::ops::supplied::Bodies)))")
   let corpus := (← emit "examples/corpus-check.json" "corpus-check" "corpus-check" [api "Corpus" [op "corpus-check"]] both).toOption.getD []
   check "a flow that needs a body gives its API no case, and a test without answers"
     (has (text corpus "src/api.rs") "async fn corpus_check<P, S>(" && (casesOf corpus "tests/fixtures/api/corpus-check.json").isEmpty

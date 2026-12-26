@@ -167,24 +167,38 @@ def binTable (c : Command) : List String :=
 A command whose flow needs a body or a supplied interface has no case, so each run fixture's input is given to it
 instead, and it must stop as a command does: with a code of its own, and with the node's name where a body isn't
 written. -/
-def cliTestModule (lib : String) (flows : List Flow) (cs : List Command) : String :=
+def cliTestModule (lib : String) (flows : List Flow) (mods : List (String × String)) (inputOf : Flow → String) (cs : List Command) : String :=
   let names := distinctBy "_" (cs.map (·.function))
   let tests := (cs.zip names).flatMap (fun (c, name) =>
     let entry := s!"&|args, stdin, stdout, stderr| cli::{c.function}(args, stdin, stdout, stderr)"
     let needs := flowNeeds flows c.flow
     let longs := c.switches.map (fun (field, _) => switchName field)
+    -- Arguments that give one field of the input: the content, or else the first switch with a value it takes.
+    let other : List String := if !c.isRecord then [] else if c.operation.content.isSome then ["text"] else
+      match c.switches.head? with
+      | none => []
+      | some (field, t) => match switchKind t with
+        | .flag => [switchName field]
+        | .json => [switchName field, "null"]
+        | .text => [switchName field, "text"]
     [fileTest s!"{name}_cases" s!"The command {c.name}, given each run of {c.flow.name} that Lean's evaluator ran." s!"cli/{c.name}.json"
       [s!"check({entry}, case)"],
      [s!"/// The command {docText c.name} says how it is used, and refuses what it can't take, each with its exit code.", "#[test]",
-      s!"fn {name}_arguments() " ++ "{", s!"    arguments({entry}, &[{", ".intercalate (longs.map rsString)}]);", "}"]]
+      s!"fn {name}_arguments() " ++ "{", s!"    arguments({entry}, &[{", ".intercalate (longs.map rsString)}], &[{", ".intercalate (other.map rsString)}]);", "}"]]
     ++ (if needs.supplied || needs.provided then
       [[s!"/// {docText c.flow.name} needs what the command hasn't, so Lean has no case for it. Given each input Lean ran, the command",
-        "/// still stops as a command does, and names the node where a body isn't written.", "#[test]",
-        s!"fn {name}_without_answers() " ++ "{", s!"    each({rsString s!"{c.flow.name}/run.json"}, &|file, case| unanswered({entry}, case));", "}"]]
+        "/// stops as the library does on the same input: with exactly 5 and the node's name where a body isn't written.", "#[test]",
+        s!"fn {name}_without_answers() " ++ "{",
+        s!"    each({rsString s!"{c.flow.name}/run.json"}, &|file, case| " ++ "{",
+        s!"        unanswered({rsString c.name}, {entry}, case, &|j| " ++ "{",
+        s!"            let input = <{inputOf c.flow} as Wire>::from_json(j)?;",
+        s!"            Ok(flows::{ident (flowMod mods c.flow.name)}::run(&input, &Context::with(&common::Defaults)))",
+        "        })", "    });", "}"]]
       else []))
   let head := ["//! The command lines, held to the cases Lean derived from their flows' run fixtures: the arguments and standard",
     "//! input each is given, the exit code it gives, and what it writes.", "#![cfg(feature = \"cli\")]", testAllowed, "", "mod common;", "",
-    "use common::{each, part, same};", s!"use ::{lib}::" ++ "{cli, json};", "use std::io::{Read, Write};"]
+    "use common::{each, part, same};", s!"use ::{lib}::rest::" ++ "{Context, Fault, Rest};", s!"use ::{lib}::rt::Wire;",
+    s!"use ::{lib}::" ++ "{cli, flows, json, rt, types};", "use std::io::{Read, Write};"]
   "\n".intercalate head ++ "\n\n" ++ cliTestSource ++ "\n" ++ "\n\n".intercalate (tests.map (fun b => "\n".intercalate b)) ++ "\n"
 
 end Emit.Rs

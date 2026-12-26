@@ -159,8 +159,10 @@ fn decoded(data: &[u8]) -> Result<&str, Response> {
     std::str::from_utf8(data).map_err(|why| problem(StatusCode::UNPROCESSABLE_ENTITY, "string_unicode", &["body"], &format!("the body isn't UTF-8: {}", why)))
 }
 
+/// JSON from text a stranger sent. Its numbers are held to a request's limits before any is read.
 fn parsed(text: &str, place: &[&str]) -> Result<json::Value, Response> {
-    json::parse(text)
+    json::bounded(text)
+        .and_then(|_| json::parse(text))
         .map_err(|why| problem(StatusCode::UNPROCESSABLE_ENTITY, "json_invalid", place, &format!("it isn't JSON the flow can read: {}", why)))
 }
 
@@ -232,5 +234,76 @@ async fn blocking(work: impl FnOnce() -> Response + Send + 'static) -> Response 
     match tokio::task::spawn_blocking(work).await {
         Ok(reply) => reply,
         Err(_) => problem(StatusCode::INTERNAL_SERVER_ERROR, "internal", &[], "the run stopped without resting"),
+    }
+}
+
+/// A path with each `%` and two hex digits that stand for a letter, a digit, `-`, `.`, `_` or `~` written as that
+/// character: the two are one path. Any other escape stays as it is, so an encoded slash is never a slash.
+fn unreserved(path: &str) -> String {
+    let hex = |byte: u8| (byte as char).to_digit(16).map(|digit| digit as u8);
+    let bytes = path.as_bytes();
+    let mut found: Vec<u8> = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while let Some(byte) = bytes.get(at).copied() {
+        let plain = if byte == b'%' {
+            match (bytes.get(at + 1).copied().and_then(hex), bytes.get(at + 2).copied().and_then(hex)) {
+                (Some(high), Some(low)) => Some(high * 16 + low).filter(|one| one.is_ascii_alphanumeric() || b"-._~".contains(one)),
+                _ => None,
+            }
+        } else {
+            None
+        };
+        match plain {
+            Some(one) => {
+                found.push(one);
+                at += 3;
+            }
+            None => {
+                found.push(byte);
+                at += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&found).into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use http_body_util::BodyExt;
+
+    /// Work that panics, as a body someone wrote might, is a 500 that says so, and the work after it is done.
+    #[test]
+    fn a_run_that_panics_is_a_500() {
+        let runtime = tokio::runtime::Builder::new_current_thread().build().expect("a runtime on the test's own thread");
+        let (status, body, next) = runtime.block_on(async {
+            let reply = blocking(|| panic!("a body someone wrote badly: this test's own, and it is meant")).await;
+            let status = reply.status().as_u16();
+            let body = reply.into_body().collect().await.expect("the reply's body").to_bytes();
+            let next = blocking(|| told(StatusCode::OK, "after")).await;
+            (status, String::from_utf8_lossy(&body).into_owned(), next.status().as_u16())
+        });
+        assert_eq!(status, 500, "{}", body);
+        assert_eq!(body, "{\"detail\":[{\"loc\":[],\"msg\":\"the run stopped without resting\",\"type\":\"internal\"}]}");
+        assert_eq!(next, 200);
+    }
+
+    /// A query: `&` separates, `+` is a space, `%` and two hex digits is a byte, and the last of a name is taken.
+    #[test]
+    fn a_query_is_read_as_a_form_is() {
+        assert_eq!(unquoted("a+b%20c%2Bd%2"), "a b c+d%2");
+        assert_eq!(unquoted("%ff%C3%A9"), "\u{fffd}é");
+        assert_eq!(parameter("x=1&y=a+b&x=2+3", "x"), Some("2 3".to_string()));
+        assert_eq!(parameter("x=1&y=a+b&x=2", "y"), Some("a b".to_string()));
+        assert_eq!(parameter("a+b=1", "a b"), Some("1".to_string()));
+        assert_eq!(parameter("x&y=1", "x"), Some(String::new()));
+        assert_eq!(parameter("&&y=1&", "x"), None);
+    }
+
+    #[test]
+    fn a_path_is_read_as_it_is_written() {
+        assert_eq!(unreserved("/echo%2Dtext%2e%7E%5f%41%7a%30"), "/echo-text.~_Az0");
+        assert_eq!(unreserved("/a%2Fb%2fc%25%20%"), "/a%2Fb%2fc%25%20%");
+        assert_eq!(unreserved("/%4"), "/%4");
     }
 }

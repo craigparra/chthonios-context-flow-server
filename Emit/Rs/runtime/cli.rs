@@ -118,8 +118,9 @@ fn decoded(data: Vec<u8>) -> Result<String, Refused> {
     String::from_utf8(data).map_err(|why| Refused::Input(format!("the input isn't UTF-8: {}", why.utf8_error())))
 }
 
+/// JSON from text a stranger wrote. Its numbers are held to a request's limits before any is read.
 fn parsed(text: &str, what: &str) -> Result<json::Value, Refused> {
-    json::parse(text).map_err(|why| Refused::Input(format!("{} isn't JSON the flow can read: {}", what, why)))
+    json::bounded(text).and_then(|_| json::parse(text)).map_err(|why| Refused::Input(format!("{} isn't JSON the flow can read: {}", what, why)))
 }
 
 /// The whole input as JSON, from the file `--input` names or from standard input.
@@ -235,8 +236,14 @@ fn serve(shape: &Shape, args: Vec<OsString>, stdin: &mut dyn Read, stdout: &mut 
     let mut command = parser(shape);
     // clap is given text. An argument that isn't UTF-8 is refused below, once the arguments are known to be the command's.
     let texts: Vec<String> = args.iter().map(|argument| argument.to_string_lossy().into_owned()).collect();
+    // Asked for help beside a switch the command hasn't, it helps, as argparse does: help is given before the rest is judged.
+    let asks_help = texts.iter().take_while(|argument| argument.as_str() != "--").any(|argument| argument == "--help" || argument == "-h");
     let given = match command.try_get_matches_from_mut(texts) {
         Ok(given) => given,
+        Err(stop) if stop.kind() == ErrorKind::UnknownArgument && asks_help => match command.try_get_matches_from_mut(["--help"]) {
+            Ok(_) => return stopped(&stop, stdout, stderr),
+            Err(help) => return stopped(&help, stdout, stderr),
+        },
         Err(stop) => return stopped(&stop, stdout, stderr),
     };
     if args.iter().any(|argument| argument.to_str().is_none()) {

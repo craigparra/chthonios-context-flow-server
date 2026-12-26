@@ -82,9 +82,12 @@ def runPackage : IO Unit := do
     (has cargo "\nnum-bigint = \"=0.5.1\"\n" && !has cargo "regex" && !has cargo "serde")
   let sources := files.filter (fun f => f.path.startsWith "src/")
   check "the library forbids unsafe code" (has (text files "src/lib.rs") "#![forbid(unsafe_code)]")
+  -- A module's own tests may panic: the API's makes a run panic to see the 500. What is above them may not.
+  let shipped := fun (f : Emit.File) => ((f.content.splitOn "\n#[cfg(test)]\n").headD "")
   check "and holds none, and nothing that panics"
-    (sources.all (fun f => !has f.content "unsafe {" && !has f.content "unsafe fn" && !has f.content ".unwrap()" && !has f.content ".expect("
-      && !has f.content "panic!(" && !has f.content "todo!(" && !has f.content "unimplemented!(" && !has f.content "unreachable!("))
+    (sources.all (fun f => !has f.content "unsafe {" && !has f.content "unsafe fn" && !has (shipped f) ".unwrap()" && !has (shipped f) ".expect("
+      && !has (shipped f) "panic!(" && !has f.content "todo!(" && !has f.content "unimplemented!(" && !has f.content "unreachable!("))
+  check "only the API's module has tests of its own beside it" ((sources.filter (fun f => has f.content "#[cfg(test)]")).map (·.path) == ["src/api.rs"])
   check "a record is a struct that derives Clone, Debug and PartialEq"
     (has (text files "src/types.rs") "#[derive(Clone, Debug, PartialEq)]\npub struct SplitTextInput {\n    pub text: String,\n    pub delimiter: Option<String>,\n    pub separator: Option<String>,\n}")
   check "a union is an enum, and the same structure shares a type"

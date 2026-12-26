@@ -16,7 +16,7 @@ use axum::body::{Body, Bytes};
 use axum::extract::rejection::BytesRejection;
 use axum::extract::{RawQuery, State};
 use axum::http::header::{HeaderName, ACCEPT, CONTENT_TYPE};
-use axum::http::{HeaderMap, HeaderValue, StatusCode};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::Router;
@@ -183,8 +183,10 @@ fn decoded(data: &[u8]) -> Result<&str, Response> {
     std::str::from_utf8(data).map_err(|why| problem(StatusCode::UNPROCESSABLE_ENTITY, "string_unicode", &["body"], &format!("the body isn't UTF-8: {}", why)))
 }
 
+/// JSON from text a stranger sent. Its numbers are held to a request's limits before any is read.
 fn parsed(text: &str, place: &[&str]) -> Result<json::Value, Response> {
-    json::parse(text)
+    json::bounded(text)
+        .and_then(|_| json::parse(text))
         .map_err(|why| problem(StatusCode::UNPROCESSABLE_ENTITY, "json_invalid", place, &format!("it isn't JSON the flow can read: {}", why)))
 }
 
@@ -259,6 +261,77 @@ async fn blocking(work: impl FnOnce() -> Response + Send + 'static) -> Response 
     }
 }
 
+/// A path with each `%` and two hex digits that stand for a letter, a digit, `-`, `.`, `_` or `~` written as that
+/// character: the two are one path. Any other escape stays as it is, so an encoded slash is never a slash.
+fn unreserved(path: &str) -> String {
+    let hex = |byte: u8| (byte as char).to_digit(16).map(|digit| digit as u8);
+    let bytes = path.as_bytes();
+    let mut found: Vec<u8> = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while let Some(byte) = bytes.get(at).copied() {
+        let plain = if byte == b'%' {
+            match (bytes.get(at + 1).copied().and_then(hex), bytes.get(at + 2).copied().and_then(hex)) {
+                (Some(high), Some(low)) => Some(high * 16 + low).filter(|one| one.is_ascii_alphanumeric() || b"-._~".contains(one)),
+                _ => None,
+            }
+        } else {
+            None
+        };
+        match plain {
+            Some(one) => {
+                found.push(one);
+                at += 3;
+            }
+            None => {
+                found.push(byte);
+                at += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&found).into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use http_body_util::BodyExt;
+
+    /// Work that panics, as a body someone wrote might, is a 500 that says so, and the work after it is done.
+    #[test]
+    fn a_run_that_panics_is_a_500() {
+        let runtime = tokio::runtime::Builder::new_current_thread().build().expect("a runtime on the test's own thread");
+        let (status, body, next) = runtime.block_on(async {
+            let reply = blocking(|| panic!("a body someone wrote badly: this test's own, and it is meant")).await;
+            let status = reply.status().as_u16();
+            let body = reply.into_body().collect().await.expect("the reply's body").to_bytes();
+            let next = blocking(|| told(StatusCode::OK, "after")).await;
+            (status, String::from_utf8_lossy(&body).into_owned(), next.status().as_u16())
+        });
+        assert_eq!(status, 500, "{}", body);
+        assert_eq!(body, "{\"detail\":[{\"loc\":[],\"msg\":\"the run stopped without resting\",\"type\":\"internal\"}]}");
+        assert_eq!(next, 200);
+    }
+
+    /// A query: `&` separates, `+` is a space, `%` and two hex digits is a byte, and the last of a name is taken.
+    #[test]
+    fn a_query_is_read_as_a_form_is() {
+        assert_eq!(unquoted("a+b%20c%2Bd%2"), "a b c+d%2");
+        assert_eq!(unquoted("%ff%C3%A9"), "\u{fffd}é");
+        assert_eq!(parameter("x=1&y=a+b&x=2+3", "x"), Some("2 3".to_string()));
+        assert_eq!(parameter("x=1&y=a+b&x=2", "y"), Some("a b".to_string()));
+        assert_eq!(parameter("a+b=1", "a b"), Some("1".to_string()));
+        assert_eq!(parameter("x&y=1", "x"), Some(String::new()));
+        assert_eq!(parameter("&&y=1&", "x"), None);
+    }
+
+    #[test]
+    fn a_path_is_read_as_it_is_written() {
+        assert_eq!(unreserved("/echo%2Dtext%2e%7E%5f%41%7a%30"), "/echo-text.~_Az0");
+        assert_eq!(unreserved("/a%2Fb%2fc%25%20%"), "/a%2Fb%2fc%25%20%");
+        assert_eq!(unreserved("/%4"), "/%4");
+    }
+}
+
 /// `POST /deep`: runs the flow deep.
 async fn deep<P, S>(
     State(given): State<Arc<Given<P, S>>>,
@@ -325,6 +398,35 @@ where
     .await
 }
 
+/// A path no route has, as it is written. Where it is a route's path with a letter, a digit, `-`, `.`, `_` or `~`
+/// escaped, it is that route's path, and the route answers.
+async fn elsewhere<P, S>(
+    State(given): State<Arc<Given<P, S>>>,
+    method: Method,
+    uri: Uri,
+    headers: HeaderMap,
+    RawQuery(query): RawQuery,
+    body: Result<Bytes, BytesRejection>,
+) -> Response
+where
+    P: Provided + Send + Sync + 'static,
+    S: Supplied + Send + Sync + 'static,
+{
+    let path = unreserved(uri.path());
+    if path == uri.path() {
+        return not_found().await;
+    }
+    match (path.as_str(), method == Method::POST) {
+        ("/openapi.json", _) if method == Method::GET || method == Method::HEAD => description().await,
+        ("/openapi.json", _) => not_allowed().await,
+        ("/deep", true) => deep(State(given), headers, RawQuery(query), body).await,
+        ("/deep", false) => not_allowed().await,
+        ("/weigh", true) => weigh(State(given), headers, RawQuery(query), body).await,
+        ("/weigh", false) => not_allowed().await,
+        _ => not_found().await,
+    }
+}
+
 /// The routes of the API: `POST` for each operation, and the description at `GET /openapi.json`. A run is given
 /// `provided`, which answers the provided interfaces, and `supplied`, which answers for the effect and relation
 /// nodes: the library's `Standard`, where the package has one, and `Bodies`, or the caller's own. Nothing is bound
@@ -338,7 +440,7 @@ where
         .route("/openapi.json", get(description))
         .route("/deep", post(deep::<P, S>))
         .route("/weigh", post(weigh::<P, S>))
-        .fallback(not_found)
+        .fallback(elsewhere::<P, S>)
         .method_not_allowed_fallback(not_allowed)
         .with_state(Arc::new(Given { provided, supplied }))
 }

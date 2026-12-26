@@ -5,11 +5,33 @@
 use num_bigint::BigInt;
 use std::collections::BTreeMap;
 
-/// A JSON number: `mantissa / 10 ^ scale`, exactly.
-#[derive(Clone, Debug, PartialEq)]
+/// A JSON number, kept as it was written: its digits and a power of ten. It is `digits / 10 ^ scale`, exactly, and
+/// a scale below zero is a power of ten above one. No power of ten is computed until a typed field asks for the
+/// number, so one that nothing reads costs its length.
+#[derive(Clone, Debug)]
 pub struct Number {
-    pub mantissa: BigInt,
-    pub scale: u32,
+    negative: bool,
+    /// The digits, with no zero before them. Zero is `0`, with no sign and no scale.
+    digits: String,
+    scale: i64,
+}
+
+/// Two numbers are the same when they are written with the same places after the point: `1e2` is `100`, and `1.0`
+/// isn't `1`. Nothing is computed to say so.
+impl PartialEq for Number {
+    fn eq(&self, other: &Number) -> bool {
+        let places = |n: &Number| std::cmp::max(n.scale, 0);
+        let zeros = |n: &Number| std::cmp::max(-n.scale, 0);
+        if self.negative != other.negative || places(self) != places(other) {
+            return false;
+        }
+        let (a, b) = (self.digits.as_bytes(), other.digits.as_bytes());
+        if a.len() as i64 + zeros(self) != b.len() as i64 + zeros(other) {
+            return false;
+        }
+        let shared = std::cmp::min(a.len(), b.len());
+        a[..shared] == b[..shared] && a[shared..].iter().all(|digit| *digit == b'0') && b[shared..].iter().all(|digit| *digit == b'0')
+    }
 }
 
 /// Any JSON.
@@ -34,22 +56,52 @@ pub fn pow10(n: u32) -> BigInt {
 
 impl Number {
     pub fn whole(i: BigInt) -> Number {
-        Number { mantissa: i, scale: 0 }
+        Number::scaled(i, 0)
     }
 
-    /// The whole number this is, however it is written: `1.0` and `1e2` are whole.
-    pub fn as_whole(&self) -> Option<BigInt> {
+    /// `mantissa / 10 ^ scale`.
+    pub fn scaled(mantissa: BigInt, scale: i64) -> Number {
         let zero = BigInt::from(0u8);
-        if self.mantissa == zero {
-            return Some(zero);
+        if mantissa == zero {
+            return Number { negative: false, digits: "0".to_string(), scale: 0 };
         }
-        // A number with no more digits than places is less than one, and no power of ten is computed to say so.
-        if self.scale != 0 && self.mantissa.magnitude().to_string().len() as u64 <= self.scale as u64 {
+        Number { negative: mantissa < zero, digits: mantissa.magnitude().to_string(), scale }
+    }
+
+    pub fn is_negative(&self) -> bool {
+        self.negative
+    }
+
+    /// The digits as they were written, with no sign, no point and no zero before them.
+    pub fn digits(&self) -> &str {
+        &self.digits
+    }
+
+    /// How many of the digits are after the point. Below zero, it is how many zeros follow them.
+    pub fn scale(&self) -> i64 {
+        self.scale
+    }
+
+    /// The digits as a number, without their sign. This reads every digit.
+    pub fn magnitude(&self) -> BigInt {
+        BigInt::parse_bytes(self.digits.as_bytes(), 10).unwrap_or_else(|| BigInt::from(0u8))
+    }
+
+    /// The whole number this is, however it is written: `1.0` and `1e2` are whole. No power of ten is computed to
+    /// say that a number isn't whole.
+    pub fn as_whole(&self) -> Option<BigInt> {
+        let signed = |size: BigInt| if self.negative { -size } else { size };
+        if self.scale <= 0 {
+            let zeros = u32::try_from(-self.scale).ok()?;
+            return Some(signed(self.magnitude() * pow10(zeros)));
+        }
+        // A number with no more digits than places is less than one.
+        if self.digits.len() as u64 <= self.scale as u64 {
             return None;
         }
-        let unit = pow10(self.scale);
-        if &self.mantissa % &unit == zero {
-            Some(&self.mantissa / &unit)
+        let (left, places) = self.digits.split_at(self.digits.len() - self.scale as usize);
+        if places.bytes().all(|digit| digit == b'0') {
+            BigInt::parse_bytes(left.as_bytes(), 10).map(signed)
         } else {
             None
         }
@@ -57,17 +109,16 @@ impl Number {
 
     /// The number as the flow language writes it.
     pub fn text(&self) -> String {
-        let zero = BigInt::from(0u8);
-        if self.mantissa == zero {
+        if self.digits == "0" {
             return "0".to_string();
         }
-        if self.scale == 0 {
-            return self.mantissa.to_string();
+        let sign = if self.negative { "-" } else { "" };
+        if self.scale <= 0 {
+            return format!("{}{}{}", sign, self.digits, "0".repeat((-self.scale) as usize));
         }
-        let sign = if self.mantissa < zero { "-" } else { "" };
-        let size = self.mantissa.magnitude().to_string();
+        let size = &self.digits;
         let digits = size.len() as i64;
-        let exponent = self.scale as i64;
+        let exponent = self.scale;
         let shift = std::cmp::min(9 + digits - exponent, 0);
         let unit_digits = (exponent + shift) as usize;
         // The digits left of the point, and exactly `unit_digits` to its right.
@@ -191,6 +242,58 @@ fn write_text(s: &str, out: &mut String) {
 /// An object from its fields.
 pub fn object(fields: Vec<(&str, Value)>) -> Value {
     Value::Obj(fields.into_iter().map(|(name, value)| (name.to_string(), value)).collect())
+}
+
+/// The most digits a number of a request may have, and the most its exponent may: what Python's layers read.
+const REQUEST_DIGITS: usize = 4300;
+const REQUEST_EXPONENT_DIGITS: usize = 4;
+
+/// Holds the numbers of a request's text to a request's limits, before it is read: a number of more than 4,300
+/// digits is refused, and so is an exponent of five digits or more. `parse` itself reads more, since a flow's own
+/// values may be larger. A command and an API call this on what a stranger sends. It reads the text once, and only
+/// finds the numbers: whether the text is JSON is `parse`'s to say.
+pub fn bounded(text: &str) -> Result<(), String> {
+    let bytes = text.as_bytes();
+    let mut at = 0;
+    while let Some(byte) = bytes.get(at).copied() {
+        if byte == b'"' {
+            // A string: nothing in it is a number.
+            at += 1;
+            while let Some(inside) = bytes.get(at).copied() {
+                at += if inside == b'\\' { 2 } else { 1 };
+                if inside == b'"' {
+                    break;
+                }
+            }
+        } else if byte == b'-' || byte.is_ascii_digit() {
+            let start = at;
+            let (mut digits, mut exponent, mut in_exponent) = (0usize, 0usize, false);
+            while let Some(part) = bytes.get(at).copied() {
+                if part.is_ascii_digit() {
+                    if in_exponent {
+                        exponent += 1;
+                    } else {
+                        digits += 1;
+                    }
+                } else if part == b'e' || part == b'E' {
+                    in_exponent = true;
+                } else if part != b'-' && part != b'+' && part != b'.' {
+                    break;
+                }
+                at += 1;
+            }
+            let shown: String = text.get(start..std::cmp::min(at, start + 40)).unwrap_or("").to_string();
+            if exponent > REQUEST_EXPONENT_DIGITS {
+                return Err(format!("the exponent of {} is too large for a request", shown));
+            }
+            if digits > REQUEST_DIGITS {
+                return Err(format!("the number {}… has {} digits, which is too long for a request", shown, digits));
+            }
+        } else {
+            at += 1;
+        }
+    }
+    Ok(())
 }
 
 /// JSON from text, or why it isn't JSON.
@@ -441,25 +544,16 @@ impl Reader {
                 Err(_) => return self.fail("an exponent too large to read"),
             };
         }
+        // The digits are kept as they are written, and no power of ten is computed here.
         let all = format!("{}{}", whole, fraction);
-        let mut mantissa = match BigInt::parse_bytes(all.as_bytes(), 10) {
-            Some(m) => m,
-            None => return self.fail("not a number"),
-        };
-        if negative {
-            mantissa = -mantissa;
-        }
-        if mantissa == BigInt::from(0u8) {
-            return Ok(Value::Num(Number { mantissa, scale: 0 }));
+        let digits = all.trim_start_matches('0');
+        if digits.is_empty() {
+            return Ok(Value::Num(Number { negative: false, digits: "0".to_string(), scale: 0 }));
         }
         let scale = match exponent.and_then(|e| (fraction.len() as i64).checked_sub(e)) {
             Some(places) if places <= u32::MAX as i64 => places,
             _ => return self.fail("an exponent too far below zero to hold"),
         };
-        if scale < 0 {
-            Ok(Value::Num(Number { mantissa: mantissa * pow10((-scale) as u32), scale: 0 }))
-        } else {
-            Ok(Value::Num(Number { mantissa, scale: scale as u32 }))
-        }
+        Ok(Value::Num(Number { negative, digits: digits.to_string(), scale }))
     }
 }

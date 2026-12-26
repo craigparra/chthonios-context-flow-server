@@ -87,7 +87,7 @@ def run : IO Unit := do
     (!panics cli && !panics (text files "src/bin/fading-echo.rs") && !has cli "serde")
   let tests := text files "tests/cli.rs"
   for part in ["#![cfg(feature = \"cli\")]", "fn fading_echo_cases() {", "each(\"cli/fading-echo.json\", &|file, case| {", "fn fading_echo_arguments() {",
-      "arguments(&|args, stdin, stdout, stderr| cli::fading_echo(args, stdin, stdout, stderr), &[\"--delimiter\", \"--separator\"]);"] do
+      "arguments(&|args, stdin, stdout, stderr| cli::fading_echo(args, stdin, stdout, stderr), &[\"--delimiter\", \"--separator\"], &[\"text\"]);"] do
     check s!"the command's tests hold {part}" (has tests part)
   check "a flow that needs nothing has no test without answers" (!has tests "without_answers")
   -- Switches by type: each is named and typed as the neutral module says
@@ -113,6 +113,13 @@ def run : IO Unit := do
     (has fcli "long: \"count\", kind: Kind::Json, required: false" && has fcli "long: \"max-lines\", kind: Kind::Json, required: true")
   check "the failing endings and the plain fields are in the module" (has fcli "fails: &[\"Refused\"]," && has fcli "plain: &[(\"Taken\", \"note\")],")
   check "a binary is named after the command" (has (text taken "Cargo.toml") "name = \"fields\"\npath = \"src/bin/fields.rs\"")
+  check "the tests give --json one argument that gives a field: the content, or the first switch with what it takes"
+    (has (text taken "tests/cli.rs") "&[\"--flag\", \"--count\", \"--items\", \"--max-lines\"], &[\"text\"]);"
+      && has (text ((← fields "fields" (op "fields")).toOption.getD []) "tests/cli.rs") "\"--note\"], &[\"--flag\"]);"
+      && has (text ((← fields "typed" (op "typed")).toOption.getD []) "tests/cli.rs") "&[\"--str\", \"text\"]);"
+      && has (text ((← fields "bare" (op "bare") "c").toOption.getD []) "tests/cli.rs") ", &[], &[]);")
+  check "what a stranger writes is held to a request's limits before it is read" (has cli "json::bounded(text).and_then(|_| json::parse(text))")
+  check "help is given beside a switch the command hasn't" (has cli "Err(stop) if stop.kind() == ErrorKind::UnknownArgument && asks_help")
   -- A command's function
   for (name, function) in [("serve", "serve_2"), ("match", "match_"), ("finish", "finish_2"), ("a-b", "a_b"), ("run", "run")] do
     let named := (← fields "pair" (op "pair") name).toOption.getD []
@@ -144,7 +151,8 @@ def run : IO Unit := do
       && !has (text ops "src/cli.rs") "fn hash_sha256" && !has cli "Unanswered")
   check "a flow that calls a provided interface gives its command no case, and a test without answers"
     ((casesOf ops "tests/fixtures/cli/ops.json").isEmpty && has (text ops "tests/cli.rs") "fn ops_without_answers() {"
-      && has (text ops "tests/cli.rs") "each(\"ops/run.json\", &|file, case| unanswered(")
+      && has (text ops "tests/cli.rs") "each(\"ops/run.json\", &|file, case| {\n        unanswered(\"ops\", &|args, stdin, stdout, stderr| cli::ops(args, stdin, stdout, stderr), case, &|j| {"
+      && has (text ops "tests/cli.rs") "Ok(flows::ops::run(&input, &Context::with(&common::Defaults)))")
   let corpus := (← emit "examples/corpus-check.json" "corpus-check" "corpus-check" [command "corpus-check" (op "corpus-check")]).toOption.getD []
   check "a flow that needs a body gives its command no case, and a test without answers"
     (has (text corpus "src/cli.rs") "pub fn corpus_check<I, T>(" && (casesOf corpus "tests/fixtures/cli/corpus-check.json").isEmpty

@@ -243,13 +243,13 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   let runsOf := fun (f : Flow) => (allRuns.lookup f.name).getD .null
   if !commands.isEmpty then
     files := files ++ [⟨"src/cli.rs", rs (cliModule b mods (commands.map (fun c => (c, inputOf c.flow))) standard lacking), false⟩,
-      ⟨"tests/cli.rs", rs (cliTestModule lib flows commands), false⟩]
+      ⟨"tests/cli.rs", rs (cliTestModule lib flows mods inputOf commands), false⟩]
       ++ commands.map (fun c => ⟨binPath c, rs (binModule lib c), false⟩)
       ++ commands.map (fun c => ⟨s!"tests/fixtures/cli/{c.name}.json", jsonFile digest (cliFixtures flows c (runsOf c.flow)), false⟩)
   if let some a := served then
     let document := (openApi (typeNames nm) flows a packageVersion).setObjVal! "x-generated" (generatedJson digest)
     files := files ++ [⟨"src/api.rs", rs (apiModule b mods a inputOf), false⟩, ⟨"src/openapi.json", document.pretty ++ "\n", false⟩,
-      ⟨"tests/api.rs", rs (apiTestModule lib b flows a), false⟩,
+      ⟨"tests/api.rs", rs (apiTestModule lib b flows mods inputOf a), false⟩,
       ⟨s!"tests/fixtures/api/{b.package}.json", jsonFile digest (apiFixtures flows a allRuns), false⟩]
   -- What whoever writes the rest is told: each node with no transform and each interface with no default, with its
   -- directions. It is prose for a reader, and decides no byte of the code.

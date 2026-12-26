@@ -112,6 +112,21 @@ The reader differs from Lean's in two limits, so that no text can exhaust the st
 
 `tests/runtime.rs` holds the reader to both.
 
+A number is kept as it was written: its digits and its power of ten. Reading one computes nothing, so a number that
+no typed field asks for costs its length. A typed field does the work when it reads the number.
+
+The library itself still accepts all of this, since a flow's own values may be large:
+
+- A number of any length. An `Int` field that reads one of two million digits converts every digit.
+- An exponent up to 100,000. An `Int` or a `Float64` field that reads `1e100000` computes that power of ten.
+- A `Json` field holds a number written out in full, as Lean writes it. `1e9999` in a `Json` field is 10,000
+  characters.
+
+Whoever passes the library text from a stranger calls `json::bounded` on it first, as the command and the API do. It
+refuses a number of more than 4,300 digits and an exponent of five digits or more, which are the limits of Python's
+layers. It reads the text once and computes nothing. A flow with a `Json` field in its input is still given what a
+request holds, written out, so a deployment that serves one sets a smaller body limit.
+
 `upper` and `lower` change only `a` to `z`. The calendar is the runtime's own code.
 
 ## Directions
@@ -204,7 +219,8 @@ pub fn fading_echo<I, T>(args: I, stdin: &mut dyn Read, stdout: &mut dyn Write, 
 
 The command reads its arguments as [Python's command](../README.md#an-interface) does: a switch for each field,
 `--json` and `--input FILE` for the whole input as JSON, and the content field's text after the switches or on
-standard input. A switch given twice takes the last value. The exit codes are the same:
+standard input. A switch given twice takes the last value. JSON from a stranger is held to
+[a request's limits](#types) before it is read. The exit codes are the same:
 
 | Code | Means |
 |---|---|
@@ -216,7 +232,15 @@ standard input. A switch given twice takes the last value. The exit codes are th
 | 5 | The run reached a body that isn't written. The message names the node |
 | 141 | Nobody reads the output |
 
-The help is clap's, so its text differs from Python's. clap's `--version` is off.
+The help is clap's, so its text differs from Python's. clap's `--version` is off. `--help` beside a switch the
+command hasn't gives the help and 0, as Python's does.
+
+clap reads some arguments as argparse doesn't:
+
+- `--count -1e3` gives the field `-1e3`. Python's command takes `-1e3` for a switch and gives 2.
+- `--count -.5` is 2, since clap takes `-.` for a switch. Python's gives 3: `-.5` isn't JSON.
+- The content's words may have switches between them: `a --flag b` is the content `a b`. Python's gives 2.
+- `--help` gives 0 even where its text can't be written, as to a full disk.
 
 A command runs with `Context::standard()`. Where the package has an interface with no default, the command gives it
 no answer, and a run that calls it rests with code 4.
@@ -273,7 +297,7 @@ The routes are `POST /<flow>` for each operation and `GET /openapi.json`. A requ
 | 404, 405 | No such path, or a method the path doesn't take |
 | 413 | The body is larger than the router takes |
 | 415 | The content type isn't one the operation takes |
-| 422 | The body or a query parameter isn't the flow's input. `detail` says which and why |
+| 422 | The body or a query parameter isn't the flow's input, or holds a number beyond [a request's limits](#types). `detail` says which and why |
 | 500 | The run panicked, as a body someone wrote might. The server goes on |
 | 501 | The run rests where nothing answers, or reached a body that isn't written. The message names the node |
 
@@ -323,6 +347,8 @@ $ curl -X POST http://127.0.0.1:3000/echo-text -H 'content-type: application/jso
   `axum::extract::DefaultBodyLimit::max(bytes)` as a layer to change it.
 - **Everything about serving.** The address, TLS, timeouts, logging and how many requests run at once belong to the
   binary that serves the router. Add them as tower layers. The package sets none: a run has no time limit of its own.
+  Runs are on tokio's blocking pool, which has 512 threads unless the runtime's builder sets `max_blocking_threads`,
+  and a queue with no limit behind them. A deployment that must shed load adds a concurrency limit or a timeout.
 - **The answers.** Pass `router` your own `Provided` and `Supplied`.
 
 A deployment can't change a route, a status or a body's shape. Change the binding and emit again.
@@ -335,7 +361,13 @@ A deployment can't change a route, a status or a body's shape. Change the bindin
 - A body over 2 MiB is 413. FastAPI sets no limit of its own.
 - The package's codec is the only reader of a body. A value of the wrong type is 422 with `loc` `["body"]`, and
   the message names the field. Python's models give the field in `loc`.
-- A number is read within [the reader's own limits](#types), which aren't Python's.
+- A number of a request is held to Python's limits: 4,300 digits, and an exponent of four. Python counts the digits
+  of a whole number only, and Rust counts those of any number, so a decimal with more than 4,300 places is 422 here.
+- Text nested up to 513 levels is read, where nothing reads the field it is in. Python refuses it far sooner: 500
+  levels in a field the flow doesn't have are 422 there and are read past here.
+- A lone surrogate written as `\ud800` in a body is read as U+FFFD. Python's API gives 422.
+- A path with a letter, a digit, `-`, `.`, `_` or `~` escaped is the same path, as in Python's. Any other escape
+  stays as it is written: `/echo-text%2F` is 404.
 - The description names its schemas with Rust's types. A case's value has the name of its struct.
 - The query is read by the module's own code. `&` separates, `+` is a space, and the last of a name is taken.
 
@@ -343,7 +375,9 @@ A deployment can't change a route, a status or a body's shape. Change the bindin
 
 Each layer's crates are behind a feature: `cli` for the command and `api` for the API. A feature is on by default
 when the binding names its layer. Build the library alone with `cargo build --lib --no-default-features`: it then
-builds no clap, no axum, no tokio and no binary. `cargo test --no-default-features` runs the library's tests.
+builds no clap, no axum, no tokio and no binary. `cargo test --no-default-features` runs the library's tests. It
+still builds tower and http-body-util where the binding names an API, since Cargo has no feature for a
+dev-dependency.
 
 ## A binary and no Cargo.lock
 

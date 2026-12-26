@@ -51,40 +51,56 @@ fn quoted(text: &str) -> String {
 }
 
 /// One case: the request is sent, and the reply must have the case's status and what it holds: an ending's plain
-/// field as plain text, the rest as JSON, or nothing.
+/// field as plain text, the rest as JSON, or nothing. The same request written another way has the same reply:
+/// a space in the query as `+`, a parameter given twice, where the last is the one taken, and a body of plain text
+/// with one final newline, which is the sender's and is dropped.
 fn check(case: &json::Value) -> Result<(), String> {
-    let mut target = part(case, "path").as_str().unwrap_or("/").to_string();
-    if let json::Value::Obj(query) = part(case, "query") {
-        let pairs: Vec<String> = query.iter().map(|(name, value)| format!("{}={}", quoted(name), quoted(value.as_str().unwrap_or("")))).collect();
-        if !pairs.is_empty() {
-            target = format!("{}?{}", target, pairs.join("&"));
-        }
+    let path = part(case, "path").as_str().unwrap_or("/");
+    let query: Vec<(String, String)> = match part(case, "query") {
+        json::Value::Obj(query) => query.iter().map(|(name, value)| (quoted(name), quoted(value.as_str().unwrap_or("")))).collect(),
+        _ => Vec::new(),
+    };
+    let target = |pairs: Vec<String>| if pairs.is_empty() { path.to_string() } else { format!("{}?{}", path, pairs.join("&")) };
+    let body = part(case, "body").as_str().unwrap_or("");
+    let kind = part(case, "contentType").as_str().unwrap_or("");
+    held(case, "as it is written", &target(query.iter().map(|(name, value)| format!("{}={}", name, value)).collect()), body)?;
+    if !query.is_empty() {
+        held(case, "with + for a space", &target(query.iter().map(|(name, value)| format!("{}={}", name, value.replace("%20", "+"))).collect()), body)?;
+        held(case, "with each parameter given twice", &target(query.iter().map(|(name, value)| format!("{}=0&{}={}", name, name, value)).collect()), body)?;
     }
+    if kind == "text/plain" && !body.ends_with('\n') {
+        held(case, "with one final newline", &target(query.iter().map(|(name, value)| format!("{}={}", name, value)).collect()), &format!("{}\n", body))?;
+    }
+    Ok(())
+}
+
+/// Sends a case's request to `target` with `body`, and holds the reply to the case.
+fn held(case: &json::Value, how: &str, target: &str, body: &str) -> Result<(), String> {
     let mut headers = vec![("content-type", part(case, "contentType").as_str().unwrap_or(""))];
     if let Some(accept) = part(case, "accept").as_str() {
         headers.push(("accept", accept));
     }
-    let reply = send("POST", &target, &headers, part(case, "body").as_str().unwrap_or("").as_bytes());
+    let reply = send("POST", target, &headers, body.as_bytes());
     if part(case, "status").text() != reply.status.to_string() {
-        return Err(format!("the status is {}, not {}: {}", reply.status, part(case, "status").text(), reply.text()));
+        return Err(format!("{}: the status is {}, not {}: {}", how, reply.status, part(case, "status").text(), reply.text()));
     }
     if let Some(plain) = part(case, "plain").as_str() {
         if reply.kind.as_deref().map(|kind| kind.split(';').next().unwrap_or("")) != Some("text/plain") {
-            return Err(format!("the content type is {:?}, not text/plain", reply.kind));
+            return Err(format!("{}: the content type is {:?}, not text/plain", how, reply.kind));
         }
         if reply.body != plain.as_bytes() {
-            return Err(format!("the body is {:?}, not {:?}", reply.text(), plain));
+            return Err(format!("{}: the body is {:?}, not {:?}", how, reply.text(), plain));
         }
         Ok(())
     } else if let Some(want) = case.get("json") {
         if reply.kind.as_deref() != Some("application/json") {
-            return Err(format!("the content type is {:?}, not application/json", reply.kind));
+            return Err(format!("{}: the content type is {:?}, not application/json", how, reply.kind));
         }
-        same("the body", &json::parse(&reply.text())?, want)
+        same(&format!("{}: the body", how), &json::parse(&reply.text())?, want)
     } else if reply.body.is_empty() {
         Ok(())
     } else {
-        Err(format!("the body is {:?}, and should be empty", reply.text()))
+        Err(format!("{}: the body is {:?}, and should be empty", how, reply.text()))
     }
 }
 
@@ -105,9 +121,19 @@ fn described(operations: &[(&str, &str)]) {
     for (path, function) in operations {
         let item = paths.get(*path).cloned().unwrap_or(json::Value::Null);
         assert_eq!(part(part(&item, "post"), "operationId").as_str(), Some(*function), "{}", path);
-        // The route is there: a request with no content type reaches it, and is told what it takes.
+        // The route is there: a request with no content type reaches it, and is told what it takes. So does one whose
+        // path has a letter, a digit, `-`, `.`, `_` or `~` written as `%` and two hex digits, which is the same path.
         assert_eq!(send("POST", path, &[], b"").status, 415, "POST {}", path);
+        let encoded: String = path.chars().map(|c| if c.is_ascii_alphanumeric() || "-._~".contains(c) { format!("%{:02x}", c as u32) } else { c.to_string() }).collect();
+        assert_eq!(send("POST", &encoded, &[], b"").status, 415, "POST {}", encoded);
+        if let (Some(last), Some(start)) = (path.chars().last().filter(|c| c.is_ascii_alphanumeric()), path.get(..path.len().saturating_sub(1))) {
+            let one = format!("{}%{:02X}", start, last as u32);
+            assert_eq!(send("POST", &one, &[], b"").status, 415, "POST {}", one);
+            assert_eq!(send("GET", &one, &[], b"").status, 405, "GET {}", one);
+        }
     }
+    let again = send("GET", "/openapi%2Ejson", &[], b"");
+    assert!(again.status == 200 && again.body == api::OPENAPI.as_bytes(), "GET /openapi%2Ejson");
     let lost = send("GET", "/no-such-path-as-this", &[], b"");
     assert_eq!((lost.status, lost.json().text()), (404, "{\"detail\":\"Not Found\"}".to_string()));
 }
@@ -136,18 +162,31 @@ fn refused(operations: &[(&str, bool, &[&str])]) {
             assert_eq!((found.as_str(), place.as_str()), ("content_type", "[\"header\",\"content-type\"]"), "{}", message);
             assert!(message.contains(kind.unwrap_or("not said")), "{}", message);
         }
-        // A body that is no JSON, or isn't UTF-8, and a number with a huge exponent, which is refused unread.
-        let bodies: [(&[u8], &str, &str); 5] = [(b"{", "json_invalid", ""), (b"\xff", "string_unicode", "UTF-8"), (b"", "json_invalid", ""),
-            (b"{} {}", "json_invalid", ""), (b"[1e2000000]", "json_invalid", "exponent")];
+        // A body that is no JSON, or isn't UTF-8, and numbers a request may not hold: an exponent of five digits or
+        // more, and more than 4,300 digits. They are refused before they are read.
+        let long = format!("{{\"unread\":{}}}", "9".repeat(4301));
+        let bodies: [(&[u8], &str, &str); 9] = [(b"{", "json_invalid", ""), (b"\xff", "string_unicode", "UTF-8"), (b"", "json_invalid", ""),
+            (b"{} {}", "json_invalid", ""), (b"[1e2000000]", "json_invalid", "for a request"), (b"[1e10000]", "json_invalid", "for a request"),
+            (b"{\"unread\":[2.5E-00001]}", "json_invalid", "for a request"), (b"[1e-10000]", "json_invalid", "for a request"),
+            (long.as_bytes(), "json_invalid", "for a request")];
         for (body, kind, word) in bodies {
             for content in ["application/json", "application/json; charset=utf-8", "Application/JSON"] {
                 let reply = send("POST", path, &[("content-type", content)], body);
-                assert_eq!(reply.status, 422, "{} with {:?}: {}", path, String::from_utf8_lossy(body), reply.text());
+                assert_eq!(reply.status, 422, "{} with {:?}: {}", path, String::from_utf8_lossy(body).chars().take(40).collect::<String>(), reply.text());
                 let (found, place, message) = reply.problem();
                 assert_eq!((found.as_str(), place.as_str()), (kind, "[\"body\"]"), "{}", message);
                 assert!(!message.is_empty() && message.contains(word), "{}", message);
             }
         }
+        // A number within a request's limits isn't refused for its size.
+        let within = send("POST", path, &[("content-type", "application/json")], format!("[1e9999, {}]", "9".repeat(4300)).as_bytes());
+        assert!(!within.text().contains("for a request"), "{}", within.text());
+        // A body at the size the router takes is read, and one byte more is refused unread: 413.
+        let limit = 2 * 1024 * 1024;
+        let most = send("POST", path, &[("content-type", "application/json")], &vec![b' '; limit]);
+        assert_eq!((most.status, most.problem().0.as_str()), (422, "json_invalid"), "{} with {} bytes: {}", path, limit, most.text());
+        let over = send("POST", path, &[("content-type", "application/json")], &vec![b' '; limit + 1]);
+        assert_eq!((over.status, over.problem().0.as_str(), over.problem().1.as_str()), (413, "body", "[\"body\"]"), "{} with {} bytes: {}", path, limit + 1, over.text());
         // Another method.
         for method in ["GET", "PUT", "PATCH", "DELETE"] {
             let reply = send(method, path, &[("content-type", "application/json")], b"{}");
@@ -162,28 +201,35 @@ fn refused(operations: &[(&str, bool, &[&str])]) {
     }
 }
 
-/// A run Lean made with answers the tests' router hasn't: sent its input, the API still replies as an API does.
-/// Where the run reaches a body nobody has written, the reply is a 501 that names the node.
-fn unanswered(path: &str, case: &json::Value) -> Result<(), String> {
+/// A run Lean made with answers the tests' router hasn't. `library` runs the same input through the library, with
+/// the answers the router has, and the API must reply as that run went: where it reached a body nobody has written,
+/// with exactly 501 and a problem that names the node; where it rested, with an API's status for a rest, and that rest.
+fn unanswered(path: &str, case: &json::Value, library: &dyn Fn(&json::Value) -> Result<Result<Rest, Fault>, String>) -> Result<(), String> {
+    let ran = library(part(case, "in")).map_err(|why| format!("the library doesn't read the input: {}", why))?;
     let reply = send("POST", path, &[("content-type", "application/json")], part(case, "in").text().as_bytes());
-    match reply.status {
-        204 if reply.body.is_empty() => Ok(()),
-        200 | 202 | 400 | 422 => {
-            reply.json();
+    match ran {
+        Err(fault @ Fault::NoBody { .. }) => {
+            let said = fault.to_string();
+            if reply.status != 501 || reply.problem() != ("not_implemented".to_string(), "[]".to_string(), said.clone()) || !said.ends_with(" has no body yet") {
+                return Err(format!("the library reached a body that isn't written ({}), and the reply is {}: {}", said, reply.status, reply.text()));
+            }
             Ok(())
         }
-        501 => {
-            let j = reply.json();
-            if j.get("detail").is_none() {
-                return Ok(()); // the run rests where nothing answers, and the body is the rest
-            }
-            let (kind, place, message) = reply.problem();
-            if kind == "not_implemented" && place == "[]" && message.ends_with(" has no body yet") {
+        Err(fault) => {
+            if reply.status == 422 && reply.problem() == ("value_error".to_string(), "[\"body\"]".to_string(), fault.to_string()) {
                 Ok(())
             } else {
-                Err(format!("a 501 that says {}", reply.text()))
+                Err(format!("the library stopped with {}, and the reply is {}: {}", fault, reply.status, reply.text()))
             }
         }
-        other => Err(format!("the status is {}: {}", other, reply.text())),
+        Ok(rest) => {
+            let quiet = reply.status == 204 && reply.body.is_empty();
+            let written = [200, 202, 400, 501].contains(&reply.status) && reply.json().text() == rest.to_json().text();
+            if quiet || written {
+                Ok(())
+            } else {
+                Err(format!("the library rested with {}, and the reply is {}: {}", rest.to_json().text(), reply.status, reply.text()))
+            }
+        }
     }
 }

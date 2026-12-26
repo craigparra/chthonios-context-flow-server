@@ -395,7 +395,7 @@ fn float_to_json(double: bool, bits: u64) -> Value {
     };
     let d = if neg { -d } else { d };
     if k < 0 {
-        Value::Num(Number { mantissa: d, scale: (-k) as u32 })
+        Value::Num(Number::scaled(d, -k))
     } else {
         Value::Num(Number::whole(d * pow10(k as u32)))
     }
@@ -407,10 +407,10 @@ fn float_from_json(double: bool, what: &str, j: &Value) -> Result<u64, String> {
     let sign = sign_bit(double);
     match j {
         Value::Num(n) => {
-            let bits = nearest(double, &abs(&n.mantissa), -(n.scale as i64));
+            let bits = nearest(double, &n.magnitude(), -n.scale());
             if bits == infinity_bits(double) {
                 Err(format!("the number {} is too large for {}", j.describe(), what))
-            } else if negative(&n.mantissa) {
+            } else if n.is_negative() {
                 Ok(bits + sign)
             } else {
                 Ok(bits)
