@@ -54,14 +54,14 @@ public final class Order {
         return 0;
     }
 
-    /** Two 64-bit floats in the total order: negative NaN, -Infinity, the numbers below zero, -0, +0, the numbers
-    above it, Infinity, NaN. */
+    /** Two 64-bit floats in the total order: -Infinity, the numbers below zero, -0, +0, the numbers above it, Infinity,
+    NaN. There is one NaN, whatever bits the machine gave it: a processor may set the sign of one it computes. */
     public static int compare(double a, double b) {
-        return Long.compare(key(Double.doubleToRawLongBits(a)), key(Double.doubleToRawLongBits(b)));
+        return Long.compare(key(Double.doubleToLongBits(a)), key(Double.doubleToLongBits(b)));
     }
 
     public static int compare(float a, float b) {
-        return Long.compare(key(((long) Float.floatToRawIntBits(a)) << 32), key(((long) Float.floatToRawIntBits(b)) << 32));
+        return Long.compare(key(((long) Float.floatToIntBits(a)) << 32), key(((long) Float.floatToIntBits(b)) << 32));
     }
 
     private static long key(long bits) {

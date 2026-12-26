@@ -42,4 +42,19 @@ class RuntimeTest {
             Locale.setDefault(before);
         }
     }
+
+    /** A NaN the machine computes has its sign bit set on some processors. It is the one NaN still, and sorts last. */
+    @Test
+    void aComputedNaNSortsLast() {
+        double computed = Double.longBitsToDouble(0xfff8000000000000L);
+        assertTrue(Order.compare(computed, 1.0) > 0);
+        assertFalse(Order.compare(computed, 1.0) < 0);
+        assertEquals(0, Order.compare(computed, Double.NaN));
+        assertTrue(Order.compare(Double.POSITIVE_INFINITY, computed) < 0);
+        assertEquals(List.of(Double.NEGATIVE_INFINITY, 1.0, computed), Ops.sort(List.of(computed, 1.0, Double.NEGATIVE_INFINITY)));
+        float small = Float.intBitsToFloat(0xffc00000);
+        assertTrue(Order.compare(small, 1.0f) > 0);
+        assertFalse(Order.compare(small, 1.0f) < 0);
+        assertEquals(List.of(1.0f, small), Ops.sort(List.of(small, 1.0f)));
+    }
 }
