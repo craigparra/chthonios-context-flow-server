@@ -48,6 +48,36 @@ def localeSensitive : List String :=
   ["String.format(", ".formatted(", "printf(", "Formatter", "NumberFormat.", "DecimalFormat", "MessageFormat", "Collator",
    "Scanner", "toUpperCase", "toLowerCase", "Locale.getDefault"]
 
+/-- Every type of `java.lang` in Java 21. A class of the package with one of these names would take its place in every
+file of the package. -/
+def javaLang : List String :=
+  ["AbstractMethodError", "Appendable", "ArithmeticException", "ArrayIndexOutOfBoundsException", "ArrayStoreException",
+   "AssertionError", "AutoCloseable", "Boolean", "BootstrapMethodError", "Byte", "CharSequence", "Character", "Class",
+   "ClassCastException", "ClassCircularityError", "ClassFormatError", "ClassLoader", "ClassNotFoundException", "ClassValue",
+   "CloneNotSupportedException", "Cloneable", "Comparable", "Deprecated", "Double", "Enum",
+   "EnumConstantNotPresentException", "Error", "Exception", "ExceptionInInitializerError", "Float", "FunctionalInterface",
+   "IllegalAccessError", "IllegalAccessException", "IllegalArgumentException", "IllegalCallerException",
+   "IllegalMonitorStateException", "IllegalStateException", "IllegalThreadStateException", "IncompatibleClassChangeError",
+   "IndexOutOfBoundsException", "InheritableThreadLocal", "InstantiationError", "InstantiationException", "Integer",
+   "InternalError", "InterruptedException", "Iterable", "LayerInstantiationException", "LinkageError", "Long",
+   "MatchException", "Math", "Module", "ModuleLayer", "NegativeArraySizeException", "NoClassDefFoundError",
+   "NoSuchFieldError", "NoSuchFieldException", "NoSuchMethodError", "NoSuchMethodException", "NullPointerException",
+   "Number", "NumberFormatException", "Object", "OutOfMemoryError", "Override", "Package", "Process", "ProcessBuilder",
+   "ProcessHandle", "Readable", "Record", "ReflectiveOperationException", "Runnable", "Runtime", "RuntimeException",
+   "RuntimePermission", "SafeVarargs", "ScopedValue", "SecurityException", "SecurityManager", "Short",
+   "StackOverflowError", "StackTraceElement", "StackWalker", "StrictMath", "String", "StringBuffer", "StringBuilder",
+   "StringIndexOutOfBoundsException", "StringTemplate", "SuppressWarnings", "System", "Thread", "ThreadDeath",
+   "ThreadGroup", "ThreadLocal", "Throwable", "TypeNotPresentException", "UnknownError", "UnsatisfiedLinkError",
+   "UnsupportedClassVersionError", "UnsupportedOperationException", "VerifyError", "VirtualMachineError", "Void",
+   "WrongThreadException"]
+
+/-- The words of a Java file's code, without its comments. -/
+def codeWords (content : String) : List String :=
+  ((content.splitOn "\n").filter (fun l =>
+      let t := String.ofList (l.toList.dropWhile (· == ' '))
+      !(t.startsWith "//" || t.startsWith "/*" || t.startsWith "*"))).flatMap (fun l =>
+    Emit.Java.wordsIn ((l.splitOn " // ").headD ""))
+
 def runPackage : IO Unit := do
   let file ← readFile "examples/fading-echo.json"
   let echo ← flowsOf "examples/fading-echo.json"
@@ -170,6 +200,9 @@ def runPackage : IO Unit := do
           (has tests "void compressInflateOfNoBytes()" && has tests "void compressGoesThereAndBack()")
         check "java/ops: a stream that is finished needs no more input"
           (has (text files "src/main/java/flows/ops/Standard.java") "if (count == 0 && !puffer.finished() && (puffer.needsInput() || puffer.needsDictionary())) {")
+      expectEq s!"java/{name}: a name of java.lang that the package's sources use is kept from a flow's types"
+        (((files.filter (fun f => f.path.endsWith ".java")).flatMap (fun f =>
+          (codeWords f.content).filter (fun w => javaLang.contains w && !Emit.Java.javaTypes.contains w))).eraseDups) []
     | .error e => check s!"java/{name} is emitted with its binding ({e})" false
 
 /-- Review focus 1: a name Java keeps for itself, and names that differ only in case or in a separator, each get a

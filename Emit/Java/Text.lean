@@ -11,15 +11,33 @@ def javaKeywords : List String :=
    "short", "static", "strictfp", "super", "switch", "synchronized", "this", "throw", "throws", "transient", "try",
    "void", "volatile", "while", "true", "false", "null", "_", "var", "yield", "record", "sealed", "permits", "when"]
 
+/-- Every type of `java.lang` in Java 21. Java reads each without an import, so a class of the package with one of
+these names would take its place in every file of the package. -/
+def javaLang : List String :=
+  ["AbstractMethodError", "Appendable", "ArithmeticException", "ArrayIndexOutOfBoundsException", "ArrayStoreException",
+   "AssertionError", "AutoCloseable", "Boolean", "BootstrapMethodError", "Byte", "CharSequence", "Character", "Class",
+   "ClassCastException", "ClassCircularityError", "ClassFormatError", "ClassLoader", "ClassNotFoundException", "ClassValue",
+   "CloneNotSupportedException", "Cloneable", "Comparable", "Deprecated", "Double", "Enum",
+   "EnumConstantNotPresentException", "Error", "Exception", "ExceptionInInitializerError", "Float", "FunctionalInterface",
+   "IllegalAccessError", "IllegalAccessException", "IllegalArgumentException", "IllegalCallerException",
+   "IllegalMonitorStateException", "IllegalStateException", "IllegalThreadStateException", "IncompatibleClassChangeError",
+   "IndexOutOfBoundsException", "InheritableThreadLocal", "InstantiationError", "InstantiationException", "Integer",
+   "InternalError", "InterruptedException", "Iterable", "LayerInstantiationException", "LinkageError", "Long",
+   "MatchException", "Math", "Module", "ModuleLayer", "NegativeArraySizeException", "NoClassDefFoundError",
+   "NoSuchFieldError", "NoSuchFieldException", "NoSuchMethodError", "NoSuchMethodException", "NullPointerException",
+   "Number", "NumberFormatException", "Object", "OutOfMemoryError", "Override", "Package", "Process", "ProcessBuilder",
+   "ProcessHandle", "Readable", "Record", "ReflectiveOperationException", "Runnable", "Runtime", "RuntimeException",
+   "RuntimePermission", "SafeVarargs", "ScopedValue", "SecurityException", "SecurityManager", "Short",
+   "StackOverflowError", "StackTraceElement", "StackWalker", "StrictMath", "String", "StringBuffer", "StringBuilder",
+   "StringIndexOutOfBoundsException", "StringTemplate", "SuppressWarnings", "System", "Thread", "ThreadDeath",
+   "ThreadGroup", "ThreadLocal", "Throwable", "TypeNotPresentException", "UnknownError", "UnsatisfiedLinkError",
+   "UnsupportedClassVersionError", "UnsupportedOperationException", "VerifyError", "VirtualMachineError", "Void",
+   "WrongThreadException"]
+
 /-- Names of `java.lang`, of what the generated code imports, and of the classes every package holds. A type from a
 flow may not take one over. -/
 def javaTypes : List String :=
-  ["Object", "String", "Boolean", "Byte", "Short", "Integer", "Long", "Float", "Double", "Character", "Number", "Math",
-   "Void", "Record", "Enum", "Class", "System", "Thread", "Runnable", "Iterable", "Comparable", "Override",
-   "Deprecated", "SuppressWarnings", "FunctionalInterface", "SafeVarargs", "Exception", "RuntimeException", "Error",
-   "Throwable", "IllegalStateException", "IllegalArgumentException", "UnsupportedOperationException", "Process",
-   "Module", "Package", "Runtime", "StringBuilder", "CharSequence", "Cloneable", "AutoCloseable", "Appendable",
-   "Readable", "ClassLoader", "StackTraceElement", "NullPointerException", "ArithmeticException", "AssertionError",
+  javaLang ++ [
    "BigDecimal", "BigInteger", "Instant", "LocalDate", "LocalTime", "ArrayList", "HashMap", "LinkedHashMap", "List",
    "Map", "Objects", "Optional", "Set", "UUID",
    "Bytes", "Case", "ContractBroken", "Duration", "Json", "NoAnswer", "Ops", "Order", "Rest", "Scalars", "Step", "Uri",
