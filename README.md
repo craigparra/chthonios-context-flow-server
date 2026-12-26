@@ -732,13 +732,13 @@ These are refused, each with the name in the message:
   names differ only in case.
 
 A binding names its language, and the generator for that language writes the package. This page describes Python's.
-Three more write a library, with its tests, and no command or API yet:
+Three more write the library with its tests, and a command and an API where the binding names them:
 
-| Language | Vocabulary | Page | Its packages | Run their tests |
-|---|---|---|---|---|
-| JavaScript | `flow-bind-js` | [emit-js](docs/emit-js.md) | `examples/emitted/js/` | `tools/test_emitted_js.sh` |
-| Java | `flow-bind-java` | [emit-java](docs/emit-java.md) | `examples/emitted/java/` | `tools/test_emitted_java.sh` |
-| Rust | `flow-bind-rs` | [emit-rs](docs/emit-rs.md) | `examples/emitted/rs/` | `tools/test_emitted_rs.sh` |
+| Language | Vocabulary | Command | API | Page | Its packages | Run their tests |
+|---|---|---|---|---|---|---|
+| JavaScript | `flow-bind-js` | `parseArgs` of Node | Express, or Hono | [emit-js](docs/emit-js.md) | `examples/emitted/js/` | `tools/test_emitted_js.sh` |
+| Java | `flow-bind-java` | picocli | A Spring Boot starter | [emit-java](docs/emit-java.md) | `examples/emitted/java/` | `tools/test_emitted_java.sh` |
+| Rust | `flow-bind-rs` | clap | An axum router | [emit-rs](docs/emit-rs.md) | `examples/emitted/rs/` | `tools/test_emitted_rs.sh` |
 
 Each runs its language's tools in the image that `tools/lang-images.env` names, so nothing is installed. Every
 language reads the same fixtures, which Lean computed. [Emit a flow in another language](docs/emit-a-language.md) says

@@ -384,6 +384,18 @@ done
 # The JavaScript package needs nothing installed, so its own tests run here.
 (cd "$work/echo-javascript" && node --test > "$work/node-test.txt" 2>&1) || fail "the JavaScript echo's tests: $(tail -20 "$work/node-test.txt")"
 pass "the JavaScript echo passes its own tests: $(grep -E 'pass [0-9]+' "$work/node-test.txt" | tr -d '#ℹ ' )"
+# Its command is a layer over that library, as Python's is: the same words give the same echo.
+[ "$(cd "$work/echo-javascript" && node bin/fading-echo.js --separator ', ' 'hello there world')" = "hello there world, hello there, hello" ] \
+  || fail "the JavaScript echo's command said: $(cd "$work/echo-javascript" && node bin/fading-echo.js --separator ', ' 'hello there world' 2>&1)"
+code=0; (cd "$work/echo-javascript" && node bin/fading-echo.js --no-such-switch-as-this > /dev/null 2>&1) || code=$?
+[ "$code" -eq 2 ] || fail "the JavaScript echo's command took a switch it hasn't"
+pass "the JavaScript echo's command says the echo, and refuses a switch it hasn't"
+# Java's and Rust's bindings name a command and an API, so each package holds both layers and the description.
+[ -f "$work/echo-java/src/main/java/flows/fadingecho/cli/Cli.java" ] && [ -n "$(find "$work/echo-java/src/main" -name openapi.json)" ] \
+  && [ -n "$(find "$work/echo-java/src/main" -name '*AutoConfiguration.java')" ] || fail "the Java echo lacks its command, its starter or its description: $(find "$work/echo-java/src/main" -type f | head -40)"
+[ -f "$work/echo-rust/src/cli.rs" ] && [ -f "$work/echo-rust/src/api.rs" ] && [ -n "$(find "$work/echo-rust" -name openapi.json)" ] \
+  || fail "the Rust echo lacks its command, its router or its description: $(find "$work/echo-rust" -type f | head -40)"
+pass "the Java and Rust echoes hold a command, an API and its description"
 
 # Delivery through a request, as the Secretary asks for one: the agent server takes the request, its route names the
 # toolkit's deliver_flow, and the package lands on the binding's branch of the stack's repository. It needs the agent
