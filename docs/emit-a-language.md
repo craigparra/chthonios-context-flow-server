@@ -73,6 +73,13 @@ language's imports another's.
 | `Emit/Digest.lean`, `Sha256.lean` | `version`, `digestOf`, `sha256Text` |
 | `Emit/File.lean`, `Write.lean`, `Languages.lean` | `File`, `writeOut`, `Emitter`, `package`, `checkPackage`, `reply` |
 
+Each of the two fixtures holds `cases` and `refusals`. A case is a run Lean evaluated, given as arguments or as a
+request, with the output, exit code or status it must give. A flow that needs a body or a provided interface has no
+case. A refusal is the same in every language and for every flow: a switch the command hasn't, a body that isn't
+JSON, another method, a number too large to read. `cliRefusals` and `apiRefusals` list them. A command's refusal
+fixes the exit code, an empty standard output and a message on standard error. An API's fixes the status. Your tests
+read both lists, and fail when `refusals` is empty.
+
 `checkCommands` and `checkApi` take a function that names each command's or route's function in your language.
 `checkCommands` keeps `--json`, `--input` and `--help` for the command itself. A command library that adds a switch
 of its own, such as `--version`, has it turned off or checks for it itself.
