@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from flow_service.resources import FlowExportError, binding_resources, direction_refs, direction_resources, export_binding
+from flow_service.resources import FlowExportError, binding_resources, direction_refs, direction_resources, export_binding, profile_ref
 
 EXAMPLES = Path(os.environ.get("FLOW_EXAMPLES", Path(__file__).resolve().parents[2] / "examples"))
 NAMES = ["corpus-check", "fading-echo", "label", "ops", "order", "shapes", "zones", "zones-later"]
@@ -183,3 +183,41 @@ def test_a_profile_s_api_direction_is_stored_and_exported():
     directions = {(d["metadata"]["namespace"], d["metadata"]["name"]): d for d in direction_resources(file)}
     assert ("flow-bind-py", "fastapi") in direction_refs(binding, profile)
     assert export_binding(binding, profile, directions) == file
+
+
+def as_javascript(binding, profile, directions):
+    """The same binding with a profile of JavaScript's vocabulary, which names its language and no more."""
+    ref = {"apiVersion": "flow-bind.chthonios.org/v1", "kind": "Direction", "namespace": "flow-bind-js", "name": "node-22"}
+    profile = {"apiVersion": "flow-bind-js.chthonios.org/v1", "kind": "Profile", "metadata": dict(profile["metadata"], name="javascript-library"),
+               "spec": {"flow-bind-js": {"language": ref, "component": profile["spec"]["flow-bind-py"]["component"]}}}
+    binding["spec"]["flow-bind"]["profile"] = {"apiVersion": "flow-bind-js.chthonios.org/v1", "kind": "Profile", "name": "javascript-library"}
+    node = {"apiVersion": "flow-bind.chthonios.org/v1", "kind": "Direction", "metadata": {"namespace": "flow-bind-js", "name": "node-22"},
+            "spec": {"rdfs": {"label": "Node 22", "comment": "The package is written for Node 22 or later."},
+                     "flow-bind": {"slot": "language", "mode": "determined"}}}
+    return binding, profile, {**directions, ("flow-bind-js", "node-22"): node}
+
+
+def test_a_profile_of_another_language_s_vocabulary_exports_with_that_vocabulary_s_terms():
+    """The exporter finds a profile's fields under its own API group, whatever the language. It decides nothing."""
+    binding, profile, directions = as_javascript(*stored("zones"))
+    out = export_binding(binding, profile, directions)
+    assert out["profile"]["language"] == {"term": "flow-bind-js:node-22", "slot": "language", "mode": "determined", "label": "Node 22",
+                                          "comment": "The package is written for Node 22 or later."}
+    assert out["profile"]["component"]["term"] == "flow-bind:library" and out["profile"]["name"] == "javascript-library"
+    assert profile_ref(binding) == ("flow-bind-js.chthonios.org/v1", None, "javascript-library")
+    assert direction_refs(binding, profile) == [("flow-bind", "library"), ("flow-bind-js", "node-22")]
+
+
+def test_a_profile_s_fields_under_another_language_s_group_are_not_read():
+    binding, profile, directions = as_javascript(*stored("zones"))
+    profile["spec"] = {"flow-bind-py": profile["spec"]["flow-bind-js"]}
+    with pytest.raises(FlowExportError, match="flow-bind-js"):
+        export_binding(binding, profile, directions)
+
+
+@pytest.mark.parametrize("api", ["agent.chthonios.org/v1", "flow-bind.chthonios.org/v1", "flow-bind-js.example.org/v1"])
+def test_a_profile_of_no_language_s_vocabulary_is_refused(api):
+    binding, _, _ = stored("zones")
+    binding["spec"]["flow-bind"]["profile"]["apiVersion"] = api
+    with pytest.raises(FlowExportError, match="language's vocabulary"):
+        profile_ref(binding)

@@ -275,3 +275,25 @@ def test_emit_refuses_the_three_words_and_a_binding_of_another_flow():
         Lean().emit(echo(), "echo-text", binding={"language": "python", "component": "library", "package": "fading_echo"}, allow_open=True)
     with pytest.raises(LeanRefused, match="echo-text"):
         Lean().emit(echo(), "echo-words", binding=exported_binding("fading-echo"), allow_open=True)
+
+
+@real
+@pytest.mark.parametrize("language", ["flow-bind-js:node-22", "flow-bind-java:java-21", "flow-bind-rs:rust-2021"])
+def test_emit_refuses_a_language_with_no_emitter_by_name(language):
+    from fake_client import echo, exported_binding
+    binding = exported_binding("fading-echo")
+    binding["interfaces"] = []
+    binding["profile"] = {"name": "another", "component": binding["profile"]["component"],
+                          "language": {"term": language, "slot": "language", "mode": "determined", "label": "", "comment": ""}}
+    with pytest.raises(LeanRefused, match=f"flow emit has no emitter for {language} yet"):
+        Lean().emit(echo(), "echo-text", binding=binding, allow_open=True)
+
+
+@real
+def test_emit_refuses_a_profile_that_mixes_two_languages():
+    from fake_client import echo, exported_binding
+    binding = exported_binding("fading-echo")
+    binding["interfaces"] = []
+    binding["profile"]["language"] = {"term": "flow-bind-js:node-22", "slot": "language", "mode": "determined", "label": "", "comment": ""}
+    with pytest.raises(LeanRefused, match="flow-bind-py:pep-8 is a direction of flow-bind-py"):
+        Lean().emit(echo(), "echo-text", binding=binding, allow_open=True)
