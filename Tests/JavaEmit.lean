@@ -46,7 +46,7 @@ def goldens : List (String × String × String × String) := [
 digits isn't the flow language's text. -/
 def localeSensitive : List String :=
   ["String.format(", ".formatted(", "printf(", "Formatter", "NumberFormat.", "DecimalFormat", "MessageFormat", "Collator",
-   "Scanner", "toUpperCase", "toLowerCase", "Locale.getDefault"]
+   "Scanner", "DateTimeFormatter", "toUpperCase", "toLowerCase", "Locale.getDefault"]
 
 /-- Every type of `java.lang` in Java 21. A class of the package with one of these names would take its place in every
 file of the package. -/
