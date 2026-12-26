@@ -31,3 +31,29 @@ test("hono: served on Node, a request arrives and its reply is the same bytes", 
     server.close();
   }
 });
+
+test("hono: a fault is written where whoever runs the application reads, and the reply holds nothing of it", async (t) => {
+  const logged = t.mock.method(console, "error", () => {});
+  const fault = new Error("a fault that holds what no reply may: /srv/secret");
+  const body = new ReadableStream({
+    pull(controller) {
+      controller.error(fault);
+    },
+  });
+  const got = await app.request(PATH, { method: "POST", headers: { "content-type": "application/json" }, body, duplex: "half" });
+  assert.deepEqual([got.status, got.headers.get("content-type"), await got.text()], [500, "application/json", '{"detail":"Internal Server Error"}']);
+  assert.deepEqual(logged.mock.calls.map((each) => each.arguments), [[fault]]);
+});
+
+test("hono: mounted under a prefix in another application it answers there, and what it doesn't know is not found", async () => {
+  const outer = new Hono();
+  outer.route("/one", app);
+  outer.get("/after", (c) => c.text("the host's own"));
+  const described_ = await outer.request("/one/openapi.json");
+  assert.deepEqual(new Uint8Array(await described_.arrayBuffer()), (await call("GET", "/openapi.json")).bytes);
+  const refusedBody = await outer.request(`/one${PATH}`, { method: "POST", headers: { "content-type": "application/json" }, body: "{" });
+  assert.equal(refusedBody.status, 422);
+  const after_ = await outer.request("/after");
+  assert.deepEqual([after_.status, await after_.text()], [200, "the host's own"]);
+  assert.equal((await outer.request("/openapi.json")).status, 404);
+});

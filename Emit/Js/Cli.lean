@@ -109,15 +109,19 @@ def cliProject (cs : List Command) : List (String × Json) :=
 /-- `test/cli.test.js`, without its header: each command, held to its cases. The test compares, and decides nothing. -/
 def cliTestModule (emitted : List Flow) (cs : List Command) : String :=
   let head := ["// Each command, held to the cases Lean derived from its flow's run fixtures, and to what it can't take.",
-    "import assert from \"node:assert/strict\";", "import { spawnSync } from \"node:child_process\";",
+    "import assert from \"node:assert/strict\";", "import { spawn, spawnSync } from \"node:child_process\";",
+    "import { once } from \"node:events\";",
     "import { mkdtempSync, readFileSync, rmSync, writeFileSync } from \"node:fs\";", "import { tmpdir } from \"node:os\";",
     "import { join } from \"node:path\";", "import process from \"node:process\";", "import test from \"node:test\";",
     "import { fileURLToPath } from \"node:url\";", "",
-    s!"import * as cli from \"../src/{cliStem emitted}.js\";", "import * as $ from \"../src/runtime.js\";"]
+    s!"import * as cli from \"../src/{cliStem emitted}.js\";", "import * as codec from \"../src/codec.js\";", "import * as $ from \"../src/runtime.js\";"]
+    ++ (emitted.filter (fun f => cs.any (·.flow.name == f.name))).map (fun f =>
+      s!"import * as {layerFlow emitted f} from \"../src/{flowStem emitted f}.js\";")
   let calls := cs.map (fun c =>
     let switches := c.switches.map (fun (field, t) =>
       s!"[{jsString field}, {jsString ((switchName field).drop 2).toString}, \"{kindWord (switchKind t)}\", {jsBool t.optOf?.isNone}]")
-    s!"command({jsString c.name}, cli.{c.function}, " ++ "{ content: " ++ jsBool c.operation.content.isSome
+    s!"command({jsString c.name}, cli.{c.function}, " ++ "{ " ++ s!"flow: {jsString c.flow.name}, start: {jsString c.start.name}, run: {layerFlow emitted c.flow}.run, "
+      ++ "content: " ++ jsBool c.operation.content.isSome
       ++ ", switches: [" ++ ", ".intercalate switches ++ "] });")
   "\n".intercalate head ++ "\n" ++ cliTestHelpers ++ "\n" ++ "\n".intercalate calls ++ "\n"
 

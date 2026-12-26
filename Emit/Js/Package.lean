@@ -181,6 +181,11 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   if let some a := api then
     checkRoutes a
     if framework.isNone then throw "the binding: it has an API, and its profile has no api direction that says how one is built"
+  -- npm installs no package under the name of the package that needs it.
+  if let some fw := framework then
+    if (apiProject fw).any (fun (_, needed) => (needed.getObjVal? b.package).toOption.isSome) then
+      throw (s!"the binding: the package {b.package} has the name of a package its API needs installed, and npm installs no package "
+        ++ "into one of its own name. Rename the package")
   let layers := (if commands.isEmpty then [] else [("./cli", Json.str s!"./src/{cliStem emitted}.js")])
     ++ (match framework with
         | some fw => [("./api", Json.str s!"./src/{apiStem emitted fw}.js"), ("./openapi.json", Json.str "./src/openapi.json")]

@@ -139,7 +139,9 @@ def run : IO Unit := do
   let pythons ← IO.FS.readFile "examples/emitted/fading-echo/tests/fixtures/cli/fading-echo.json"
   expectEq "the echo's cases are the bytes Python's package has" (contentOf files "test/fixtures/cli/fading-echo.json") pythons
   let tests := contentOf files "test/cli.test.js"
-  for part in ["command(\"fading-echo\", cli.fadingEcho", "from \"node:test\"", "--no-such-switch-as-this", "usage: "] do
+  for part in ["command(\"fading-echo\", cli.fadingEcho, { flow: \"echo-text\", start: \"split-text\", run: echoText_.run, content: true",
+      "import * as echoText_ from \"../src/echo-text.js\";", "import * as codec from \"../src/codec.js\";", "cli.command(",
+      "from \"node:test\"", "--no-such-switch-as-this", "usage: "] do
     check s!"the command's tests hold {part}" (has tests part)
   -- A name the module has already
   let helpers := topNames cli

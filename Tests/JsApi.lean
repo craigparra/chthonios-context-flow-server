@@ -93,9 +93,11 @@ def run : IO Unit := do
   check "express: package.json pins express exactly, and nothing else" (has project "\"dependencies\": {\"express\": \"5.3.0\"}" && !has project "devDependencies")
   expectEq "express: the application imports express, the description's file, and the package's own"
     ((importsOf app).filter (fun i => !i.startsWith "./")) ["node:fs", "express"]
-  for part in ["export function createApp()", "app.disable(\"x-powered-by\")", "app.enable(\"strict routing\")", "app.enable(\"case sensitive routing\")",
+  for part in ["export function createApp(options = {})", "if (options.fallthrough !== true) app.use((req, res) => send(res, notFound()));",
+      "console.error(fault);", "next(fault);", "export async function serve(spec, sent, types = codec)", "app.disable(\"x-powered-by\")", "app.enable(\"strict routing\")", "app.enable(\"case sensitive routing\")",
       "app.post(\"/echo-text\"", "app.all(\"/echo-text\"", "new URL(\"./openapi.json\", import.meta.url)"] do
     check s!"express: the application holds {part}" (has app part)
+  check "express: the application has no branch for a fault Express 5 never gives it" (!has app "URIError")
   check "express: the tests serve it on a port of the machine's choosing, and call it by fetch"
     (has (contentOf files "test/api.test.js") ".listen(0, \"127.0.0.1\"" && has (contentOf files "test/api.test.js") "await fetch(")
   -- Hono
@@ -110,8 +112,8 @@ def run : IO Unit := do
   check "hono: the application uses nothing only Node has"
     (!has app "node:" && !has (codeOf app) "require(" && !has (codeOf app) "import("
       && !(Emit.Js.wordsIn (codeOf app)).any (["process", "Buffer", "__dirname", "__filename", "global", "require", "readFileSync"].contains ·))
-  for part in ["export const app = new Hono(", "export default app;", "app.post(\"/echo-text\"", "app.all(\"/echo-text\"", "app.notFound(", "app.onError(",
-      "request.arrayBuffer()", "new Response("] do
+  for part in ["export const app = new Hono(", "export default app;", "app.post(\"/echo-text\"", "app.all(\"/echo-text\"", "app.notFound(", "app.onError((fault) => {\n  console.error(fault);",
+      "request.arrayBuffer()", "new Response(", "export async function serve(spec, sent, types = codec)"] do
     check s!"hono: the application holds {part}" (has app part)
   check "hono: the application holds the description's own text, and its tests hold it to the file"
     (has app "const DESCRIPTION = " && has app "\\\"openapi\\\": \\\"3.1.0\\\"" && has (contentOf files "test/api.test.js") "app.request(")
@@ -138,6 +140,20 @@ def run : IO Unit := do
     check "a flow named api-hono keeps src/api-hono.js, and the application has a name of its own"
       (has (contentOf files "src/api-hono.js") "export const flow = " && has (contentOf files "src/api-hono_2.js") "export const app = new Hono("
         && has (contentOf files "test/api.test.js") "from \"../src/api-hono_2.js\"" && has (contentOf files "package.json") "\"./api\": \"./src/api-hono_2.js\"")
+  -- A package named for what its API needs installed
+  for (name, prof, other) in [("express", express, hono), ("hono", hono, express)] do
+    expectError s!"a package named {name}, whose API needs {name} installed" (← emit "examples/fading-echo.json" "echo-text" name [api "A" [echoOp]] prof) ["Rename the package"]
+    check s!"a package named {name}, whose API needs no {name}, is emitted"
+      (← emit "examples/fading-echo.json" "echo-text" name [api "A" [echoOp]] other).toOption.isSome
+  expectError "a package named @hono/node-server is no package of a binding's, whatever its API needs"
+    (← emit "examples/fading-echo.json" "echo-text" "@hono/node-server" [api "A" [echoOp]] hono) ["can't be a JavaScript package"]
+  check "a package named express with no API is emitted" (← emit "examples/fading-echo.json" "echo-text" "express" [command "c" echoOp] express).toOption.isSome
+  -- The tests of an API are given each operation's flow, to hold one with no case of Lean's to the library
+  for (direction, prof) in [("express", express), ("hono", hono)] do
+    let tests := contentOf ((← emit "examples/fading-echo.json" "echo-text" "fading-echo" both prof).toOption.getD []) "test/api.test.js"
+    for part in ["api(\"fading-echo\", {\n  \"/echo-text\": { flow: \"echo-text\", start: \"split-text\", run: echoText_.run },\n});",
+        "import * as echoText_ from \"../src/echo-text.js\";", "import * as codec from \"../src/codec.js\";", "whole.serve("] do
+      check s!"{direction}: the API's tests hold {part}" (has tests part)
   -- Refusals
   expectError "an API with no direction for it" (← emit "examples/fading-echo.json" "echo-text" "p" [api "A" [echoOp]] withCommand) ["api direction"]
   expectError "a flow the package doesn't hold" (← emit "examples/fading-echo.json" "echo-text" "p" [api "A" [op "order-total"]] hono) ["order-total", "echo-text"]

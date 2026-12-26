@@ -32,8 +32,8 @@ import * as loanApproval_ from "./loan-approval.js";
 
 const ENCODER = new TextEncoder();
 
-/** A number below zero, as an argument. */
-const NEGATIVE = /^-\d+$|^-\d*\.\d+$/;
+/** A number below zero, as an argument: in any script's digits, and with a newline at its end or without. */
+const NEGATIVE = /^-\p{Nd}+\n?$|^-\p{Nd}*\.\p{Nd}+\n?$/u;
 
 /** The arguments end the command here: they are wrong, and this says how. */
 class Wrong extends Error {}
@@ -114,7 +114,7 @@ function help(spec) {
 
 /** The arguments, read with `parseArgs`: what each switch was given, and what follows the switches. */
 function argumentsOf(spec, argv) {
-  const options = { __proto__: null, json: { type: "boolean" }, input: { type: "string" } };
+  const options = { __proto__: null, help: { type: "boolean", short: "h" }, json: { type: "boolean" }, input: { type: "string" } };
   for (const each of spec.switches) {
     if (each.kind === "flag") {
       options[each.name] = { type: "boolean" };
@@ -123,26 +123,47 @@ function argumentsOf(spec, argv) {
   }
   // An argument that starts with - and is a value all the same: a number below zero, or text with a space in it.
   // parseArgs would take it for a switch, so each stands aside while the arguments are read, and comes back after.
-  const known = new Set(["--help", "-h", ...Object.keys(options).map((name) => `--${name}`)]);
+  const known = new Set(["-h", ...Object.keys(options).map((name) => `--${name}`)]);
   const aside = [];
   // What stands in for one is text no argument holds, so nothing that was given is ever taken for it.
   let mark = "\u0000";
   while (argv.some((arg) => arg.includes(mark))) mark += "\u0000";
-  const end = argv.indexOf("--");
-  const args = argv.map((arg, at) => {
-    if ((end >= 0 && at >= end) || arg.length < 2 || arg[0] !== "-" || known.has(arg)) return arg;
+  const args = argv.map((arg) => {
+    if (arg[0] !== "-") return arg;
     if (arg.includes("=") && known.has(arg.slice(0, arg.indexOf("=")))) return arg;
     if (!NEGATIVE.test(arg) && !arg.includes(" ")) return arg;
     aside.push(arg);
     return `${mark}${aside.length - 1}`;
   });
   const back = (value) => (typeof value === "string" && value.startsWith(mark) ? aside[Number(value.slice(mark.length))] : value);
+  // What parseArgs says of the arguments, with each that stood aside back in its place.
+  const wrong = (fault) => {
+    if (typeof fault?.code !== "string" || !fault.code.startsWith("ERR_PARSE_ARGS_")) throw fault;
+    let said = fault.message;
+    for (let at = aside.length - 1; at >= 0; at -= 1) said = said.replaceAll(`${mark}${at}`, () => aside[at]);
+    return new Wrong(said);
+  };
+  // --help or -h asks for the help wherever a switch may stand: not after --, and not where a switch's value does.
+  // A switch before it that is given wrongly is said first, and one that isn't known is not.
+  const loose = parseArgs({ args, options, strict: false, allowPositionals: true, tokens: true });
+  const asked = loose.tokens.find((token) => token.kind === "option" && token.name === "help" && token.value === undefined);
+  if (asked !== undefined) {
+    try {
+      parseArgs({ args: args.slice(0, asked.index), options, strict: true, allowPositionals: true });
+    } catch (fault) {
+      if (fault?.code === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE") throw wrong(fault);
+    }
+    return { help: true };
+  }
   let read;
   try {
     read = parseArgs({ args, options, strict: true, allowPositionals: spec.content !== null, tokens: true });
   } catch (fault) {
-    if (typeof fault?.code !== "string" || !fault.code.startsWith("ERR_PARSE_ARGS_")) throw fault;
-    throw new Wrong(fault.message);
+    throw wrong(fault);
+  }
+  // A switch has its whole name and two dashes. parseArgs would take -n for --n, where the command has one.
+  for (const token of read.tokens) {
+    if (token.kind === "option" && !token.rawName.startsWith("--")) throw new Wrong(`unrecognized arguments: ${token.rawName}`);
   }
   // A switch and its opposite: the last one given says which.
   const flags = new Map();
@@ -166,7 +187,7 @@ function argumentsOf(spec, argv) {
     const value = each.kind === "flag" ? flags.get(each.name) : back(read.values[each.name]);
     if (value !== undefined) switches.set(each.name, value);
   }
-  return { json: read.values.json === true, input: back(read.values.input), switches, words: read.positionals.map(back) };
+  return { help: false, json: read.values.json === true, input: back(read.values.input), switches, words: read.positionals.map(back) };
 }
 
 /** The flow's input as JSON, from the arguments and from standard input. */
@@ -211,30 +232,38 @@ async function inputOf(spec, args, io) {
 
 /**
  * Runs a command: reads its input, runs its flow through the library, writes how the run rested, and gives the
- * exit code. A quiet handoff writes nothing: it is an acknowledgement.
+ * exit code. A quiet handoff writes nothing: it is an acknowledgement. Each of this module's commands is this, with
+ * its own table.
  * @param {Spec} spec
  * @param {string[]} argv
  * @param {Io} io
+ * @param {{ inputs: Map<string, any>, endings: Map<string, any>, outputs: Map<string, any>, provided: Map<string, any> }} [types] What reads the input and writes the rest: the package's codec.
  * @returns {Promise<number>}
  */
-async function command(spec, argv, io) {
+export async function command(spec, argv, io, types = codec) {
   const say = async (code, text) => {
     await io.stderr(ENCODER.encode(text));
     return code;
   };
-  const before = argv.includes("--") ? argv.slice(0, argv.indexOf("--")) : argv;
-  if (before.includes("--help") || before.includes("-h")) {
-    await io.stdout(ENCODER.encode(help(spec)));
-    return 0;
-  }
+  const put = async (code, text) => {
+    try {
+      await io.stdout(ENCODER.encode(text));
+    } catch (fault) {
+      // Whoever was reading has stopped.
+      if (fault?.code === "EPIPE") return 141;
+      throw fault;
+    }
+    return code;
+  };
   let args;
   let input;
   try {
     args = argumentsOf(spec, argv);
+    if (args.help) return put(0, help(spec));
     for (const argument of argv) {
       if (!argument.isWellFormed()) throw new $.Refused("an argument isn't text that UTF-8 can write");
     }
-    input = codec.inputs.get(`${spec.flow}/${spec.start}`).read(await inputOf(spec, args, io));
+    input = types.inputs.get(`${spec.flow}/${spec.start}`).read(await inputOf(spec, args, io));
   } catch (fault) {
     if (fault instanceof Wrong) return say(2, `${usage(spec)}\n${spec.name}: error: ${fault.message}\n`);
     if (fault instanceof $.Refused) return say(3, `${spec.name}: ${fault.message}\n`);
@@ -255,16 +284,8 @@ async function command(spec, argv, io) {
     code = spec.fails.has(rest.case) ? 1 : 0;
     field = args.json ? null : spec.plain.get(rest.case) ?? null;
   }
-  const j = $.restToJson(codec, rest);
-  const text = field === null ? $.writeJson(j) : j.get("value").get(field);
-  try {
-    await io.stdout(ENCODER.encode(`${text}\n`));
-  } catch (fault) {
-    // Whoever was reading has stopped.
-    if (fault?.code === "EPIPE") return 141;
-    throw fault;
-  }
-  return code;
+  const j = $.restToJson(types, rest);
+  return put(code, `${field === null ? $.writeJson(j) : j.get("value").get(field)}\n`);
 }
 
 /**

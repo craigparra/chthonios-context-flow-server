@@ -87,10 +87,14 @@ function decoded(bytes) {
   }
 }
 
+/** The most digits a request's number may be written with, before its exponent. */
+const DIGITS = 4300;
+
 /**
- * Refuses a number written with an exponent of five digits or more, before anything reads it. The library would read
- * it exactly, and a number of a few bytes is then a hundred thousand digits: a small request from anyone could hold
- * the process, and all it serves, for a minute.
+ * Refuses a number written with an exponent of five digits or more, or with more than 4,300 digits, before anything
+ * reads it. The library would read either exactly: a number of a few bytes is then a hundred thousand digits, and one
+ * of a million digits takes the time of its length squared to become a value. A small request from anyone could hold
+ * the process, and all it serves.
  */
 function bounded(text, where) {
   let quoted = false;
@@ -101,6 +105,17 @@ function bounded(text, where) {
       else if (c === '"') quoted = false;
     } else if (c === '"') {
       quoted = true;
+    } else if (c >= "0" && c <= "9") {
+      let end = at;
+      let digits = 0;
+      while (end < text.length && ((text[end] >= "0" && text[end] <= "9") || text[end] === ".")) {
+        if (text[end] !== ".") digits += 1;
+        end += 1;
+      }
+      if (digits > DIGITS) {
+        throw new Turned(problem(422, "json_invalid", where, `it isn't JSON the flow can read: a number has more than ${DIGITS} digits, which is too many for a request`));
+      }
+      at = end - 1;
     } else if (c === "e" || c === "E") {
       let end = text[at + 1] === "+" || text[at + 1] === "-" ? at + 2 : at + 1;
       const from = end;
@@ -152,9 +167,9 @@ async function inputOf(spec, sent) {
 }
 
 /** How the run rested, as a reply. A quiet handoff has nothing to say: it is an acknowledgement. */
-function finish(spec, rest, asText) {
+function finish(spec, rest, asText, types) {
   if (rest instanceof $.HandedOff && spec.quiet.has(`${rest.flow}/${rest.node}`)) return { status: 204, type: null, body: null, allow: null };
-  const j = $.restToJson(codec, rest);
+  const j = $.restToJson(types, rest);
   if (rest instanceof $.Ended) {
     if (spec.fails.has(rest.case)) return reply(400, j);
     const field = asText ? spec.plain.get(rest.case) ?? null : null;
@@ -167,14 +182,16 @@ function finish(spec, rest, asText) {
 
 /**
  * Reads the flow's input from what was sent, runs the flow through the library, and replies with how it rested.
+ * It knows no framework: each route of this module is this, with its own table.
  * @param {object} spec The operation: its flow, and what the binding says of it.
  * @param {Sent} sent
+ * @param {{ inputs: Map<string, any>, endings: Map<string, any>, outputs: Map<string, any>, provided: Map<string, any> }} [types] What reads the input and writes the rest: the package's codec.
  * @returns {Promise<Reply>}
  */
-async function serve(spec, sent) {
+export async function serve(spec, sent, types = codec) {
   let input;
   try {
-    input = codec.inputs.get(`${spec.flow}/${spec.start}`).read(await inputOf(spec, sent));
+    input = types.inputs.get(`${spec.flow}/${spec.start}`).read(await inputOf(spec, sent));
   } catch (fault) {
     if (fault instanceof Turned) return fault.reply;
     if (fault instanceof $.Refused) return problem(422, "value_error", ["body"], fault.message);
@@ -188,7 +205,7 @@ async function serve(spec, sent) {
     if (fault instanceof $.NoBody) return problem(501, "not_implemented", [], fault.message);
     throw fault;
   }
-  return finish(spec, rest, wantsText(sent.accept, kindOf(sent.contentType)));
+  return finish(spec, rest, wantsText(sent.accept, kindOf(sent.contentType)), types);
 }
 
 /** The query of a request's address, as it was written. */
@@ -264,9 +281,14 @@ const DESCRIPTION = readFileSync(new URL("./openapi.json", import.meta.url));
  *
  * It reads each body itself, as bytes. Mounted after express.raw, it takes the bytes that left, and so a deployment
  * sets a limit on a body's size. Mounted after any other body parser, it can't know what was sent, and says 500.
+ *
+ * It answers every request it is given: a path it doesn't know is its 404. So in another application it is mounted
+ * under a path of its own, or last. With `fallthrough`, a path it doesn't know is left to the application it is
+ * mounted in, as express.static leaves one.
+ * @param {{ fallthrough?: boolean }} [options]
  * @returns {import("express").Express}
  */
-export function createApp() {
+export function createApp(options = {}) {
   const app = express();
   app.disable("x-powered-by");
   // A path is its route as it is written: /a/ and /A are not /a.
@@ -276,15 +298,16 @@ export function createApp() {
   app.all("/openapi.json", (req, res) => send(res, notAllowed("GET, HEAD")));
   app.post("/order-total", route(orderTotal));
   app.all("/order-total", (req, res) => send(res, notAllowed("POST")));
-  app.use((req, res) => send(res, notFound()));
-  // A path that no address can be is not found. Whatever else breaks is said in a word, and never as the fault.
-  // eslint-disable-next-line no-unused-vars
+  if (options.fallthrough !== true) app.use((req, res) => send(res, notFound()));
+  // Whatever breaks is written where whoever runs the application reads, and said in a word: never as the fault.
   app.use((fault, req, res, next) => {
+    console.error(fault);
+    // A reply that has begun can't be taken back. Whatever the application is mounted in ends it.
     if (res.headersSent) {
-      res.destroy();
+      next(fault);
       return;
     }
-    send(res, fault instanceof URIError ? notFound() : broken());
+    send(res, broken());
   });
   return app;
 }

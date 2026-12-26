@@ -150,7 +150,9 @@ function floatOfNum(format, n) {
   // A number below 2^-1100 is nearest zero in either format. One with this many places is below it, whatever its
   // digits, since ten to the places is more than two to them: so ten to the places is never made for it.
   if (n.exponent > BigInt(size.toString(16).length) * 4n + 1100n) return n.mantissa < 0n ? -0 : 0;
-  const bits = nearestBits(format, size, 10n ** n.exponent);
+  // A number of 400 digits or more is past the greatest float in either format, so ten to them is never made.
+  if (n.exponent < -400n) throw new Refused(`the number ${describe(n)} is too large for ${format.name}`);
+  const bits = n.exponent < 0n ? nearestBits(format, size * 10n ** -n.exponent, 1n) : nearestBits(format, size, 10n ** n.exponent);
   if (bits === infinityBits(format)) throw new Refused(`the number ${describe(n)} is too large for ${format.name}`);
   const value = fromBits(format, bits);
   return n.mantissa < 0n ? -value : value;

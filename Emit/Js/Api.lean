@@ -20,7 +20,7 @@ open Lean (Json)
 /-- The names an API's module has at its top, in either framework. A route's table takes none of them. -/
 def apiNames : List String :=
   ["readFileSync", "express", "Hono", "codec", "JSON_TYPE", "TEXT_TYPE", "ENCODER", "DESCRIPTION", "Turned", "reply", "problem", "notFound",
-   "notAllowed", "broken", "described", "kindOf", "wantsText", "decoded", "bounded", "loaded", "queried", "inputOf", "finish", "serve", "queryOf",
+   "notAllowed", "broken", "described", "kindOf", "wantsText", "decoded", "DIGITS", "bounded", "loaded", "queried", "inputOf", "finish", "serve", "queryOf",
    "bytesOf", "send", "respond", "route", "createApp", "app"]
 
 /-- The binding's API, each operation with the name of its table in the module, which the description gives as its
@@ -91,9 +91,14 @@ def expressModule (b : Binding) (emitted : List Flow) (a : Api) : String :=
     " *",
     " * It reads each body itself, as bytes. Mounted after express.raw, it takes the bytes that left, and so a deployment",
     " * sets a limit on a body's size. Mounted after any other body parser, it can't know what was sent, and says 500.",
+    " *",
+    " * It answers every request it is given: a path it doesn't know is its 404. So in another application it is mounted",
+    " * under a path of its own, or last. With `fallthrough`, a path it doesn't know is left to the application it is",
+    " * mounted in, as express.static leaves one.",
+    " * @param {{ fallthrough?: boolean }} [options]",
     " * @returns {import(\"express\").Express}",
     " */",
-    "export function createApp() {",
+    "export function createApp(options = {}) {",
     "  const app = express();",
     "  app.disable(\"x-powered-by\");",
     "  // A path is its route as it is written: /a/ and /A are not /a.",
@@ -102,15 +107,16 @@ def expressModule (b : Binding) (emitted : List Flow) (a : Api) : String :=
     "  app.get(\"/openapi.json\", (req, res) => send(res, described(DESCRIPTION)));",
     "  app.all(\"/openapi.json\", (req, res) => send(res, notAllowed(\"GET, HEAD\")));"]
     ++ routes ++
-    ["  app.use((req, res) => send(res, notFound()));",
-     "  // A path that no address can be is not found. Whatever else breaks is said in a word, and never as the fault.",
-     "  // eslint-disable-next-line no-unused-vars",
+    ["  if (options.fallthrough !== true) app.use((req, res) => send(res, notFound()));",
+     "  // Whatever breaks is written where whoever runs the application reads, and said in a word: never as the fault.",
      "  app.use((fault, req, res, next) => {",
+     "    console.error(fault);",
+     "    // A reply that has begun can't be taken back. Whatever the application is mounted in ends it.",
      "    if (res.headersSent) {",
-     "      res.destroy();",
+     "      next(fault);",
      "      return;",
      "    }",
-     "    send(res, fault instanceof URIError ? notFound() : broken());",
+     "    send(res, broken());",
      "  });",
      "  return app;",
      "}"]
@@ -142,8 +148,11 @@ def honoModule (b : Binding) (emitted : List Flow) (a : Api) (document : String)
     "app.all(\"/openapi.json\", () => respond(notAllowed(\"GET, HEAD\")));"]
     ++ routes ++
     ["app.notFound(() => respond(notFound()));",
-     "// Whatever breaks is said in a word, and never as the fault.",
-     "app.onError(() => respond(broken()));", "",
+     "// Whatever breaks is written where whoever runs the application reads, and said in a word: never as the fault.",
+     "app.onError((fault) => {",
+     "  console.error(fault);",
+     "  return respond(broken());",
+     "});", "",
      "export default app;"]
   "\n".intercalate head ++ "\n" ++ apiHelpers ++ apiHonoHelpers
     ++ String.join (a.ops.map (fun o => "\n" ++ "\n".intercalate (apiTable emitted o) ++ "\n"))
@@ -166,20 +175,25 @@ def nodeFloor (framework : Option String) : String := if framework == some "hono
 def apiTestModule (framework : String) (b : Binding) (emitted : List Flow) (a : Api) : String :=
   let common := ["import assert from \"node:assert/strict\";"]
   let first := s!"const PATH = {jsString ((a.ops.head?.map (·.path)).getD "/")};"
+  let modules := (emitted.filter (fun f => a.ops.any (·.fronted.flow.name == f.name))).map (fun f =>
+    s!"import * as {layerFlow emitted f} from \"../src/{flowStem emitted f}.js\";")
+  let operations := a.ops.map (fun o =>
+    s!"  {jsString o.path}: " ++ "{ " ++ s!"flow: {jsString o.fronted.flow.name}, start: {jsString o.fronted.start.name}, run: {layerFlow emitted o.fronted.flow}.run" ++ " },")
   let head := if framework == "hono" then
       ["// The API, held to the cases Lean derived from its flows' run fixtures, and to the requests it must refuse. The",
        "// application is called in this process, and once through a server on Node."] ++ common
       ++ ["import { readFileSync } from \"node:fs\";", "import test from \"node:test\";", "",
-          "import { serve } from \"@hono/node-server\";", "",
-          s!"import * as whole from \"../src/{apiStem emitted framework}.js\";", "import * as $ from \"../src/runtime.js\";", "",
-          "const { app } = whole;", first]
+          "import { serve } from \"@hono/node-server\";", "import { Hono } from \"hono\";", "",
+          s!"import * as whole from \"../src/{apiStem emitted framework}.js\";", "import * as codec from \"../src/codec.js\";",
+          "import * as $ from \"../src/runtime.js\";"] ++ modules ++ ["", "const { app } = whole;", first]
     else
       ["// The API, held to the cases Lean derived from its flows' run fixtures, and to the requests it must refuse. The",
        "// application is served on a port of the machine's choosing, and called by fetch."] ++ common
       ++ ["import { once } from \"node:events\";", "import { readFileSync } from \"node:fs\";", "import test, { after, before } from \"node:test\";", "",
           "import express from \"express\";", "",
-          s!"import " ++ "{ createApp }" ++ s!" from \"../src/{apiStem emitted framework}.js\";", "import * as $ from \"../src/runtime.js\";", "", first]
+          s!"import * as whole from \"../src/{apiStem emitted framework}.js\";", "import * as codec from \"../src/codec.js\";",
+          "import * as $ from \"../src/runtime.js\";"] ++ modules ++ ["", "const { createApp } = whole;", first]
   "\n".intercalate head ++ "\n" ++ (if framework == "hono" then apiHonoTestHelpers else apiExpressTestHelpers) ++ apiTestHelpers
-    ++ s!"\napi({jsString b.package});\n"
+    ++ s!"\napi({jsString b.package}, " ++ "{\n" ++ "\n".intercalate operations ++ "\n});\n"
 
 end Emit.Js

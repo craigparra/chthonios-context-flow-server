@@ -31,7 +31,9 @@ tools/test_emitted_js.sh order # run one package's
 
 `tools/test_emitted_js.sh` runs a package that names no dependency as it is. It copies a package that names any
 inside the container, and runs `npm install --no-audit --no-fund --no-package-lock` in the copy. No `node_modules`
-and no lock file reaches a checked-in package. npm's cache is the Docker volume `flow-npm-js`.
+and no lock file reaches a checked-in package. npm's cache is the Docker volume `flow-npm-js`. A name that is no
+package under `examples/emitted/js/` ends the script with exit code 2, before anything runs. With no name, it then
+runs `tools/test_mounted_js.mjs`, which mounts two packages in one application.
 
 To run the tests of a package with no dependency yourself:
 
@@ -127,13 +129,29 @@ one
   twice is its last. `--json` reads the whole input as JSON from standard input and writes the result as JSON.
   `--input FILE` reads it from a file.
 - **The arguments are read by `parseArgs`, strictly.** A switch the command doesn't have is exit code 2.
+- **A switch has its whole name and two dashes,** as in Python. `-n 1` is exit code 2 where the command has `--n`,
+  and so is `--sep` for `--separator`. The one letter is `-h`.
 - **A value that starts with `-`** is taken as a value when it is a number below zero or holds a space, as Python's
-  `argparse` takes it: `--n -5` and `--n=-5` are the same. Any other is given with `=`, as `--delimiter=-x`.
+  `argparse` takes it: `--n -5` and `--n=-5` are the same. The number's digits may be any script's, and it may end
+  with a newline. Any other is given with `=`, as `--delimiter=-x`.
+- **What is wrong is said with the argument as it was given.**
 - **Standard input is read as bytes** and decoded as UTF-8 by the command, whatever the locale says. A byte order
-  mark is a character like any other.
-- **`--help`** is the command's own text. It starts with `usage: `, as Python's does, and the rest differs.
+  mark is a character like any other, so JSON that starts with one is exit code 3. Standard input isn't read when
+  the text is given as words.
+- **`--help` and `-h`** write the command's own text and give 0, wherever a switch may stand. After `--` each is
+  text, and as a switch's value, as in `--separator --help`, each is exit code 2: give it with `=`. A switch before
+  it that is given wrongly, as `--json=1`, is exit code 2. The text starts with `usage: `, as Python's does, and the
+  rest differs. `-hx` is the help too: what follows the letter isn't read.
+- **A number may be as long as the input is.** A number of 3,000,000 digits is read in a fifth of a second, so the
+  command has no limit of its own. The API has one.
 - **To call a command in a program,** import its function from the package's `./cli`:
-  `await fadingEcho(["one", "two"], { stdin, stdout, stderr })` gives the exit code.
+  `await fadingEcho(["one", "two"], { stdin, stdout, stderr })` gives the exit code. The module also exports
+  `command(table, argv, io, types)`, which each command is with its own table. The tests call it with a table
+  written by hand.
+- **A flow that needs a body or a provided interface has no case of Lean's.** Its command's test runs each input of
+  the flow's own run fixtures through the library and through the command, and holds the two together. A body that
+  isn't written is exactly exit code 5, and standard error is `<command>: <node> of <flow> has no body yet`.
+  `examples/emitted/js/corpus-check` is such a package.
 
 ## The API
 
@@ -141,8 +159,14 @@ A binding's `api` interface adds an API, built as the profile's `api` direction 
 
 | Direction | The module | It exports | Needs installed |
 |---|---|---|---|
-| `flow-bind-js:express` | `src/api-express.js` | `createApp()`, which makes an Express application | `express` 5.3.0 |
+| `flow-bind-js:express` | `src/api-express.js` | `createApp(options)`, which makes an Express application | `express` 5.3.0 |
 | `flow-bind-js:hono` | `src/api-hono.js` | `app`, a Hono application, also as the default | `hono` 5.0.6, and `@hono/node-server` 2.2.0 to serve it on Node |
+
+Each module also exports `serve(table, sent, types)`, which reads a request and gives a reply and knows neither
+framework. Each route is it with its own table, and the tests call it with a table written by hand.
+
+`flow emit` refuses a package named `express` whose API needs Express, and one named `hono` whose API needs Hono: npm
+installs no package into one of its own name.
 
 The routes, the statuses, the content types and the bodies are
 [the same as Python's](../README.md#an-api): `POST /<flow>` for each operation, and `GET /openapi.json`.
@@ -195,15 +219,51 @@ curl -s http://127.0.0.1:8000/openapi.json
 - **A flow's name must be a route as it is written:** letters, digits, `-`, `_`, `.` and `~`. `flow emit` refuses an
   API for a flow with any other name, and for one named `openapi.json`.
 - **A number written with an exponent of five digits or more is a 422,** before anything reads it, as in Python's
-  API. The library would read `1e100000` exactly, as a hundred thousand digits, and a few bytes from anyone would hold
-  the process. The command has no such limit.
+  API. So is a number written with more than 4,300 digits before its exponent, counting those after the point. Text
+  that holds such a number is not. The command has neither limit.
+- **A number in a field the flow doesn't read costs its length.** The library keeps a number as it was written, and
+  multiplies ten to its exponent only when a codec asks for it. A body of a million `1e9999` in such a field is read in
+  a third of a second.
 - **A fault that no request should cause is a 500** with `{"detail":"Internal Server Error"}`. Nothing of the fault is
-  sent.
+  sent. The fault is written with `console.error`, in both frameworks, so whoever runs the application reads it.
+- **In an Express application whose reply has begun,** a fault is passed on with `next(fault)`, for the application it
+  is mounted in to end.
+- **A flow with no case of Lean's** has its operation held to the library, as its command is. A body that isn't
+  written is exactly a 501 that names the node.
 - **There is no `/docs` page.** Python's API has FastAPI's.
 - **A 422's `loc`, `type` and `msg`** are the layer's own for a value the codec refuses: `["body"]`, `value_error` and
   the codec's message. Python's names the field, in Pydantic's words. The status is the same.
 - **An escaped half of a surrogate pair** in a JSON string is read as U+FFFD, as the library reads it. Python's API
   refuses it.
+- **Dot segments are each framework's own.** `/x/../echo-text` and `/./echo-text` are 404 in Express. Hono is given
+  the address the web's `Request` has, which has no dot segments, so both are `/echo-text` there.
+  `/x/%2e%2e/echo-text` is 404 in Express, and a 400 of `@hono/node-server`'s own.
+- **A request line with a whole address,** as `POST http://other.example/echo-text HTTP/1.1`, is routed by its path
+  in both.
+- **Two `Content-Type` headers** are Node's first in Express. `@hono/node-server` joins them, and the reply is 415.
+- **JSON is read 10,000 deep in a field the flow doesn't read too,** as the library reads it. One deeper is a 422.
+
+### In another application
+
+Each package answers `/openapi.json` and a path for each flow, so two packages in one application each need a path of
+their own.
+
+```js
+outer.use("/echo", echo.createApp());   // Express
+outer.use("/order", order.createApp());
+
+outer.route("/echo", echo.app);         // Hono
+outer.route("/loan", loan.app);
+```
+
+- **An Express application from `createApp()` answers every request it is given.** A path it doesn't know is its own
+  404. Mounted at the root of another application, it must come last: a route added after it is never reached, and a
+  second package after it is all 404.
+- **`createApp({ fallthrough: true })` leaves a path it doesn't know** to the application it is mounted in, as
+  `express.static` does. It still answers `/openapi.json`, its routes, and a 405 for a route's other methods. Two
+  packages at one root both answer then, and `/openapi.json` is the first's alone.
+- **A Hono application mounted with `route` keeps only its routes.** A path that isn't found is the outer
+  application's to answer. Two packages at one root both answer, and `/openapi.json` is the first's alone.
 
 ### What a deployment may set
 
@@ -240,6 +300,12 @@ They are Lean's, so a package reads what `flow run` reads and refuses what it re
   writing keep what is open in a list, so depth never ends in a `RangeError`. Writing has no limit.
 - **Exponent.** A number written with an exponent above 100,000 is refused, whatever its digits: `0e100001` is. An
   exponent below zero has no limit, and `1e-99999999999999999999999` is read at once.
+- **A number's length has no limit.** The library reads a number of any count of digits, and one written with an
+  exponent up to 100,000. It keeps each as it was written, as its digits and a signed exponent, so `1e100000` costs
+  eight characters until something asks for it. `writeJson` writes its zeros without multiplying. An `Int` codec
+  multiplies it out, since an `Int` has no limit: `1e100000` read as an `Int` is a number of 100,001 digits. A sized
+  integer's codec does the same before it refuses. A float's codec refuses a whole number of more than 400 digits
+  without multiplying. Only the API bounds what a request may hold.
 - **Names.** An object with one name twice is refused.
 
 ## Types
@@ -366,9 +432,12 @@ binding, and emit again.
 build that module again after editing one:
 
 ```zsh
-./dev.sh sh -c 'rm -f .lake/build/lib/lean/Emit/Js/Runtime.* .lake/build/ir/Emit/Js/Runtime.*; lake build flow tests'
+tools/build_js.sh
 ```
 
-`lake test` fails when the built runtime differs from the files, when an operation or a scalar has no row, and when
+The script first checks that the container sees each file at the size the machine has, and stops if it doesn't: a
+build right after an edit once held a file's new text cut at its old length. Run it again then.
+
+`lake test` fails when a built text differs from its file, for every file of `Emit/Js/runtime/`, when an operation or a scalar has no row, and when
 `flow emit` no longer gives exactly the checked-in packages. After a change, emit them again, read the difference, and
 run their tests.

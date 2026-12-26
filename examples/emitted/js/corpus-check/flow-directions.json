@@ -1,11 +1,11 @@
 {"provided": [],
- "profile": "javascript-careful",
+ "profile": "javascript-careful-express",
  "generated":
  {"note": "Change the flow or the binding, and emit again.",
   "graph": "35cdc2471cc9da429fac8983e6d07fec99d4077b67a63eb9eb16d7201779a1fb",
   "generator": "0.3.0",
   "by": "flow emit"},
- "digest": "0d85876b361c9e9f2b1ba36edf9f022563bff698eb8ee205b53bd76431d05ad5",
+ "digest": "c2372ce5b03009579cb79f8fc4f836bf054518cbd1113022be4c74e310498122",
  "bodies":
  [{"node": "check-claim",
    "kind": "effect",

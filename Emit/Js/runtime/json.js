@@ -1,7 +1,12 @@
 
 // JSON as Lean reads and writes it. A number keeps its own text: nothing passes through a JavaScript number.
 
-/** A JSON number: `mantissa / 10 ** exponent`, each a bigint, the exponent zero or more. */
+/**
+ * A JSON number: `mantissa / 10 ** exponent`, each a bigint. A number read from text is kept as it was written: its
+ * digits, and how far its point is moved. So the exponent is below zero for a number written with a greater one
+ * than it has places, as `1e9999` is one with the exponent -9999, and ten to that power is made only when something
+ * asks for the number: a number nothing reads costs its length.
+ */
 export class Num {
   constructor(mantissa, exponent) {
     this.mantissa = mantissa;
@@ -13,6 +18,7 @@ export class Num {
   whole() {
     if (this.mantissa === 0n) return 0n;
     if (this.exponent === 0n) return this.mantissa;
+    if (this.exponent < 0n) return this.mantissa * 10n ** -this.exponent;
     // A number with more places than its mantissa has bits has a fraction: ten to that many is the greater.
     if (this.exponent > BigInt(this.mantissa.toString(16).length) * 4n) return null;
     const unit = 10n ** this.exponent;
@@ -54,7 +60,7 @@ function numberFound(found) {
   const whole = found[0].slice(0, found[0].length - (written === undefined ? 0 : written.length + 1)).replace(".", "");
   const mantissa = BigInt(whole);
   const exponent = BigInt(fraction.length) - shift;
-  return exponent < 0n ? new Num(mantissa * 10n ** -exponent, 0n) : new Num(mantissa, exponent);
+  return new Num(mantissa, exponent);
 }
 
 /** JSON from text, as Lean reads it: null, true or false, a string, a Num, an array, or a Map for an object. An
@@ -190,6 +196,8 @@ function withoutZeros(text) {
 function numberText(mantissa, exponent) {
   if (mantissa === 0n) return "0";
   if (exponent === 0n) return String(mantissa);
+  // Zeros to the right of the digits are written, and never multiplied in.
+  if (exponent < 0n) return String(mantissa) + "0".repeat(Number(-exponent));
   const sign = mantissa < 0n ? "-" : "";
   const size = mantissa < 0n ? -mantissa : mantissa;
   let shift = 9n + BigInt(String(size).length) - exponent;
