@@ -1,0 +1,173 @@
+{"node": "split-text",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "0119a750a2cdaa25bb3d0d47b25242b6c5d1205d9e990aafa9d2f468c25f0239",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "flow": "echo-text",
+ "cut": false,
+ "cases":
+ [{"why": "boundary",
+   "out":
+   {"value": {"words": [""], "separator": "\n", "joiner": " "},
+    "tag": "Pieces"},
+   "next":
+   {"node": "echo", "input": {"words": [""], "separator": "\n", "joiner": " "}},
+   "name": "boundary-0",
+   "in": {"text": "", "separator": null, "delimiter": null},
+   "edge": "say"},
+  {"why": "boundary",
+   "out":
+   {"value": {"words": ["a"], "separator": "\n", "joiner": " "},
+    "tag": "Pieces"},
+   "next":
+   {"node": "echo",
+    "input": {"words": ["a"], "separator": "\n", "joiner": " "}},
+   "name": "boundary-1",
+   "in": {"text": "a", "separator": null, "delimiter": null},
+   "edge": "say"},
+  {"why": "boundary",
+   "out":
+   {"value": {"words": ["é", "☃"], "separator": "\n", "joiner": " "},
+    "tag": "Pieces"},
+   "next":
+   {"node": "echo",
+    "input": {"words": ["é", "☃"], "separator": "\n", "joiner": " "}},
+   "name": "boundary-2",
+   "in": {"text": "é ☃", "separator": null, "delimiter": null},
+   "edge": "say"},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"words": ["one", "", "two", "three"], "separator": "\n", "joiner": " "},
+    "tag": "Pieces"},
+   "next":
+   {"node": "echo",
+    "input":
+    {"words": ["one", "", "two", "three"], "separator": "\n", "joiner": " "}},
+   "name": "boundary-3",
+   "in": {"text": "one  two three", "separator": null, "delimiter": null},
+   "edge": "say"},
+  {"why": "boundary",
+   "out":
+   {"value": {"words": ["one\n\ntwo\nthree"], "separator": "\n", "joiner": " "},
+    "tag": "Pieces"},
+   "next":
+   {"node": "echo",
+    "input":
+    {"words": ["one\n\ntwo\nthree"], "separator": "\n", "joiner": " "}},
+   "name": "boundary-4",
+   "in": {"text": "one\n\ntwo\nthree", "separator": null, "delimiter": null},
+   "edge": "say"},
+  {"why": "boundary",
+   "out":
+   {"value": {"words": [""], "separator": "\n", "joiner": ""}, "tag": "Pieces"},
+   "next":
+   {"node": "echo", "input": {"words": [""], "separator": "\n", "joiner": ""}},
+   "name": "boundary-5",
+   "in": {"text": "", "separator": null, "delimiter": ""},
+   "edge": "say"},
+  {"why": "boundary",
+   "out":
+   {"value": {"words": [""], "separator": "\n", "joiner": "a"},
+    "tag": "Pieces"},
+   "next":
+   {"node": "echo", "input": {"words": [""], "separator": "\n", "joiner": "a"}},
+   "name": "boundary-6",
+   "in": {"text": "", "separator": null, "delimiter": "a"},
+   "edge": "say"},
+  {"why": "boundary",
+   "out":
+   {"value": {"words": [""], "separator": "\n", "joiner": "é ☃"},
+    "tag": "Pieces"},
+   "next":
+   {"node": "echo",
+    "input": {"words": [""], "separator": "\n", "joiner": "é ☃"}},
+   "name": "boundary-7",
+   "in": {"text": "", "separator": null, "delimiter": "é ☃"},
+   "edge": "say"},
+  {"why": "boundary",
+   "out":
+   {"value": {"words": [""], "separator": "\n", "joiner": "one  two three"},
+    "tag": "Pieces"},
+   "next":
+   {"node": "echo",
+    "input": {"words": [""], "separator": "\n", "joiner": "one  two three"}},
+   "name": "boundary-8",
+   "in": {"text": "", "separator": null, "delimiter": "one  two three"},
+   "edge": "say"},
+  {"why": "boundary",
+   "out":
+   {"value": {"words": [""], "separator": "\n", "joiner": "one\n\ntwo\nthree"},
+    "tag": "Pieces"},
+   "next":
+   {"node": "echo",
+    "input": {"words": [""], "separator": "\n", "joiner": "one\n\ntwo\nthree"}},
+   "name": "boundary-9",
+   "in": {"text": "", "separator": null, "delimiter": "one\n\ntwo\nthree"},
+   "edge": "say"},
+  {"why": "boundary",
+   "out":
+   {"value": {"words": [""], "separator": "", "joiner": " "}, "tag": "Pieces"},
+   "next":
+   {"node": "echo", "input": {"words": [""], "separator": "", "joiner": " "}},
+   "name": "boundary-10",
+   "in": {"text": "", "separator": "", "delimiter": null},
+   "edge": "say"},
+  {"why": "boundary",
+   "out":
+   {"value": {"words": [""], "separator": "a", "joiner": " "}, "tag": "Pieces"},
+   "next":
+   {"node": "echo", "input": {"words": [""], "separator": "a", "joiner": " "}},
+   "name": "boundary-11",
+   "in": {"text": "", "separator": "a", "delimiter": null},
+   "edge": "say"},
+  {"why": "boundary",
+   "out":
+   {"value": {"words": [""], "separator": "é ☃", "joiner": " "},
+    "tag": "Pieces"},
+   "next":
+   {"node": "echo",
+    "input": {"words": [""], "separator": "é ☃", "joiner": " "}},
+   "name": "boundary-12",
+   "in": {"text": "", "separator": "é ☃", "delimiter": null},
+   "edge": "say"},
+  {"why": "boundary",
+   "out":
+   {"value": {"words": [""], "separator": "one  two three", "joiner": " "},
+    "tag": "Pieces"},
+   "next":
+   {"node": "echo",
+    "input": {"words": [""], "separator": "one  two three", "joiner": " "}},
+   "name": "boundary-13",
+   "in": {"text": "", "separator": "one  two three", "delimiter": null},
+   "edge": "say"},
+  {"why": "boundary",
+   "out":
+   {"value": {"words": [""], "separator": "one\n\ntwo\nthree", "joiner": " "},
+    "tag": "Pieces"},
+   "next":
+   {"node": "echo",
+    "input": {"words": [""], "separator": "one\n\ntwo\nthree", "joiner": " "}},
+   "name": "boundary-14",
+   "in": {"text": "", "separator": "one\n\ntwo\nthree", "delimiter": null},
+   "edge": "say"},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"words": ["", ""],
+     "separator": "one\n\ntwo\nthree",
+     "joiner": "one\n\ntwo\nthree"},
+    "tag": "Pieces"},
+   "next":
+   {"node": "echo",
+    "input":
+    {"words": ["", ""],
+     "separator": "one\n\ntwo\nthree",
+     "joiner": "one\n\ntwo\nthree"}},
+   "name": "boundary-15",
+   "in":
+   {"text": "one\n\ntwo\nthree",
+    "separator": "one\n\ntwo\nthree",
+    "delimiter": "one\n\ntwo\nthree"},
+   "edge": "say"}]}

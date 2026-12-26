@@ -1,0 +1,38 @@
+{"generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "b68bb01ee9813bf0f74addb1b516fbd035c6284c43908493e340bec0fb727226",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "flow": "fan",
+ "cut": false,
+ "cases":
+ [{"rest": {"value": 0, "ended": "gathered", "case": "All"},
+   "name": "boundary-0",
+   "in": {"ns": []},
+   "answers": {}},
+  {"rest": {"waiting": "gathered"},
+   "name": "boundary-1",
+   "in": {"ns": [0]},
+   "answers": {}},
+  {"rest": {"waiting": "gathered"},
+   "name": "boundary-2",
+   "in": {"ns": [0, 1, -1]},
+   "answers": {}},
+  {"rest": {"value": 1, "ended": "gathered", "case": "All"},
+   "name": "prefer-pick-Picked",
+   "in": {"ns": [0]},
+   "answers":
+   {"choose":
+    {"pick": [{"out": {"value": {"m": 1}, "tag": "Picked"}, "in": {"n": 1}}]}}},
+  {"rest": {"waiting": "gathered"},
+   "name": "silent-pick",
+   "in": {"ns": [0]},
+   "answers": {}},
+  {"rest": null,
+   "name": "broken-pick",
+   "in": {"ns": [0]},
+   "broken": {"node": "pick", "flow": "choose"},
+   "answers":
+   {"choose":
+    {"pick":
+     [{"out": {"value": {"m": 0}, "tag": "Picked"}, "in": {"n": 1}}]}}}]}

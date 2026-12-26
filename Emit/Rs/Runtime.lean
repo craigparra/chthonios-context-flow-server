@@ -1,0 +1,20 @@
+/-!
+The Rust every package holds, whatever its flows: JSON, the values Rust has no type for, the operations, how a run
+rests, and what every test file uses. Each is a file under `runtime/`, so that it is read and compiled as Rust. Lake
+doesn't see a change to one: `Tests/RsEmit.lean` holds this module to the files, and says to build it again.
+-/
+namespace Emit.Rs
+
+def jsonSource : String := include_str "runtime/json.rs"
+def rtSource : String := include_str "runtime/rt.rs"
+def opsSource : String := include_str "runtime/ops.rs"
+/-- The part of `rest.rs` that is the same in every package. `HELD_ARMS` stands for the arms of `Held::to_json`. -/
+def restSource : String := include_str "runtime/rest.rs"
+/-- The part of `tests/common/mod.rs` that is the same in every package. -/
+def commonSource : String := include_str "runtime/common.rs"
+
+/-- Each file of the runtime, by its name under `Emit/Rs/runtime/`. -/
+def runtimeSources : List (String × String) :=
+  [("json.rs", jsonSource), ("rt.rs", rtSource), ("ops.rs", opsSource), ("rest.rs", restSource), ("common.rs", commonSource)]
+
+end Emit.Rs

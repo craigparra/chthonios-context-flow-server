@@ -1,0 +1,121 @@
+{"provided":
+ {"regex.matches":
+  [{"out": false, "in": {"text": "", "pattern": "[.](png|jpg)$"}},
+   {"out": true, "in": {"text": "a", "pattern": "[.](png|jpg)$"}},
+   {"out": false, "in": {"text": "é ☃", "pattern": "[.](png|jpg)$"}},
+   {"out": true,
+    "in":
+    {"text": "one[.](png|jpg)$[.](png|jpg)$two[.](png|jpg)$three",
+     "pattern": "[.](png|jpg)$"}}],
+  "hash.sha256":
+  [{"out": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=", "in": {"data": ""}},
+   {"out": "bjQLnP+zepicpUTmu3gKLHiQHT+zNzh2hRGjBhevoB0=",
+    "in": {"data": "AA=="}},
+   {"out": "qBAK5qoZQNC2Y7sxzUZhQuu9vVGHExuS2TgYmHgy64k=",
+    "in": {"data": "/w=="}},
+   {"out": "rksygOVuL6+D9BSm49q+nV++GJdlRMBf7RIazLhbU/w=",
+    "in": {"data": "AAEC"}},
+   {"out": "yi/QD6ABGQdEwVwxdkOrCS5wSM4IaiQ+K+lDfImN4bs=",
+    "in": {"data": "//8="}}]},
+ "node": "label",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "3f616d549825660efb7c63ca3b5bef196e2e83653d5fed143d3383adb1e873fc",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "flow": "label-file",
+ "cut": false,
+ "cases":
+ [{"why": "boundary",
+   "out":
+   {"value":
+    {"key": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "image": false},
+    "tag": "Labelled"},
+   "next": null,
+   "name": "boundary-0",
+   "in": {"name": "", "data": ""},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"key": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "image": true},
+    "tag": "Labelled"},
+   "next": null,
+   "name": "boundary-1",
+   "in": {"name": "a", "data": ""},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"key": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "image": false},
+    "tag": "Labelled"},
+   "next": null,
+   "name": "boundary-2",
+   "in": {"name": "é ☃", "data": ""},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"key": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "image": true},
+    "tag": "Labelled"},
+   "next": null,
+   "name": "boundary-3",
+   "in":
+   {"name": "one[.](png|jpg)$[.](png|jpg)$two[.](png|jpg)$three", "data": ""},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"key": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d",
+     "image": false},
+    "tag": "Labelled"},
+   "next": null,
+   "name": "boundary-4",
+   "in": {"name": "", "data": "AA=="},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"key": "a8100ae6aa1940d0b663bb31cd466142ebbdbd5187131b92d93818987832eb89",
+     "image": false},
+    "tag": "Labelled"},
+   "next": null,
+   "name": "boundary-5",
+   "in": {"name": "", "data": "/w=="},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"key": "ae4b3280e56e2faf83f414a6e3dabe9d5fbe18976544c05fed121accb85b53fc",
+     "image": false},
+    "tag": "Labelled"},
+   "next": null,
+   "name": "boundary-6",
+   "in": {"name": "", "data": "AAEC"},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"key": "ca2fd00fa001190744c15c317643ab092e7048ce086a243e2be9437c898de1bb",
+     "image": false},
+    "tag": "Labelled"},
+   "next": null,
+   "name": "boundary-7",
+   "in": {"name": "", "data": "//8="},
+   "edge": null},
+  {"why": "boundary",
+   "out":
+   {"value":
+    {"key": "ca2fd00fa001190744c15c317643ab092e7048ce086a243e2be9437c898de1bb",
+     "image": true},
+    "tag": "Labelled"},
+   "next": null,
+   "name": "boundary-8",
+   "in":
+   {"name": "one[.](png|jpg)$[.](png|jpg)$two[.](png|jpg)$three",
+    "data": "//8="},
+   "edge": null}]}
