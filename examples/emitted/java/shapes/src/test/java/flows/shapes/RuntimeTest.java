@@ -58,4 +58,32 @@ class RuntimeTest {
         assertFalse(Order.compare(small, 1.0f) < 0);
         assertEquals(List.of(1.0f, small), Ops.sort(List.of(small, 1.0f)));
     }
+
+    /** JSON nests 10,000 deep and no deeper, as Lean reads it, and text that nests too deep is refused like any other. */
+    @Test
+    void jsonNestsAsDeepAsLeanReads() {
+        String deepest = "[".repeat(10_000) + "]".repeat(10_000);
+        assertEquals(deepest, Json.parse(deepest).text());
+        String named = "{\"a\":".repeat(10_000) + "1" + "}".repeat(10_000);
+        assertEquals(named, Json.parse(named).text());
+        assertThrows(IllegalArgumentException.class, () -> Json.parse("[" + deepest + "]"));
+        assertThrows(IllegalArgumentException.class, () -> Json.parse("{\"a\":" + named + "}"));
+        assertThrows(IllegalArgumentException.class, () -> Json.parse("[".repeat(1_000_000)));
+        assertEquals(Optional.empty(), Json.tryParse("[".repeat(1_000_000) + "]".repeat(1_000_000)));
+    }
+
+    /** A number's exponent is at most 100,000 above zero, as Lean reads it, and as far below as it is written. */
+    @Test
+    void jsonExponentsAreLeans() {
+        assertEquals("1" + "0".repeat(100_000), Json.parse("1e100000").text());
+        assertEquals(Json.parse("1e100000"), Json.parse("1E+0100000"));
+        assertEquals("1" + "0".repeat(100_001), Json.parse("10e100000").text());
+        for (String refused : List.of("1e100001", "1E+100001", "0e100001", "1e99999999999999999999")) {
+            assertThrows(IllegalArgumentException.class, () -> Json.parse(refused), refused);
+        }
+        assertEquals("0.0000000001e-99991", Json.parse("1e-100001").text());
+        assertEquals("0.0000000001e-999990", Json.parse("1e-1000000").text());
+        // Lean reads this one. No BigDecimal holds it, so it is refused, as text that isn't JSON is.
+        assertThrows(IllegalArgumentException.class, () -> Json.parse("1e-99999999999999999999"));
+    }
 }

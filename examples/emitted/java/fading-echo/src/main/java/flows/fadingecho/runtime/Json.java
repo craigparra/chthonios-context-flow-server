@@ -3,6 +3,7 @@ package flows.fadingecho.runtime;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -116,11 +117,17 @@ public final class Json {
         return get(name).orElseThrow(() -> new IllegalArgumentException("no " + name + " in " + shown()));
     }
 
+    /** How deep arrays and objects nest, at most, as in Lean. */
+    private static final int DEEPEST = 10_000;
+
+    /** The highest exponent of a number, as in Lean. One below zero has no limit but what a `BigDecimal` holds. */
+    private static final BigInteger HIGHEST = BigInteger.valueOf(100_000);
+
     /** The JSON a text holds. Text that isn't JSON is refused. */
     public static Json parse(String text) {
         Reader reader = new Reader(text);
         reader.space();
-        Json found = reader.value(0);
+        Json found = reader.value();
         reader.space();
         if (reader.at < text.length()) {
             throw reader.wrong("expected the end of the JSON");
@@ -132,7 +139,7 @@ public final class Json {
     public static Optional<Json> tryParse(String text) {
         try {
             return Optional.of(parse(text));
-        } catch (IllegalArgumentException | StackOverflowError notJson) {
+        } catch (IllegalArgumentException notJson) {
             return Optional.empty();
         }
     }
@@ -168,38 +175,46 @@ public final class Json {
         return text();
     }
 
+    /** Writes the compact text. It keeps what is still to write in a list of its own and never calls itself, so a
+    value that nests deep can't use up the machine's stack. */
     @SuppressWarnings("unchecked")
     private void write(StringBuilder out) {
-        switch (kind) {
-            case NULL -> out.append("null");
-            case BOOL -> out.append((Boolean) held ? "true" : "false");
-            case NUMBER -> out.append(numberText((BigDecimal) held));
-            case TEXT -> writeText(out, (String) held);
-            case ARRAY -> {
-                out.append('[');
-                boolean first = true;
-                for (Json item : (List<Json>) held) {
-                    if (!first) {
-                        out.append(',');
-                    }
-                    first = false;
-                    item.write(out);
-                }
-                out.append(']');
+        ArrayDeque<Object> waiting = new ArrayDeque<>();
+        waiting.push(this);
+        while (!waiting.isEmpty()) {
+            Object next = waiting.pop();
+            if (next instanceof String mark) {
+                out.append(mark);
+                continue;
             }
-            case OBJECT -> {
-                out.append('{');
-                boolean first = true;
-                for (Map.Entry<String, Json> field : ((Map<String, Json>) held).entrySet()) {
-                    if (!first) {
-                        out.append(',');
+            Json json = (Json) next;
+            switch (json.kind) {
+                case NULL -> out.append("null");
+                case BOOL -> out.append((Boolean) json.held ? "true" : "false");
+                case NUMBER -> out.append(numberText((BigDecimal) json.held));
+                case TEXT -> writeText(out, (String) json.held);
+                case ARRAY -> {
+                    List<Json> items = (List<Json>) json.held;
+                    out.append('[');
+                    waiting.push("]");
+                    for (int i = items.size() - 1; i >= 0; i--) {
+                        waiting.push(items.get(i));
+                        if (i > 0) {
+                            waiting.push(",");
+                        }
                     }
-                    first = false;
-                    writeText(out, field.getKey());
-                    out.append(':');
-                    field.getValue().write(out);
                 }
-                out.append('}');
+                case OBJECT -> {
+                    List<Map.Entry<String, Json>> fields = new ArrayList<>(((Map<String, Json>) json.held).entrySet());
+                    out.append('{');
+                    waiting.push("}");
+                    for (int i = fields.size() - 1; i >= 0; i--) {
+                        StringBuilder name = new StringBuilder(i > 0 ? "," : "");
+                        writeText(name, fields.get(i).getKey());
+                        waiting.push(fields.get(i).getValue());
+                        waiting.push(name.append(':').toString());
+                    }
+                }
             }
         }
     }
@@ -312,17 +327,105 @@ public final class Json {
             }
         }
 
-        Json value(int depth) {
-            if (at >= text.length()) {
-                throw wrong("it ends too soon");
+        /** An object or an array that is still being read. */
+        private static final class Unclosed {
+            final TreeMap<String, Json> fields;
+            final List<Json> items;
+            String name;
+
+            Unclosed(boolean object) {
+                fields = object ? new TreeMap<>(Json::compareText) : null;
+                items = object ? null : new ArrayList<>();
             }
-            char c = text.charAt(at);
-            if (c == '{') {
-                return object(depth);
+        }
+
+        /** One value. It keeps what is unclosed in a list of its own and never calls itself, so text that nests deep
+        can't use up the machine's stack. */
+        Json value() {
+            ArrayDeque<Unclosed> unclosed = new ArrayDeque<>();
+            while (true) {
+                space();
+                if (at >= text.length()) {
+                    throw wrong("it ends too soon");
+                }
+                char c = text.charAt(at);
+                Json found;
+                if (c == '{' || c == '[') {
+                    if (unclosed.size() >= DEEPEST) {
+                        throw wrong("it nests deeper than " + DEEPEST + " levels");
+                    }
+                    at++;
+                    space();
+                    if (at < text.length() && text.charAt(at) == (c == '{' ? '}' : ']')) {
+                        at++;
+                        found = c == '{' ? new Json(Kind.OBJECT, Collections.unmodifiableMap(new LinkedHashMap<String, Json>()))
+                            : new Json(Kind.ARRAY, List.of());
+                    } else {
+                        Unclosed inner = new Unclosed(c == '{');
+                        unclosed.push(inner);
+                        if (inner.fields != null) {
+                            name(inner);
+                        }
+                        continue;
+                    }
+                } else {
+                    found = plain(c);
+                }
+                while (true) {
+                    Unclosed outer = unclosed.peek();
+                    if (outer == null) {
+                        return found;
+                    }
+                    if (outer.fields != null) {
+                        if (outer.fields.put(outer.name, found) != null) {
+                            throw wrong("the name " + outer.name + " comes twice in an object");
+                        }
+                        space();
+                        if (at < text.length() && text.charAt(at) == ',') {
+                            at++;
+                            name(outer);
+                            break;
+                        } else if (at < text.length() && text.charAt(at) == '}') {
+                            at++;
+                            unclosed.pop();
+                            found = new Json(Kind.OBJECT, Collections.unmodifiableMap(new LinkedHashMap<>(outer.fields)));
+                        } else {
+                            throw wrong("expected a comma or the end of the object");
+                        }
+                    } else {
+                        outer.items.add(found);
+                        space();
+                        if (at < text.length() && text.charAt(at) == ',') {
+                            at++;
+                            break;
+                        } else if (at < text.length() && text.charAt(at) == ']') {
+                            at++;
+                            unclosed.pop();
+                            found = new Json(Kind.ARRAY, List.copyOf(outer.items));
+                        } else {
+                            throw wrong("expected a comma or the end of the array");
+                        }
+                    }
+                }
             }
-            if (c == '[') {
-                return array(depth);
+        }
+
+        /** The name of an object's next field, and its colon. */
+        void name(Unclosed object) {
+            space();
+            if (at >= text.length() || text.charAt(at) != '"') {
+                throw wrong("expected a name");
             }
+            object.name = string();
+            space();
+            if (at >= text.length() || text.charAt(at) != ':') {
+                throw wrong("expected a colon");
+            }
+            at++;
+        }
+
+        /** A value that holds no other. */
+        Json plain(char c) {
             if (c == '"') {
                 return new Json(Kind.TEXT, string());
             }
@@ -342,65 +445,6 @@ public final class Json {
                 return NULL;
             }
             throw wrong("unexpected " + c);
-        }
-
-        Json object(int depth) {
-            at++;
-            TreeMap<String, Json> fields = new TreeMap<>(Json::compareText);
-            space();
-            if (at < text.length() && text.charAt(at) == '}') {
-                at++;
-                return new Json(Kind.OBJECT, Collections.unmodifiableMap(new LinkedHashMap<>(fields)));
-            }
-            while (true) {
-                space();
-                if (at >= text.length() || text.charAt(at) != '"') {
-                    throw wrong("expected a name");
-                }
-                String name = string();
-                space();
-                if (at >= text.length() || text.charAt(at) != ':') {
-                    throw wrong("expected a colon");
-                }
-                at++;
-                space();
-                Json value = value(depth + 1);
-                if (fields.put(name, value) != null) {
-                    throw wrong("the name " + name + " comes twice in an object");
-                }
-                space();
-                if (at < text.length() && text.charAt(at) == ',') {
-                    at++;
-                } else if (at < text.length() && text.charAt(at) == '}') {
-                    at++;
-                    return new Json(Kind.OBJECT, Collections.unmodifiableMap(new LinkedHashMap<>(fields)));
-                } else {
-                    throw wrong("expected a comma or the end of the object");
-                }
-            }
-        }
-
-        Json array(int depth) {
-            at++;
-            List<Json> items = new ArrayList<>();
-            space();
-            if (at < text.length() && text.charAt(at) == ']') {
-                at++;
-                return new Json(Kind.ARRAY, List.of());
-            }
-            while (true) {
-                space();
-                items.add(value(depth + 1));
-                space();
-                if (at < text.length() && text.charAt(at) == ',') {
-                    at++;
-                } else if (at < text.length() && text.charAt(at) == ']') {
-                    at++;
-                    return new Json(Kind.ARRAY, List.copyOf(items));
-                } else {
-                    throw wrong("expected a comma or the end of the array");
-                }
-            }
         }
 
         String string() {
@@ -475,10 +519,15 @@ public final class Json {
             }
             if (at < text.length() && (text.charAt(at) == 'e' || text.charAt(at) == 'E')) {
                 at++;
+                boolean below = at < text.length() && text.charAt(at) == '-';
                 if (at < text.length() && (text.charAt(at) == '+' || text.charAt(at) == '-')) {
                     at++;
                 }
+                int exponent = at;
                 digits();
+                if (!below && new BigInteger(text.substring(exponent, at)).compareTo(HIGHEST) > 0) {
+                    throw wrong("a number whose exponent is above " + HIGHEST);
+                }
             }
             try {
                 return new Json(Kind.NUMBER, new BigDecimal(text.substring(start, at)));
