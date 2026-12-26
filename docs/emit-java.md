@@ -126,6 +126,13 @@ and pass it to `run`. A method throws `NoAnswer` where it has no answer, and the
 | `zone.to_local`, `zone.to_instant` | `java.time` |
 | `locale.upper`, `locale.lower`, `locale.compare` | Nothing. They have no default |
 
+`regex.replace` takes its replacement in Java's syntax: `$1` is the first group. Write a plain `$` as `\$` and a
+plain `\` as `\\`. A replacement Java can't read has no answer. Python's library writes a group as `\1`, so one flow's
+answers differ between a Python and a Java package.
+
+`zone.to_local` and `zone.to_instant` take a named zone, such as `Europe/Stockholm`, or an offset, such as `+02:00`.
+Python's library takes only a named zone.
+
 Nothing is proved of a default. `ProvidedTest` holds each to its interface's type and contract, and `hash.sha256` to
 digests Lean computes.
 
