@@ -114,7 +114,7 @@ def run : IO Unit := do
   check "and when an exported name does"
     (digest binding != digest (binding [("exports", .arr #[Json.mkObj [("name", .str "speak"), ("flows", .arr #[.str "echo-text"])]])]))
   expectEq "each interface Python's library answers has a default, and no other has"
-    ((Emit.Py.vocabulary.libraryAnswers ++ ["locale.compare", "my.thing"]).filter (fun i => (Emit.standardDefault i).isNone)) ["locale.compare", "my.thing"]
+    ((Emit.Py.vocabulary.libraryAnswers ++ ["locale.compare", "my.thing"]).filter (fun i => (Emit.Py.standardDefault i).isNone)) ["locale.compare", "my.thing"]
   -- A binding is of one flow
   let echo ← Tests.Review.flowsOf "examples/fading-echo.json"
   let file ← Tests.Emit.readFile "examples/fading-echo.json"

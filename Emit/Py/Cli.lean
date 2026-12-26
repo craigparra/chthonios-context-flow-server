@@ -1,4 +1,5 @@
-import Emit.Interface
+import Emit.Command
+import Emit.Py.Run
 /-!
 A flow as a command line.
 
@@ -9,60 +10,9 @@ is given as plain text, which endings mean failure, and which handoffs are a qui
 
 The module goes through `codec` alone, as JSON, so it names none of the package's types.
 -/
-namespace Emit
+namespace Emit.Py
 open Flow
 open Lean (Json)
-
-/-- A command, checked against the flows: what `cli.py` and its cases are written from. -/
-structure Command where
-  name : String
-  /-- Its function in `cli.py`. -/
-  function : String
-  flow : Flow
-  start : Node
-  operation : Operation
-  /-- The quiet handoffs, each as its flow and its node. -/
-  quiet : List (String × String)
-  /-- Every handoff a run of the flow can rest at, each as its flow and its node. -/
-  handoffs : List (String × String)
-
-/-- How a field is given as a switch. -/
-inductive SwitchKind where
-  /-- The switch's text is the value. -/
-  | text
-  /-- The switch and its opposite. -/
-  | flag
-  /-- The switch's text is read as JSON. -/
-  | json
-  deriving BEq, Repr
-
-/-- Whether every value of the scalar is written as a JSON string. -/
-def scalarIsText (s : Scalar) : Bool :=
-  let samples := s.samples 4
-  !samples.isEmpty && samples.all (fun v => match s.toJson v with
-    | .str _ => true
-    | _ => false)
-
-def switchKind (t : Ty) : SwitchKind :=
-  match (t.optOf?).getD t with
-  | .text => .text
-  | .bool => .flag
-  | .scalar s => if scalarIsText s then .text else .json
-  | _ => .json
-
-/-- A field's switch: `--` and the field's words in small letters, with `-` between. -/
-def switchName (field : String) : String := "--" ++ "-".intercalate ((nameWords field).map String.toLower)
-
-/-- The fields of a flow's input that are switches: all but the content field, when the input is a record. -/
-def Command.switches (c : Command) : List (String × Ty) :=
-  match c.start.inTy with
-  | .record fs => fs.toList.filter (fun (f, _) => some f != c.operation.content)
-  | _ => []
-
-def Command.isRecord (c : Command) : Bool :=
-  match c.start.inTy with
-  | .record _ => true
-  | _ => false
 
 /-- The names `cli.py` has at its top, which a command's function can't take. -/
 def cliNames : List String :=
@@ -70,38 +20,9 @@ def cliNames : List String :=
    -- Builtins the module itself calls or names: a function of that name would take the builtin's place.
    "open", "super", "getattr", "object", "exit", "help", "id", "print", "type", "repr", "next", "iter", "hasattr"]
 
-/-- The binding's commands, or why one can't be. Each word the binding gives is held to the flow: the flow, the
-content field, the plain fields, the failing endings and the quiet handoffs. -/
-def checkCommands (b : Binding) (flows emitted : List Flow) : Except String (List Command) := do
-  let mut out : List Command := []
-  let wanted := (b.interfaces.filter (·.kind == "command")).toArray.qsort (fun x y => x.name < y.name) |>.toList
-  let functions := distinct (wanted.map (fun i => safe (snake i.name))) (cliNames ++ pyBuiltins)
-  for (i, function) in wanted.zip functions do
-    let what := s!"the binding: the command {i.name}"
-    let o ← match i.operations with
-      | [o] => pure o
-      | _ => throw s!"{what}: a command fronts one flow"
-    let fronted ← checkOperation what o flows emitted
-    let f := fronted.flow
-    let start := fronted.start
-    -- Each field that is a switch has its own, and none has the command's.
-    let fields := match start.inTy with
-      | .record fs => fs.names.filter (fun n => some n != o.content)
-      | _ => []
-    let isBool (g : String) : Bool := match start.inTy with
-      | .record fs => (match fs.find? g with | some .bool => true | _ => false)
-      | _ => false
-    for field in fields do
-      let switch := switchName field
-      if switch == "--" then throw s!"{what}: the field {field} of {f.name} has no letter or digit to name a switch by"
-      if ["--json", "--input", "--help"].contains switch then
-        throw s!"{what}: the field {field} of {f.name} would be the switch {switch}, which is the command's own"
-      if switch.startsWith "--no-" && fields.any (fun g => isBool g && "--no-" ++ ((switchName g).drop 2).toString == switch) then
-        throw s!"{what}: the field {field} of {f.name} would be the switch {switch}, which another field's switch has as its opposite"
-      if let some other := fields.find? (fun g => g != field && switchName g == switch) then
-        throw s!"{what}: the fields {field} and {other} of {f.name} would both be the switch {switch}"
-    out := out ++ [{ name := i.name, function, flow := f, start, operation := o, quiet := fronted.quiet, handoffs := fronted.handoffs }]
-  pure out
+/-- The binding's commands, each with its function in `cli.py`. -/
+def checkCommands (b : Binding) (flows emitted : List Flow) : Except String (List Command) :=
+  Emit.checkCommands (fun names => distinct (names.map (fun n => safe (snake n))) (cliNames ++ pyBuiltins)) b flows emitted
 
 /-- What `cli.py` holds whatever its commands are. -/
 def cliHelpers : String := r#"
@@ -290,56 +211,6 @@ def cliModule (b : Binding) (cs : List Command) : String :=
 def cliScripts (b : Binding) (cs : List Command) : List String :=
   if cs.isEmpty then [] else ["", "[project.scripts]"] ++ cs.map (fun c => s!"{c.name} = \"{b.package}.cli:{c.function}\"")
 
-/-- `tests/fixtures/cli/<command>.json`: for each run fixture of the command's flow, how it is given to the command and
-what the command must do with it. A run is given as JSON, as switches, and with its content after the switches. A
-flow that needs a body or a provided interface has no case: its fixtures were run with answers the command hasn't. -/
-def cliFixtures (flows : List Flow) (c : Command) (runs : Json) : Json :=
-  let o := c.operation
-  let needs := flowNeeds flows c.flow
-  let all := if needs.supplied || needs.provided then [] else ((runs.getObjValAs? (Array Json) "cases").toOption.getD #[]).toList
-  let cases := all.flatMap (fun run =>
-    let name := (run.getObjValAs? String "name").toOption.getD ""
-    let input := (run.getObjVal? "in").toOption.getD .null
-    let rest := (run.getObjVal? "rest").toOption.getD .null
-    let text := fun (j : Json) (k : String) => (j.getObjValAs? String k).toOption
-    -- What the command does: `none` where the rest doesn't say which of two handoffs it is.
-    let expected : Option (Json × Option (String × Json) × (String × Json)) :=
-      match text rest "handedOff", text rest "case" with
-      | some node, _ =>
-        let named := c.handoffs.filter (·.2.toLower == node.toLower)
-        if !named.isEmpty && named.all c.quiet.contains then some (.num 0, none, ("nothing", .bool true))
-        else if named.any c.quiet.contains then none
-        else some (.num 4, none, ("json", rest))
-      | none, some case_ =>
-        if (text rest "ended").isNone then some (.num 4, none, ("json", rest))
-        else
-          let code : Json := if o.fails.contains case_ then .num 1 else .num 0
-          let plain := (o.plain.lookup case_).bind (fun field => ((rest.getObjVal? "value").toOption.bind (fun v => (v.getObjVal? field).toOption)))
-          some (code, plain.map (fun p => ("plain", p)), ("json", rest))
-      | none, none => some (.num 4, none, ("json", rest))
-    match expected with
-    | none => []
-    | some (code, plain, json) =>
-      let case_ := fun (suffix : String) (args : List String) (stdin : Json) (out : String × Json) =>
-        Json.mkObj [("name", .str s!"{name}-{suffix}"), ("args", .arr (args.map Json.str).toArray), ("stdin", stdin), ("exit", code), out]
-      let quietly := json.1 == "nothing"
-      let args := c.switches.flatMap (fun (field, t) =>
-        match (input.getObjVal? field).toOption.getD .null, switchKind t with
-        | .null, _ => []
-        | .bool true, .flag => [switchName field]
-        | .bool false, .flag => ["--no-" ++ ((switchName field).drop 2).toString]
-        | .str s, .text => [s!"{switchName field}={s}"]
-        | v, _ => [s!"{switchName field}={v.compress}"])
-      let shown := if quietly then json else plain.getD json
-      let content := o.content.bind (fun field => text input field)
-      [case_ "json" ["--json"] (.str input.compress) json]
-      ++ (if !c.isRecord || (content.isNone && args.isEmpty) then []
-          else [case_ "switches" args ((content.map (fun t => Json.str (t ++ "\n"))).getD .null) shown])
-      ++ (match content with
-          | some t => [case_ "words" (args ++ ["--", t]) .null shown]
-          | none => []))
-  Json.mkObj [("command", .str c.name), ("flow", .str c.flow.name), ("cases", .arr cases.toArray)]
-
 /-- `tests/test_cli.py`: each command, held to its cases. The test compares, and decides nothing. -/
 def cliTestModule (b : Binding) (cs : List (Command × Json)) : String :=
   let head := r#"import io
@@ -403,4 +274,4 @@ class _Command:
   head ++ String.join (classes.map (fun cl => "\n\n" ++ "\n".intercalate cl ++ "\n"))
     ++ "\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
 
-end Emit
+end Emit.Py

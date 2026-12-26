@@ -192,7 +192,7 @@ unsafe def emitCommand (args : List String) : IO UInt32 := do
             IO.println (Emit.reply json flow b verdict files).pretty
             return 0
           | some dir =>
-            let (written, unchanged, removed, kept) ← Emit.writeOut dir files
+            let (written, unchanged, removed, kept) ← Emit.writeOut dir files (Emit.onceOf b)
             IO.println s!"{written} written, {unchanged} unchanged, {removed} removed, {kept} kept"
             return 0
   | .ok _ => fail usage

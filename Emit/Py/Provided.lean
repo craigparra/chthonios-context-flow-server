@@ -1,4 +1,4 @@
-import Emit.Run
+import Emit.Py.Run
 import Emit.Binding
 /-!
 `provided.py`: the provided interfaces a package's flows call.
@@ -7,12 +7,12 @@ import Emit.Binding
 the binding's default for each interface that has one, and no answer for the rest. A contract becomes a check, which
 the tests hold each default to.
 -/
-namespace Emit
+namespace Emit.Py
 open Flow
 
 /-- What the package answers an interface with, or none where the direction leaves it to whoever uses the package.
 Each determined `provides` row has its Python here. -/
-def Binding.default (b : Binding) (interface : String) : Option Default :=
+def defaultOf (b : Binding) (interface : String) : Option Default :=
   let t := b.answers interface
   if t.mode != "determined" then none
   else if t.term == "flow-bind-py:later-instant" then some (zoneInstantDefault true)
@@ -65,7 +65,7 @@ holds the default. -/
 def providedManifest (b : Binding) (ds : List Provided) : Lean.Json :=
   .arr (ds.map (fun d =>
     let direction := ("direction", Lean.Json.str (b.answers d.name).term)
-    match b.default d.name with
+    match defaultOf b d.name with
     | some dflt => Lean.Json.mkObj [("interface", .str d.name), direction, ("default", .str dflt.uses), ("held", .str (heldBy d))]
     | none => Lean.Json.mkObj [("interface", .str d.name), direction, ("default", .null), ("held", .null)])).toArray
 
@@ -85,7 +85,7 @@ def providedModule (b : Binding) (ds : List Provided) : M (String × List String
     let params := ", ".intercalate ((names.zip types).map (fun (n, t) => s!"{n}: {t}"))
     let sig := s!"def {providedFn d.name}(self{if params.isEmpty then "" else ", " ++ params}) -> {resT}:"
     stubs := stubs ++ [sig ++ " ..."]
-    match b.default d.name with
+    match defaultOf b d.name with
     | some dflt =>
       let cls ← match d.res.optOf? with
         | some inner => tyName (providedHint d ++ "Result") inner
@@ -139,4 +139,4 @@ def providedModule (b : Binding) (ds : List Provided) : M (String × List String
     ++ (if typeNames.isEmpty then [] else [s!"from .types import {", ".intercalate typeNames}"])
   pure ("\n".intercalate head ++ "\n\n\n" ++ body ++ "\n", runtime)
 
-end Emit
+end Emit.Py

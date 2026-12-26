@@ -3,6 +3,7 @@ import Flow.Report
 import Flow.Enumerate
 import Emit.Boundary
 import Emit.Answers
+import Emit.Graph
 /-!
 Fixtures: for each function node, inputs with the output and the edge Lean's evaluator gives, and for each flow,
 whole runs with how they rest. They are JSON that says nothing about a language. Every expected value is computed by

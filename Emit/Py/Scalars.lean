@@ -1,5 +1,5 @@
 import Flow.Scalar
-import Emit.Py
+import Emit.Py.Text
 /-!
 The Python for each scalar type.
 
@@ -11,7 +11,7 @@ ported from `Flow/Decimal.lean`, `Flow/Float.lean`, `Flow/Calendar.lean` and `Fl
 
 Lean doesn't prove this text. The fixtures test it.
 -/
-namespace Emit
+namespace Emit.Py
 open Flow
 
 /-- A piece of `_runtime.py` that is there only when something needs it. -/
@@ -577,4 +577,4 @@ partial def withDeps (blocks : List Block) (names : List String) : List String :
   let all := (names ++ more).eraseDups
   if all.length == names.length then names else withDeps blocks all
 
-end Emit
+end Emit.Py

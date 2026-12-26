@@ -1,4 +1,4 @@
-import Emit.Py
+import Emit.Py.Text
 /-!
 The provided interfaces in Python: the name of each one's method, and the default the binding gives for each of
 the standard set that Python's library can answer.
@@ -7,7 +7,7 @@ Lean doesn't know what an interface answers, so no fixture tests a default. `tes
 its interface's type and contract, and `hash.sha256` to digests Lean computes. A default is here only once some
 checked-in package calls its interface.
 -/
-namespace Emit
+namespace Emit.Py
 
 /-- The method of `Provided` for an interface: `hash.sha256` is `hash_sha256`. -/
 def providedFn (name : String) : String :=
@@ -114,4 +114,4 @@ def standardDefault (name : String) : Option Default :=
         "except zlib.error:", "    return None", "return found if puffer.eof and not puffer.unused_data else None"] }
   | _ => none
 
-end Emit
+end Emit.Py

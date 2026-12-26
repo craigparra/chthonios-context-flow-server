@@ -1,12 +1,12 @@
 import Flow.Ops
-import Emit.Py
+import Emit.Py.Text
 /-!
 The Python for each built-in operation.
 
 Lean doesn't prove this text. The fixtures test it: every expected value in them is what Lean's evaluator gave. An
 operation is here only once some emitted package's fixtures exercise it.
 -/
-namespace Emit
+namespace Emit.Py
 open Flow
 
 /-- Python text with how tightly its outermost operator binds, so that the text around it knows when to add
@@ -573,4 +573,4 @@ def Op.python (op : Op) (ts : List Ty) (args : List Code) : Option PyOp :=
   | .toUInt64, _ => some (.runtime "to_uint64")
   | _, _ => none
 
-end Emit
+end Emit.Py

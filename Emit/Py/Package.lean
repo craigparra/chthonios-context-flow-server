@@ -1,6 +1,6 @@
-import Emit.Codec
+import Emit.Py.Codec
 import Emit.Fixtures
-import Emit.Api
+import Emit.Py.Api
 import Emit.Digest
 import Emit.Binding
 /-!
@@ -9,7 +9,7 @@ The package: every file `flow emit` writes for a flow, and the manifest that lis
 The same flow file, binding and generator version give the same files. Nothing here reads a clock, a path of the
 machine, or anything whose order isn't fixed.
 -/
-namespace Emit
+namespace Emit.Py
 open Flow
 open Lean (Json)
 
@@ -28,11 +28,13 @@ structure File where
   content : String
   deriving Repr, BEq
 
-/-- Whether the file is made once and then left alone: a body, which is the reader's to write. -/
-def File.once (f : File) : Bool :=
-  match f.path.splitOn "/" with
+/-- Whether a path is of a file made once and then left alone: a body, which is the reader's to write. -/
+def isBody (path : String) : Bool :=
+  match path.splitOn "/" with
   | ["src", _, "bodies", _, file] => file.endsWith ".py" && file != "__init__.py"
   | _ => false
+
+def File.once (f : File) : Bool := isBody f.path
 
 /-- The type names a text uses, for its import. -/
 def typeImport (nm : Named) (text : String) (from_ : String) : List String :=
@@ -64,11 +66,6 @@ def headerLine (digest : String) : String :=
 def generatedJson (digest : String) : Json :=
   Json.mkObj [("by", .str "flow emit"), ("generator", .str version), ("graph", .str digest),
     ("note", .str "Change the flow or the binding, and emit again.")]
-
-/-- The flow and every flow it runs, in the file's order. -/
-def flowsFor (flows : List Flow) (f : Flow) : List Flow :=
-  let names := closure (flowRefs flows) flows.length [f.name]
-  flows.filter (fun g => names.contains g.name)
 
 def runtimeHead : List String := [
   "@dataclass(frozen=True)", "class Ended:", "    \"\"\"A node gave a case that ends the run.\"\"\"", "",
@@ -448,7 +445,7 @@ def zoneCases : List (String × String × Int × Int × String × Option Int) :=
 /-- `tests/fixtures/provided/<interface>.json`: arguments to try a default on. `hash.sha256` has the digest too, and
 `zone.to_instant` has local times whose place in their zone's year Lean says. -/
 def providedFixtures (b : Binding) (d : Provided) : Json :=
-  let tried := if (b.default d.name).isSome then providedArguments d else (providedArguments d).take 3
+  let tried := if (defaultOf b d.name).isSome then providedArguments d else (providedArguments d).take 3
   let cases := tried.mapIdx (fun i v =>
     let arguments := match v with
       | .record fs => d.params.names.filterMap fs.find?
@@ -462,7 +459,7 @@ def providedFixtures (b : Binding) (d : Provided) : Json :=
           ("holds", .bool (givesTrue World.none (("out", o) :: bindParams c.params arguments) c.ens))])).toArray)]
       | none => []
     Json.mkObj ([("name", .str s!"boundary-{i}"), ("in", v.toJson (.record d.params))] ++ out ++ keeps))
-  let zones := if d.name == "zone.to_instant" && d.params.names == ["date", "time", "zone"] && (b.default d.name).isSome then
+  let zones := if d.name == "zone.to_instant" && d.params.names == ["date", "time", "zone"] && (defaultOf b d.name).isSome then
       zoneCases.map (fun (name, comes, date, time, zone, instant) =>
         Json.mkObj ([("name", .str name), ("comes", .str comes),
           ("in", (Value.recordOf [("date", .int date), ("time", .int time), ("zone", .text zone)]).toJson (.record d.params))]
@@ -473,7 +470,7 @@ def providedFixtures (b : Binding) (d : Provided) : Json :=
 /-- `tests/test_provided.py`: each default of `Standard`, held to its interface's type and contract, and each
 interface without one, held to having no answer. -/
 def providedTestModule (b : Binding) (ds : List (Provided × Json)) : String :=
-  let zoned := ds.any (fun (d, _) => d.name == "zone.to_instant" && (b.default d.name).isSome)
+  let zoned := ds.any (fun (d, _) => d.name == "zone.to_instant" && (defaultOf b d.name).isSome)
   let head := (if zoned then ["import datetime"] else []) ++ ["import sys", "import typing", "import unittest"]
     ++ (if zoned then ["import zoneinfo"] else []) ++ ["from pathlib import Path", "",
     "sys.path.insert(0, str(Path(__file__).resolve().parents[1] / \"src\"))", "",
@@ -486,7 +483,7 @@ def providedTestModule (b : Binding) (ds : List (Provided × Json)) : String :=
   let classNames := distinct (ds.map (fun (d, _) => camel (providedFn d.name) ++ "Test"))
   let classes := (classNames.zip ds).map (fun (cls, d, fx) =>
     let fn := providedFn d.name
-    if (b.default d.name).isNone then
+    if (defaultOf b d.name).isNone then
       testClass cls s!"{d.name} has no default: Standard has no answer for it."
         ([s!"cases = _cases({pyString s!"{d.name}.json"})", "",
          "def check(self, name: str) -> None:",
@@ -715,7 +712,7 @@ def exportsTestModule (b : Binding) (exports : List Exported) : String :=
 
 /-- Every file of the package for `flowName`, in order of path, with the manifest. `verdict` is what the check found:
 `sound` or `open`. -/
-def pyPackage (file : Json) (flows : List Flow) (flowName : String) (b : Binding) (verdict : String) :
+def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) (verdict : String) :
     Except String (List File) := do
   let top ← match findFlow flows flowName.toLower with
     | some f => pure f
@@ -868,7 +865,7 @@ def pyPackage (file : Json) (flows : List Flow) (flowName : String) (b : Binding
     ("bodies", .arr (written.map (fun (f, n) => Json.mkObj [("flow", .str f.name), ("node", .str n.name),
       ("kind", .str (if n.kind == .relation then "relation" else "effect")), ("file", .str (bodyPath b f n)),
       ("directions", toldJson (b.bodyDirections top.name f.name n.name))])).toArray),
-    ("provided", .arr ((ds.filter (fun d => (b.default d.name).isNone)).map (fun d => Json.mkObj [("interface", .str d.name),
+    ("provided", .arr ((ds.filter (fun d => (defaultOf b d.name).isNone)).map (fun d => Json.mkObj [("interface", .str d.name),
       ("directions", toldJson [b.answers d.name])])).toArray)]
   files := files ++ [⟨"flow-directions.json", directions.pretty ++ "\n"⟩]
   let sorted := (files.toArray.qsort (fun a b => a.path < b.path)).toList
@@ -889,15 +886,4 @@ def pyPackage (file : Json) (flows : List Flow) (flowName : String) (b : Binding
   let manifestFile : File := ⟨"flow-manifest.json", manifest.pretty ++ "\n"⟩
   pure (((sorted ++ [manifestFile]).toArray.qsort (fun a b => a.path < b.path)).toList)
 
-/-- What `flow emit` prints, and the `emit` verb replies: each file's path and content, the graph's digest, the
-digest of the output, which is the SHA-256 of the manifest that lists every file's, the verdict and the generator's
-version. -/
-def reply (file : Json) (flowName : String) (b : Binding) (verdict : String) (files : List File) : Json :=
-  let manifest := ((files.find? (·.path == "flow-manifest.json")).map (·.content)).getD ""
-  Json.mkObj [("files", .arr (files.map (fun f => Json.mkObj ([("path", .str f.path), ("content", .str f.content)]
-    ++ (if f.once then [("once", .bool true)] else [])))).toArray),
-    ("digest", .str (digestOf file)), ("output", .str (sha256Text manifest)), ("verdict", .str verdict),
-    ("generator", .str version), ("flow", .str flowName.toLower), ("binding", b.words),
-    ("bindingDigest", .str b.digest)]
-
-end Emit
+end Emit.Py

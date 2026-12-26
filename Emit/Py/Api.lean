@@ -1,4 +1,5 @@
 import Emit.OpenApi
+import Emit.Py.Cli
 /-!
 A flow as an API: the FastAPI application, its models, and the cases its tests are given.
 
@@ -7,10 +8,26 @@ import anything that has to be installed. A model holds the JSON form of what an
 stricter than the codec: every input is read by the codec after the model has seen it, from the caller's own bytes,
 so the library alone decides what a value is. A reply is written by the codec, as `flow run` prints it.
 -/
-namespace Emit
+namespace Emit.Py
 
 open Flow
 open Lean (Json)
+
+/-- Python's builtin functions, and the names `api.py` has at its top. A route's function takes none of them. -/
+def apiNames : List String :=
+  ["abs", "aiter", "all", "anext", "any", "ascii", "bin", "bool", "breakpoint", "bytearray", "bytes", "callable", "chr", "classmethod",
+   "compile", "complex", "delattr", "dict", "dir", "divmod", "enumerate", "eval", "exec", "exit", "filter", "float", "format", "frozenset",
+   "getattr", "globals", "hasattr", "hash", "help", "hex", "id", "input", "int", "isinstance", "issubclass", "iter", "len", "list",
+   "locals", "map", "max", "memoryview", "min", "next", "object", "oct", "open", "ord", "pow", "print", "property", "quit", "range",
+   "repr", "reversed", "round", "set", "setattr", "slice", "sorted", "staticmethod", "str", "sum", "super", "tuple", "type", "vars", "zip",
+   "annotations", "json", "resources", "Annotated", "Any", "Depends", "FastAPI", "Request", "Response", "RequestValidationError",
+   "ValidationError", "api_models", "codec", "app", "ContractBroken", "Ended", "HandedOff", "Rest", "Waiting", "models"]
+
+instance : Coe Named TypeNames := ⟨fun nm => ⟨nm.records, nm.cases, nm.unions⟩⟩
+
+/-- The binding's API, each operation with its route's function in `api.py`. -/
+def checkApi (b : Binding) (flows emitted : List Flow) : Except String (Option Api) :=
+  Emit.checkApi (fun flows => distinct (flows.map (fun f => safe (snake f))) (apiNames ++ pyKeywords)) b flows emitted
 
 /-- Names a model's field can't take: Pydantic's own, which a field of that name would shadow. -/
 def modelMembers : List String :=
@@ -283,64 +300,6 @@ def apiProject (b : Binding) (a : Option Api) : List String × List String :=
   | some _ => (["", "[project.optional-dependencies]", "api = [\"fastapi>=0.128,<1\"]", "api-tests = [\"httpx2>=2,<3\"]"],
                ["", "[tool.setuptools.package-data]", s!"{b.package} = [\"openapi.json\"]"])
 
-/-- `tests/fixtures/api/<package>.json`: for each run fixture of each operation's flow, how it is sent and what the
-reply must be. A run is sent as JSON and, where content is named, as plain text, each with and without an `Accept`
-that asks for the other. A flow that needs a body or a provided interface has no case. -/
-def apiFixtures (flows : List Flow) (a : Api) (runs : List (String × Json)) : Json :=
-  let cases := a.ops.flatMap (fun o =>
-    let f := o.fronted.flow
-    let op := o.fronted.operation
-    let needs := flowNeeds flows f
-    let all := if needs.supplied || needs.provided then []
-      else ((((runs.lookup f.name).getD .null).getObjValAs? (Array Json) "cases").toOption.getD #[]).toList
-    all.flatMap (fun run =>
-      let name := (run.getObjValAs? String "name").toOption.getD ""
-      let input := (run.getObjVal? "in").toOption.getD .null
-      let rest := (run.getObjVal? "rest").toOption.getD .null
-      let word := fun (j : Json) (k : String) => (j.getObjValAs? String k).toOption
-      -- The status, and the plain text where the ending has a plain field: `none` where the rest doesn't say which
-      -- of two handoffs it is.
-      let expected : Option (Nat × Option Json) :=
-        match word rest "handedOff", word rest "case" with
-        | some node, _ =>
-          let named := o.fronted.handoffs.filter (·.2.toLower == node.toLower)
-          if !named.isEmpty && named.all o.fronted.quiet.contains then some (204, none)
-          else if named.any o.fronted.quiet.contains then none
-          else some (202, none)
-        | none, some case_ =>
-          if (word rest "ended").isNone then some (501, none)
-          else if op.fails.contains case_ then some (400, none)
-          else some (200, (op.plain.lookup case_).bind (fun g => (rest.getObjVal? "value").toOption.bind (fun v => (v.getObjVal? g).toOption)))
-        | none, none => some (if (rest.getObjVal? "waiting").isOk then 202 else 501, none)
-      match expected with
-      | none => []
-      | some (status, plain) =>
-        let sent := fun (suffix contentType : String) (query : List (String × Json)) (body : String) (accept : Option String) (asText : Bool) =>
-          Json.mkObj ([("name", Json.str s!"{f.name}-{name}-{suffix}"), ("path", .str o.path), ("contentType", .str contentType),
-            ("query", Json.mkObj query), ("body", .str body), ("accept", (accept.map Json.str).getD .null), ("status", .num status)]
-            ++ [if status == 204 then ("nothing", Json.bool true)
-                else match (if asText then plain else none) with
-                  | some p => ("plain", p)
-                  | none => ("json", rest)])
-        let fieldsOf : List (String × Json) := match input with
-          | .obj kvs => kvs.toList
-          | _ => []
-        let content := op.content.bind (fun g => word input g)
-        let query := o.query.filterMap (fun (g, t) =>
-          match (input.getObjVal? g).toOption.getD .null with
-          | .null => none
-          | .str s => some (g, if switchKind (unOpt t) == .text then Json.str s else Json.str (Json.str s).compress)
-          | v => some (g, Json.str v.compress))
-        -- Text can carry the run only when the query carries every other field the input has.
-        let carried := fieldsOf.all (fun (g, v) => some g == op.content || v == .null || query.any (·.1 == g))
-        [sent "json" "application/json" [] input.compress none false,
-         sent "json-accept-text" "application/json" [] input.compress (some "text/plain") true]
-        ++ (match content with
-            | some t => if carried then [sent "text" "text/plain" query t none true,
-                                         sent "text-accept-json" "text/plain" query t (some "application/json") false] else []
-            | none => [])))
-  Json.mkObj [("api", .str a.title), ("cases", .arr cases.toArray)]
-
 /-- `tests/test_api.py`: the application, held to its cases. The test compares, and decides nothing. -/
 def apiTestModule (b : Binding) (fixtures : Json) : String :=
   let head := r#"import json
@@ -422,4 +381,4 @@ class ApiTest(unittest.TestCase):
   head ++ String.join ((methods.zip cases).map (fun (m, n) => s!"\n    def {m}(self) -> None:\n        self.check({pyString n})\n"))
     ++ "\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
 
-end Emit
+end Emit.Py

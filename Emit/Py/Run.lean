@@ -1,11 +1,12 @@
-import Emit.Expr
+import Emit.Py.Expr
+import Emit.Boundary
 /-!
 A flow as a Python module: a function for each function node, and `run`, which follows the graph as `exec` does.
 
 For each node, `_<node>_edges` gives the edges whose guards hold for an output, and `_at_<node>` runs the node and
 goes where the one edge leads. A run rests where a case ends it, at a handoff, or where no one edge holds.
 -/
-namespace Emit
+namespace Emit.Py
 open Flow
 
 /-- The module a flow is written to. -/
@@ -21,44 +22,6 @@ def atFn (n : Node) : String := s!"_at_{nodeFn n}"
 
 def refuseNode (f : Flow) (n : Node) (what : String) : M α :=
   throw s!"flow emit has no Python for {what}, which the checker never lets through: a fault in the generator: flow {f.name}, node {n.name}"
-
-/-- What a flow's run carries from node to node. -/
-structure FlowNeeds where
-  /-- It has an edge with a bound. -/
-  budget : Bool := false
-  /-- It, or a flow it runs, has an effect or relation node. -/
-  supplied : Bool := false
-  /-- It, or a flow it runs, calls a provided interface. -/
-  provided : Bool := false
-
-def FlowNeeds.any (n : FlowNeeds) : Bool := n.budget || n.supplied || n.provided
-
-/-- Whether the node's output comes from the caller. -/
-def isSupplied (n : Node) : Bool := n.kind == .effect || n.kind == .relation
-
-/-- The provided interfaces the flow's emitted code calls. -/
-def flowCalls (f : Flow) : List String :=
-  f.nodes.flatMap (fun n => ((n.transform.map Expr.calls).getD [])
-    ++ (if isSupplied n then (n.ensures.map Expr.calls).getD [] else []))
-  ++ f.edges.flatMap (fun e => ((e.guard.map Expr.calls).getD []) ++ e.bind.calls ++ ((e.each.map Expr.calls).getD []))
-
-def flowNeeds (flows : List Flow) (f : Flow) : FlowNeeds :=
-  let names := closure (flowRefs flows) flows.length [f.name]
-  let all := flows.filter (fun g => names.contains g.name)
-  { budget := f.edges.any (·.bound.isSome),
-    supplied := all.any (fun g => g.nodes.any isSupplied),
-    provided := all.any (fun g => !(flowCalls g).isEmpty) }
-
-/-- The edges that leave `n` on the case `c`, in the flow's order. -/
-def edgesOn (f : Flow) (n : Node) (c : String) : List Edge := f.edges.filter (fun e => e.src == n.name && e.onCase == c)
-
-/-- The guards of the edges that leave `n`. -/
-def guardsOf (f : Flow) (n : Node) : List Expr := (f.edges.filter (·.src == n.name)).filterMap (·.guard)
-
-/-- Every expression `_at_<node>` evaluates: the node's own, and those of the edges that leave it. -/
-def nodeExprs (f : Flow) (n : Node) : List Expr :=
-  (if n.kind == .function then n.transform.toList else if n.kind == .effect || n.kind == .relation then n.ensures.toList else [])
-  ++ (f.edges.filter (·.src == n.name)).flatMap (fun e => e.guard.toList ++ [e.bind] ++ e.each.toList)
 
 /-- `_at_<node>`'s lines, which rest at a call no interface answers when the node makes one. -/
 def restingAt (f : Flow) (n : Node) (lines : List String) : List String :=
@@ -394,4 +357,4 @@ def flowModule (flows : List Flow) (f : Flow) : M (String × List String) := do
     ++ (if typeNames.isEmpty then [] else [s!"from .types import {", ".intercalate typeNames}"])
   pure ("\n".intercalate imports ++ "\n\n\n" ++ body ++ "\n", sortedNames needs)
 
-end Emit
+end Emit.Py

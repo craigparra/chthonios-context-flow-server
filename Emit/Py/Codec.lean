@@ -1,9 +1,9 @@
-import Emit.Provided
+import Emit.Py.Provided
 /-!
 `codec.py`: each type from JSON and to JSON, as `Value.fromJson` reads it and `Value.toJson` prints it, and a rest
 as `flow run` prints it. The fixtures are that JSON, so the tests reach the code through these functions.
 -/
-namespace Emit
+namespace Emit.Py
 open Flow
 
 /-- What `codec.py` always holds. -/
@@ -406,4 +406,4 @@ def codecModule (nm : Named) (flows : List Flow) (ds : List Provided := []) : Ex
         "", "_EXACT = 2**53", "", ""]
   pure ("\n".intercalate head ++ helpers ++ "\n\n\n" ++ body ++ "\n")
 
-end Emit
+end Emit.Py

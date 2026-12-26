@@ -1,7 +1,8 @@
 import Flow.Structure
-import Emit.Types
-import Emit.PyOps
-import Emit.PyProvided
+import Emit.Py.Types
+import Emit.Graph
+import Emit.Py.Ops
+import Emit.Py.Library
 /-!
 An expression of the flow language as Python.
 
@@ -10,7 +11,7 @@ every record and every case. A `let` becomes an assignment and a `fold` a loop, 
 first and then an expression. Every name bound in a function is given a Python name nothing else in the function
 has, which is what makes it safe to move those statements up.
 -/
-namespace Emit
+namespace Emit.Py
 open Flow
 
 structure Scope where
@@ -336,8 +337,6 @@ def Scope.start (nm : Named) (f : Flow) (n : Node) (names : List (String × Stri
   { names, hint := camel n.name ++ "Record",
     used := pyKeywords ++ pyBuiltins ++ runtimeNames ++ nm.used ++ f.nodes.map nodeFn ++ names.map (·.2) }
 
-/-- Whether any of the expressions calls a provided interface. -/
-def callsAny (es : List Expr) : Bool := es.any (fun e => !e.calls.isEmpty)
 
 /-- The last parameter of a function whose code calls a provided interface. -/
 def takesProvided (es : List Expr) : String := if callsAny es then ", provided: Provided" else ""
@@ -356,4 +355,4 @@ def nodeFunction (f : Flow) (n : Node) : M (List String × List String) := do
     ((compile (nodeCtx n) (.union n.outW) tr).run (Scope.start (← get) f n [("in", "input")]))
   pure ([s!"def {nodeFn n}(input: {inT}{takesProvided [tr]}) -> {outT}:"] ++ indent (c.stmts ++ [s!"return {c.expr}"]), sc.needs)
 
-end Emit
+end Emit.Py

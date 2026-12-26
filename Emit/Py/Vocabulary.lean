@@ -1,5 +1,5 @@
 import Emit.Vocabulary
-import Emit.Py
+import Emit.Py.Text
 /-! Python as the binding's reader needs it: the directions of `flow-bind-py`, and Python's rule for a package's name. -/
 namespace Emit.Py
 

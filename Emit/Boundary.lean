@@ -83,4 +83,7 @@ partial def boundary (literals : List String) (t : Ty) (ints : List Int := []) :
   -- The edges of a scalar type, and none of the small values beside them: two fields of one would be cut.
   | .scalar s => s.samples 0
 
+/-- Whether the node's output comes from the caller. -/
+def isSupplied (n : Node) : Bool := n.kind == .effect || n.kind == .relation
+
 end Emit

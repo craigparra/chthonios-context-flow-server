@@ -1,7 +1,7 @@
 import Flow.Graph
 import Flow.Typing
-import Emit.Py
-import Emit.PyScalars
+import Emit.Py.Text
+import Emit.Py.Scalars
 /-!
 The names of a package's types.
 
@@ -9,7 +9,7 @@ The flow language's types are structures. Python's are named. This table gives e
 union one name, by the name the flow declared for it, or else by the first place it is used. Two places with the
 same structure share a class.
 -/
-namespace Emit
+namespace Emit.Py
 open Flow
 
 structure Named where
@@ -163,4 +163,4 @@ def Named.typesModule (nm : Named) : String :=
     [s!"__all__ = [{", ".intercalate (((nm.typeNames.toArray.qsort (· < ·)).toList).map pyString)}]"]
   "\n\n\n".intercalate (["from __future__ import annotations\n\nfrom dataclasses import dataclass" ++ scalars] ++ classes ++ aliases ++ all) ++ "\n"
 
-end Emit
+end Emit.Py

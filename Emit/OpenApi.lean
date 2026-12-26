@@ -1,4 +1,4 @@
-import Emit.Cli
+import Emit.Command
 /-!
 A flow as an API: what a binding's API is checked against, and its OpenAPI description.
 
@@ -15,7 +15,7 @@ open Lean (Json)
 /-- An operation of an API, checked against the flows. -/
 structure ApiOp where
   fronted : Fronted
-  /-- Its route's function in `api.py`, which is its `operationId`. -/
+  /-- Its route's function in the language's API module, which is its `operationId`. -/
   function : String
   /-- Its path: `/` and the flow's name. -/
   path : String
@@ -26,15 +26,12 @@ structure Api where
   title : String
   ops : List ApiOp
 
-/-- Python's builtin functions, and the names `api.py` has at its top. A route's function takes none of them. -/
-def apiNames : List String :=
-  ["abs", "aiter", "all", "anext", "any", "ascii", "bin", "bool", "breakpoint", "bytearray", "bytes", "callable", "chr", "classmethod",
-   "compile", "complex", "delattr", "dict", "dir", "divmod", "enumerate", "eval", "exec", "exit", "filter", "float", "format", "frozenset",
-   "getattr", "globals", "hasattr", "hash", "help", "hex", "id", "input", "int", "isinstance", "issubclass", "iter", "len", "list",
-   "locals", "map", "max", "memoryview", "min", "next", "object", "oct", "open", "ord", "pow", "print", "property", "quit", "range",
-   "repr", "reversed", "round", "set", "setattr", "slice", "sorted", "staticmethod", "str", "sum", "super", "tuple", "type", "vars", "zip",
-   "annotations", "json", "resources", "Annotated", "Any", "Depends", "FastAPI", "Request", "Response", "RequestValidationError",
-   "ValidationError", "api_models", "codec", "app", "ContractBroken", "Ended", "HandedOff", "Rest", "Waiting", "models"]
+/-- The names a language has given the flows' types, which the description's schemas take: a record's, a case's by
+what it carries, and a union's. A language gives its own, so a schema is named as its type is in the code. -/
+structure TypeNames where
+  records : List (Fields × String)
+  cases : List ((String × Ty) × String)
+  unions : List (Fields × String)
 
 /-- A type without its optional. -/
 def unOpt (t : Ty) : Ty := t.optOf?.getD t
@@ -46,14 +43,15 @@ def fitsQuery (t : Ty) : Bool :=
   | .scalar s => s != .float32 && s != .float64
   | _ => false
 
-/-- The binding's API, or why it can't be. Each operation is held to its flow, as a command's is. -/
-def checkApi (b : Binding) (flows emitted : List Flow) : Except String (Option Api) := do
+/-- The binding's API, or why it can't be. Each operation is held to its flow, as a command's is. `functionsFor`
+gives each flow's name the function its language has for its route, in the same order. -/
+def checkApi (functionsFor : List String → List String) (b : Binding) (flows emitted : List Flow) : Except String (Option Api) := do
   match b.interfaces.find? (·.kind == "api") with
   | none => pure none
   | some i =>
     let what := s!"the binding: the API {i.name}"
     let wanted := (i.operations.toArray.qsort (fun x y => x.flow.toLower < y.flow.toLower)).toList
-    let functions := distinct (wanted.map (fun o => safe (snake o.flow.toLower))) (apiNames ++ pyKeywords)
+    let functions := functionsFor (wanted.map (·.flow.toLower))
     let mut ops : List ApiOp := []
     for (o, function) in wanted.zip functions do
       let fronted ← checkOperation what o flows emitted
@@ -100,17 +98,17 @@ def scalarSchema (s : Scalar) : Json :=
 
 mutual
 /-- The schema of a case: its tag, and what it carries. -/
-partial def caseSchema (nm : Named) (c : String) (ct : Ty) : Json :=
+partial def caseSchema (nm : TypeNames) (c : String) (ct : Ty) : Json :=
   if ct == Ty.unit then ofType "object" [("properties", jsObj [("tag", jsObj [("const", .str c)])]), ("required", jsStrs ["tag"])]
   else ofType "object" [("properties", jsObj [("tag", jsObj [("const", .str c)]), ("value", tySchema nm ct)]), ("required", jsStrs ["tag", "value"])]
 
 /-- The schema of a record, in full. -/
-partial def recordSchema (nm : Named) (fs : Fields) : Json :=
+partial def recordSchema (nm : TypeNames) (fs : Fields) : Json :=
   ofType "object" [("properties", jsObj (fs.toList.map (fun (f, ft) => (f, tySchema nm ft)))),
                   ("required", jsStrs ((fs.toList.filter (fun (_, ft) => ft.optOf?.isNone)).map (·.1)))]
 
 /-- The schema of a type as it is used: a record, a case and a union by the name `types.py` gives it. -/
-partial def tySchema (nm : Named) (t : Ty) : Json :=
+partial def tySchema (nm : TypeNames) (t : Ty) : Json :=
   match t with
   | .bool => ofType "boolean"
   | .int => jsObj [("anyOf", .arr #[ofType "integer", bigDigits])]
@@ -136,14 +134,14 @@ partial def tySchema (nm : Named) (t : Ty) : Json :=
       | none => jsObj [("oneOf", .arr (cs.toList.map (fun (c, ct) => caseRef nm c ct)).toArray)]
 
 /-- A case as it is used: by its class's name where it has one. -/
-partial def caseRef (nm : Named) (c : String) (ct : Ty) : Json :=
+partial def caseRef (nm : TypeNames) (c : String) (ct : Ty) : Json :=
   match nm.cases.lookup (c, ct) with
   | some name => schemaRef name
   | none => caseSchema nm c ct
 end
 
 /-- Every named schema that `t` uses, itself included, each once, in the order they are met. -/
-partial def namedIn (nm : Named) (t : Ty) (seen : List (String × Json)) : List (String × Json) :=
+partial def namedIn (nm : TypeNames) (t : Ty) (seen : List (String × Json)) : List (String × Json) :=
   match t with
   | .list et | .set et => namedIn nm et seen
   | .map kt vt => namedIn nm vt (namedIn nm kt seen)
@@ -180,7 +178,7 @@ def ApiOp.canRest (flows : List Flow) (o : ApiOp) : Bool :=
 /-- Whether any ending the operation gives as JSON alone has a plain field. -/
 def ApiOp.plainCases (o : ApiOp) : List String := o.fronted.operation.plain.map (·.1)
 
-private def ended (nm : Named) (es : List (String × String × Ty)) : Json :=
+private def ended (nm : TypeNames) (es : List (String × String × Ty)) : Json :=
   let one := fun ((node, c, ct) : String × String × Ty) =>
     ofType "object" [("properties", jsObj ([("ended", jsObj [("const", .str node)]), ("case", jsObj [("const", .str c)])]
                       ++ (if ct == Ty.unit then [] else [("value", tySchema nm ct)]))),
@@ -190,7 +188,7 @@ private def ended (nm : Named) (es : List (String × String × Ty)) : Json :=
   | _ => jsObj [("oneOf", .arr (es.map one).toArray)]
 
 /-- The OpenAPI description of the binding's API. -/
-def openApi (nm : Named) (flows : List Flow) (a : Api) (version : String) : Json :=
+def openApi (nm : TypeNames) (flows : List Flow) (a : Api) (version : String) : Json :=
   let json := fun (schema : Json) => ("application/json", jsObj [("schema", schema)])
   let text := ("text/plain", jsObj [("schema", ofType "string")])
   let said := fun (description : String) (content : List (String × Json)) =>
@@ -228,5 +226,63 @@ def openApi (nm : Named) (flows : List Flow) (a : Api) (version : String) : Json
        ("info", jsObj [("title", .str a.title), ("version", .str version)]),
        ("paths", jsObj (a.ops.map (fun o => (o.path, operation o)))),
        ("components", jsObj [("schemas", jsObj (named ++ [(problemName, problem)]))])]
+
+/-- `tests/fixtures/api/<package>.json`: for each run fixture of each operation's flow, how it is sent and what the
+reply must be. A run is sent as JSON and, where content is named, as plain text, each with and without an `Accept`
+that asks for the other. A flow that needs a body or a provided interface has no case. -/
+def apiFixtures (flows : List Flow) (a : Api) (runs : List (String × Json)) : Json :=
+  let cases := a.ops.flatMap (fun o =>
+    let f := o.fronted.flow
+    let op := o.fronted.operation
+    let needs := flowNeeds flows f
+    let all := if needs.supplied || needs.provided then []
+      else ((((runs.lookup f.name).getD .null).getObjValAs? (Array Json) "cases").toOption.getD #[]).toList
+    all.flatMap (fun run =>
+      let name := (run.getObjValAs? String "name").toOption.getD ""
+      let input := (run.getObjVal? "in").toOption.getD .null
+      let rest := (run.getObjVal? "rest").toOption.getD .null
+      let word := fun (j : Json) (k : String) => (j.getObjValAs? String k).toOption
+      -- The status, and the plain text where the ending has a plain field: `none` where the rest doesn't say which
+      -- of two handoffs it is.
+      let expected : Option (Nat × Option Json) :=
+        match word rest "handedOff", word rest "case" with
+        | some node, _ =>
+          let named := o.fronted.handoffs.filter (·.2.toLower == node.toLower)
+          if !named.isEmpty && named.all o.fronted.quiet.contains then some (204, none)
+          else if named.any o.fronted.quiet.contains then none
+          else some (202, none)
+        | none, some case_ =>
+          if (word rest "ended").isNone then some (501, none)
+          else if op.fails.contains case_ then some (400, none)
+          else some (200, (op.plain.lookup case_).bind (fun g => (rest.getObjVal? "value").toOption.bind (fun v => (v.getObjVal? g).toOption)))
+        | none, none => some (if (rest.getObjVal? "waiting").isOk then 202 else 501, none)
+      match expected with
+      | none => []
+      | some (status, plain) =>
+        let sent := fun (suffix contentType : String) (query : List (String × Json)) (body : String) (accept : Option String) (asText : Bool) =>
+          Json.mkObj ([("name", Json.str s!"{f.name}-{name}-{suffix}"), ("path", .str o.path), ("contentType", .str contentType),
+            ("query", Json.mkObj query), ("body", .str body), ("accept", (accept.map Json.str).getD .null), ("status", .num status)]
+            ++ [if status == 204 then ("nothing", Json.bool true)
+                else match (if asText then plain else none) with
+                  | some p => ("plain", p)
+                  | none => ("json", rest)])
+        let fieldsOf : List (String × Json) := match input with
+          | .obj kvs => kvs.toList
+          | _ => []
+        let content := op.content.bind (fun g => word input g)
+        let query := o.query.filterMap (fun (g, t) =>
+          match (input.getObjVal? g).toOption.getD .null with
+          | .null => none
+          | .str s => some (g, if switchKind (unOpt t) == .text then Json.str s else Json.str (Json.str s).compress)
+          | v => some (g, Json.str v.compress))
+        -- Text can carry the run only when the query carries every other field the input has.
+        let carried := fieldsOf.all (fun (g, v) => some g == op.content || v == .null || query.any (·.1 == g))
+        [sent "json" "application/json" [] input.compress none false,
+         sent "json-accept-text" "application/json" [] input.compress (some "text/plain") true]
+        ++ (match content with
+            | some t => if carried then [sent "text" "text/plain" query t none true,
+                                         sent "text-accept-json" "text/plain" query t (some "application/json") false] else []
+            | none => [])))
+  Json.mkObj [("api", .str a.title), ("cases", .arr cases.toArray)]
 
 end Emit

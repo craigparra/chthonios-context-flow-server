@@ -666,7 +666,7 @@ A direction is a term of the vocabulary `flow-bind`, or of a language's own, `fl
 
 | Mode | Who follows it | What it becomes |
 |---|---|---|
-| `determined` | The generator. Each is a row in `Emit/Binding.lean`, and one with no row is refused by name | Code |
+| `determined` | The generator. Each is a row of its language's vocabulary, such as `Emit/Py/Vocabulary.lean`, and one with no row is refused by name | Code |
 | `instructed` | Whoever writes what the generator can't: a body, or the answer to an interface | Prose, in `flow-directions.json` and in a docstring. It decides no byte of the code, and the generated tests judge what is written |
 
 `--binding` reads the **exported binding**, which `examples/bindings/` has one of for each checked-in package:
@@ -731,7 +731,7 @@ These are refused, each with the name in the message:
 - A `bodies` entry for a node the flows don't have, or for one the generator writes itself, and two entries whose
   names differ only in case.
 
-`flow directions` prints the rows, the interfaces Python's library answers, and the words of `supplied`.
+`flow directions` prints the rows, the interfaces each language's library answers, and the words of `supplied`.
 `examples/bindings/rows.json` is that output, and `tools/test_directions.py` holds it to the vocabularies.
 
 ### An interface
@@ -944,8 +944,8 @@ in the manifest's `missing`.
   out, a number just outside a range. Each is read as Lean reads it, or refused as Lean refuses it.
 
 **What is trusted.** Lean proves nothing about the Python. The fixtures tie it to the evaluator, at the values
-above and no others. The Python for each operation is text in `Emit/PyOps.lean`, and for each default in
-`Emit/PyProvided.lean`. One is added only with a checked-in package whose fixtures exercise it.
+above and no others. The Python for each operation is text in `Emit/Py/Ops.lean`, and for each default in
+`Emit/Py/Library.lean`. One is added only with a checked-in package whose fixtures exercise it.
 
 Eight packages are checked in under `examples/emitted/`, each emitted with its binding in `examples/bindings/`:
 
@@ -1317,7 +1317,11 @@ Recorded as they are made.
 - `flow step` is the step that `run` takes, with nothing after it. After an `each` edge over an empty list, the
   gathering node is next.
 - `flow run` refuses a file with faults, because the theorems say nothing about one.
-- The generator is a library of its own, `Emit/`, beside `Flow/` and `Prove/`. The theorems and the library that
+- The generator is a library of its own, `Emit/`, beside `Flow/` and `Prove/`. A module directly in `Emit/` is
+  neutral: it reads a binding, computes fixtures and describes an interface, and holds no text in a language. A
+  language's generator is a folder under it, `Emit/Py/` for Python, and registers in `Emit/Vocabularies.lean` and
+  `Emit/Languages.lean`. `tools/test_seam.py` fails when a neutral module imports a language's, or one language's
+  imports another's. The theorems and the library that
   proofs are checked against don't import it.
 - The generator carries each expression's type as the type checker passes it down, because Python needs a class for
   every record and case. It gives every bound name a Python name nothing else in the function has, so a `let` can be

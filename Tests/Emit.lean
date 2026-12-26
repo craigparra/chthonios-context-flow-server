@@ -35,14 +35,14 @@ def handoff (name ty : String) : String := "{\"name\":\"" ++ name ++ "\",\"kind\
 
 /-- The names of the classes and aliases, in order, or the refusal. -/
 def classNames (src : String) : Except String (List String) := do
-  let nm ← Emit.Named.build (← loaded src)
+  let nm ← Emit.Py.Named.build (← loaded src)
   pure (nm.classes.map (fun c => String.ofList (((c.getD 1 "").toList.drop 6).dropLast)) ++ nm.aliases)
 
 def has (text part : String) : Bool := (text.splitOn part).length > 1
 
 def runNames : IO Unit := do
   let echo ← flowsOf "examples/fading-echo.json"
-  let nm := (Emit.Named.build echo).toOption.getD {}
+  let nm := (Emit.Py.Named.build echo).toOption.getD {}
   expectEq "the echo's classes, named by role in the file's order, each after what it holds"
     (nm.classes.map (fun c => (c.getD 1 "")))
     ["class FadeInput:", "class EchoedValue:", "class Echoed:", "class JoinInput:", "class SpokenValue:",
@@ -56,7 +56,7 @@ def runNames : IO Unit := do
     (classNames (flowWith "type Words = { words: List Text }" (handoff "a" "{ words: List Text }"))).toOption
     (some ["Words"])
   expectEq "a field Python keeps for itself gets a line after it, and a case too"
-    ((Emit.Named.build <$> loaded (flowWith "type T = | None | Go { from: Int }" (handoff "a" "T"))).toOption.bind
+    ((Emit.Py.Named.build <$> loaded (flowWith "type T = | None | Go { from: Int }" (handoff "a" "T"))).toOption.bind
       (·.toOption) |>.map (fun nm => (has nm.typesModule "class None_:\n    pass", has nm.typesModule "    from_: int",
         nm.aliases)))
     (some (true, true, ["T = None_ | Go"]))
@@ -64,16 +64,16 @@ def runNames : IO Unit := do
     (classNames (flowWith "type AInput = { z: Int }" (handoff "a" "{ x: { y: Int } }"))).toOption
     (some ["AInput", "AInput2X", "AInput2"])
   expectEq "an optional of Json is a Json or None, for JSON's null is a Json"
-    ((do pure (← Emit.Named.build (← loaded (flowWith "" (handoff "a" "{ x: Json? }")))).classes).toOption)
+    ((do pure (← Emit.Py.Named.build (← loaded (flowWith "" (handoff "a" "{ x: Json? }")))).classes).toOption)
     (some [["@dataclass(frozen=True)", "class AInput:", "    x: Json | None"]])
   expectEq "a scalar type is a name of the runtime, which the package then holds"
     ((do
-      let nm ← Emit.Named.build (← loaded (flowWith "" (handoff "a" "{ x: Decimal, y: Bytes, z: UInt8? }")))
+      let nm ← Emit.Py.Named.build (← loaded (flowWith "" (handoff "a" "{ x: Decimal, y: Bytes, z: UInt8? }")))
       pure (nm.classes, nm.scalarNames)).toOption)
     (some ([["@dataclass(frozen=True)", "class AInput:", "    x: Decimal", "    y: bytes", "    z: UInt8 | None"]], ["Decimal", "UInt8"]))
   expectError "two nodes with one Python name are refused"
     (classNames (flowWith "" (handoff "a-b" "Int" ++ "," ++ handoff "a_b" "Int"))) ["a-b", "a_b"]
-  expectEq "a Python literal holds the text exactly" (Emit.pyString "a\"b\\c\né☃😀")
+  expectEq "a Python literal holds the text exactly" (Emit.Py.pyString "a\"b\\c\né☃😀")
     "\"a\\\"b\\\\c\\n\\u00e9\\u2603\\U0001f600\""
   expectEq "snake" (Emit.snake "split-text", Emit.snake "startsWith", Emit.snake "9lives") ("split_text", "starts_with", "n9lives")
   expectEq "camel" (Emit.camel "split-text", Emit.camel "echo_words") ("SplitText", "EchoWords")
@@ -91,7 +91,7 @@ def flowOf (nodes : List String) (types : String := "") : String :=
 def pyNode (flows : List Flow) (flow node : String) : Except String String := do
   let f ← (findFlow flows flow).elim (.error s!"no flow {flow}") .ok
   let n ← (f.node? node).elim (.error s!"no node {node}") .ok
-  let ((lines, _), _) ← (do Emit.nameAll flows; Emit.nodeFunction f n : Emit.M _).run {}
+  let ((lines, _), _) ← (do Emit.Py.nameAll flows; Emit.Py.nodeFunction f n : Emit.Py.M _).run {}
   pure ("\n".intercalate lines)
 
 def pyOf (inTy outTy transform : String) (types : String := "") : Except String String := do
@@ -195,7 +195,7 @@ def runExpr : IO Unit := do
 /-- A flow's module, or the refusal. -/
 def moduleOf (flows : List Flow) (flow : String) : Except String String := do
   let f ← (findFlow flows flow).elim (.error s!"no flow {flow}") .ok
-  let ((text, _), _) ← (do Emit.nameAll flows; Emit.flowModule flows f : Emit.M _).run {}
+  let ((text, _), _) ← (do Emit.Py.nameAll flows; Emit.Py.flowModule flows f : Emit.Py.M _).run {}
   pure text
 
 def edgeJson (name src case dst bind : String) (more : List (String × Lean.Json) := []) : String :=
@@ -264,8 +264,8 @@ def runRun : IO Unit := do
 def runCodec : IO Unit := do
   let echo ← flowsOf "examples/fading-echo.json"
   let codec := (do
-    let (_, nm) ← (do Emit.nameAll echo; for f in echo do let _ ← Emit.flowModule echo f : Emit.M Unit).run {}
-    Emit.codecModule nm echo).toOption.getD ""
+    let (_, nm) ← (do Emit.Py.nameAll echo; for f in echo do let _ ← Emit.Py.flowModule echo f : Emit.Py.M Unit).run {}
+    Emit.Py.codecModule nm echo).toOption.getD ""
   check "a record reads each field, and an optional one may be left out" (has codec (
     "def split_text_input_from_json(j: Any, path: str = \"$\") -> SplitTextInput:\n" ++
     "    o = _object(j, path)\n" ++
@@ -285,8 +285,8 @@ def runCodec : IO Unit := do
     "    (\"echo-text\", \"echo\", \"Spoken\"): spoken_value_to_json,\n")
   let codecOf := fun (src : String) => do
     let fs ← loaded src
-    let (_, nm) ← (do Emit.nameAll fs; for f in fs do let _ ← Emit.flowModule fs f : Emit.M Unit).run {}
-    Emit.codecModule nm fs
+    let (_, nm) ← (do Emit.Py.nameAll fs; for f in fs do let _ ← Emit.Py.flowModule fs f : Emit.Py.M Unit).run {}
+    Emit.Py.codecModule nm fs
   let many := (codecOf (flowOf [fnNode "a" "{ xs: List Int? }" "| Done | More { n: Int }" "if length(in.xs) == 0 then Done else More({ n: 1 })"])).toOption.getD ""
   check "a union reads by its tag" (has many (
     "    o = _tagged(j, path, (\"Done\", \"More\",))\n" ++
@@ -385,7 +385,7 @@ def runPackage : IO Unit := do
     (strOf manifest "digest", strOf manifest "generator", strOf manifest "verdict", (valOf manifest "missing").compress)
     (Emit.digestOf file, Emit.version, "sound", "[]")
   expectEq "the same call gives the same files" (Emit.package file echo "echo-text" echoBinding "sound").toOption (some files)
-  let header := Emit.headerLine (Emit.digestOf file)
+  let header := Emit.Py.headerLine (Emit.digestOf file)
   check "every Python and TOML file starts with the header"
     (files.all (fun f => f.path.endsWith ".json" || f.content.startsWith (header ++ "\n")))
   check "and every JSON file says it is generated"
@@ -424,10 +424,10 @@ partial def filesUnder (dir : System.FilePath) (before : String := "") : IO (Lis
 def runWrite : IO Unit := do
   let dir : System.FilePath := "/tmp/flow-emit-test"
   if ← dir.pathExists then IO.FS.removeDirAll dir
-  let a : Emit.File := ⟨"a.py", "one\n"⟩
-  let b : Emit.File := ⟨"deep/b.json", "{}\n"⟩
+  let a : Emit.File := ⟨"a.py", "one\n", false⟩
+  let b : Emit.File := ⟨"deep/b.json", "{}\n", false⟩
   let manifest := fun (paths : List String) => (⟨"flow-manifest.json",
-    (Lean.Json.mkObj [("files", .arr (paths.map (fun p => Lean.Json.mkObj [("path", .str p)])).toArray)]).compress⟩ : Emit.File)
+    (Lean.Json.mkObj [("files", .arr (paths.map (fun p => Lean.Json.mkObj [("path", .str p)])).toArray)]).compress, false⟩ : Emit.File)
   expectEq "a first write writes everything" (← Emit.writeOut dir [a, b, manifest ["a.py", "deep/b.json"]]) (3, 0, 0, 0)
   expectEq "a second writes nothing" (← Emit.writeOut dir [a, b, manifest ["a.py", "deep/b.json"]]) (0, 3, 0, 0)
   IO.FS.writeFile (dir / "mine.txt") "kept"
@@ -438,13 +438,13 @@ def runWrite : IO Unit := do
   expectEq "the stale file is gone" (← (dir / "deep/b.json").pathExists) false
   expectEq "a file the generator never wrote stays" (← IO.FS.readFile (dir / "mine.txt")) "kept"
   -- From the review of plan 2c: a file that is there and that the last emit didn't write is someone's own.
-  let said ← (do let _ ← Emit.writeOut dir [⟨"a.py", "two\n"⟩, ⟨"mine.txt", "generated"⟩, manifest ["a.py", "mine.txt"]]; pure "")
+  let said ← (do let _ ← Emit.writeOut dir [⟨"a.py", "two\n", false⟩, ⟨"mine.txt", "generated", false⟩, manifest ["a.py", "mine.txt"]]; pure "")
     <|> pure "refused"
   expectEq "a file the last emit didn't write isn't written over" (said, ← IO.FS.readFile (dir / "mine.txt")) ("refused", "kept")
   expectEq "and nothing else is written then" (← IO.FS.readFile (dir / "a.py")) "one\n"
   IO.FS.writeFile (dir / "same.txt") "same"
   expectEq "a file that is there with the same bytes is left, and is the package's from then on"
-    (← Emit.writeOut dir [a, ⟨"same.txt", "same"⟩, manifest ["a.py", "same.txt"]]) (1, 2, 0, 0)
+    (← Emit.writeOut dir [a, ⟨"same.txt", "same", false⟩, manifest ["a.py", "same.txt"]]) (1, 2, 0, 0)
   expectEq "so that it goes when the package no longer has it" (← Emit.writeOut dir [a, manifest ["a.py"]]) (1, 1, 1, 0)
   -- A manifest that lists a path outside the folder removes nothing there.
   IO.FS.writeFile "/tmp/flow-emit-outside.txt" "safe"
@@ -452,7 +452,7 @@ def runWrite : IO Unit := do
   let _ ← Emit.writeOut dir [a, manifest ["a.py"]]
   expectEq "a manifest can't make the write remove a file outside the folder"
     (← IO.FS.readFile "/tmp/flow-emit-outside.txt") "safe"
-  let refused ← (do let _ ← Emit.writeOut dir [⟨"../escape.py", "x"⟩]; pure false) <|> pure true
+  let refused ← (do let _ ← Emit.writeOut dir [⟨"../escape.py", "x", false⟩]; pure false) <|> pure true
   check "a file outside the folder isn't written" (refused && !(← System.FilePath.pathExists "/tmp/escape.py"))
   expectEq "safe paths" (["a/b.py", "../a", "/a", "a//b", "a/./b", ""].map Emit.safePath) [true, false, false, false, false, false]
   expectError "a node whose name isn't a file's name is refused"
@@ -491,7 +491,7 @@ def runReview : IO Unit := do
   for (name, fn) in [("run", "run_"), ("split", "split_"), ("default", "default_"), ("codec", "codec_"), ("json", "json_")] do
     expectEq s!"a node called {name} doesn't take a name the module has" ((named name).map (fun t => has t s!"def {fn}(input: int)")).toOption (some true)
   expectEq "two fields that would share a Python name, and one Python would mangle"
-    (Emit.pyFields (Fields.ofList [("class", .int), ("class_", .int), ("__x", .int), ("value", .int)]))
+    (Emit.Py.pyFields (Fields.ofList [("class", .int), ("class_", .int), ("__x", .int), ("value", .int)]))
     [("class", "class_"), ("class_", "class__"), ("__x", "f__x"), ("value", "value")]
   expectPy "a field is read by its Python name"
     (pyOf "{ class: Int, class_: Int, __x: Int }" "| Done { __x: Int }" "Done({ __x: in.class + in.class_ + in.__x })")

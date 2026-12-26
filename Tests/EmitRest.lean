@@ -202,11 +202,11 @@ def runMidReview : IO Unit := do
     ((casesOf runs).any (fun c => strOf c "name" == "broken-ask-inner" && strOf (valOf c "broken") "node" == "ask-inner"))
   expectEq "only a body is made once"
     (["src/p/bodies/f/ask.py", "src/p/bodies/f/__init__.py", "src/bodies/f.py", "tests/fixtures/bodies/nodes/a.json", "src/bodies/bodies/f/ask.py"].map
-      (fun p => (⟨p, ""⟩ : Emit.File).once))
+      (fun p => Emit.onceOf { package := "p" } p))
     [true, false, false, false, true]
   let bodies := graph [fnNode "a" "Int" "| Done" "Done"] [] |>.replace "\"name\":\"f\"" "\"name\":\"bodies\""
   expectEq "a flow called bodies has a module of another name"
-    ((loaded bodies).toOption.map (fun fs => fs.map Emit.flowModuleName)) (some ["bodies_flow"])
+    ((loaded bodies).toOption.map (fun fs => fs.map Emit.Py.flowModuleName)) (some ["bodies_flow"])
 
 def runScalars : IO Unit := do
   let ops ← flowsOf "examples/emitted/ops.json"
@@ -318,7 +318,7 @@ def acceptedBy (op : Flow.Op) : List (List Flow.Ty) :=
   match op.mono? with
   | some m => [m.args.map Flow.Base.ty]
   | none =>
-    let pool := Emit.probeTypes
+    let pool := Emit.Py.probeTypes
     let ok := fun (ts : List Flow.Ty) => (op.sig ts).toOption.isSome
     let pairs := pool.flatMap (fun a => pool.map (fun b => [a, b]))
     let triples := pairs.flatMap (fun ab => match op.expects none ab with
@@ -327,7 +327,7 @@ def acceptedBy (op : Flow.Op) : List (List Flow.Ty) :=
     (pool.map ([·])).filter ok ++ pairs.filter ok ++ triples.filter ok
 
 def hasPython (op : Flow.Op) (ts : List Flow.Ty) : Bool :=
-  (Emit.Op.python op ts (ts.map (fun _ => ({ expr := "x" } : Emit.Code)))).isSome
+  (Emit.Py.Op.python op ts (ts.map (fun _ => ({ expr := "x" } : Emit.Py.Code)))).isSome
 
 def runOps : IO Unit := do
   check "the pool has types every operation takes" (Flow.Op.all.all (fun op => !(acceptedBy op).isEmpty))
@@ -339,11 +339,11 @@ def runOps : IO Unit := do
     else lacking.map (fun ts => s!"{op.name} ({", ".intercalate (ts.map Flow.Ty.show)})"))
   expectEq "every operation has Python" without []
   check "no name of a flow takes the place of a function of the runtime"
-    (Emit.opFunctions.all (fun f => f.name.startsWith "_" || Emit.runtimeNames.contains f.name))
+    (Emit.Py.opFunctions.all (fun f => f.name.startsWith "_" || Emit.Py.runtimeNames.contains f.name))
   let ops ← flowsOf "examples/emitted/ops.json"
   let called := (ops.flatMap (fun f =>
-    f.nodes.flatMap (fun n => ((n.transform.map Emit.opsCalled).getD []) ++ ((n.ensures.map Emit.opsCalled).getD []))
-      ++ f.edges.flatMap (fun e => ((e.guard.map Emit.opsCalled).getD []) ++ Emit.opsCalled e.bind))).eraseDups
+    f.nodes.flatMap (fun n => ((n.transform.map Emit.Py.opsCalled).getD []) ++ ((n.ensures.map Emit.Py.opsCalled).getD []))
+      ++ f.edges.flatMap (fun e => ((e.guard.map Emit.Py.opsCalled).getD []) ++ Emit.Py.opsCalled e.bind))).eraseDups
   expectEq "every operation that has Python is called by a node of ops.json"
     ((Flow.Op.all.filter (fun op => (acceptedBy op).any (hasPython op) && !called.contains op)).map (·.name)) []
   let files := (Emit.package (← readFile "examples/emitted/ops.json") ops "ops" { package := "ops" } "sound").toOption.getD []
@@ -363,10 +363,10 @@ def shortCut : String :=
 
 def runProvided : IO Unit := do
   expectEq "every standard interface has a default, but locale's"
-    ((Flow.standardProvided.filter (fun d => (Emit.standardDefault d.name).isNone)).map (·.name))
+    ((Flow.standardProvided.filter (fun d => (Emit.Py.standardDefault d.name).isNone)).map (·.name))
     ["locale.upper", "locale.lower", "locale.compare"]
   expectEq "the standard set is read" Flow.standardProvided.length 17
-  expectEq "an interface's method is named after it" (Emit.providedFn "hash.sha256") "hash_sha256"
+  expectEq "an interface's method is named after it" (Emit.Py.providedFn "hash.sha256") "hash_sha256"
   -- The label
   let label ← flowsOf "examples/label.json"
   let pkg := Emit.package (← readFile "examples/label.json") label "label-file" { package := "label" } "sound"
@@ -490,7 +490,7 @@ def runNothingRefused : IO Unit := do
   let ops ← flowsOf "examples/emitted/ops.json"
   let long := (flowIn ops "ops").nodes.flatMap (fun n => n.examples.map (fun e => (e.1.toJson n.inTy).compress.length))
   check "an example of ops.json holds a number past Python's 4,300 digits" (long.any (· > 5000))
-  let said := match ((Emit.unsupported "x" : Emit.C Unit).run { names := [], used := [], hint := "" }).run {} with
+  let said := match ((Emit.Py.unsupported "x" : Emit.Py.C Unit).run { names := [], used := [], hint := "" }).run {} with
     | .error e => e
     | .ok _ => ""
   check "no message says can't yet: what is left is a fault in the generator, and says so"
