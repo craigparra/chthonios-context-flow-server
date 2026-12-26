@@ -59,9 +59,9 @@
    "name": "boundary-4",
    "in": {"corpus": "a"},
    "answers": {}},
-  {"rest": {"unanswered": "check-corpus", "input": {"corpus": "é ☃"}},
+  {"rest": {"unanswered": "check-corpus", "input": {"corpus": "é ☃é𝄞"}},
    "name": "boundary-5",
-   "in": {"corpus": "é ☃"},
+   "in": {"corpus": "é ☃é𝄞"},
    "answers": {}},
   {"rest":
    {"unanswered": "check-corpus",

@@ -28,13 +28,13 @@
    "edge": "say"},
   {"why": "boundary",
    "out":
-   {"value": {"words": ["é", "☃"], "separator": "\n", "joiner": " "},
+   {"value": {"words": ["é", "☃é𝄞"], "separator": "\n", "joiner": " "},
     "tag": "Pieces"},
    "next":
    {"node": "echo",
-    "input": {"words": ["é", "☃"], "separator": "\n", "joiner": " "}},
+    "input": {"words": ["é", "☃é𝄞"], "separator": "\n", "joiner": " "}},
    "name": "boundary-2",
-   "in": {"text": "é ☃", "separator": null, "delimiter": null},
+   "in": {"text": "é ☃é𝄞", "separator": null, "delimiter": null},
    "edge": "say"},
   {"why": "boundary",
    "out":
@@ -78,13 +78,13 @@
    "edge": "say"},
   {"why": "boundary",
    "out":
-   {"value": {"words": [""], "separator": "\n", "joiner": "é ☃"},
+   {"value": {"words": [""], "separator": "\n", "joiner": "é ☃é𝄞"},
     "tag": "Pieces"},
    "next":
    {"node": "echo",
-    "input": {"words": [""], "separator": "\n", "joiner": "é ☃"}},
+    "input": {"words": [""], "separator": "\n", "joiner": "é ☃é𝄞"}},
    "name": "boundary-7",
-   "in": {"text": "", "separator": null, "delimiter": "é ☃"},
+   "in": {"text": "", "separator": null, "delimiter": "é ☃é𝄞"},
    "edge": "say"},
   {"why": "boundary",
    "out":
@@ -124,13 +124,13 @@
    "edge": "say"},
   {"why": "boundary",
    "out":
-   {"value": {"words": [""], "separator": "é ☃", "joiner": " "},
+   {"value": {"words": [""], "separator": "é ☃é𝄞", "joiner": " "},
     "tag": "Pieces"},
    "next":
    {"node": "echo",
-    "input": {"words": [""], "separator": "é ☃", "joiner": " "}},
+    "input": {"words": [""], "separator": "é ☃é𝄞", "joiner": " "}},
    "name": "boundary-12",
-   "in": {"text": "", "separator": "é ☃", "delimiter": null},
+   "in": {"text": "", "separator": "é ☃é𝄞", "delimiter": null},
    "edge": "say"},
   {"why": "boundary",
    "out":

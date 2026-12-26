@@ -2,7 +2,7 @@
  {"regex.matches":
   [{"out": false, "in": {"text": "", "pattern": "[.](png|jpg)$"}},
    {"out": true, "in": {"text": "a", "pattern": "[.](png|jpg)$"}},
-   {"out": false, "in": {"text": "é ☃", "pattern": "[.](png|jpg)$"}},
+   {"out": false, "in": {"text": "é ☃é𝄞", "pattern": "[.](png|jpg)$"}},
    {"out": true,
     "in":
     {"text": "one[.](png|jpg)$[.](png|jpg)$two[.](png|jpg)$three",
@@ -48,7 +48,7 @@
     "ended": "label",
     "case": "Labelled"},
    "name": "boundary-2",
-   "in": {"name": "é ☃", "data": ""}},
+   "in": {"name": "é ☃é𝄞", "data": ""}},
   {"rest":
    {"value":
     {"key": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",

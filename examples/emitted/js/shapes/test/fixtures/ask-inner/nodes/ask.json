@@ -26,6 +26,6 @@
    "out": {"tag": "Yes"},
    "next": null,
    "name": "boundary-2",
-   "in": {"q": "é ☃"},
+   "in": {"q": "é ☃é𝄞"},
    "holds": true,
    "edge": null}]}

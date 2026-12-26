@@ -150,7 +150,9 @@
   {"why": "boundary",
    "out":
    {"value":
-    {"units": {"é ☃": 0, "a": 0, "": 0}, "total": "0.00", "due": "1970-01-01"},
+    {"units": {"é ☃é𝄞": 0, "a": 0, "": 0},
+     "total": "0.00",
+     "due": "1970-01-01"},
     "tag": "Priced"},
    "next": null,
    "name": "boundary-9",
@@ -160,13 +162,15 @@
     "lines":
     [{"sku": "", "quantity": 0, "price": "0"},
      {"sku": "a", "quantity": 0, "price": "0"},
-     {"sku": "é ☃", "quantity": 0, "price": "0"}],
+     {"sku": "é ☃é𝄞", "quantity": 0, "price": "0"}],
     "id": "00000000-0000-0000-0000-000000000000"},
    "edge": null},
   {"why": "boundary",
    "out":
    {"value":
-    {"units": {"é ☃": 65535, "": 65536}, "total": "0.00", "due": "1970-01-01"},
+    {"units": {"é ☃é𝄞": 65535, "": 65536},
+     "total": "0.00",
+     "due": "1970-01-01"},
     "tag": "Priced"},
    "next": null,
    "name": "boundary-10",
@@ -183,7 +187,7 @@
      {"sku": "", "quantity": 0, "price": "0.00"},
      {"sku": "", "quantity": 1, "price": "0"},
      {"sku": "", "quantity": 65535, "price": "0"},
-     {"sku": "é ☃", "quantity": 65535, "price": "0.00"}],
+     {"sku": "é ☃é𝄞", "quantity": 65535, "price": "0.00"}],
     "id": "00000000-0000-0000-0000-000000000000"},
    "edge": null},
   {"why": "boundary",
@@ -221,7 +225,9 @@
   {"why": "boundary",
    "out":
    {"value":
-    {"units": {"é ☃": 65535, "": 65536}, "total": "0.00", "due": "1970-09-12"},
+    {"units": {"é ☃é𝄞": 65535, "": 65536},
+     "total": "0.00",
+     "due": "1970-09-12"},
     "tag": "Priced"},
    "next": null,
    "name": "boundary-13",
@@ -238,6 +244,6 @@
      {"sku": "", "quantity": 0, "price": "0.00"},
      {"sku": "", "quantity": 1, "price": "0"},
      {"sku": "", "quantity": 65535, "price": "0"},
-     {"sku": "é ☃", "quantity": 65535, "price": "0.00"}],
+     {"sku": "é ☃é𝄞", "quantity": 65535, "price": "0.00"}],
     "id": "ffffffff-ffff-ffff-ffff-ffffffffffff"},
    "edge": null}]}

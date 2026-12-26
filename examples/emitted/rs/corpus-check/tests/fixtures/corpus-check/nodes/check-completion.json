@@ -20,10 +20,10 @@
    "in": {"results": [], "from": {"items": [], "check": "a"}},
    "edge": "summarise"},
   {"why": "boundary",
-   "out": {"value": {"name": "é ☃-final"}, "tag": "Summarise"},
-   "next": {"node": "summarise-check", "input": {"name": "é ☃-final"}},
+   "out": {"value": {"name": "é ☃é𝄞-final"}, "tag": "Summarise"},
+   "next": {"node": "summarise-check", "input": {"name": "é ☃é𝄞-final"}},
    "name": "boundary-2",
-   "in": {"results": [], "from": {"items": [], "check": "é ☃"}},
+   "in": {"results": [], "from": {"items": [], "check": "é ☃é𝄞"}},
    "edge": "summarise"},
   {"why": "boundary",
    "out":
@@ -66,10 +66,10 @@
    {"results": [],
     "from":
     {"items":
-     [{"value": {"id": "é ☃"}, "tag": "Claim"},
+     [{"value": {"id": "é ☃é𝄞"}, "tag": "Claim"},
       {"value": {"id": "one-final-finaltwo-finalthree"}, "tag": "Claim"},
       {"value": {"id": "a"}, "tag": "Unit"},
-      {"value": {"id": "é ☃"}, "tag": "Unit"},
+      {"value": {"id": "é ☃é𝄞"}, "tag": "Unit"},
       {"value": {"id": "one-final-finaltwo-finalthree"}, "tag": "Unit"}],
      "check": ""}},
    "edge": "summarise"},
@@ -85,10 +85,10 @@
    {"results": [],
     "from":
     {"items":
-     [{"value": {"id": "é ☃"}, "tag": "Claim"},
+     [{"value": {"id": "é ☃é𝄞"}, "tag": "Claim"},
       {"value": {"id": "one-final-finaltwo-finalthree"}, "tag": "Claim"},
       {"value": {"id": "a"}, "tag": "Unit"},
-      {"value": {"id": "é ☃"}, "tag": "Unit"},
+      {"value": {"id": "é ☃é𝄞"}, "tag": "Unit"},
       {"value": {"id": "one-final-finaltwo-finalthree"}, "tag": "Unit"}],
      "check": "one-final-finaltwo-finalthree"}},
    "edge": "summarise"},
@@ -118,7 +118,7 @@
     [{"value": {"verdict": {"tag": "Failed"}}, "tag": "Judged"},
      {"value": {"verdict": {"tag": "Unsure"}}, "tag": "Judged"},
      {"value": {"reason": "a"}, "tag": "Failed"},
-     {"value": {"reason": "é ☃"}, "tag": "Failed"},
+     {"value": {"reason": "é ☃é𝄞"}, "tag": "Failed"},
      {"value": {"reason": "one-final-finaltwo-finalthree"}, "tag": "Failed"}],
     "from": {"items": [], "check": ""}},
    "edge": "summarise"},
@@ -135,14 +135,14 @@
     [{"value": {"verdict": {"tag": "Failed"}}, "tag": "Judged"},
      {"value": {"verdict": {"tag": "Unsure"}}, "tag": "Judged"},
      {"value": {"reason": "a"}, "tag": "Failed"},
-     {"value": {"reason": "é ☃"}, "tag": "Failed"},
+     {"value": {"reason": "é ☃é𝄞"}, "tag": "Failed"},
      {"value": {"reason": "one-final-finaltwo-finalthree"}, "tag": "Failed"}],
     "from":
     {"items":
-     [{"value": {"id": "é ☃"}, "tag": "Claim"},
+     [{"value": {"id": "é ☃é𝄞"}, "tag": "Claim"},
       {"value": {"id": "one-final-finaltwo-finalthree"}, "tag": "Claim"},
       {"value": {"id": "a"}, "tag": "Unit"},
-      {"value": {"id": "é ☃"}, "tag": "Unit"},
+      {"value": {"id": "é ☃é𝄞"}, "tag": "Unit"},
       {"value": {"id": "one-final-finaltwo-finalthree"}, "tag": "Unit"}],
      "check": "one-final-finaltwo-finalthree"}},
    "edge": "summarise"}]}

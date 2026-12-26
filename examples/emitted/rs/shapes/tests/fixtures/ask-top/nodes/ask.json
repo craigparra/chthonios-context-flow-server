@@ -24,8 +24,8 @@
    "edge": null},
   {"why": "boundary",
    "out": {"tag": "Yes"},
-   "next": {"node": "ask-inner", "input": {"q": "é ☃"}},
+   "next": {"node": "ask-inner", "input": {"q": "é ☃é𝄞"}},
    "name": "boundary-2",
-   "in": {"q": "é ☃"},
+   "in": {"q": "é ☃é𝄞"},
    "holds": true,
    "edge": "go"}]}

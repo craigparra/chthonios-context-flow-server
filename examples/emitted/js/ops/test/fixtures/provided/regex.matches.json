@@ -7,10 +7,10 @@
  "cases":
  [{"name": "boundary-0", "in": {"text": "", "pattern": ""}},
   {"name": "boundary-1", "in": {"text": "", "pattern": "a"}},
-  {"name": "boundary-2", "in": {"text": "", "pattern": "é ☃"}},
+  {"name": "boundary-2", "in": {"text": "", "pattern": "é ☃é𝄞"}},
   {"name": "boundary-3", "in": {"text": "a", "pattern": ""}},
-  {"name": "boundary-4", "in": {"text": "é ☃", "pattern": ""}},
-  {"name": "boundary-5", "in": {"text": "é ☃", "pattern": "é ☃"}},
+  {"name": "boundary-4", "in": {"text": "é ☃é𝄞", "pattern": ""}},
+  {"name": "boundary-5", "in": {"text": "é ☃é𝄞", "pattern": "é ☃é𝄞"}},
   {"name": "boundary-6", "in": {"text": "", "pattern": "a+"}},
   {"name": "boundary-7", "in": {"text": "", "pattern": "(a)|(b)"}},
   {"name": "boundary-8", "in": {"text": "", "pattern": "("}},
@@ -26,8 +26,9 @@
   {"name": "boundary-18", "in": {"text": "(", "pattern": "a"}},
   {"name": "boundary-19", "in": {"text": "\\1", "pattern": "a"}},
   {"name": "boundary-20", "in": {"text": "[.](png|jpg)$", "pattern": "a"}},
-  {"name": "boundary-21", "in": {"text": "a+", "pattern": "é ☃"}},
-  {"name": "boundary-22", "in": {"text": "(a)|(b)", "pattern": "é ☃"}},
-  {"name": "boundary-23", "in": {"text": "(", "pattern": "é ☃"}},
-  {"name": "boundary-24", "in": {"text": "\\1", "pattern": "é ☃"}},
-  {"name": "boundary-25", "in": {"text": "[.](png|jpg)$", "pattern": "é ☃"}}]}
+  {"name": "boundary-21", "in": {"text": "a+", "pattern": "é ☃é𝄞"}},
+  {"name": "boundary-22", "in": {"text": "(a)|(b)", "pattern": "é ☃é𝄞"}},
+  {"name": "boundary-23", "in": {"text": "(", "pattern": "é ☃é𝄞"}},
+  {"name": "boundary-24", "in": {"text": "\\1", "pattern": "é ☃é𝄞"}},
+  {"name": "boundary-25",
+   "in": {"text": "[.](png|jpg)$", "pattern": "é ☃é𝄞"}}]}

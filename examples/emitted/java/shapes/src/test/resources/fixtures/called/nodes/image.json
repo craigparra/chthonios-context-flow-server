@@ -3,10 +3,10 @@
   "regex.matches":
   [{"out": true, "in": {"text": "", "pattern": "^a"}},
    {"out": false, "in": {"text": "a", "pattern": "^a"}},
-   {"out": true, "in": {"text": "é ☃", "pattern": "^a"}},
+   {"out": true, "in": {"text": "é ☃é𝄞", "pattern": "^a"}},
    {"out": false, "in": {"text": "", "pattern": "^p"}},
    {"out": true, "in": {"text": "a", "pattern": "^p"}},
-   {"out": false, "in": {"text": "é ☃", "pattern": "^p"}}]},
+   {"out": false, "in": {"text": "é ☃é𝄞", "pattern": "^p"}}]},
  "node": "image",
  "kind": "relation",
  "generated":
@@ -35,7 +35,7 @@
    "out": {"value": {"ok": true}, "tag": "Named"},
    "next": null,
    "name": "boundary-2",
-   "in": {"weight": 0, "parts": [], "name": "é ☃"},
+   "in": {"weight": 0, "parts": [], "name": "é ☃é𝄞"},
    "holds": true,
    "edge": "each-part"},
   {"why": "boundary",
@@ -49,7 +49,7 @@
    "out": {"value": {"ok": true}, "tag": "Named"},
    "next": null,
    "name": "boundary-4",
-   "in": {"weight": 0, "parts": ["", "a", "é ☃"], "name": ""},
+   "in": {"weight": 0, "parts": ["", "a", "é ☃é𝄞"], "name": ""},
    "holds": true,
    "edge": "each-part"},
   {"why": "boundary",
@@ -70,6 +70,6 @@
    "out": {"value": {"ok": false}, "tag": "Named"},
    "next": null,
    "name": "boundary-7",
-   "in": {"weight": -1, "parts": ["", "a", "é ☃"], "name": "é ☃"},
+   "in": {"weight": -1, "parts": ["", "a", "é ☃é𝄞"], "name": "é ☃é𝄞"},
    "holds": false,
    "edge": null}]}

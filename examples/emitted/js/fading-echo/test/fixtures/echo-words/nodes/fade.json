@@ -24,9 +24,10 @@
   {"why": "boundary",
    "out": {"value": {"seen": 0, "lines": [], "full": ""}, "tag": "Echoed"},
    "next":
-   {"node": "silent", "input": {"words": [], "separator": "", "joiner": "é ☃"}},
+   {"node": "silent",
+    "input": {"words": [], "separator": "", "joiner": "é ☃é𝄞"}},
    "name": "boundary-2",
-   "in": {"words": [], "separator": "", "joiner": "é ☃"},
+   "in": {"words": [], "separator": "", "joiner": "é ☃é𝄞"},
    "edge": "nothing-to-say"},
   {"why": "boundary",
    "out": {"value": {"seen": 0, "lines": [], "full": ""}, "tag": "Echoed"},
@@ -38,9 +39,10 @@
   {"why": "boundary",
    "out": {"value": {"seen": 0, "lines": [], "full": ""}, "tag": "Echoed"},
    "next":
-   {"node": "silent", "input": {"words": [], "separator": "é ☃", "joiner": ""}},
+   {"node": "silent",
+    "input": {"words": [], "separator": "é ☃é𝄞", "joiner": ""}},
    "name": "boundary-4",
-   "in": {"words": [], "separator": "é ☃", "joiner": ""},
+   "in": {"words": [], "separator": "é ☃é𝄞", "joiner": ""},
    "edge": "nothing-to-say"},
   {"why": "boundary",
    "out": {"value": {"seen": 1, "lines": [], "full": ""}, "tag": "Echoed"},
@@ -51,19 +53,25 @@
    "edge": "nothing-to-say"},
   {"why": "boundary",
    "out":
-   {"value": {"seen": 3, "lines": ["aé ☃", "a"], "full": "aé ☃"},
+   {"value": {"seen": 3, "lines": ["aé ☃é𝄞", "a"], "full": "aé ☃é𝄞"},
     "tag": "Echoed"},
-   "next": {"node": "join", "input": {"separator": "", "lines": ["aé ☃", "a"]}},
+   "next":
+   {"node": "join", "input": {"separator": "", "lines": ["aé ☃é𝄞", "a"]}},
    "name": "boundary-6",
-   "in": {"words": ["", "a", "é ☃"], "separator": "", "joiner": ""},
+   "in": {"words": ["", "a", "é ☃é𝄞"], "separator": "", "joiner": ""},
    "edge": "speak"},
   {"why": "boundary",
    "out":
-   {"value": {"seen": 3, "lines": ["é ☃aé ☃é ☃", "é ☃a"], "full": "é ☃aé ☃é ☃"},
+   {"value":
+    {"seen": 3,
+     "lines": ["é ☃é𝄞aé ☃é𝄞é ☃é𝄞", "é ☃é𝄞a"],
+     "full": "é ☃é𝄞aé ☃é𝄞é ☃é𝄞"},
     "tag": "Echoed"},
    "next":
    {"node": "join",
-    "input": {"separator": "é ☃", "lines": ["é ☃aé ☃é ☃", "é ☃a"]}},
+    "input":
+    {"separator": "é ☃é𝄞", "lines": ["é ☃é𝄞aé ☃é𝄞é ☃é𝄞", "é ☃é𝄞a"]}},
    "name": "boundary-7",
-   "in": {"words": ["", "a", "é ☃"], "separator": "é ☃", "joiner": "é ☃"},
+   "in":
+   {"words": ["", "a", "é ☃é𝄞"], "separator": "é ☃é𝄞", "joiner": "é ☃é𝄞"},
    "edge": "speak"}]}

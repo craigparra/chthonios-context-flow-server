@@ -2,15 +2,16 @@
  {"regex.replace":
   [{"out": "a", "in": {"text": "", "replacement": "-", "pattern": ""}},
    {"out": "", "in": {"text": "a", "replacement": "-", "pattern": ""}},
-   {"out": "é ☃", "in": {"text": "é ☃", "replacement": "-", "pattern": ""}},
+   {"out": "é ☃é𝄞",
+    "in": {"text": "é ☃é𝄞", "replacement": "-", "pattern": ""}},
    {"out": "a",
     "in": {"text": "one--two-three", "replacement": "-", "pattern": ""}},
    {"out": "",
     "in": {"text": "onetrtrtwotrthree", "replacement": "-", "pattern": ""}},
-   {"out": "é ☃",
+   {"out": "é ☃é𝄞",
     "in": {"text": "onesvsvtwosvthree", "replacement": "-", "pattern": ""}},
    {"out": "a", "in": {"text": "", "replacement": "-", "pattern": "a"}},
-   {"out": "a", "in": {"text": "", "replacement": "-", "pattern": "é ☃"}},
+   {"out": "a", "in": {"text": "", "replacement": "-", "pattern": "é ☃é𝄞"}},
    {"out": "a",
     "in": {"text": "", "replacement": "-", "pattern": "one--two-three"}},
    {"out": "a",
@@ -25,40 +26,40 @@
   "regex.matches":
   [{"out": true, "in": {"text": "", "pattern": ""}},
    {"out": false, "in": {"text": "a", "pattern": ""}},
-   {"out": true, "in": {"text": "é ☃", "pattern": ""}},
+   {"out": true, "in": {"text": "é ☃é𝄞", "pattern": ""}},
    {"out": false, "in": {"text": "one--two-three", "pattern": ""}},
    {"out": true, "in": {"text": "onetrtrtwotrthree", "pattern": ""}},
    {"out": false, "in": {"text": "onesvsvtwosvthree", "pattern": ""}},
    {"out": true, "in": {"text": "", "pattern": "a"}},
-   {"out": false, "in": {"text": "", "pattern": "é ☃"}},
+   {"out": false, "in": {"text": "", "pattern": "é ☃é𝄞"}},
    {"out": true, "in": {"text": "", "pattern": "one--two-three"}},
    {"out": false, "in": {"text": "", "pattern": "onetrtrtwotrthree"}},
    {"out": true, "in": {"text": "", "pattern": "onesvsvtwosvthree"}},
    {"out": false,
     "in": {"text": "onesvsvtwosvthree", "pattern": "onesvsvtwosvthree"}}],
   "locale.upper":
-  [{"out": "é ☃", "in": {"text": "", "locale": "tr"}},
+  [{"out": "é ☃é𝄞", "in": {"text": "", "locale": "tr"}},
    {"out": "a", "in": {"text": "a", "locale": "tr"}},
-   {"out": "", "in": {"text": "é ☃", "locale": "tr"}},
-   {"out": "é ☃", "in": {"text": "one--two-three", "locale": "tr"}},
+   {"out": "", "in": {"text": "é ☃é𝄞", "locale": "tr"}},
+   {"out": "é ☃é𝄞", "in": {"text": "one--two-three", "locale": "tr"}},
    {"out": "a", "in": {"text": "onetrtrtwotrthree", "locale": "tr"}},
    {"out": "", "in": {"text": "onesvsvtwosvthree", "locale": "tr"}}],
   "locale.lower":
   [{"out": "", "in": {"text": "", "locale": "tr"}},
-   {"out": "é ☃", "in": {"text": "a", "locale": "tr"}},
-   {"out": "a", "in": {"text": "é ☃", "locale": "tr"}},
+   {"out": "é ☃é𝄞", "in": {"text": "a", "locale": "tr"}},
+   {"out": "a", "in": {"text": "é ☃é𝄞", "locale": "tr"}},
    {"out": "", "in": {"text": "one--two-three", "locale": "tr"}},
-   {"out": "é ☃", "in": {"text": "onetrtrtwotrthree", "locale": "tr"}},
+   {"out": "é ☃é𝄞", "in": {"text": "onetrtrtwotrthree", "locale": "tr"}},
    {"out": "a", "in": {"text": "onesvsvtwosvthree", "locale": "tr"}}],
   "locale.compare":
   [{"out": 1, "in": {"locale": "sv", "b": "", "a": ""}},
    {"out": 0, "in": {"locale": "sv", "b": "", "a": "a"}},
-   {"out": -1, "in": {"locale": "sv", "b": "", "a": "é ☃"}},
+   {"out": -1, "in": {"locale": "sv", "b": "", "a": "é ☃é𝄞"}},
    {"out": 1, "in": {"locale": "sv", "b": "", "a": "one--two-three"}},
    {"out": 0, "in": {"locale": "sv", "b": "", "a": "onetrtrtwotrthree"}},
    {"out": -1, "in": {"locale": "sv", "b": "", "a": "onesvsvtwosvthree"}},
    {"out": -1, "in": {"locale": "sv", "b": "a", "a": ""}},
-   {"out": -1, "in": {"locale": "sv", "b": "é ☃", "a": ""}},
+   {"out": -1, "in": {"locale": "sv", "b": "é ☃é𝄞", "a": ""}},
    {"out": -1, "in": {"locale": "sv", "b": "one--two-three", "a": ""}},
    {"out": -1, "in": {"locale": "sv", "b": "onetrtrtwotrthree", "a": ""}},
    {"out": -1, "in": {"locale": "sv", "b": "onesvsvtwosvthree", "a": ""}},
@@ -77,7 +78,7 @@
  [{"why": "boundary",
    "out":
    {"value":
-    {"up": "é ☃", "swapped": "a", "order": 1, "found": true, "down": ""},
+    {"up": "é ☃é𝄞", "swapped": "a", "order": 1, "found": true, "down": ""},
     "tag": "TextsCalled"},
    "next": null,
    "name": "boundary-0",
@@ -86,7 +87,7 @@
   {"why": "boundary",
    "out":
    {"value":
-    {"up": "a", "swapped": "", "order": 0, "found": false, "down": "é ☃"},
+    {"up": "a", "swapped": "", "order": 0, "found": false, "down": "é ☃é𝄞"},
     "tag": "TextsCalled"},
    "next": null,
    "name": "boundary-1",
@@ -95,16 +96,16 @@
   {"why": "boundary",
    "out":
    {"value":
-    {"up": "", "swapped": "é ☃", "order": -1, "found": true, "down": "a"},
+    {"up": "", "swapped": "é ☃é𝄞", "order": -1, "found": true, "down": "a"},
     "tag": "TextsCalled"},
    "next": null,
    "name": "boundary-2",
-   "in": {"t": "é ☃", "p": ""},
+   "in": {"t": "é ☃é𝄞", "p": ""},
    "edge": null},
   {"why": "boundary",
    "out":
    {"value":
-    {"up": "é ☃", "swapped": "a", "order": 1, "found": false, "down": ""},
+    {"up": "é ☃é𝄞", "swapped": "a", "order": 1, "found": false, "down": ""},
     "tag": "TextsCalled"},
    "next": null,
    "name": "boundary-3",
@@ -113,7 +114,7 @@
   {"why": "boundary",
    "out":
    {"value":
-    {"up": "a", "swapped": "", "order": 0, "found": true, "down": "é ☃"},
+    {"up": "a", "swapped": "", "order": 0, "found": true, "down": "é ☃é𝄞"},
     "tag": "TextsCalled"},
    "next": null,
    "name": "boundary-4",
@@ -122,7 +123,7 @@
   {"why": "boundary",
    "out":
    {"value":
-    {"up": "", "swapped": "é ☃", "order": -1, "found": false, "down": "a"},
+    {"up": "", "swapped": "é ☃é𝄞", "order": -1, "found": false, "down": "a"},
     "tag": "TextsCalled"},
    "next": null,
    "name": "boundary-5",
@@ -131,7 +132,7 @@
   {"why": "boundary",
    "out":
    {"value":
-    {"up": "é ☃", "swapped": "a", "order": -1, "found": true, "down": ""},
+    {"up": "é ☃é𝄞", "swapped": "a", "order": -1, "found": true, "down": ""},
     "tag": "TextsCalled"},
    "next": null,
    "name": "boundary-6",
@@ -140,16 +141,16 @@
   {"why": "boundary",
    "out":
    {"value":
-    {"up": "é ☃", "swapped": "a", "order": -1, "found": false, "down": ""},
+    {"up": "é ☃é𝄞", "swapped": "a", "order": -1, "found": false, "down": ""},
     "tag": "TextsCalled"},
    "next": null,
    "name": "boundary-7",
-   "in": {"t": "", "p": "é ☃"},
+   "in": {"t": "", "p": "é ☃é𝄞"},
    "edge": null},
   {"why": "boundary",
    "out":
    {"value":
-    {"up": "é ☃", "swapped": "a", "order": -1, "found": true, "down": ""},
+    {"up": "é ☃é𝄞", "swapped": "a", "order": -1, "found": true, "down": ""},
     "tag": "TextsCalled"},
    "next": null,
    "name": "boundary-8",
@@ -158,7 +159,7 @@
   {"why": "boundary",
    "out":
    {"value":
-    {"up": "é ☃", "swapped": "a", "order": -1, "found": false, "down": ""},
+    {"up": "é ☃é𝄞", "swapped": "a", "order": -1, "found": false, "down": ""},
     "tag": "TextsCalled"},
    "next": null,
    "name": "boundary-9",
@@ -167,7 +168,7 @@
   {"why": "boundary",
    "out":
    {"value":
-    {"up": "é ☃", "swapped": "a", "order": -1, "found": true, "down": ""},
+    {"up": "é ☃é𝄞", "swapped": "a", "order": -1, "found": true, "down": ""},
     "tag": "TextsCalled"},
    "next": null,
    "name": "boundary-10",

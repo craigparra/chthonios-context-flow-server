@@ -44,10 +44,10 @@
    "in": {"o": null, "c": {"value": {"t": "a"}, "tag": "Blue"}},
    "edge": null},
   {"why": "boundary",
-   "out": {"value": {"o": -1, "n": 3, "label": "é ☃"}, "tag": "Matching"},
+   "out": {"value": {"o": -1, "n": 6, "label": "é ☃é𝄞"}, "tag": "Matching"},
    "next": null,
    "name": "boundary-6",
-   "in": {"o": null, "c": {"value": {"t": "é ☃"}, "tag": "Blue"}},
+   "in": {"o": null, "c": {"value": {"t": "é ☃é𝄞"}, "tag": "Blue"}},
    "edge": null},
   {"why": "boundary",
    "out":

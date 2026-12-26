@@ -60,7 +60,7 @@
    "out":
    {"value":
     {"unique": [],
-     "ts": ["", "a", "é ☃"],
+     "ts": ["", "a", "é ☃é𝄞"],
      "has": false,
      "fs": [],
      "ds": [],
@@ -68,7 +68,7 @@
     "tag": "Sorts"},
    "next": null,
    "name": "boundary-2",
-   "in": {"ts": ["", "a", "é ☃"], "fs": [], "ds": []},
+   "in": {"ts": ["", "a", "é ☃é𝄞"], "fs": [], "ds": []},
    "edge": null},
   {"why": "boundary",
    "out":
@@ -170,7 +170,7 @@
    "out":
    {"value":
     {"unique": ["0.5", "-0.5", "2.50", "0.01", "0.00"],
-     "ts": ["", "a", "é ☃"],
+     "ts": ["", "a", "é ☃é𝄞"],
      "has": false,
      "fs":
      ["-Infinity",
@@ -186,7 +186,7 @@
    "next": null,
    "name": "boundary-9",
    "in":
-   {"ts": ["", "a", "é ☃"],
+   {"ts": ["", "a", "é ☃é𝄞"],
     "fs":
     [-1,
      "Infinity",

@@ -48,7 +48,7 @@ partial def boundary (literals : List String) (t : Ty) (ints : List Int := []) :
   match t with
   | .bool => [.bool true, .bool false]
   | .int => [.int 0, .int 1, .int (-1)] ++ ints.map Value.int
-  | .text => [.text "", .text "a", .text "é ☃"] ++ literals.map (fun l => .text s!"one{l}{l}two{l}three")
+  | .text => [.text "", .text "a", .text "é ☃é𝄞"] ++ literals.map (fun l => .text s!"one{l}{l}two{l}three")
   | .list et =>
     let es := boundary literals et ints
     ([Value.listOf []] ++ (es.take 1).map (fun e => Value.listOf [e])

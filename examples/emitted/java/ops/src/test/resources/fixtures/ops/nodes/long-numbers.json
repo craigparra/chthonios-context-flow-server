@@ -139,7 +139,7 @@
     "tag": "LongNumbers"},
    "next": null,
    "name": "boundary-2",
-   "in": {"t": "é ☃"},
+   "in": {"t": "é ☃é𝄞"},
    "edge": null},
   {"why": "boundary",
    "out":

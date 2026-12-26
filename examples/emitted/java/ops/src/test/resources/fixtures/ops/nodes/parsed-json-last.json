@@ -121,7 +121,7 @@
    "out": {"value": {"same": false, "j": null}, "tag": "ParsedJsonLast"},
    "next": null,
    "name": "boundary-2",
-   "in": {"t": "é ☃"},
+   "in": {"t": "é ☃é𝄞"},
    "edge": null},
   {"why": "boundary",
    "out": {"value": {"same": false, "j": null}, "tag": "ParsedJsonLast"},

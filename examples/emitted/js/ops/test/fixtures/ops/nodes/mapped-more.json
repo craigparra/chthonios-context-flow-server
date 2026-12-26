@@ -179,7 +179,7 @@
     "es":
     [{"value": "", "key": 0},
      {"value": "a", "key": 0},
-     {"value": "é ☃", "key": 0},
+     {"value": "é ☃é𝄞", "key": 0},
      {"value": "onenone therenone theretwonone therethree", "key": 0},
      {"value": "onenone therenone theretwonone therethree", "key": -1}]},
    "edge": null},
@@ -204,7 +204,7 @@
     "es":
     [{"value": "", "key": 0},
      {"value": "a", "key": 0},
-     {"value": "é ☃", "key": 0},
+     {"value": "é ☃é𝄞", "key": 0},
      {"value": "onenone therenone theretwonone therethree", "key": 0},
      {"value": "onenone therenone theretwonone therethree", "key": -1}]},
    "edge": null}]}

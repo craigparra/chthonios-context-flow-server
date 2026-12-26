@@ -2,12 +2,12 @@
  {"shapes.weight":
   [{"out": 1, "in": {"name": "a.png"}},
    {"out": 1, "in": {"name": "a"}},
-   {"out": 1, "in": {"name": "é ☃"}},
+   {"out": 1, "in": {"name": "é ☃é𝄞"}},
    {"out": 1, "in": {"name": "onepng$png$twopng$three"}}],
   "regex.matches":
   [{"out": true, "in": {"text": "a.png", "pattern": "png$"}},
    {"out": true, "in": {"text": "a", "pattern": "png$"}},
-   {"out": true, "in": {"text": "é ☃", "pattern": "png$"}},
+   {"out": true, "in": {"text": "é ☃é𝄞", "pattern": "png$"}},
    {"out": true, "in": {"text": "onepng$png$twopng$three", "pattern": "png$"}},
    {"out": false, "in": {"text": "b", "pattern": "png$"}}]},
  "node": "look",
@@ -42,11 +42,11 @@
    "in": {"parts": [], "name": "a"},
    "edge": "is-image"},
   {"why": "boundary",
-   "out": {"value": {"parts": [], "name": "é ☃"}, "tag": "Seen"},
+   "out": {"value": {"parts": [], "name": "é ☃é𝄞"}, "tag": "Seen"},
    "next":
-   {"node": "image", "input": {"weight": 1, "parts": [], "name": "é ☃"}},
+   {"node": "image", "input": {"weight": 1, "parts": [], "name": "é ☃é𝄞"}},
    "name": "boundary-2",
-   "in": {"parts": [], "name": "é ☃"},
+   "in": {"parts": [], "name": "é ☃é𝄞"},
    "edge": "is-image"},
   {"why": "boundary",
    "out":
@@ -67,7 +67,7 @@
    "out": {"tag": "Skipped"},
    "next": null,
    "name": "boundary-5",
-   "in": {"parts": ["", "a", "é ☃"], "name": ""},
+   "in": {"parts": ["", "a", "é ☃é𝄞"], "name": ""},
    "edge": null},
   {"why": "boundary",
    "out": {"tag": "Skipped"},

@@ -25,9 +25,9 @@
    "edge": "to-split"},
   {"why": "boundary",
    "out":
-   {"value": {"value": 3, "class_": 1, "class": 3, "__x": 2}, "tag": "Go"},
+   {"value": {"value": 3, "class_": 1, "class": 6, "__x": 2}, "tag": "Go"},
    "next":
-   {"node": "split", "input": {"value": 3, "class_": 1, "class": 3, "__x": 2}},
+   {"node": "split", "input": {"value": 3, "class_": 1, "class": 6, "__x": 2}},
    "name": "boundary-2",
-   "in": "é ☃",
+   "in": "é ☃é𝄞",
    "edge": "to-split"}]}

@@ -16,9 +16,11 @@
    "name": "boundary-1",
    "in": {"text": "a", "separator": null, "delimiter": null}},
   {"rest":
-   {"value": {"text": "é ☃\né", "lines": 2}, "ended": "echo", "case": "Spoken"},
+   {"value": {"text": "é ☃é𝄞\né", "lines": 2},
+    "ended": "echo",
+    "case": "Spoken"},
    "name": "boundary-2",
-   "in": {"text": "é ☃", "separator": null, "delimiter": null}},
+   "in": {"text": "é ☃é𝄞", "separator": null, "delimiter": null}},
   {"rest":
    {"value": {"text": "one  two three\none  two\none", "lines": 3},
     "ended": "echo",
@@ -42,10 +44,10 @@
    "name": "boundary-6",
    "in": {"text": "", "separator": null, "delimiter": "a"}},
   {"rest":
-   {"input": {"words": [""], "separator": "\n", "joiner": "é ☃"},
+   {"input": {"words": [""], "separator": "\n", "joiner": "é ☃é𝄞"},
     "handedOff": "silent"},
    "name": "boundary-7",
-   "in": {"text": "", "separator": null, "delimiter": "é ☃"}},
+   "in": {"text": "", "separator": null, "delimiter": "é ☃é𝄞"}},
   {"rest":
    {"input": {"words": [""], "separator": "\n", "joiner": "one  two three"},
     "handedOff": "silent"},
@@ -67,10 +69,10 @@
    "name": "boundary-11",
    "in": {"text": "", "separator": "a", "delimiter": null}},
   {"rest":
-   {"input": {"words": [""], "separator": "é ☃", "joiner": " "},
+   {"input": {"words": [""], "separator": "é ☃é𝄞", "joiner": " "},
     "handedOff": "silent"},
    "name": "boundary-12",
-   "in": {"text": "", "separator": "é ☃", "delimiter": null}},
+   "in": {"text": "", "separator": "é ☃é𝄞", "delimiter": null}},
   {"rest":
    {"input": {"words": [""], "separator": "one  two three", "joiner": " "},
     "handedOff": "silent"},

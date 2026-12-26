@@ -35,11 +35,11 @@
    "out": {"value": 0, "tag": "Done"},
    "next": null,
    "name": "boundary-4",
-   "in": {"s": "é ☃", "n": 0},
+   "in": {"s": "é ☃é𝄞", "n": 0},
    "edge": null},
   {"why": "boundary",
    "out": {"value": -1, "tag": "Done"},
    "next": null,
    "name": "boundary-5",
-   "in": {"s": "é ☃", "n": -1},
+   "in": {"s": "é ☃é𝄞", "n": -1},
    "edge": null}]}

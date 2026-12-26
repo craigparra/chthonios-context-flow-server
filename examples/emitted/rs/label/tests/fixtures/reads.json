@@ -7,7 +7,7 @@
  [{"refused": true,
    "node": "label",
    "name": "label-file-label-0",
-   "json": {"name": "é ☃"},
+   "json": {"name": "é ☃é𝄞"},
    "flow": "label-file"},
   {"refused": true,
    "node": "label",

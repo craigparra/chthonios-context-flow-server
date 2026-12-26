@@ -2,7 +2,7 @@
  {"shapes.weight":
   [{"out": 0, "in": {"name": ""}},
    {"out": 1, "in": {"name": "a"}},
-   {"out": 0, "in": {"name": "é ☃"}}]},
+   {"out": 0, "in": {"name": "é ☃é𝄞"}}]},
  "generated":
  {"note": "Change the flow or the binding, and emit again.",
   "graph": "b68bb01ee9813bf0f74addb1b516fbd035c6284c43908493e340bec0fb727226",
@@ -19,7 +19,7 @@
    "in": {"weight": 0, "name": "a"}},
   {"rest": {"value": {"weight": 0}, "ended": "a", "case": "Weighed"},
    "name": "boundary-2",
-   "in": {"weight": 0, "name": "é ☃"}},
+   "in": {"weight": 0, "name": "é ☃é𝄞"}},
   {"rest": {"value": {"weight": 1}, "ended": "a", "case": "Weighed"},
    "name": "boundary-3",
    "in": {"weight": 1, "name": ""}},
@@ -28,7 +28,7 @@
    "in": {"weight": -1, "name": ""}},
   {"rest": {"value": {"weight": -1}, "ended": "a", "case": "Weighed"},
    "name": "boundary-5",
-   "in": {"weight": -1, "name": "é ☃"}},
+   "in": {"weight": -1, "name": "é ☃é𝄞"}},
   {"rest": {"unanswered": "shapes.weight", "node": "a", "in": {"name": ""}},
    "provided": {},
    "name": "no-answers",

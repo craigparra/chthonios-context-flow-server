@@ -475,6 +475,12 @@ class ReadTest(unittest.TestCase):
     def test_ops_jsons_in_3(self) -> None:
         self.check("ops-jsons-in-3")
 
+    def test_ops_jsons_in_4(self) -> None:
+        self.check("ops-jsons-in-4")
+
+    def test_ops_jsons_in_5(self) -> None:
+        self.check("ops-jsons-in-5")
+
     def test_ops_mapped_0(self) -> None:
         self.check("ops-mapped-0")
 

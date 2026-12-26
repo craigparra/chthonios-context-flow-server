@@ -7,4 +7,4 @@
  "cases":
  [{"name": "boundary-0", "in": {"text": "", "locale": ""}},
   {"name": "boundary-1", "in": {"text": "a", "locale": ""}},
-  {"name": "boundary-2", "in": {"text": "é ☃", "locale": ""}}]}
+  {"name": "boundary-2", "in": {"text": "é ☃é𝄞", "locale": ""}}]}

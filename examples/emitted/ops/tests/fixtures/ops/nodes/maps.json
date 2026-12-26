@@ -31,10 +31,11 @@
    "edge": null},
   {"why": "boundary",
    "out":
-   {"value": {"same": false, "a": {"é ☃": -1, "a": 1, "": 0}}, "tag": "Maps"},
+   {"value": {"same": false, "a": {"é ☃é𝄞": -1, "a": 1, "": 0}},
+    "tag": "Maps"},
    "next": null,
    "name": "boundary-2",
-   "in": {"b": {}, "a": {"é ☃": -1, "a": 1, "": 0}},
+   "in": {"b": {}, "a": {"é ☃é𝄞": -1, "a": 1, "": 0}},
    "edge": null},
   {"why": "boundary",
    "out": {"value": {"same": false, "a": {}}, "tag": "Maps"},
@@ -46,12 +47,13 @@
    "out": {"value": {"same": false, "a": {}}, "tag": "Maps"},
    "next": null,
    "name": "boundary-4",
-   "in": {"b": {"é ☃": -1, "a": 1, "": 0}, "a": {}},
+   "in": {"b": {"é ☃é𝄞": -1, "a": 1, "": 0}, "a": {}},
    "edge": null},
   {"why": "boundary",
    "out":
-   {"value": {"same": true, "a": {"é ☃": -1, "a": 1, "": 0}}, "tag": "Maps"},
+   {"value": {"same": true, "a": {"é ☃é𝄞": -1, "a": 1, "": 0}}, "tag": "Maps"},
    "next": null,
    "name": "boundary-5",
-   "in": {"b": {"é ☃": -1, "a": 1, "": 0}, "a": {"é ☃": -1, "a": 1, "": 0}},
+   "in":
+   {"b": {"é ☃é𝄞": -1, "a": 1, "": 0}, "a": {"é ☃é𝄞": -1, "a": 1, "": 0}},
    "edge": null}]}

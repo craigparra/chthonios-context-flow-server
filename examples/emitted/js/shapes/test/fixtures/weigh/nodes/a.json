@@ -2,7 +2,7 @@
  {"shapes.weight":
   [{"out": 0, "in": {"name": ""}},
    {"out": 1, "in": {"name": "a"}},
-   {"out": 0, "in": {"name": "é ☃"}}]},
+   {"out": 0, "in": {"name": "é ☃é𝄞"}}]},
  "node": "a",
  "generated":
  {"note": "Change the flow or the binding, and emit again.",
@@ -28,7 +28,7 @@
    "out": {"value": {"weight": 0}, "tag": "Weighed"},
    "next": null,
    "name": "boundary-2",
-   "in": {"weight": 0, "name": "é ☃"},
+   "in": {"weight": 0, "name": "é ☃é𝄞"},
    "edge": null},
   {"why": "boundary",
    "out": {"value": {"weight": 1}, "tag": "Weighed"},
@@ -46,5 +46,5 @@
    "out": {"value": {"weight": -1}, "tag": "Weighed"},
    "next": null,
    "name": "boundary-5",
-   "in": {"weight": -1, "name": "é ☃"},
+   "in": {"weight": -1, "name": "é ☃é𝄞"},
    "edge": null}]}

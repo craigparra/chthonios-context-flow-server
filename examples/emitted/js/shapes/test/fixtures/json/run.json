@@ -17,7 +17,7 @@
    "answers": {}},
   {"rest": {"value": ["a", "b"], "ended": "split", "case": "Parts"},
    "name": "boundary-2",
-   "in": "é ☃",
+   "in": "é ☃é𝄞",
    "answers": {}},
   {"rest": {"value": ["a", "b"], "ended": "split", "case": "Parts"},
    "name": "boundary-3",

@@ -323,7 +323,8 @@ def runFixtureTests : IO Unit := do
   expectEq "split-text has the text with the delimiter twice running, and the empty word it leaves"
     (twice.map (fun c => (valOf (valOf (valOf c "out") "value") "words").compress))
     ["[\"one\",\"\",\"two\",\"three\"]"]
-  check "and a text outside ASCII" ((casesOf split).any (fun c => strOf (valOf c "in") "text" == "é ☃"))
+  check "and a text outside ASCII, with a combining mark and a character beyond U+FFFF"
+    ((casesOf split).any (fun c => strOf (valOf c "in") "text" == "é ☃é𝄞"))
   -- Every expected value is what the commands give.
   for (f, n, fx) in [(words, "fade", fade), (text, "split-text", split)] do
     for c in casesOf fx do

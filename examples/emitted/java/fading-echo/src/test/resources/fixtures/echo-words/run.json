@@ -17,32 +17,35 @@
    "name": "boundary-1",
    "in": {"words": [], "separator": "", "joiner": "a"}},
   {"rest":
-   {"input": {"words": [], "separator": "", "joiner": "é ☃"},
+   {"input": {"words": [], "separator": "", "joiner": "é ☃é𝄞"},
     "handedOff": "silent"},
    "name": "boundary-2",
-   "in": {"words": [], "separator": "", "joiner": "é ☃"}},
+   "in": {"words": [], "separator": "", "joiner": "é ☃é𝄞"}},
   {"rest":
    {"input": {"words": [], "separator": "a", "joiner": ""},
     "handedOff": "silent"},
    "name": "boundary-3",
    "in": {"words": [], "separator": "a", "joiner": ""}},
   {"rest":
-   {"input": {"words": [], "separator": "é ☃", "joiner": ""},
+   {"input": {"words": [], "separator": "é ☃é𝄞", "joiner": ""},
     "handedOff": "silent"},
    "name": "boundary-4",
-   "in": {"words": [], "separator": "é ☃", "joiner": ""}},
+   "in": {"words": [], "separator": "é ☃é𝄞", "joiner": ""}},
   {"rest":
    {"input": {"words": [""], "separator": "", "joiner": ""},
     "handedOff": "silent"},
    "name": "boundary-5",
    "in": {"words": [""], "separator": "", "joiner": ""}},
   {"rest":
-   {"value": {"text": "aé ☃a", "lines": 2}, "ended": "join", "case": "Spoken"},
+   {"value": {"text": "aé ☃é𝄞a", "lines": 2},
+    "ended": "join",
+    "case": "Spoken"},
    "name": "boundary-6",
-   "in": {"words": ["", "a", "é ☃"], "separator": "", "joiner": ""}},
+   "in": {"words": ["", "a", "é ☃é𝄞"], "separator": "", "joiner": ""}},
   {"rest":
-   {"value": {"text": "é ☃aé ☃é ☃é ☃é ☃a", "lines": 2},
+   {"value": {"text": "é ☃é𝄞aé ☃é𝄞é ☃é𝄞é ☃é𝄞é ☃é𝄞a", "lines": 2},
     "ended": "join",
     "case": "Spoken"},
    "name": "boundary-7",
-   "in": {"words": ["", "a", "é ☃"], "separator": "é ☃", "joiner": "é ☃"}}]}
+   "in":
+   {"words": ["", "a", "é ☃é𝄞"], "separator": "é ☃é𝄞", "joiner": "é ☃é𝄞"}}]}
