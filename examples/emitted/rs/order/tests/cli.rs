@@ -95,6 +95,29 @@ fn check(entry: Entry, case: &json::Value) -> Result<(), String> {
     Ok(())
 }
 
+/// What every command refuses, as Lean lists it in the command's fixture. Given a refusal's arguments and its
+/// standard input, which is none where it is null, the command gives the exit code listed, writes nothing to
+/// standard output, and says something on standard error. A fixture that lists no refusal fails.
+fn listed(path: &str, entry: Entry) {
+    let file = common::fixture(path);
+    let listed = part(&file, "refusals").as_array().cloned().unwrap_or_default();
+    assert!(!listed.is_empty(), "{} lists no refusal", path);
+    let mut failed = Vec::new();
+    for case in listed.iter() {
+        let name = part(case, "name").as_str().unwrap_or("?");
+        let args: Vec<&str> = part(case, "args").as_array().map(|args| args.iter().filter_map(|argument| argument.as_str()).collect()).unwrap_or_default();
+        let (code, out, err) = call(entry, &args, part(case, "stdin").as_str().unwrap_or("").as_bytes());
+        if part(case, "exit").text() != code.to_string() {
+            failed.push(format!("{}, refusal {}: the exit code is {}, not {}: {}", path, name, code, part(case, "exit").text(), shown(&err)));
+        } else if !out.is_empty() {
+            failed.push(format!("{}, refusal {}: it wrote {:?}, and should write nothing", path, name, shown(&out)));
+        } else if err.is_empty() {
+            failed.push(format!("{}, refusal {}: it said nothing on standard error", path, name));
+        }
+    }
+    assert!(failed.is_empty(), "\n{}\n", failed.join("\n"));
+}
+
 /// What every command does with its arguments: it says how it is used, with each switch, and it refuses what it
 /// can't take with the exit code for it and one message, never with a panic. `other` is arguments that give a field
 /// of the input, where the command has any: `--json` and `--input` take none beside them.
@@ -128,7 +151,8 @@ fn arguments(entry: Entry, switches: &[&str], other: &[&str]) {
         assert!(!err.is_empty() && !shown(&err).contains("panicked"), "{:?}: {}", args, shown(&err));
     }
     // An input that can't be the flow's: 3, with one line that starts with the command's name, and nothing written.
-    // The last four are numbers a request may not hold: an exponent of five digits, and more than 4,300 digits.
+    // The last five are numbers a request may not hold: an exponent of five digits, and a whole number of more than
+    // 4,300 digits.
     let long = format!("[{}]", "9".repeat(4301));
     let refused: [(&[&str], &[u8], &str); 9] = [(&["--json"], b"{", ""), (&["--json"], b"\xff", ""), (&["--json"], b"", ""), (&["--json"], b"{} {}", ""),
         (&["--json", "--json"], b"[1e2000000]", "for a request"), (&["--json"], b"[1e10000]", "for a request"),
@@ -141,8 +165,9 @@ fn arguments(entry: Entry, switches: &[&str], other: &[&str]) {
         assert!(said.ends_with('\n') && said.trim_end_matches('\n').lines().count() == 1 && said.contains(": "), "{:?}: {}", args, said);
         assert!(said.trim_end().ends_with(word), "{:?} with {:?}: {}", args, shown(stdin).chars().take(40).collect::<String>(), said);
     }
-    // A number within a request's limits isn't refused for its size.
-    let (_, _, err) = call(entry, &["--json"], format!("[1e9999, {}]", "9".repeat(4300)).as_bytes());
+    // A number within a request's limits isn't refused for its size, and a number that isn't whole has no limit of
+    // digits: it is as long as the text that gives it.
+    let (_, _, err) = call(entry, &["--json"], format!("[1e9999, {}, 0.{}, {}e0]", "9".repeat(4300), "9".repeat(5000), "9".repeat(5000)).as_bytes());
     assert!(!shown(&err).contains("for a request"), "{}", shown(&err));
     // An argument that isn't UTF-8: 3, as for standard input that isn't.
     #[cfg(unix)]
@@ -204,4 +229,10 @@ fn order_total_cases() {
 #[test]
 fn order_total_arguments() {
     arguments(&|args, stdin, stdout, stderr| cli::order_total(args, stdin, stdout, stderr), &["--id", "--placed", "--lines", "--terms"], &["--id", "text"]);
+}
+
+/// The command order-total refuses what Lean lists for it, each with its exit code, nothing written, and a message.
+#[test]
+fn order_total_refusals() {
+    listed("cli/order-total.json", &|args, stdin, stdout, stderr| cli::order_total(args, stdin, stdout, stderr));
 }

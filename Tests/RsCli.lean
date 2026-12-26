@@ -90,6 +90,11 @@ def run : IO Unit := do
       "arguments(&|args, stdin, stdout, stderr| cli::fading_echo(args, stdin, stdout, stderr), &[\"--delimiter\", \"--separator\"], &[\"text\"]);"] do
     check s!"the command's tests hold {part}" (has tests part)
   check "a flow that needs nothing has no test without answers" (!has tests "without_answers")
+  -- The neutral refusals: the test reads them from the command's fixture, and an empty list fails it
+  check "the command's tests give each refusal Lean lists, and fail where there is none"
+    (has tests "fn fading_echo_refusals() {\n    listed(\"cli/fading-echo.json\", &|args, stdin, stdout, stderr| cli::fading_echo(args, stdin, stdout, stderr));\n}"
+      && has tests "let listed = part(&file, \"refusals\").as_array().cloned().unwrap_or_default();\n    assert!(!listed.is_empty(), "
+      && has tests "part(case, \"exit\")")
   -- Switches by type: each is named and typed as the neutral module says
   let o := op "fields" [("content", .str "note"), ("fails", names ["Refused"]), ("plain", Json.mkObj [("Taken", .str "note")])]
   let taken := (← fields "fields" o).toOption.getD []

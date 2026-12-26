@@ -244,12 +244,14 @@ pub fn object(fields: Vec<(&str, Value)>) -> Value {
     Value::Obj(fields.into_iter().map(|(name, value)| (name.to_string(), value)).collect())
 }
 
-/// The most digits a number of a request may have, and the most its exponent may: what Python's layers read.
+/// The most digits a whole number of a request may have, and the most its exponent may: what Python's layers read.
 const REQUEST_DIGITS: usize = 4300;
 const REQUEST_EXPONENT_DIGITS: usize = 4;
 
-/// Holds the numbers of a request's text to a request's limits, before it is read: a number of more than 4,300
-/// digits is refused, and so is an exponent of five digits or more. `parse` itself reads more, since a flow's own
+/// Holds the numbers of a request's text to a request's limits, before it is read: a whole number of more than
+/// 4,300 digits is refused, and so is an exponent of five digits or more. A whole number is one written with no
+/// point and no exponent, which is the one Python's reader refuses at that length. A number with a point is read at
+/// any length: it is kept as its digits, and costs what its text does. `parse` itself reads more, since a flow's own
 /// values may be larger. A command and an API call this on what a stranger sends. It reads the text once, and only
 /// finds the numbers: whether the text is JSON is `parse`'s to say.
 pub fn bounded(text: &str) -> Result<(), String> {
@@ -267,7 +269,7 @@ pub fn bounded(text: &str) -> Result<(), String> {
             }
         } else if byte == b'-' || byte.is_ascii_digit() {
             let start = at;
-            let (mut digits, mut exponent, mut in_exponent) = (0usize, 0usize, false);
+            let (mut digits, mut exponent, mut in_exponent, mut whole) = (0usize, 0usize, false, true);
             while let Some(part) = bytes.get(at).copied() {
                 if part.is_ascii_digit() {
                     if in_exponent {
@@ -277,7 +279,10 @@ pub fn bounded(text: &str) -> Result<(), String> {
                     }
                 } else if part == b'e' || part == b'E' {
                     in_exponent = true;
-                } else if part != b'-' && part != b'+' && part != b'.' {
+                    whole = false;
+                } else if part == b'.' {
+                    whole = false;
+                } else if part != b'-' && part != b'+' {
                     break;
                 }
                 at += 1;
@@ -286,8 +291,8 @@ pub fn bounded(text: &str) -> Result<(), String> {
             if exponent > REQUEST_EXPONENT_DIGITS {
                 return Err(format!("the exponent of {} is too large for a request", shown));
             }
-            if digits > REQUEST_DIGITS {
-                return Err(format!("the number {}… has {} digits, which is too long for a request", shown, digits));
+            if whole && digits > REQUEST_DIGITS {
+                return Err(format!("the whole number {}… has {} digits, which is too long for a request", shown, digits));
             }
         } else {
             at += 1;
