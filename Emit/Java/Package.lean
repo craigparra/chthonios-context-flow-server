@@ -586,10 +586,12 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     let cased := commands.map (fun c => (c, cliFixtures flows c ((allRuns.lookup c.flow.name).getD .null)))
     let text ← cliClass b nm commands
     let cls := (apart ["CliTest"] (nm.used ++ testNames.map (·.2))).headD "CliTest"
-    let tests := cliTestClass b cls commands
+    let hasCases := cased.map (fun (_, fx) => ((fx.getObjValAs? (Array Json) "cases").toOption.getD #[]).size > 0)
+    let tests ← cliTestClass b nm flows cls commands hasCases
     files := files ++ [
       { path := s!"{main}/cli/Cli.java", content := javaFile digest b.package ".cli" text (cliImports b text) },
       { path := s!"{main}/cli/Invocation.java", content := ownSource digest b.package invocationSource },
+      { path := s!"{test}/cli/InvocationTest.java", content := ownSource digest b.package invocationTestSource },
       { path := s!"{test}/{cls}.java", content := javaFile digest b.package "" tests (testImports ("\n".intercalate tests) ++ cliTestImports) }]
       ++ cased.map (fun (c, fx) => { path := s!"{fixtures}/cli/{c.name}.json", content := jsonFile digest fx })
   if let some a := api then
@@ -599,7 +601,8 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     let controller ← controllerClass b nm a names
     let configuration := configurationClass b nm flows a names
     let taken := nm.used ++ testNames.map (·.2) ++ ["CliTest"]
-    let testClasses := apart ["ApiTest", "ApiRunnerTest", "ApiPropertiesTest", "ApiSuppliedTest"] taken
+    let testClasses := apart ["ApiTest", "ApiRunnerTest", "ApiPropertiesTest", "ApiSuppliedTest", "ApiTogetherTest"] taken
+    let fixture := apiFixtures flows a allRuns
     let apiTest := fun (text : List String) =>
       javaFile digest b.package "" text (testImports ("\n".intercalate text) ++ apiTestImports text)
     files := files ++ [
@@ -611,10 +614,15 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
       { path := s!"{resources}/application.yml", content := applicationYml digest b },
       { path := s!"{resources}/{openApiResource b}", content := document.pretty ++ "\n" },
       { path := s!"{test}/api/app/Application.java", content := javaFile digest b.package ".api.app" (applicationClass b) applicationImports },
-      { path := s!"{test}/{testClasses.getD 0 "ApiTest"}.java", content := apiTest (apiTestClass b (testClasses.getD 0 "ApiTest")) },
+      { path := s!"{test}/{testClasses.getD 0 "ApiTest"}.java",
+        content := apiTest (← apiTestClass b nm flows a (((fixture.getObjValAs? (Array Json) "cases").toOption.getD #[]).size > 0) (testClasses.getD 0 "ApiTest")) },
+      { path := s!"{test}/{testClasses.getD 4 "ApiTogetherTest"}.java",
+        content := javaFile digest b.package "" (apiTogetherTestClass b (testClasses.getD 4 "ApiTogetherTest"))
+          (["static org.junit.jupiter.api.Assertions.assertThrows", "static org.junit.jupiter.api.Assertions.assertTrue"] ++ apiTogetherTestImports) },
+      { path := s!"{test}/api/ServingTest.java", content := ownSource digest b.package servingTestSource },
       { path := s!"{test}/{testClasses.getD 1 "ApiRunnerTest"}.java", content := apiTest (apiRunnerTestClass b a names (testClasses.getD 1 "ApiRunnerTest")) },
       { path := s!"{test}/{testClasses.getD 2 "ApiPropertiesTest"}.java", content := apiTest (apiPropertiesTestClass b (testClasses.getD 2 "ApiPropertiesTest")) },
-      { path := s!"{fixtures}/api/{b.package}.json", content := jsonFile digest (apiFixtures flows a allRuns) }]
+      { path := s!"{fixtures}/api/{b.package}.json", content := jsonFile digest fixture }]
     for (o, runner) in a.ops.zip names.runners do
       files := files ++ [{ path := s!"{main}/api/{runner}.java", content := javaFile digest b.package ".api" (← runnerInterface b nm o runner) }]
     if !(suppliedOps flows a).isEmpty then

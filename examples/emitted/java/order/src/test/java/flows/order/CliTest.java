@@ -65,19 +65,21 @@ class CliTest {
         });
     }
 
+    /** What a command can't take: the arguments, standard input, and the exit code that says so. */
+    record Refusal(String name, List<String> args, byte[] stdin, int code) {}
+
     /** A command given what it can't take: the exit code says so, nothing is written as a result, and what is wrong is
     said in a sentence, never as a stack trace. */
-    static Stream<DynamicTest> refusals(Entry entry) {
-        record Refusal(String name, List<String> args, byte[] stdin, int code) {}
+    static Stream<DynamicTest> refusals(Entry entry, Refusal... more) {
         byte[] none = new byte[0];
-        return Stream.of(
+        return Stream.concat(Stream.of(more), Stream.of(
             new Refusal("a switch the command doesn't have", List.of("--no-such-switch-as-this"), none, 2),
             new Refusal("the command's own switches, shortened", List.of("--jso"), none, 2),
             new Refusal("a file of input that isn't there", List.of("--input", "/no/such/file/as/this"), none, 2),
             new Refusal("--input with no file", List.of("--input"), none, 2),
             new Refusal("standard input that isn't UTF-8", List.of("--json"), new byte[] {(byte) 0xff, (byte) 0xfe}, 3),
             new Refusal("standard input that isn't JSON", List.of("--json"), "{".getBytes(StandardCharsets.UTF_8), 3),
-            new Refusal("standard input that holds nothing", List.of("--json"), none, 3))
+            new Refusal("standard input that holds nothing", List.of("--json"), none, 3)))
             .map(refusal -> DynamicTest.dynamicTest(refusal.name(), () -> {
                 Done done = call(entry, refusal.args(), refusal.stdin());
                 assertEquals(refusal.code(), done.code(), done.said());
@@ -104,7 +106,12 @@ class CliTest {
     /** The command order-total, given what it can't take. */
     @TestFactory
     Stream<DynamicTest> orderTotalRefuses() {
-        return refusals(flows.order.cli.Cli::orderTotal);
+        byte[] none = new byte[0];
+        return refusals(flows.order.cli.Cli::orderTotal,
+            new Refusal("--json with other arguments", List.of("--json", "--id", "x"), none, 2),
+            new Refusal("an input of another type", List.of("--json"), "[]".getBytes(StandardCharsets.UTF_8), 3),
+            new Refusal("an input with a field that is needed left out", List.of("--json"), "{}".getBytes(StandardCharsets.UTF_8), 3),
+            new Refusal("a switch that is needed, left out", List.of("--placed", "x"), none, 2));
     }
 
     /** The command order-total, asked how it is used. */

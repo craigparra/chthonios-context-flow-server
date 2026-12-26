@@ -5,6 +5,7 @@ import flows.shapes.runtime.Json;
 import java.io.InputStream;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -89,6 +90,17 @@ class ApiTest {
         Fixtures.same(json(reply), described());
     }
 
+    /** Under an application's context path, the description served says where the routes are. Nothing else of it changes. */
+    @Test
+    void underAContextPathTheDescriptionSaysWhereTheRoutesAre() throws Exception {
+        MockHttpServletResponse reply = mvc.perform(MockMvcRequestBuilders.get(URI.create("/ctx/openapi.json")).contextPath("/ctx"))
+            .andReturn().getResponse();
+        assertEquals(200, reply.getStatus());
+        Map<String, Json> served = new LinkedHashMap<>(json(reply).asObject().orElseThrow());
+        Fixtures.same(served.remove("servers"), Json.parse("[{\"url\":\"/ctx\"}]"));
+        Fixtures.same(Json.object(served), described());
+    }
+
     /** Each path the description has is a route that takes a POST, and refuses a body of a content type it doesn't take. */
     @TestFactory
     Stream<DynamicTest> eachPathDescribedHasItsRoute() throws Exception {
@@ -135,5 +147,27 @@ class ApiTest {
                 assertTrue(json(reply).at("detail").asList().orElseThrow().get(0).at("msg").asText().orElseThrow().contains("exponent"), body);
             }
         }));
+    }
+
+    /** A route's path, and a body that is JSON and isn't the flow's input. */
+    record Refusal(String path, String body) {}
+
+    /** An input of another type, and one with a field that is needed left out, are refused, and the reply says why. */
+    @TestFactory
+    Stream<DynamicTest> anInputThatIsNotTheFlowsIsRefused() {
+        return Stream.of(
+            new Refusal("/deep", "[]"),
+            new Refusal("/deep", "{}"),
+            new Refusal("/weigh", "[]"),
+            new Refusal("/weigh", "{}"))
+            .map(refusal -> DynamicTest.dynamicTest(refusal.path() + " " + refusal.body(), () -> {
+                MockHttpServletResponse reply = send(mvc, "POST", refusal.path(), "application/json", refusal.body().getBytes(StandardCharsets.UTF_8));
+                assertEquals(422, reply.getStatus(), reply.getContentAsString(StandardCharsets.UTF_8));
+                assertEquals("application/json", reply.getContentType());
+                Json detail = json(reply).at("detail").asList().orElseThrow().get(0);
+                assertEquals("value_error", detail.at("type").asText().orElseThrow());
+                Fixtures.same(detail.at("loc"), Json.parse("[\"body\"]"));
+                assertFalse(detail.at("msg").asText().orElseThrow().isBlank());
+            }));
     }
 }

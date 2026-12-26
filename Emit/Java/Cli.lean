@@ -72,7 +72,7 @@ def commandClass (package : String) (nm : Named) (c : Command) (cls : String) : 
     match switchKind t with
     | .text => [lead ++ s!"paramLabel = \"TEXT\", description = {helpText s!"the input's {field}.{optional}"})", s!"String {name};", ""]
     | .json => [lead ++ s!"paramLabel = \"JSON\", description = {helpText s!"the input's {field}, as JSON.{optional}"})", s!"String {name};", ""]
-    | .flag => [lead ++ s!"negatable = true, description = {helpText s!"the input's {field}.{optional}"})", s!"Boolean {name};", ""])
+    | .flag => [lead ++ s!"negatable = true, arity = \"0\", description = {helpText s!"the input's {field}.{optional}"})", s!"Boolean {name};", ""])
   let content := match o.content with
     | some field => [s!"@Parameters(paramLabel = \"TEXT\", arity = \"0..*\", description = {helpText s!"the input's {field}. Without it, standard input is read."})",
         "List<String> content;", ""]
@@ -205,19 +205,21 @@ static Stream<DynamicTest> cases(String path, Entry entry) {
     });
 }
 
+/** What a command can't take: the arguments, standard input, and the exit code that says so. */
+record Refusal(String name, List<String> args, byte[] stdin, int code) {}
+
 /** A command given what it can't take: the exit code says so, nothing is written as a result, and what is wrong is
 said in a sentence, never as a stack trace. */
-static Stream<DynamicTest> refusals(Entry entry) {
-    record Refusal(String name, List<String> args, byte[] stdin, int code) {}
+static Stream<DynamicTest> refusals(Entry entry, Refusal... more) {
     byte[] none = new byte[0];
-    return Stream.of(
+    return Stream.concat(Stream.of(more), Stream.of(
         new Refusal("a switch the command doesn't have", List.of("--no-such-switch-as-this"), none, 2),
         new Refusal("the command's own switches, shortened", List.of("--jso"), none, 2),
         new Refusal("a file of input that isn't there", List.of("--input", "/no/such/file/as/this"), none, 2),
         new Refusal("--input with no file", List.of("--input"), none, 2),
         new Refusal("standard input that isn't UTF-8", List.of("--json"), new byte[] {(byte) 0xff, (byte) 0xfe}, 3),
         new Refusal("standard input that isn't JSON", List.of("--json"), "{".getBytes(StandardCharsets.UTF_8), 3),
-        new Refusal("standard input that holds nothing", List.of("--json"), none, 3))
+        new Refusal("standard input that holds nothing", List.of("--json"), none, 3)))
         .map(refusal -> DynamicTest.dynamicTest(refusal.name(), () -> {
             Done done = call(entry, refusal.args(), refusal.stdin());
             assertEquals(refusal.code(), done.code(), done.said());
@@ -236,28 +238,102 @@ static void helps(Entry entry) {
 }
 "#
 
-/-- `CliTest.java`, after its package and imports: each command, held to its cases. The test compares, and decides
-nothing. -/
-def cliTestClass (b : Binding) (cls : String) (cs : List Command) : List String :=
-  let taken := classMembers ++ ["call", "cases", "refusals", "helps", "Entry", "Done"]
+/-- What a command of its own can't take, beside what no command can: the whole input as JSON with other arguments,
+an input of another type, a needed field left out, and a needed switch left out. Each is a `Refusal` of the test. -/
+def ownRefusals (c : Command) : List String :=
+  let switches := c.switches
+  let given := fun (field : String) (t : Ty) => match switchKind t with
+    | .text => [switchName field, "x"]
+    | .json => [switchName field, "null"]
+    | .flag => [switchName field]
+  let args := fun (xs : List String) => "List.of(" ++ ", ".intercalate (xs.map javaString) ++ ")"
+  let bytes := fun (text : String) => s!"{javaString text}.getBytes(StandardCharsets.UTF_8)"
+  let needed := switches.filter (fun (_, t) => t.optOf?.isNone)
+  let fields := match c.start.inTy with
+    | .record fs => fs.toList
+    | _ => []
+  let other := match c.operation.content, switches.head? with
+    | some _, _ => some ["--json", "x"]
+    | none, some (field, t) => some (["--json"] ++ given field t)
+    | none, none => none
+  -- A needed switch is asked for when the arguments build the input: with the content's words, or with another switch.
+  let left := match needed.head? with
+    | none => none
+    | some (r, _) => match c.operation.content, switches.find? (fun (field, _) => field != r) with
+      | some _, _ => some ["x"]
+      | none, some (field, t) => some (given field t)
+      | none, none => none
+  (if !c.isRecord then [] else
+    (match other with
+      | some xs => [s!"new Refusal(\"--json with other arguments\", {args xs}, none, 2)"]
+      | none => [])
+    ++ [s!"new Refusal(\"an input of another type\", List.of(\"--json\"), {bytes "[]"}, 3)"]
+    ++ (if fields.any (fun (_, t) => t.optOf?.isNone)
+        then [s!"new Refusal(\"an input with a field that is needed left out\", List.of(\"--json\"), {bytes "{}"}, 3)"] else [])
+    ++ (match left with
+      | some xs => [s!"new Refusal(\"a switch that is needed, left out\", {args xs}, none, 2)"]
+      | none => [])
+    ++ (match switches.find? (fun (_, t) => switchKind t == .flag) with
+      | some (field, _) => [s!"new Refusal(\"a flag given a value\", {args [switchName field ++ "=true"]}, none, 2)"]
+      | none => []))
+
+/-- `CliTest.java`, after its package and imports: each command, held to its cases, to what it refuses, and, where
+its flow has a node with no transform, to what the library does with no body written. `cased` says which commands
+have a case: a test of no case would pass with nothing run. The test compares, and decides nothing. -/
+def cliTestClass (b : Binding) (nm : Named) (flows : List Flow) (cls : String) (cs : List Command) (cased : List Bool) :
+    Except String (List String) := do
+  let taken := classMembers ++ ["call", "cases", "refusals", "helps", "Entry", "Done", "Refusal"]
   let names := apart (cs.map (·.function)) taken
-  let more := apart (cs.flatMap (fun c => [c.function ++ "Refuses", c.function ++ "Helps"])) (taken ++ names)
-  let methods := (cs.zip names).zipIdx.flatMap (fun ((c, name), i) =>
+  let more := apart (cs.flatMap (fun c => [c.function ++ "Refuses", c.function ++ "Helps", c.function ++ "WithoutABody"])) (taken ++ names)
+  let mut methods : List (List String) := []
+  for (((c, name), has), i) in ((cs.zip names).zip cased).zipIdx do
     let entry := s!"{b.package}.cli.Cli::{c.function}"
-    [[s!"/** The command {docText c.name}, given each run of {docText c.flow.name} that Lean's evaluator ran. */", "@TestFactory",
-      s!"Stream<DynamicTest> {name}() " ++ "{", s!"    return cases({javaString s!"cli/{c.name}.json"}, {entry});", "}"],
-     [s!"/** The command {docText c.name}, given what it can't take. */", "@TestFactory",
-      s!"Stream<DynamicTest> {more.getD (2 * i) "refuses"}() " ++ "{", s!"    return refusals({entry});", "}"],
-     [s!"/** The command {docText c.name}, asked how it is used. */", "@Test",
-      s!"void {more.getD (2 * i + 1) "helps"}() " ++ "{", s!"    helps({entry});", "}"]])
+    let own := ownRefusals c
+    if has then
+      methods := methods ++ [[s!"/** The command {docText c.name}, given each run of {docText c.flow.name} that Lean's evaluator ran. */", "@TestFactory",
+        s!"Stream<DynamicTest> {name}() " ++ "{", s!"    return cases({javaString s!"cli/{c.name}.json"}, {entry});", "}"]]
+    methods := methods ++ [
+      [s!"/** The command {docText c.name}, given what it can't take. */", "@TestFactory",
+        s!"Stream<DynamicTest> {more.getD (3 * i) "refuses"}() " ++ "{"]
+        ++ (if own.isEmpty then [s!"    return refusals({entry});"]
+            else ["    byte[] none = new byte[0];", s!"    return refusals({entry},"]
+              ++ (own.zipIdx.map (fun (r, k) => s!"        {r}{if k + 1 == own.length then ");" else ","}")))
+        ++ ["}"],
+      [s!"/** The command {docText c.name}, asked how it is used. */", "@Test",
+        s!"void {more.getD (3 * i + 1) "helps"}() " ++ "{", s!"    helps({entry});", "}"]]
+    if (flowNeeds flows c.flow).supplied then
+      let wire ← wireFor nm c.start.inTy
+      methods := methods ++ [[
+        s!"/** The command {docText c.name}, where a run of {docText c.flow.name} reaches a node with no body: the exit code is 5, and the",
+        "command names the node as the library does. A run that reaches none is skipped: its bodies are written. */", "@TestFactory",
+        s!"Stream<DynamicTest> {more.getD (3 * i + 2) "withoutABody"}() " ++ "{",
+        s!"    return Fixtures.tests({javaString s!"{c.flow.name}/run.json"}, (file, fixture) -> " ++ "{",
+        "        String said = null;",
+        "        try {",
+        s!"            {b.package}.{flowClass nm c.flow}.run({wire}.read(fixture.at(\"in\")));",
+        "        } catch (UnsupportedOperationException none) {",
+        "            said = none.getMessage();",
+        "        } catch (RuntimeException other) {",
+        "            said = null;",
+        "        }",
+        "        Assumptions.assumeTrue(said != null && said.endsWith(\" has no body yet\"), \"every node this run reaches has a body\");",
+        s!"        Done done = call({entry}, List.of(\"--json\"), fixture.at(\"in\").text().getBytes(StandardCharsets.UTF_8));",
+        "        assertEquals(5, done.code(), done.said());",
+        "        assertEquals(0, done.out().length);",
+        s!"        assertEquals({javaString s!"{c.name}: "} + said + \"\\n\", done.said());",
+        "    });", "}"]]
   let helpers := ((trimmedLines cliTestHelpers))
-  [s!"/** The commands of {b.package}, each held to what Lean's evaluator gives for its flow, and to what it does with arguments it can't take. */",
-   s!"class {cls} " ++ "{"] ++ indent helpers ++ (methods.flatMap (fun m => [""] ++ indent m)) ++ ["}"]
+  pure ([s!"/** The commands of {b.package}, each held to what Lean's evaluator gives for its flow, and to what it does with arguments it can't take. */",
+   s!"class {cls} " ++ "{"] ++ indent helpers ++ (methods.flatMap (fun m => [""] ++ indent m)) ++ ["}"])
 where
   trimmedLines (s : String) : List String :=
     let lines := s.splitOn "\n"
     let lines := lines.dropWhile (·.isEmpty)
     (lines.reverse.dropWhile (·.isEmpty)).reverse
+
+/-- What every command does, held with a command of the test's own: a test class of the package's `cli`, held as its
+source. -/
+def invocationTestSource : String := include_str "tests/cli/InvocationTest.java"
 
 /-- What `CliTest.java` imports beside JUnit's and the runtime's. -/
 def cliTestImports : List String :=

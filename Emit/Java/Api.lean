@@ -39,6 +39,32 @@ def apiSegment (b : Binding) : String := (b.package.splitOn ".").getLast?.getD b
 /-- The prefix of the properties a deployment sets: `flows.fadingecho`. -/
 def apiPrefix (b : Binding) : String := s!"flows.{apiSegment b}"
 
+/-- What the starter's files import, each whole. -/
+def apiImports : List String :=
+  ["jakarta.servlet.http.HttpServletRequest", "java.io.IOException", "java.io.InputStream", "java.io.UncheckedIOException",
+   "java.nio.ByteBuffer", "java.nio.charset.CharacterCodingException", "java.nio.charset.CodingErrorAction",
+   "java.nio.charset.StandardCharsets", "java.util.function.Function", "java.util.function.Supplier",
+   "org.springframework.beans.factory.ObjectProvider", "org.springframework.beans.factory.config.BeanFactoryPostProcessor",
+   "org.springframework.boot.autoconfigure.AutoConfiguration",
+   "org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean",
+   "org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication",
+   "org.springframework.boot.context.properties.ConfigurationProperties",
+   "org.springframework.boot.context.properties.EnableConfigurationProperties",
+   "org.springframework.boot.context.properties.bind.DefaultValue", "org.springframework.context.annotation.Bean",
+   "org.springframework.core.env.Environment", "org.springframework.http.HttpHeaders", "org.springframework.http.HttpStatus",
+   "org.springframework.http.ResponseEntity", "org.springframework.web.bind.annotation.GetMapping",
+   "org.springframework.web.bind.annotation.RequestMapping", "org.springframework.web.bind.annotation.RequestMethod",
+   "org.springframework.web.bind.annotation.RestController", "org.springframework.web.method.HandlerTypePredicate",
+   "org.springframework.web.server.ResponseStatusException",
+   "org.springframework.web.servlet.config.annotation.PathMatchConfigurer",
+   "org.springframework.web.servlet.config.annotation.WebMvcConfigurer"]
+
+/-- Every simple name a file of the starter may read as a class that isn't the package's: what it imports, the
+runtime's classes, `Codec`, and Java's own. A class of the starter named as one of these wouldn't compile:
+`RestController` of the package `flows.rest` would meet the annotation. -/
+def apiImported : List String :=
+  (apiImports.map (fun i => (i.splitOn ".").getLast?.getD i)) ++ runtimeTypes ++ libraryTypes.map (·.1) ++ javaTypes ++ ["Codec"]
+
 /-- The classes of an API: the controller, the properties, the auto-configuration, and for each operation what runs
 its flow. -/
 structure ApiNames where
@@ -49,9 +75,11 @@ structure ApiNames where
 
 def apiNames (b : Binding) (nm : Named) (a : Api) : ApiNames :=
   let stem := classCase (apiSegment b)
-  let own := [stem ++ "Controller", stem ++ "Properties", stem ++ "AutoConfiguration"]
-  { controller := stem ++ "Controller", properties := stem ++ "Properties", configuration := stem ++ "AutoConfiguration",
-    runners := apart (a.ops.map (fun o => flowClass nm o.fronted.flow ++ "Runner")) (own ++ ["Serving"]) }
+  let taken := apiImported ++ ["Serving"]
+  let own := apart [stem ++ "Controller", stem ++ "Properties", stem ++ "AutoConfiguration"] taken
+  { controller := own.getD 0 (stem ++ "Controller"), properties := own.getD 1 (stem ++ "Properties"),
+    configuration := own.getD 2 (stem ++ "AutoConfiguration"),
+    runners := apart (a.ops.map (fun o => flowClass nm o.fronted.flow ++ "Runner")) (own ++ taken) }
 
 /-- A Java type with each class of the package named in full, so that a file outside the package's own folder needs
 no import of it. -/
@@ -97,10 +125,10 @@ def propertiesImports : List String :=
 /-- Where the description is, on the class path. -/
 def openApiResource (b : Binding) : String := s!"{packagePath b.package}/openapi.json"
 
-/-- Every method a request may have. A route names them all, so that it answers each itself: it takes a POST, and
-says so of any other. -/
+/-- The methods a route answers itself: it takes a POST, and says so of each other. TRACE and a method HTTP doesn't
+have never reach a route: the servlet container and Spring answer those. -/
 def everyMethod : String :=
-  ", ".intercalate (["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE"].map (fun m => s!"RequestMethod.{m}"))
+  ", ".intercalate (["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"].map (fun m => s!"RequestMethod.{m}"))
 
 /-- The controller: a route for each operation, and the description. -/
 def controllerClass (b : Binding) (nm : Named) (a : Api) (names : ApiNames) : Except String (List String) := do
@@ -126,37 +154,39 @@ def controllerClass (b : Binding) (nm : Named) (a : Api) (names : ApiNames) : Ex
     [s!"/** With what a deployment set, and what runs each flow. */",
      s!"public {names.controller}({names.properties} properties{String.join params}) " ++ "{"]
       ++ indent (a.ops.map (fun o => s!"this.{fieldOf o} = {fieldOf o};")
-        ++ ["this.description = properties.openapi() ? described(properties.basePath()) : null;"]) ++ ["}"],
-    ["/** The description the generator wrote. Under a base path, it also says where the routes are. */",
-     "private static byte[] described(String basePath) {",
+        ++ ["this.basePath = properties.basePath();", "this.description = properties.openapi() ? written() : null;"]) ++ ["}"],
+    ["/** The description the generator wrote. */",
+     "private static byte[] written() {",
      s!"    try (InputStream in = {names.controller}.class.getResourceAsStream({javaString resource})) " ++ "{",
      "        if (in == null) {",
      s!"            throw new IllegalStateException({javaString s!"{openApiResource b} isn't on the class path"});",
      "        }",
-     "        byte[] written = in.readAllBytes();",
-     "        if (basePath.isEmpty()) {",
-     "            return written;",
-     "        }",
-     "        Map<String, Json> document = new LinkedHashMap<>(Json.parse(new String(written, StandardCharsets.UTF_8)).asObject().orElseThrow());",
-     "        document.put(\"servers\", Json.array(List.of(Json.object(Map.of(\"url\", Json.of(basePath))))));",
-     "        return Json.object(document).text().getBytes(StandardCharsets.UTF_8);",
+     "        return in.readAllBytes();",
      "    } catch (IOException unread) {",
      "        throw new UncheckedIOException(unread);",
      "    }", "}"]]
     ++ routes ++ [
-    ["/** The OpenAPI description of the API: the document the generator wrote from the flow's types, and none that Spring derives. */",
+    ["/** The OpenAPI description of the API: the document the generator wrote from the flow's types, and none that Spring derives.",
+     "Where the routes aren't at the root, it also says where they are: after the application's context path and the base path. */",
      "@GetMapping(\"/openapi.json\")",
-     "public ResponseEntity<byte[]> openapi() {",
+     "public ResponseEntity<byte[]> openapi(HttpServletRequest request) {",
      "    if (description == null) {",
      "        throw new ResponseStatusException(HttpStatus.NOT_FOUND);",
      "    }",
-     "    return ResponseEntity.ok().header(HttpHeaders.CONTENT_TYPE, Serving.JSON).body(description);", "}"]]
+     "    String before = request.getContextPath() + basePath;",
+     "    byte[] body = description;",
+     "    if (!before.isEmpty()) {",
+     "        Map<String, Json> document = new LinkedHashMap<>(Json.parse(new String(description, StandardCharsets.UTF_8)).asObject().orElseThrow());",
+     "        document.put(\"servers\", Json.array(List.of(Json.object(Map.of(\"url\", Json.of(before))))));",
+     "        body = Json.object(document).text().getBytes(StandardCharsets.UTF_8);",
+     "    }",
+     "    return ResponseEntity.ok().header(HttpHeaders.CONTENT_TYPE, Serving.JSON).body(body);", "}"]]
   pure (["/**", s!" * The API of {b.package}, as its binding gives it: a route for each operation, and the description of them all.", " *",
     " * <p>Each route reads its flow's input from the request's own bytes with the library's codec, runs the flow, and replies with",
     " * how the run rested, written by the codec. `Serving` says what each status means. The auto-configuration makes this",
     " * controller, and puts the base path a deployment set before each route.", " */",
     "@RestController", s!"public class {names.controller} " ++ "{"]
-    ++ indent (operations ++ fields ++ ["private final byte[] description;"])
+    ++ indent (operations ++ fields ++ ["private final String basePath;", "private final byte[] description;"])
     ++ (blocks.flatMap (fun block => [""] ++ indent block)) ++ ["}"])
 
 def controllerImports (b : Binding) (text : List String) : List String :=
@@ -191,6 +221,32 @@ def configurationClass (b : Binding) (nm : Named) (flows : List Flow) (a : Api) 
      s!"public {runner} {fieldOf o}({", ".intercalate params}) " ++ "{"] ++ indent body ++ ["}"])
   let params := String.join ((a.ops.zip names.runners).map (fun (o, runner) => s!", {runner} {fieldOf o}"))
   let args := String.join (a.ops.map (fun o => s!", {fieldOf o}"))
+  let pre := apiPrefix b
+  let together := [
+    "/**", " * Stops an application in which another flow package would serve its description where this one does. Each package",
+    " * serves `openapi.json` under its own base path, and two at one path would be one route.", " */",
+    s!"@Bean(name = {javaString s!"{p}.api.together"})",
+    "public static BeanFactoryPostProcessor together(Environment environment) {",
+    "    return beans -> {",
+    s!"        String mine = environment.getProperty({javaString s!"{pre}.base-path"}, \"\");",
+    s!"        if (!environment.getProperty({javaString s!"{pre}.openapi"}, Boolean.class, true)) " ++ "{",
+    "            return;",
+    "        }",
+    "        for (String name : beans.getBeanDefinitionNames()) {",
+    s!"            if (!name.endsWith(\".api.paths\") || name.equals({javaString s!"{p}.api.paths"})) " ++ "{",
+    "                continue;",
+    "            }",
+    "            String other = name.substring(0, name.length() - \".api.paths\".length());",
+    "            String theirs = \"flows.\" + other.substring(other.lastIndexOf('.') + 1);",
+    "            if (environment.getProperty(theirs + \".openapi\", Boolean.class, true)",
+    "                    && mine.equals(environment.getProperty(theirs + \".base-path\", \"\"))) {",
+    s!"                throw new IllegalStateException({javaString s!"{p} and "} + other + \" would both serve \" + mine + \"/openapi.json: \"",
+    s!"                    + (theirs.equals({javaString pre})",
+    s!"                        ? {javaString s!"both read their properties under {pre}, so only one of them can be in an application that serves a description: set {pre}.openapi to false"}",
+    s!"                        : {javaString s!"set {pre}.base-path or "} + theirs + {javaString s!".base-path so that they differ, or set {pre}.openapi or "} + theirs + \".openapi to false\"));",
+    "            }",
+    "        }",
+    "    };", "}"]
   let blocks := runners ++ [
     ["/** The controller, with a route for each operation. */", s!"@Bean(name = {named names.controller})", "@ConditionalOnMissingBean",
      s!"public {names.controller} controller({names.properties} properties{params}) " ++ "{",
@@ -202,10 +258,11 @@ def configurationClass (b : Binding) (nm : Named) (flows : List Flow) (a : Api) 
      "        public void configurePathMatch(PathMatchConfigurer configurer) {",
      "            if (!properties.basePath().isEmpty()) {",
      s!"                configurer.addPathPrefix(properties.basePath(), HandlerTypePredicate.forAssignableType({names.controller}.class));",
-     "            }", "        }", "    };", "}"]]
+     "            }", "        }", "    };", "}"],
+    together]
   ["/**", s!" * Offers the API of {b.package} to a Spring Boot application that has the package on its class path: what runs each",
-   " * flow, the controller, and the properties a deployment sets. Each bean but the last gives way to an application's own",
-   " * bean of its type.", " */",
+   " * flow, the controller, and the properties a deployment sets. What runs a flow, and the controller, each give way to",
+   " * an application's own bean of the type.", " */",
    "@AutoConfiguration", "@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)",
    s!"@EnableConfigurationProperties({names.properties}.class)", s!"public class {names.configuration} " ++ "{"]
    ++ ((blocks.map indent).intersperse [""] |>.flatten) ++ ["}"]
@@ -213,11 +270,11 @@ def configurationClass (b : Binding) (nm : Named) (flows : List Flow) (a : Api) 
 def configurationImports (text : List String) : List String :=
   let words := wordsIn ("\n".intercalate text)
   (if words.contains "ObjectProvider" then ["org.springframework.beans.factory.ObjectProvider"] else [])
-    ++ ["org.springframework.boot.autoconfigure.AutoConfiguration",
+    ++ ["org.springframework.beans.factory.config.BeanFactoryPostProcessor", "org.springframework.boot.autoconfigure.AutoConfiguration",
         "org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean",
         "org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication",
         "org.springframework.boot.context.properties.EnableConfigurationProperties", "org.springframework.context.annotation.Bean",
-        "org.springframework.web.method.HandlerTypePredicate",
+        "org.springframework.core.env.Environment", "org.springframework.web.method.HandlerTypePredicate",
         "org.springframework.web.servlet.config.annotation.PathMatchConfigurer",
         "org.springframework.web.servlet.config.annotation.WebMvcConfigurer"]
 
@@ -309,7 +366,7 @@ def bootTest (classes : List String) (properties : List String) : List String :=
    s!"    properties = " ++ "{" ++ ", ".intercalate ((quiet ++ properties).map javaString) ++ "})", "@AutoConfigureMockMvc"]
 
 /-- What `ApiTest.java` holds whatever its operations are. -/
-def apiTestBody : String := r#"
+def apiCasesBody : String := r#"
 /** The API, held to the cases Lean derived from its flows' run fixtures: what is sent, the status, and the body. */
 @TestFactory
 Stream<DynamicTest> cases() {
@@ -336,7 +393,10 @@ Stream<DynamicTest> cases() {
         }
     });
 }
+"#
 
+/-- What `ApiTest.java` holds whatever its operations are. -/
+def apiTestBody : String := r#"
 /** The description served is the one the generator wrote. */
 @Test
 void theDescriptionServedIsTheOneGenerated() throws Exception {
@@ -344,6 +404,17 @@ void theDescriptionServedIsTheOneGenerated() throws Exception {
     assertEquals(200, reply.getStatus());
     assertEquals("application/json", reply.getContentType());
     Fixtures.same(json(reply), described());
+}
+
+/** Under an application's context path, the description served says where the routes are. Nothing else of it changes. */
+@Test
+void underAContextPathTheDescriptionSaysWhereTheRoutesAre() throws Exception {
+    MockHttpServletResponse reply = mvc.perform(MockMvcRequestBuilders.get(URI.create("/ctx/openapi.json")).contextPath("/ctx"))
+        .andReturn().getResponse();
+    assertEquals(200, reply.getStatus());
+    Map<String, Json> served = new LinkedHashMap<>(json(reply).asObject().orElseThrow());
+    Fixtures.same(served.remove("servers"), Json.parse("[{\"url\":\"/ctx\"}]"));
+    Fixtures.same(Json.object(served), described());
 }
 
 /** Each path the description has is a route that takes a POST, and refuses a body of a content type it doesn't take. */
@@ -397,12 +468,61 @@ Stream<DynamicTest> aNumberWithAHugeExponentIsRefused() throws Exception {
 
 /-- `ApiTest.java`, after its package and imports: the application, held to its cases and to what it refuses. The
 test compares, and decides nothing. -/
-def apiTestClass (b : Binding) (cls : String) : List String :=
+def apiTestClass (b : Binding) (nm : Named) (flows : List Flow) (a : Api) (hasCases : Bool) (cls : String) :
+    Except String (List String) := do
   let helpers := lines ((apiTestHelpers.replace "@TEST@" cls).replace "@RESOURCE@" ("/" ++ openApiResource b))
-  let body := lines (apiTestBody.replace "@FIXTURES@" s!"api/{b.package}.json")
-  [s!"/** The API of {b.package}, started as a Spring Boot application, and held to what Lean's evaluator gives for each flow it fronts. */"]
+  let cases := if hasCases then lines (apiCasesBody.replace "@FIXTURES@" s!"api/{b.package}.json") ++ [""] else []
+  let body := lines apiTestBody
+  -- An input of another type, and one with a needed field left out, for each operation whose input is a record.
+  let refusals := a.ops.flatMap (fun o => match o.fronted.start.inTy with
+    | .record fs => [s!"new Refusal({javaString o.path}, \"[]\")"]
+        ++ (if fs.toList.any (fun (_, t) => t.optOf?.isNone) then [s!"new Refusal({javaString o.path}, \"\{}\")"] else [])
+    | _ => [])
+  let refused := if refusals.isEmpty then [] else [[
+    "/** A route's path, and a body that is JSON and isn't the flow's input. */", "record Refusal(String path, String body) {}"],
+    ["/** An input of another type, and one with a field that is needed left out, are refused, and the reply says why. */", "@TestFactory",
+     "Stream<DynamicTest> anInputThatIsNotTheFlowsIsRefused() {",
+     "    return Stream.of("] ++ (refusals.zipIdx.map (fun (r, k) => s!"        {r}{if k + 1 == refusals.length then ")" else ","}")) ++ [
+     "        .map(refusal -> DynamicTest.dynamicTest(refusal.path() + \" \" + refusal.body(), () -> {",
+     "            MockHttpServletResponse reply = send(mvc, \"POST\", refusal.path(), \"application/json\", refusal.body().getBytes(StandardCharsets.UTF_8));",
+     "            assertEquals(422, reply.getStatus(), reply.getContentAsString(StandardCharsets.UTF_8));",
+     "            assertEquals(\"application/json\", reply.getContentType());",
+     "            Json detail = json(reply).at(\"detail\").asList().orElseThrow().get(0);",
+     "            assertEquals(\"value_error\", detail.at(\"type\").asText().orElseThrow());",
+     "            Fixtures.same(detail.at(\"loc\"), Json.parse(\"[\\\"body\\\"]\"));",
+     "            assertFalse(detail.at(\"msg\").asText().orElseThrow().isBlank());",
+     "        }));", "}"]]
+  let supplied := a.ops.filter (fun o => (flowNeeds flows o.fronted.flow).supplied)
+  let names := apart (supplied.map (fun o => o.function ++ "WithoutABody"))
+    (classMembers ++ ["send", "json", "described", "mvc", "cases", "Refusal"])
+  let mut bare : List (List String) := []
+  for (o, name) in supplied.zip names do
+    let f := o.fronted.flow
+    let wire ← wireFor nm o.fronted.start.inTy
+    bare := bare ++ [[
+      s!"/** Where a run of {docText f.name} reaches a node with no body, the reply is 501 and names the node as the library does. A run",
+      "that reaches none is skipped: its bodies are written. */", "@TestFactory",
+      s!"Stream<DynamicTest> {name}() " ++ "{",
+      s!"    return Fixtures.tests({javaString s!"{f.name}/run.json"}, (file, fixture) -> " ++ "{",
+      "        String said = null;",
+      "        try {",
+      s!"            {b.package}.{flowClass nm f}.run({wire}.read(fixture.at(\"in\")));",
+      "        } catch (UnsupportedOperationException none) {",
+      "            said = none.getMessage();",
+      "        } catch (RuntimeException other) {",
+      "            said = null;",
+      "        }",
+      "        Assumptions.assumeTrue(said != null && said.endsWith(\" has no body yet\"), \"every node this run reaches has a body\");",
+      s!"        MockHttpServletResponse reply = send(mvc, \"POST\", {javaString o.path}, \"application/json\", fixture.at(\"in\").text().getBytes(StandardCharsets.UTF_8));",
+      "        assertEquals(501, reply.getStatus(), reply.getContentAsString(StandardCharsets.UTF_8));",
+      "        Json detail = json(reply).at(\"detail\").asList().orElseThrow().get(0);",
+      "        assertEquals(\"not_implemented\", detail.at(\"type\").asText().orElseThrow());",
+      "        assertEquals(said, detail.at(\"msg\").asText().orElseThrow());",
+      "    });", "}"]]
+  pure ([s!"/** The API of {b.package}, started as a Spring Boot application, and held to what Lean's evaluator gives for each flow it fronts. */"]
     ++ bootTest [s!"{b.package}.api.app.Application.class"] []
-    ++ [s!"class {cls} " ++ "{", "    @Autowired", "    MockMvc mvc;", ""] ++ indent helpers ++ [""] ++ indent body ++ ["}"]
+    ++ [s!"class {cls} " ++ "{", "    @Autowired", "    MockMvc mvc;", ""] ++ indent helpers ++ [""] ++ indent (cases ++ body)
+    ++ ((refused ++ bare).flatMap (fun block => [""] ++ indent block)) ++ ["}"])
 
 /-- What a test of the API imports beside JUnit's and the runtime's. -/
 def apiTestImports (text : List String) : List String :=
@@ -432,17 +552,40 @@ def apiRunnerTestClass (b : Binding) (a : Api) (names : ApiNames) (cls : String)
     | none => []
     | some (o, runner) =>
       let f := o.fronted.flow
-      [["/** What the application offers in the package's place. */", "@TestConfiguration(proxyBeanMethods = false)", "static class Beans {",
-        s!"    /** Runs nothing, and says the run waits at a node the flow doesn't have. */", "    @Bean",
-        s!"    {b.package}.api.{runner} runner() " ++ "{",
-        s!"        return input -> new Rest.Waiting({javaString f.name}, \"elsewhere\");", "    }", "}"],
-       [s!"/** The application's own bean of {runner} runs {docText f.name}, and the package's doesn't. */", "@Test",
-        "void anApplicationsOwnRunnerTakesThePackagesPlace() throws Exception {",
+      let send := [
         s!"    List<Json> runs = Fixtures.file({javaString s!"{f.name}/run.json"}).at(\"cases\").asList().orElseThrow();",
         "    Assumptions.assumeFalse(runs.isEmpty(), \"the flow has no run to send\");",
-        s!"    MockHttpServletResponse reply = send(mvc, \"POST\", {javaString o.path}, \"application/json\", runs.get(0).at(\"in\").text().getBytes(StandardCharsets.UTF_8));",
+        s!"    MockHttpServletResponse reply = send(mvc, \"POST\", {javaString o.path}, \"application/json\", runs.get(0).at(\"in\").text().getBytes(StandardCharsets.UTF_8));"]
+      [["/** What the application's runner does at its next call. */",
+        s!"static final AtomicReference<Supplier<Rest>> NEXT = new AtomicReference<>(() -> new Rest.Waiting({javaString f.name}, \"elsewhere\"));"],
+       ["/** What the application offers in the package's place. */", "@TestConfiguration(proxyBeanMethods = false)", "static class Beans {",
+        s!"    /** Runs nothing of the flow, and does what the test says next. */", "    @Bean",
+        s!"    {b.package}.api.{runner} runner() " ++ "{",
+        s!"        return input -> NEXT.get().get();", "    }", "}"],
+       [s!"/** The application's own bean of {runner} runs {docText f.name}, and the package's doesn't. */", "@Test",
+        "void anApplicationsOwnRunnerTakesThePackagesPlace() throws Exception {",
+        s!"    NEXT.set(() -> new Rest.Waiting({javaString f.name}, \"elsewhere\"));"] ++ send ++ [
         "    assertEquals(202, reply.getStatus(), reply.getContentAsString(StandardCharsets.UTF_8));",
-        "    Fixtures.same(json(reply), Json.parse(\"{\\\"waiting\\\":\\\"elsewhere\\\"}\"));", "}"]]
+        "    Fixtures.same(json(reply), Json.parse(\"{\\\"waiting\\\":\\\"elsewhere\\\"}\"));", "}"],
+       ["/** A run that reaches a node with no body is 501, and the reply names the node. */", "@Test",
+        "void aNodeWithNoBodyIsNotImplementedAndIsNamed() throws Exception {",
+        "    NEXT.set(() -> {",
+        s!"        throw new UnsupportedOperationException({javaString s!"elsewhere of {f.name} has no body yet"});",
+        "    });"] ++ send ++ [
+        "    assertEquals(501, reply.getStatus(), reply.getContentAsString(StandardCharsets.UTF_8));",
+        "    assertEquals(\"application/json\", reply.getContentType());",
+        s!"    Fixtures.same(json(reply), Json.parse({javaString ("{\"detail\":[{\"type\":\"not_implemented\",\"loc\":[],\"msg\":" ++ (Json.str s!"elsewhere of {f.name} has no body yet").compress ++ "}]}")}));",
+        "}"],
+       ["/** A run that breaks a node's contract is 422, and the reply says which node. */", "@Test",
+        "void aBrokenContractIsUnprocessable() throws Exception {",
+        "    NEXT.set(() -> {",
+        s!"        throw new ContractBroken({javaString f.name}, \"elsewhere\", \"given\", \"answered\");",
+        "    });"] ++ send ++ [
+        "    assertEquals(422, reply.getStatus(), reply.getContentAsString(StandardCharsets.UTF_8));",
+        "    Json detail = json(reply).at(\"detail\").asList().orElseThrow().get(0);",
+        "    assertEquals(\"value_error\", detail.at(\"type\").asText().orElseThrow());",
+        s!"    assertTrue(detail.at(\"msg\").asText().orElseThrow().startsWith({javaString s!"{f.name}, node elsewhere: "}));",
+        "}"]]
   let blocks := replaced ++ [
     [s!"/** With `{apiPrefix b}.openapi` false, the description isn't served. */", "@Test",
      "void theDescriptionIsNotServedWhenADeploymentSaysSo() throws Exception {",
@@ -474,6 +617,15 @@ void theDescriptionSaysWhereTheRoutesAre() throws Exception {
     Fixtures.same(served.remove("servers"), Json.parse("[{\"url\":\"/moved/here\"}]"));
     Fixtures.same(Json.object(served), described());
 }
+
+/** Under an application's context path, the routes are after it and the base path, and the description says so. */
+@Test
+void theContextPathComesBeforeTheBasePath() throws Exception {
+    MockHttpServletResponse reply = mvc.perform(MockMvcRequestBuilders.get(URI.create("/ctx/moved/here/openapi.json")).contextPath("/ctx"))
+        .andReturn().getResponse();
+    assertEquals(200, reply.getStatus());
+    Fixtures.same(json(reply).at("servers"), Json.parse("[{\"url\":\"/ctx/moved/here\"}]"));
+}
 "#
 
 /-- `ApiPropertiesTest.java`: the base path a deployment sets, in the test's own properties. -/
@@ -483,6 +635,52 @@ def apiPropertiesTestClass (b : Binding) (cls : String) : List String :=
   [s!"/** The API of {b.package} in a deployment that sets `{apiPrefix b}.base-path`. */"]
     ++ bootTest [s!"{b.package}.api.app.Application.class"] [s!"{apiPrefix b}.base-path=/moved/here"]
     ++ [s!"class {cls} " ++ "{", "    @Autowired", "    MockMvc mvc;", ""] ++ indent helpers ++ [""] ++ indent body ++ ["}"]
+
+/-- `ApiTogetherTest.java`: the package beside another flow package in one application. The other is stood for by the
+bean every package's auto-configuration has. -/
+def apiTogetherTestClass (b : Binding) (cls : String) : List String :=
+  let pre := apiPrefix b
+  let other := if b.package == "flows.other" then "flows.another" else "flows.other"
+  let theirs := "flows." ++ ((other.splitOn ".").getLast?.getD other)
+  [s!"/** The API of {b.package} beside another flow package in one application. Each serves `openapi.json` under its own base path. */",
+   s!"class {cls} " ++ "{",
+   s!"    /** Stands for the package {other}: the bean every flow package's auto-configuration has. */",
+   "    @Configuration(proxyBeanMethods = false)", "    static class Other {",
+   s!"        @Bean(name = {javaString s!"{other}.api.paths"})", "        Object paths() {", "            return new Object();", "        }", "    }",
+   "",
+   "    /** Starts the application with both packages, and with what a deployment sets. */",
+   "    static ConfigurableApplicationContext start(String... set) {",
+   "        List<String> args = new ArrayList<>(List.of(\"--server.port=0\", \"--spring.main.banner-mode=off\", \"--logging.level.root=OFF\"));",
+   "        args.addAll(List.of(set));",
+   s!"        return new SpringApplication({b.package}.api.app.Application.class, Other.class).run(args.toArray(new String[0]));",
+   "    }",
+   "",
+   "    /** Two packages at one base path would both serve `openapi.json`. The application stops, and one sentence names the properties to set. */",
+   "    @Test",
+   "    void twoPackagesThatWouldServeOneDescriptionStopTheApplication() {",
+   "        RuntimeException stopped = assertThrows(RuntimeException.class, () -> start().close());",
+   "        StringBuilder said = new StringBuilder();",
+   "        for (Throwable cause = stopped; cause != null; cause = cause.getCause()) {",
+   "            said.append(cause.getMessage()).append('\\n');",
+   "        }",
+   s!"        assertTrue(said.toString().contains({javaString s!"{b.package} and {other} would both serve /openapi.json: set {pre}.base-path or {theirs}.base-path so that they differ, or set {pre}.openapi or {theirs}.openapi to false"}), said.toString());",
+   "    }",
+   "",
+   "    /** A base path of its own for either, or no description from either, lets both start. */",
+   "    @Test",
+   "    void aBasePathOfItsOwnOrNoDescriptionLetsBothStart() {",
+   s!"        for (String set : List.of({", ".intercalate ([s!"--{theirs}.base-path=/other", s!"--{pre}.base-path=/mine", s!"--{theirs}.openapi=false", s!"--{pre}.openapi=false"].map javaString)})) " ++ "{",
+   "            start(set).close();",
+   "        }",
+   "    }", "}"]
+
+def apiTogetherTestImports : List String :=
+  ["org.junit.jupiter.api.Test", "org.springframework.boot.SpringApplication", "org.springframework.context.ConfigurableApplicationContext",
+   "org.springframework.context.annotation.Bean", "org.springframework.context.annotation.Configuration"]
+
+/-- What every route does, held with an operation of the test's own: a test class of the package's `api`, held as its
+source. -/
+def servingTestSource : String := include_str "tests/api/ServingTest.java"
 
 /-- The operations whose flow needs something supplied: an answer for a node, or for a provided interface. -/
 def suppliedOps (flows : List Flow) (a : Api) : List ApiOp :=

@@ -4,6 +4,7 @@ package flows.order.cli;
 import flows.order.Codec;
 import flows.order.runtime.ContractBroken;
 import flows.order.runtime.Json;
+import flows.order.runtime.Ops;
 import flows.order.runtime.Rest;
 import java.io.IOException;
 import java.io.InputStream;
@@ -40,14 +41,18 @@ abstract class Invocation implements Callable<Integer> {
     @Spec
     CommandSpec spec;
 
-    @Option(names = "--json", description = "read the whole input as JSON, from standard input or --input, and write the result as JSON")
+    @Option(names = "--json", arity = "0", description = "read the whole input as JSON, from standard input or --input, and write the result as JSON")
     boolean json;
 
     @Option(names = "--input", paramLabel = "FILE", description = "read the whole input as JSON from FILE")
     String input;
 
-    @Option(names = "--help", usageHelp = true, description = "show this help and exit")
+    @Option(names = "--help", arity = "0", usageHelp = true, description = "show this help and exit")
     boolean help;
+
+    /** The most digits a number of the input may have, in JSON. Reading a longer one takes time that grows with the
+    square of its length, and the flow language's own fixtures hold none near as long. */
+    static final int DIGITS = 100000;
 
     private final InputStream stdin;
     private final OutputStream stdout;
@@ -96,8 +101,7 @@ abstract class Invocation implements Callable<Integer> {
                 if (!Json.of(argument).asText().orElseThrow().equals(argument)) {
                     throw new IllegalArgumentException("an argument isn't text: it holds half of a character");
                 }
-                // What the machine's locale couldn't read of an argument, Java has replaced with this character.
-                if (argument.indexOf('\uFFFD') >= 0) {
+                if (unreadable(argument, encoding())) {
                     throw new IllegalArgumentException(
                         "an argument isn't text in the encoding of this machine's locale: give it on standard input, or as JSON");
                 }
@@ -120,6 +124,21 @@ abstract class Invocation implements Callable<Integer> {
             return fault(fault.getMessage(), 5);
         }
         return finish(rest);
+    }
+
+    /** The encoding in which this machine gave the arguments. */
+    String encoding() {
+        return System.getProperty("sun.jnu.encoding", System.getProperty("native.encoding"));
+    }
+
+    /** Whether the machine couldn't read an argument. Java replaces what it can't read with U+FFFD. Under UTF-8 that
+    character is text like any other, and under any other encoding nobody could have typed it. */
+    static boolean unreadable(String argument, String encoding) {
+        if (argument.indexOf('\uFFFD') < 0) {
+            return false;
+        }
+        String name = encoding == null ? "" : Ops.lower(encoding);
+        return !(name.equals("utf-8") || name.equals("utf8"));
     }
 
     /** Whether the whole input is given as JSON. */
@@ -197,9 +216,35 @@ abstract class Invocation implements Callable<Integer> {
 
     private static Json json(String text, String what) {
         try {
+            bounded(text);
             return Json.parse(text);
         } catch (IllegalArgumentException fault) {
             throw new IllegalArgumentException(what + " isn't JSON the flow can read: " + fault.getMessage());
+        }
+    }
+
+    /** Refuses a number of more digits than the command reads, in text that is JSON, before anything reads it. */
+    private static void bounded(String text) {
+        boolean quoted = false;
+        int digits = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (quoted) {
+                if (c == '\\') {
+                    i++;
+                } else if (c == '"') {
+                    quoted = false;
+                }
+            } else if (c == '"') {
+                quoted = true;
+            } else if (c >= '0' && c <= '9') {
+                digits++;
+                if (digits > DIGITS) {
+                    throw new IllegalArgumentException("a number has more than " + DIGITS + " digits");
+                }
+            } else if (c != '.') {
+                digits = 0;
+            }
         }
     }
 

@@ -32,7 +32,8 @@ def run : IO Unit := do
   let got := b.bind (fun b => Emit.package file echo "echo-text" b "sound")
   let files := got.toOption.getD []
   check s!"the echo is emitted with its command ({match got with | .ok _ => "" | .error e => e})" got.isOk
-  let layer := [main ++ "cli/Cli.java", main ++ "cli/Invocation.java", test ++ "CliTest.java", "src/test/resources/fixtures/cli/fading-echo.json"]
+  let layer := [main ++ "cli/Cli.java", main ++ "cli/Invocation.java", test ++ "CliTest.java", test ++ "cli/InvocationTest.java",
+    "src/test/resources/fixtures/cli/fading-echo.json"]
   expectEq "a binding with a command has the command's files and its fixture" (layer.filter (fun p => !files.any (·.path == p))) []
   let bare := (b.bind (fun b => Emit.package file echo "echo-text" { b with interfaces := [] } "sound")).toOption.getD []
   check "a binding without one has none of them" (!bare.isEmpty && !bare.any (fun f => layer.contains f.path || has f.path "/cli/"))
@@ -51,7 +52,7 @@ def run : IO Unit := do
   expectEq "no library file imports picocli, and none is in cli"
     ((files.filter (fun f => f.path.startsWith "src/main/java/" && !has f.path "/cli/")).filter (fun f => has f.content "picocli")).length 0
   expectEq "a file of cli imports only Java's own, the package's and picocli"
-    ((files.filter (fun f => has f.path "/cli/")).flatMap (fun f => (imports f.content).filter (fun l =>
+    ((files.filter (fun f => f.path.startsWith "src/main/java/" && has f.path "/cli/")).flatMap (fun f => (imports f.content).filter (fun l =>
       !(l.startsWith "import java." || l.startsWith "import flows.fadingecho." || l.startsWith "import picocli.")))) []
   expectEq "nor calls what writes text as the machine's locale would"
     ((files.filter (fun f => has f.path "/cli/")).flatMap (fun f => (localeSensitive.filter (has f.content)).map (fun c => s!"{f.path}: {c}"))) []
@@ -87,7 +88,7 @@ def run : IO Unit := do
   check s!"a flow with a switch of each kind is emitted ({match sgot with | .ok _ => "" | .error e => e})" sgot.isOk
   let scli := text sfiles "src/main/java/flows/demo/cli/Cli.java"
   check "a text field is a switch that takes text" (has scli "@Option(names = \"--label\", paramLabel = \"TEXT\", description = \"the input's label.\")\n        String field0;")
-  check "a Bool field is a switch that may be negated" (has scli "@Option(names = \"--loud\", negatable = true, description = \"the input's loud.\")\n        Boolean field1;")
+  check "a Bool field is a switch that may be negated" (has scli "@Option(names = \"--loud\", negatable = true, arity = \"0\", description = \"the input's loud.\")\n        Boolean field1;")
   check "any other field is a switch that takes JSON, and an optional one needn't be given"
     (has scli "@Option(names = \"--count\", paramLabel = \"JSON\", description = \"the input's count, as JSON. It needn't be given.\")\n        String field2;")
   check "a field's name is a switch's in the neutral module's way" (has scli s!"names = \"{Emit.switchName "per_cent"}\"")
@@ -97,10 +98,38 @@ def run : IO Unit := do
   check "with no field for plain text there are no parameters" (!has scli "@Parameters")
   check "the command's class and method are named apart from Java's own" (has scli "static final class DoIt extends Invocation" && has scli "public static CommandLine doIt(")
   let pb ← withCommand "100%" "f"
-  let pcli := text ((pb.bind (fun b => Emit.package (Tests.Command.parse switched) flows "f" b "sound")).toOption.getD []) "src/main/java/flows/demo/cli/Cli.java"
-  check "a per cent sign in a command's name is no format to picocli" (has pcli "name = \"100%\"" || pcli.isEmpty)
+  -- A command's name is a script's, so the binding refuses one with a per cent sign. A sentence picocli shows could
+  -- still hold one, and picocli reads it as the start of a format.
+  expectError "a command's name with a per cent sign is refused by the binding"
+    (pb.bind (fun b => Emit.package (Tests.Command.parse switched) flows "f" b "sound")) ["100%"]
+  expectEq "a per cent sign in a sentence picocli shows is no format to it" (Emit.Java.helpText "100% of \"f\"") "\"100%% of \\\"f\\\"\""
   expectError "a command whose plain field isn't text is refused by the neutral module"
     ((← withCommand "x" "f" [("content", .str "loud")]).bind (fun b => Emit.package (Tests.Command.parse switched) flows "f" b "sound")) ["loud"]
+  -- What the package's own tests hold of a command, beside the neutral cases.
+  let cliTest := text files (test ++ "CliTest.java")
+  check "the echo's test refuses --json with words, an input of another type, and one with its needed field left out"
+    (has cliTest "new Refusal(\"--json with other arguments\", List.of(\"--json\", \"x\"), none, 2)"
+      && has cliTest "new Refusal(\"an input of another type\", List.of(\"--json\"), \"[]\".getBytes(StandardCharsets.UTF_8), 3)"
+      && has cliTest "new Refusal(\"an input with a field that is needed left out\", List.of(\"--json\"), \"{}\".getBytes(StandardCharsets.UTF_8), 3)")
+  let stest := text sfiles "src/test/java/flows/demo/CliTest.java"
+  check "with no field for plain text, --json is refused with a switch, and a needed switch is asked for"
+    (has stest "new Refusal(\"--json with other arguments\", List.of(\"--json\", \"--label\", \"x\"), none, 2)"
+      && has stest "new Refusal(\"a switch that is needed, left out\", List.of(\"--loud\"), none, 2)"
+      && has stest "new Refusal(\"a flag given a value\", List.of(\"--loud=true\"), none, 2)")
+  check "what every command does is tested in the package's cli"
+    (has (text files (test ++ "cli/InvocationTest.java")) "package flows.fadingecho.cli;")
+  -- A flow with a node that has no transform: the neutral module derives no case for its command.
+  let cfile ← readFile "examples/corpus-check.json"
+  let corpus ← flowsOf "examples/corpus-check.json"
+  let cgot := (← bindingOf "corpus-check").bind (fun b => Emit.package cfile corpus "corpus-check" b "sound")
+  let ctest := text (cgot.toOption.getD []) "src/test/java/flows/corpuscheck/CliTest.java"
+  check s!"the corpus check is emitted with its command ({match cgot with | .ok _ => "" | .error e => e})" (cgot.isOk && !ctest.isEmpty)
+  check "a command with no case has no test of its cases, which would pass with nothing run"
+    (!ctest.isEmpty && !has ctest "cases(\"cli/corpus-check.json\"")
+  check "and is held to the library instead: where a run reaches a node with no body, the command says which, with exit 5"
+    (has ctest "Stream<DynamicTest> corpusCheckWithoutABody()" && has ctest "assertEquals(5, done.code()")
+  expectEq "the test of what every command does is held as its source file"
+    (← IO.FS.readFile "Emit/Java/tests/cli/InvocationTest.java") Emit.Java.invocationTestSource
   expectEq "what every command does is held as its source file" (← IO.FS.readFile "Emit/Java/cli/Invocation.java") Emit.Java.invocationSource
 
 end Tests.JavaCli

@@ -2,19 +2,21 @@
 package flows.shapes.api;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.env.Environment;
 import org.springframework.web.method.HandlerTypePredicate;
 import org.springframework.web.servlet.config.annotation.PathMatchConfigurer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
  * Offers the API of flows.shapes to a Spring Boot application that has the package on its class path: what runs each
- * flow, the controller, and the properties a deployment sets. Each bean but the last gives way to an application's own
- * bean of its type.
+ * flow, the controller, and the properties a deployment sets. What runs a flow, and the controller, each give way to
+ * an application's own bean of the type.
  */
 @AutoConfiguration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
@@ -50,6 +52,34 @@ public class ShapesAutoConfiguration {
             public void configurePathMatch(PathMatchConfigurer configurer) {
                 if (!properties.basePath().isEmpty()) {
                     configurer.addPathPrefix(properties.basePath(), HandlerTypePredicate.forAssignableType(ShapesController.class));
+                }
+            }
+        };
+    }
+
+    /**
+     * Stops an application in which another flow package would serve its description where this one does. Each package
+     * serves `openapi.json` under its own base path, and two at one path would be one route.
+     */
+    @Bean(name = "flows.shapes.api.together")
+    public static BeanFactoryPostProcessor together(Environment environment) {
+        return beans -> {
+            String mine = environment.getProperty("flows.shapes.base-path", "");
+            if (!environment.getProperty("flows.shapes.openapi", Boolean.class, true)) {
+                return;
+            }
+            for (String name : beans.getBeanDefinitionNames()) {
+                if (!name.endsWith(".api.paths") || name.equals("flows.shapes.api.paths")) {
+                    continue;
+                }
+                String other = name.substring(0, name.length() - ".api.paths".length());
+                String theirs = "flows." + other.substring(other.lastIndexOf('.') + 1);
+                if (environment.getProperty(theirs + ".openapi", Boolean.class, true)
+                        && mine.equals(environment.getProperty(theirs + ".base-path", ""))) {
+                    throw new IllegalStateException("flows.shapes and " + other + " would both serve " + mine + "/openapi.json: "
+                        + (theirs.equals("flows.shapes")
+                            ? "both read their properties under flows.shapes, so only one of them can be in an application that serves a description: set flows.shapes.openapi to false"
+                            : "set flows.shapes.base-path or " + theirs + ".base-path so that they differ, or set flows.shapes.openapi or " + theirs + ".openapi to false"));
                 }
             }
         };

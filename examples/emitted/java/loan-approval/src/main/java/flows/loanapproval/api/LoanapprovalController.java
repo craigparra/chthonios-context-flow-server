@@ -35,34 +35,30 @@ public class LoanapprovalController {
         Set.of());
 
     private final LoanApprovalRunner loanApprovalRunner;
+    private final String basePath;
     private final byte[] description;
 
     /** With what a deployment set, and what runs each flow. */
     public LoanapprovalController(LoanapprovalProperties properties, LoanApprovalRunner loanApprovalRunner) {
         this.loanApprovalRunner = loanApprovalRunner;
-        this.description = properties.openapi() ? described(properties.basePath()) : null;
+        this.basePath = properties.basePath();
+        this.description = properties.openapi() ? written() : null;
     }
 
-    /** The description the generator wrote. Under a base path, it also says where the routes are. */
-    private static byte[] described(String basePath) {
+    /** The description the generator wrote. */
+    private static byte[] written() {
         try (InputStream in = LoanapprovalController.class.getResourceAsStream("/flows/loanapproval/openapi.json")) {
             if (in == null) {
                 throw new IllegalStateException("flows/loanapproval/openapi.json isn't on the class path");
             }
-            byte[] written = in.readAllBytes();
-            if (basePath.isEmpty()) {
-                return written;
-            }
-            Map<String, Json> document = new LinkedHashMap<>(Json.parse(new String(written, StandardCharsets.UTF_8)).asObject().orElseThrow());
-            document.put("servers", Json.array(List.of(Json.object(Map.of("url", Json.of(basePath))))));
-            return Json.object(document).text().getBytes(StandardCharsets.UTF_8);
+            return in.readAllBytes();
         } catch (IOException unread) {
             throw new UncheckedIOException(unread);
         }
     }
 
     /** Runs the flow loan-approval. */
-    @RequestMapping(path = "/loan-approval", method = {RequestMethod.GET, RequestMethod.HEAD, RequestMethod.POST, RequestMethod.PUT, RequestMethod.PATCH, RequestMethod.DELETE, RequestMethod.OPTIONS, RequestMethod.TRACE})
+    @RequestMapping(path = "/loan-approval", method = {RequestMethod.GET, RequestMethod.HEAD, RequestMethod.POST, RequestMethod.PUT, RequestMethod.PATCH, RequestMethod.DELETE, RequestMethod.OPTIONS})
     public ResponseEntity<byte[]> loanApproval(HttpServletRequest request) throws IOException {
         return Serving.serve(request, LOAN_APPROVAL, j -> {
             var input = Codec.ASSESS_INPUT.read(j);
@@ -70,12 +66,20 @@ public class LoanapprovalController {
         });
     }
 
-    /** The OpenAPI description of the API: the document the generator wrote from the flow's types, and none that Spring derives. */
+    /** The OpenAPI description of the API: the document the generator wrote from the flow's types, and none that Spring derives.
+    Where the routes aren't at the root, it also says where they are: after the application's context path and the base path. */
     @GetMapping("/openapi.json")
-    public ResponseEntity<byte[]> openapi() {
+    public ResponseEntity<byte[]> openapi(HttpServletRequest request) {
         if (description == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
-        return ResponseEntity.ok().header(HttpHeaders.CONTENT_TYPE, Serving.JSON).body(description);
+        String before = request.getContextPath() + basePath;
+        byte[] body = description;
+        if (!before.isEmpty()) {
+            Map<String, Json> document = new LinkedHashMap<>(Json.parse(new String(description, StandardCharsets.UTF_8)).asObject().orElseThrow());
+            document.put("servers", Json.array(List.of(Json.object(Map.of("url", Json.of(before))))));
+            body = Json.object(document).text().getBytes(StandardCharsets.UTF_8);
+        }
+        return ResponseEntity.ok().header(HttpHeaders.CONTENT_TYPE, Serving.JSON).body(body);
     }
 }

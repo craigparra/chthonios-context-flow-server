@@ -26,7 +26,7 @@ def run : IO Unit := do
     main ++ "api/FadingechoProperties.java", main ++ "api/Serving.java",
     resources ++ "META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports", resources ++ "application.yml",
     resources ++ "flows/fadingecho/openapi.json", test ++ "ApiPropertiesTest.java", test ++ "ApiRunnerTest.java", test ++ "ApiTest.java",
-    test ++ "api/app/Application.java", "src/test/resources/fixtures/api/flows.fadingecho.json"]
+    test ++ "ApiTogetherTest.java", test ++ "api/ServingTest.java", test ++ "api/app/Application.java", "src/test/resources/fixtures/api/flows.fadingecho.json"]
   expectEq "a binding with an API has the starter's files, the description and the fixture" (layer.filter (fun p => !files.any (·.path == p))) []
   let noApi := fun (b : Emit.Binding) => { b with interfaces := b.interfaces.filter (·.kind != "api") }
   let bare := (b.bind (fun b => Emit.package file echo "echo-text" (noApi b) "sound")).toOption.getD []
@@ -76,7 +76,7 @@ def run : IO Unit := do
     ["flows:", "  \"fadingecho\":", "    base-path: \"\"", "    openapi: true"]
   let controller := text files (main ++ "api/FadingechoController.java")
   check "the controller has a route for the operation, which reads the request with the codec"
-    (has controller "@RequestMapping(path = \"/echo-text\", method = {RequestMethod.GET, RequestMethod.HEAD, RequestMethod.POST, RequestMethod.PUT, RequestMethod.PATCH, RequestMethod.DELETE, RequestMethod.OPTIONS, RequestMethod.TRACE})\n    public ResponseEntity<byte[]> echoText(HttpServletRequest request) throws IOException {"
+    (has controller "@RequestMapping(path = \"/echo-text\", method = {RequestMethod.GET, RequestMethod.HEAD, RequestMethod.POST, RequestMethod.PUT, RequestMethod.PATCH, RequestMethod.DELETE, RequestMethod.OPTIONS})\n    public ResponseEntity<byte[]> echoText(HttpServletRequest request) throws IOException {"
       && has controller "var input = Codec.SPLIT_TEXT_INPUT.read(j);" && has controller "return () -> echoTextRunner.run(input);")
   check "what the binding says of an operation is in the controller"
     (has controller "new Serving.Operation(\"text\"," && has controller "Map.ofEntries(Map.entry(\"Spoken\", \"text\"))"
@@ -103,6 +103,27 @@ def run : IO Unit := do
     | .ok none => check "the echo has an API" false
     | .error e => check s!"the echo's API is sound ({e})" false
   | .error e => check s!"the echo's binding is read ({e})" false
+  check "the description says where the routes are from the request's context path and the base path"
+    (has controller "public ResponseEntity<byte[]> openapi(HttpServletRequest request) {" && has controller "request.getContextPath() + basePath")
+  check "two packages that would serve one description stop the application with a sentence that names their properties"
+    (has configuration "public static BeanFactoryPostProcessor" && has configuration "would both serve "
+      && has configuration "\"flows.fadingecho\"")
+  let apiTest := text files (test ++ "ApiTest.java")
+  check "the API's test refuses an input of another type and one with its needed field left out, and reads a context path"
+    (has apiTest "new Refusal(\"/echo-text\", \"[]\")" && has apiTest "new Refusal(\"/echo-text\", \"{}\")" && has apiTest ".contextPath(\"/ctx\")")
+  let runnerTest := text files (test ++ "ApiRunnerTest.java")
+  check "a runner of the test's own shows what a node with no body and a broken contract reply"
+    (has runnerTest "has no body yet" && has runnerTest "assertEquals(501," && has runnerTest "new ContractBroken(" && has runnerTest "assertEquals(422,")
+  check "what every route does is tested in the package's api"
+    (has (text files (test ++ "api/ServingTest.java")) "package flows.fadingecho.api;")
+  -- A package whose last segment starts the name of a class the starter imports.
+  for segment in ["rest", "configuration", "auto", "serving", "request", "http"] do
+    let got := b.bind (fun b => Emit.package file echo "echo-text" { b with package := s!"flows.{segment}" } "sound")
+    let api := (got.toOption.getD []).filter (fun f => f.path.startsWith s!"src/main/java/flows/{segment}/api/")
+    let classes := api.map (fun f => ((f.path.splitOn "/").getLast?.getD "").replace ".java" "")
+    let imported := (api.flatMap (fun f => (imports f.content).map (fun l => (((l.replace ";" "").splitOn ".").getLast?.getD "")))).eraseDups
+    expectEq s!"flows.{segment}: no class of the starter is named as a class it imports" (classes.filter imported.contains) []
+    check s!"flows.{segment}: the starter has its five classes ({classes})" (classes.length == 5)
   -- A flow that needs an interface takes it as a bean.
   let spath := "examples/emitted/shapes.json"
   let sfile ← readFile spath
@@ -130,6 +151,13 @@ def run : IO Unit := do
       && has cconf "flows.corpuscheck.CorpusCheck.Supplied nodes = supplied.getIfAvailable(flows.corpuscheck.CorpusCheck::bodies);")
   check "and a test supplies it as a bean"
     (has (text cfiles "src/test/java/flows/corpuscheck/ApiSuppliedTest.java") "flows.corpuscheck.CorpusCheck.Supplied corpusCheckSupplied() {")
+  let capi := text cfiles "src/test/java/flows/corpuscheck/ApiTest.java"
+  check "an API with no case has no test of its cases, which would pass with nothing run"
+    (!capi.isEmpty && !has capi "Stream<DynamicTest> cases()")
+  check "and is held to the library instead: where a run reaches a node with no body, the reply is 501 and says which"
+    (has capi "Stream<DynamicTest> corpusCheckWithoutABody()" && has capi "assertEquals(501, reply.getStatus()")
+  expectEq "the test of what every route does is held as its source file"
+    (← IO.FS.readFile "Emit/Java/tests/api/ServingTest.java") Emit.Java.servingTestSource
   expectEq "what every route does is held as its source file" (← IO.FS.readFile "Emit/Java/api/Serving.java") Emit.Java.servingSource
 
 end Tests.JavaApi

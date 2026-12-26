@@ -70,4 +70,13 @@ class ApiPropertiesTest {
         Fixtures.same(served.remove("servers"), Json.parse("[{\"url\":\"/moved/here\"}]"));
         Fixtures.same(Json.object(served), described());
     }
+
+    /** Under an application's context path, the routes are after it and the base path, and the description says so. */
+    @Test
+    void theContextPathComesBeforeTheBasePath() throws Exception {
+        MockHttpServletResponse reply = mvc.perform(MockMvcRequestBuilders.get(URI.create("/ctx/moved/here/openapi.json")).contextPath("/ctx"))
+            .andReturn().getResponse();
+        assertEquals(200, reply.getStatus());
+        Fixtures.same(json(reply).at("servers"), Json.parse("[{\"url\":\"/ctx/moved/here\"}]"));
+    }
 }

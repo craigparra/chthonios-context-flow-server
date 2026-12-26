@@ -35,34 +35,30 @@ public class OrderController {
         Set.of());
 
     private final OrderTotalRunner orderTotalRunner;
+    private final String basePath;
     private final byte[] description;
 
     /** With what a deployment set, and what runs each flow. */
     public OrderController(OrderProperties properties, OrderTotalRunner orderTotalRunner) {
         this.orderTotalRunner = orderTotalRunner;
-        this.description = properties.openapi() ? described(properties.basePath()) : null;
+        this.basePath = properties.basePath();
+        this.description = properties.openapi() ? written() : null;
     }
 
-    /** The description the generator wrote. Under a base path, it also says where the routes are. */
-    private static byte[] described(String basePath) {
+    /** The description the generator wrote. */
+    private static byte[] written() {
         try (InputStream in = OrderController.class.getResourceAsStream("/flows/order/openapi.json")) {
             if (in == null) {
                 throw new IllegalStateException("flows/order/openapi.json isn't on the class path");
             }
-            byte[] written = in.readAllBytes();
-            if (basePath.isEmpty()) {
-                return written;
-            }
-            Map<String, Json> document = new LinkedHashMap<>(Json.parse(new String(written, StandardCharsets.UTF_8)).asObject().orElseThrow());
-            document.put("servers", Json.array(List.of(Json.object(Map.of("url", Json.of(basePath))))));
-            return Json.object(document).text().getBytes(StandardCharsets.UTF_8);
+            return in.readAllBytes();
         } catch (IOException unread) {
             throw new UncheckedIOException(unread);
         }
     }
 
     /** Runs the flow order-total. */
-    @RequestMapping(path = "/order-total", method = {RequestMethod.GET, RequestMethod.HEAD, RequestMethod.POST, RequestMethod.PUT, RequestMethod.PATCH, RequestMethod.DELETE, RequestMethod.OPTIONS, RequestMethod.TRACE})
+    @RequestMapping(path = "/order-total", method = {RequestMethod.GET, RequestMethod.HEAD, RequestMethod.POST, RequestMethod.PUT, RequestMethod.PATCH, RequestMethod.DELETE, RequestMethod.OPTIONS})
     public ResponseEntity<byte[]> orderTotal(HttpServletRequest request) throws IOException {
         return Serving.serve(request, ORDER_TOTAL, j -> {
             var input = Codec.TOTAL_INPUT.read(j);
@@ -70,12 +66,20 @@ public class OrderController {
         });
     }
 
-    /** The OpenAPI description of the API: the document the generator wrote from the flow's types, and none that Spring derives. */
+    /** The OpenAPI description of the API: the document the generator wrote from the flow's types, and none that Spring derives.
+    Where the routes aren't at the root, it also says where they are: after the application's context path and the base path. */
     @GetMapping("/openapi.json")
-    public ResponseEntity<byte[]> openapi() {
+    public ResponseEntity<byte[]> openapi(HttpServletRequest request) {
         if (description == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
-        return ResponseEntity.ok().header(HttpHeaders.CONTENT_TYPE, Serving.JSON).body(description);
+        String before = request.getContextPath() + basePath;
+        byte[] body = description;
+        if (!before.isEmpty()) {
+            Map<String, Json> document = new LinkedHashMap<>(Json.parse(new String(description, StandardCharsets.UTF_8)).asObject().orElseThrow());
+            document.put("servers", Json.array(List.of(Json.object(Map.of("url", Json.of(before))))));
+            body = Json.object(document).text().getBytes(StandardCharsets.UTF_8);
+        }
+        return ResponseEntity.ok().header(HttpHeaders.CONTENT_TYPE, Serving.JSON).body(body);
     }
 }

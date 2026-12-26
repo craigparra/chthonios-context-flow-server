@@ -33,6 +33,10 @@ import org.springframework.http.ResponseEntity;
 final class Serving {
     private Serving() {}
 
+    /** The most digits a number of a request may have, in JSON. Reading a longer one takes time that grows with the
+    square of its length. */
+    static final int DIGITS = 4300;
+
     static final String JSON = "application/json";
     static final String TEXT = "text/plain";
 
@@ -147,9 +151,6 @@ final class Serving {
                         throw new Refused(problem(422, "missing", List.of("query", query.name()), "Field required"));
                     }
                     j.put(query.name(), Json.NULL);
-                } else if (value.indexOf('\uFFFD') >= 0) {
-                    // What wasn't UTF-8 in the query, the servlet container has replaced with this character.
-                    throw new Refused(problem(422, "string_unicode", List.of("query", query.name()), "the parameter isn't UTF-8"));
                 } else {
                     j.put(query.name(), query.asJson() ? parsed(value, List.of("query", query.name())) : Json.of(value));
                 }
@@ -181,8 +182,9 @@ final class Serving {
         }
     }
 
-    /** Refuses a number with an exponent of five digits or more, in text that is JSON. The library reads one exactly,
-    and what it then holds can take time and room far beyond the few bytes that asked for it. */
+    /** Refuses a number of more digits than a request may hold, and one with an exponent of five digits or more, in
+    text that is JSON, before anything reads it. The library reads either exactly, and what it then does can take time
+    and room far beyond the few bytes that asked for it. */
     private static void bounded(String text) {
         boolean quoted = false;
         for (int i = 0; i < text.length(); i++) {
@@ -195,24 +197,35 @@ final class Serving {
                 }
             } else if (c == '"') {
                 quoted = true;
-            } else if ((c == 'e' || c == 'E') && i > 0 && digit(text.charAt(i - 1))) {
-                int at = i + 1;
-                if (at < text.length() && (text.charAt(at) == '+' || text.charAt(at) == '-')) {
+            } else if (digit(c)) {
+                int at = i;
+                int digits = 0;
+                while (at < text.length() && (digit(text.charAt(at)) || text.charAt(at) == '.')) {
+                    if (digit(text.charAt(at))) {
+                        digits++;
+                    }
                     at++;
                 }
-                int digits = 0;
-                while (at + digits < text.length() && digit(text.charAt(at + digits))) {
-                    digits++;
+                if (digits > DIGITS) {
+                    throw new IllegalArgumentException("a number has more than " + DIGITS + " digits, which is more than a request may hold");
                 }
-                if (digits > 4) {
-                    int start = i;
-                    while (start > 0 && (digit(text.charAt(start - 1)) || text.charAt(start - 1) == '.' || text.charAt(start - 1) == '-')) {
-                        start--;
+                if (at < text.length() && (text.charAt(at) == 'e' || text.charAt(at) == 'E')) {
+                    int from = at + 1;
+                    if (from < text.length() && (text.charAt(from) == '+' || text.charAt(from) == '-')) {
+                        from++;
                     }
-                    String number = text.substring(start, at + digits);
-                    throw new IllegalArgumentException(
-                        "the exponent of " + (number.length() > 40 ? number.substring(0, 40) : number) + " is too large for a request");
+                    int end = from;
+                    while (end < text.length() && digit(text.charAt(end))) {
+                        end++;
+                    }
+                    if (end - from > 4) {
+                        String number = text.substring(i, end);
+                        throw new IllegalArgumentException(
+                            "the exponent of " + (number.length() > 40 ? number.substring(0, 40) : number) + " is too large for a request");
+                    }
+                    at = end;
                 }
+                i = at - 1;
             }
         }
     }
