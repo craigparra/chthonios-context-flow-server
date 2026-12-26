@@ -103,7 +103,9 @@ from fake_client import example, stored
 ns = {"apiVersion": "iac.chthonios.org/v1", "kind": "Namespace", "metadata": {"name": sys.argv[1]}, "spec": {}}
 print("\n---\n".join(json.dumps(d, ensure_ascii=False) for d in [ns] + stored(example(), sys.argv[1])))
 PY
-python3 -I tools/flow_store.py examples/fading-echo.json --namespace "$ns" --binding examples/bindings/fading-echo.json > "$work/echo.yaml"
+python3 -I tools/flow_store.py examples/fading-echo.json --namespace "$ns" --binding examples/bindings/fading-echo.json \
+  --binding examples/bindings/js/fading-echo.json --binding examples/bindings/java/fading-echo.json \
+  --binding examples/bindings/rs/fading-echo.json > "$work/echo.yaml"
 python3 -I tools/flow_store.py examples/zones.json --namespace "$ns" --binding examples/bindings/zones.json \
   --binding examples/bindings/zones-later.json > "$work/zones.yaml"
 python3 -I tools/flow_store.py examples/corpus-check.json --namespace "$ns" --binding examples/bindings/corpus-check.json \
@@ -120,19 +122,13 @@ orphan = json.loads(json.dumps(binding))
 orphan["metadata"]["name"] = "orphan"
 orphan["spec"]["flow-bind"]["profile"]["name"] = "no-such-profile"
 write("orphan", orphan)
-# The corpus check bound to a language the generator has no emitter for yet, with that language's own profile. Two
-# profiles of it that the server must refuse: with a field it has no direction for, and with another's language.
+# Two profiles of another language that the server must refuse: with a field it has no direction for, and with another's language.
 def direction(namespace, name):
     return {"apiVersion": "flow-bind.chthonios.org/v1", "kind": "Direction", "namespace": namespace, "name": name}
 def javascript(name, **more):
     fields = {"language": direction("flow-bind-js", "node-22"), "component": direction("flow-bind", "library"), **more}
     return {"apiVersion": "flow-bind-js.chthonios.org/v1", "kind": "Profile", "metadata": {"name": name, "namespace": ns},
             "spec": {"flow-bind-js": fields}}
-unwritten = json.loads(json.dumps(binding))
-unwritten["metadata"]["name"] = "corpus-check-javascript"
-unwritten["spec"]["flow-bind"]["profile"] = {"apiVersion": "flow-bind-js.chthonios.org/v1", "kind": "Profile", "name": "javascript-library"}
-unwritten["spec"]["flow-bind"].pop("bodies", None)
-write("javascript", javascript("javascript-library"), unwritten)
 write("javascript-with-naming", javascript("javascript-named", naming=direction("flow-bind-py", "pep-8")))
 write("javascript-of-python", javascript("javascript-of-python", language=direction("flow-bind-py", "python-3-12")))
 odd = json.loads(json.dumps(binding))
@@ -269,13 +265,7 @@ asks foreign '{}' '"emits":false'
 # A binding's name is a name: one that ends in a new line isn't looked for.
 verb corpus-check emit '{"binding":"orphan\n"}' 400 'must be the name of a Binding'
 grep -qF 'no-such-profile' "$work/asked.json" || fail "the check doesn't name the profile: $(cat "$work/asked.json")"
-# A language the generator has no emitter for yet. Its profile and a binding to it are stored, and the emit and the
-# check both say which language it is. The server refuses a profile of it that isn't its own.
-apply "$work/javascript.yaml"
-verb corpus-check emit '{"binding":"corpus-check-javascript"}' 400 'flow emit has no emitter for flow-bind-js:node-22 yet'
-asks corpus-check-javascript '{}' '"emits":false'
-grep -qF 'no emitter for flow-bind-js:node-22' "$work/asked.json" || fail "the check doesn't name the language: $(cat "$work/asked.json")"
-[ "$(emitted corpus-check-javascript graph)" = absent ] || fail "a refused emit in another language kept a record"
+# The server refuses a profile of another language that names what isn't its own.
 for refused in javascript-with-naming javascript-of-python; do
   code="$(curl -sS -o "$work/apply.txt" -w '%{http_code}' -X POST "$base/resources" -H 'Content-Type: application/yaml' --data-binary "@$work/$refused.yaml")"
   [ "$code" != 200 ] || fail "the server kept the profile $refused"
@@ -379,6 +369,21 @@ pass "a stored binding says what its file says: $(digest_of "$work/echo")"
 $chth flow emit echo-text --base "$base" --namespace "$ns" --binding echo-python --out "$work/echo" > "$work/emit.json"
 grep -q '"written": 0' "$work/emit.json" || fail "a second emit wrote: $(cat "$work/emit.json")"
 pass "a second emit writes nothing"
+# The same stored flow in each other language: its binding names the language, and the package is that language's.
+for language in "javascript package.json" "java pom.xml" "rust Cargo.toml"; do
+  set -- $language
+  $chth flow emit echo-text --base "$base" --namespace "$ns" --binding "echo-$1" --out "$work/echo-$1" > "$work/emit-$1.json" \
+    || fail "chth-ctx flow emit in $1: $(cat "$work/emit-$1.json")"
+  [ -f "$work/echo-$1/$2" ] || fail "the $1 package has no $2: $(ls "$work/echo-$1")"
+  [ -z "$(find "$work/echo-$1" -name '*.py')" ] || fail "the $1 package holds Python"
+  [ "$(shasum -a 256 "$work/echo-$1/flow-manifest.json" | cut -d' ' -f1)" = "$(emitted "echo-$1" output)" ] \
+    || fail "the $1 folder's manifest isn't the record's output"
+  [ "$(digest_of "$work/echo-$1")" = "$(emitted "echo-$1" bindingDigest)" ] || fail "the $1 record names another binding"
+  pass "echo-text emitted as $1: $2, and a record of its own"
+done
+# The JavaScript package needs nothing installed, so its own tests run here.
+(cd "$work/echo-javascript" && node --test > "$work/node-test.txt" 2>&1) || fail "the JavaScript echo's tests: $(tail -20 "$work/node-test.txt")"
+pass "the JavaScript echo passes its own tests: $(grep -E '^# pass' "$work/node-test.txt")"
 
 # Delivery through a request, as the Secretary asks for one: the agent server takes the request, its route names the
 # toolkit's deliver_flow, and the package lands on the binding's branch of the stack's repository. It needs the agent

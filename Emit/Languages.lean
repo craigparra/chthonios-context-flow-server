@@ -27,8 +27,8 @@ def emitters : List Emitter := [
   { language := Py.vocabulary.language, once := Py.isBody,
     package := fun file flows flowName b verdict =>
       (Py.package file flows flowName b verdict).map (·.map (fun f => { path := f.path, content := f.content, once := f.once })) },
-  { language := Java.vocabulary.language, once := Java.isBody, package := Java.package }]
-  { language := Js.vocabulary.language, once := Js.isBody, package := Js.package }]
+  { language := Js.vocabulary.language, once := Js.isBody, package := Js.package },
+  { language := Java.vocabulary.language, once := Java.isBody, package := Java.package },
   { language := Rs.vocabulary.language, once := Rs.isBody, package := Rs.package }]
 
 /-- The emitter of the binding's language. -/

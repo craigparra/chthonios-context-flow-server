@@ -50,9 +50,13 @@ are in `chthonios-session-work`.
 - **A language's generator is its own folder,** `Emit/Py/` for Python, in its own namespace. A module directly in
   `Emit/` is neutral and imports no language's. A language registers in `Emit/Vocabularies.lean` and
   `Emit/Languages.lean`, and adds only its own lines there. `tools/test_seam.py` checks it.
-- **A direction is in four places:** the Turtle and `shape.yaml` of `flow-bind` or `flow-bind-py` in `chthonios-context`,
+- **A direction is in four places:** the Turtle and `shape.yaml` of `flow-bind` or a language's `flow-bind-<language>` in `chthonios-context`,
   the rows in its language's `Emit/<Language>/Vocabulary.lean`, and `examples/bindings/rows.json`, which `flow directions` prints. Change them
   together. `lake test` and `tools/test_directions.py` fail when they differ.
+- **Another language's packages** are in `examples/emitted/<language>/`, with their bindings in
+  `examples/bindings/<language>/`. `tools/emit_golden_<language>.sh` emits them and `tools/test_emitted_<language>.sh`
+  runs their own tests. A language's runtime files under `Emit/<Language>/` are read into the program when it is
+  built, and Lake doesn't see a change to one: a Lean test fails until the program is built again.
 - **Each checked-in package has its binding in `examples/bindings/`.** `tools/emit_golden.sh` emits with it, and so does
   the image's build. Never edit a package by hand.
 - **The emit record is in three places:** `checker.py` here, and the Turtle and `shape.yaml` of the `flow` vocabulary.

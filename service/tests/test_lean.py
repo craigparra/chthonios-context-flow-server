@@ -278,15 +278,18 @@ def test_emit_refuses_the_three_words_and_a_binding_of_another_flow():
 
 
 @real
-@pytest.mark.parametrize("language", ["flow-bind-js:node-22", "flow-bind-java:java-21", "flow-bind-rs:rust-2021"])
-def test_emit_refuses_a_language_with_no_emitter_by_name(language):
-    from fake_client import echo, exported_binding
-    binding = exported_binding("fading-echo")
-    binding["interfaces"] = []
-    binding["profile"] = {"name": "another", "component": binding["profile"]["component"],
-                          "language": {"term": language, "slot": "language", "mode": "determined", "label": "", "comment": ""}}
-    with pytest.raises(LeanRefused, match=f"flow emit has no emitter for {language} yet"):
-        Lean().emit(echo(), "echo-text", binding=binding, allow_open=True)
+@pytest.mark.parametrize("folder,word,built", [("js", "javascript", "package.json"), ("java", "java", "pom.xml"), ("rs", "rust", "Cargo.toml")])
+def test_emit_writes_the_package_of_the_bindings_language(folder, word, built):
+    """Each language's echo is the checked-in package, file for file, and the service adds nothing to it."""
+    from fake_client import EXAMPLES, echo, exported_binding
+    out = Lean().emit(echo(), "echo-text", binding=exported_binding(f"{folder}/fading-echo"), allow_open=True)
+    assert out["binding"]["language"] == word
+    files = {f["path"]: f["content"] for f in out["files"]}
+    assert built in files and not any(path.endswith(".py") for path in files)
+    golden = EXAMPLES / "emitted" / folder / "fading-echo"
+    assert {str(p.relative_to(golden)) for p in golden.rglob("*") if p.is_file()} == set(files)
+    listed = {f["path"] for f in json.loads(files["flow-manifest.json"])["files"]}
+    assert listed == set(files) - {"flow-manifest.json"}
 
 
 @real

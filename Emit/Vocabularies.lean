@@ -16,10 +16,8 @@ private def named (language group word : String) : Vocabulary :=
 
 def vocabularies : List Vocabulary := [
   Py.vocabulary,
-  named "flow-bind-js:node-22" "flow-bind-js" "javascript",
-  Java.vocabulary,
   Js.vocabulary,
-  named "flow-bind-java:java-21" "flow-bind-java" "java",
+  Java.vocabulary,
   Rs.vocabulary]
 
 /-- Every determined direction: the core's, then each language's. The vocabularies in `chthonios-context` name the same

@@ -731,9 +731,18 @@ These are refused, each with the name in the message:
 - A `bodies` entry for a node the flows don't have, or for one the generator writes itself, and two entries whose
   names differ only in case.
 
-A binding names its language, and the generator for that language writes the package. Python has one. JavaScript,
-Java and Rust are named and have none yet, so a binding that names one is refused. [Emit a flow in another
-language](docs/emit-a-language.md) says how one is added.
+A binding names its language, and the generator for that language writes the package. This page describes Python's.
+Three more write a library, with its tests, and no command or API yet:
+
+| Language | Vocabulary | Page | Its packages | Run their tests |
+|---|---|---|---|---|
+| JavaScript | `flow-bind-js` | [emit-js](docs/emit-js.md) | `examples/emitted/js/` | `tools/test_emitted_js.sh` |
+| Java | `flow-bind-java` | [emit-java](docs/emit-java.md) | `examples/emitted/java/` | `tools/test_emitted_java.sh` |
+| Rust | `flow-bind-rs` | [emit-rs](docs/emit-rs.md) | `examples/emitted/rs/` | `tools/test_emitted_rs.sh` |
+
+Each runs its language's tools in the image that `tools/lang-images.env` names, so nothing is installed. Every
+language reads the same fixtures, which Lean computed. [Emit a flow in another language](docs/emit-a-language.md) says
+how one is added.
 
 `flow directions` prints the rows, the interfaces each language's library answers, and the words of `supplied`.
 `examples/bindings/rows.json` is that output, and `tools/test_directions.py` holds it to the vocabularies.
