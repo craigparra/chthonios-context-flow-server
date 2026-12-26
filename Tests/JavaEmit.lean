@@ -164,6 +164,12 @@ def runPackage : IO Unit := do
       if name == "ops" then
         check "java/ops: float.to_decimal has no answer at a scale no BigDecimal holds"
           (has (text files "src/main/java/flows/ops/Standard.java") "return Ops.rounded(new BigDecimal(x), scale, mode.tag());")
+      if name == "ops" then
+        let tests := text files "src/test/java/flows/ops/ProvidedTest.java"
+        check "java/ops: compress.inflate is tested on streams that hold no bytes, and on what compress.deflate writes"
+          (has tests "void compressInflateOfNoBytes()" && has tests "void compressGoesThereAndBack()")
+        check "java/ops: a stream that is finished needs no more input"
+          (has (text files "src/main/java/flows/ops/Standard.java") "if (count == 0 && !puffer.finished() && (puffer.needsInput() || puffer.needsDictionary())) {")
     | .error e => check s!"java/{name} is emitted with its binding ({e})" false
 
 /-- Review focus 1: a name Java keeps for itself, and names that differ only in case or in a separator, each get a

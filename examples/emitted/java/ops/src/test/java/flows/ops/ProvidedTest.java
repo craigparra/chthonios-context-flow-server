@@ -19,6 +19,7 @@ import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -405,5 +406,25 @@ class ProvidedTest {
                 assertEquals(Fixtures.flag(tried, "holds"), Contracts.keepsOpsNext(n, Wire.INT.read(tried.at("out"))), tried.text());
             }
         });
+    }
+
+    /** The default for compress.inflate reads a stream that holds no bytes: a final block of none, fixed or stored. */
+    @Test
+    void compressInflateOfNoBytes() {
+        assertEquals(Optional.of(Bytes.of(new byte[0])), new Standard().compressInflate(Bytes.ofHex("0300")));
+        assertEquals(Optional.of(Bytes.of(new byte[0])), new Standard().compressInflate(Bytes.ofHex("010000ffff")));
+    }
+
+    /** The defaults for compress.deflate and compress.inflate: what one writes, the other reads back, at no bytes, at
+    one, and at more than one read holds. */
+    @Test
+    void compressGoesThereAndBack() {
+        for (int length : new int[] {0, 1, 8193}) {
+            byte[] held = new byte[length];
+            for (int i = 0; i < length; i++) {
+                held[i] = (byte) (i * 31 + i / 251);
+            }
+            assertEquals(Optional.of(Bytes.of(held)), new Standard().compressInflate(new Standard().compressDeflate(Bytes.of(held))), "length " + length);
+        }
     }
 }

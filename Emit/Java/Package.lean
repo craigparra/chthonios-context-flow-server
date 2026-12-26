@@ -79,6 +79,7 @@ def testImports (body : String) : List String :=
       (fun a => s!"static org.junit.jupiter.api.Assertions.{a}")
     ++ ["java.util.stream.Stream", "org.junit.jupiter.api.DynamicTest", "org.junit.jupiter.api.TestFactory"]
     ++ (if words.contains "Assumptions" then ["org.junit.jupiter.api.Assumptions"] else [])
+    ++ (if (body.splitOn "    @Test\n").length > 1 then ["org.junit.jupiter.api.Test"] else [])
 
 /-- A test factory: a test for each case of a fixture file. -/
 def factory (doc name path : String) (body : List String) : List String :=
@@ -247,6 +248,30 @@ def providedTestClass (nm : Named) (b : Binding) (ds : List Provided) : Except S
           ++ zone ++ [s!"Json written = {resW}.write(result);",
           "if (fixture.get(\"out\").isPresent()) {", "    Fixtures.same(written, fixture.at(\"out\"));", "}",
           s!"Fixtures.same({resW}.write({call}), written);"])]
+  -- What no fixture reaches: a stream that holds no bytes, and data longer than one read.
+  let fnOf := fun (name : String) => ((ds.zip fns).find? (fun (d, _) => d.name == name && (defaultOf b name).isSome)).map (·.2)
+  if let some inflate := fnOf "compress.inflate" then
+    let taken := (ds.zip fns).map (·.2)
+    let names := apart ["compressInflateOfNoBytes", "compressGoesThereAndBack"] (classMembers ++ taken)
+    blocks := blocks ++ [[
+      "/** The default for compress.inflate reads a stream that holds no bytes: a final block of none, fixed or stored. */",
+      "@Test", s!"void {names.headD ""}() " ++ "{",
+      s!"    assertEquals(Optional.of(Bytes.of(new byte[0])), new Standard().{inflate}(Bytes.ofHex(\"0300\")));",
+      s!"    assertEquals(Optional.of(Bytes.of(new byte[0])), new Standard().{inflate}(Bytes.ofHex(\"010000ffff\")));",
+      "}"]]
+    if let some deflate := fnOf "compress.deflate" then
+      blocks := blocks ++ [[
+        "/** The defaults for compress.deflate and compress.inflate: what one writes, the other reads back, at no bytes, at",
+        "one, and at more than one read holds. */",
+        "@Test", s!"void {names.getD 1 ""}() " ++ "{",
+        "    for (int length : new int[] {0, 1, 8193}) {",
+        "        byte[] held = new byte[length];",
+        "        for (int i = 0; i < length; i++) {",
+        "            held[i] = (byte) (i * 31 + i / 251);",
+        "        }",
+        s!"        assertEquals(Optional.of(Bytes.of(held)), new Standard().{inflate}(new Standard().{deflate}(Bytes.of(held))), \"length \" + length);",
+        "    }",
+        "}"]]
   pure (["/** Standard, apart from the flows: no fixture of theirs ever calls it. */", "class ProvidedTest {"]
     ++ ((blocks.map indent).intersperse [""] |>.flatten) ++ ["}"],
     if zoned then ["java.time.DateTimeException", "java.time.LocalDateTime", "java.time.ZoneId"] else [])
