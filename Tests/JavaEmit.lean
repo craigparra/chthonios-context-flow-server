@@ -34,6 +34,9 @@ def text (files : List Emit.File) (path : String) : String := ((files.find? (·.
 /-- The lines of a file that import something. -/
 def imports (content : String) : List String := (content.splitOn "\n").filter (·.startsWith "import ")
 
+/-- Whether a file is of a layer over the library: the command's, in the package's `cli`, or the API's, in its `api`. -/
+def layered (path : String) : Bool := has path "/cli/" || has path "/api/"
+
 /-- Each checked-in Java package is what `flow emit` gives for its flow and its binding in `examples/bindings/java`. -/
 def goldens : List (String × String × String × String) := [
   ("fading-echo", "examples/fading-echo.json", "echo-text", "sound"), ("shapes", "examples/emitted/shapes.json", "json", "open"),
@@ -81,7 +84,8 @@ def codeWords (content : String) : List String :=
 def runPackage : IO Unit := do
   let file ← readFile "examples/fading-echo.json"
   let echo ← flowsOf "examples/fading-echo.json"
-  let b ← bindingOf "fading-echo"
+  -- The library alone: `Tests/JavaCli.lean` and `Tests/JavaApi.lean` hold the layers over it.
+  let b := (← bindingOf "fading-echo").map (fun b => { b with interfaces := [] })
   let got := b.bind (fun b => Emit.package file echo "echo-text" b "sound")
   let files := got.toOption.getD []
   check s!"the echo is emitted as Java ({match got with
@@ -173,8 +177,6 @@ def runPackage : IO Unit := do
   let inner := (b.bind (fun b => Emit.package file echo "echo-words" { b with exports := [], flow := none } "sound")).toOption.getD []
   check "a flow that runs no other is emitted alone"
     (inner.any (·.path == main ++ "EchoWords.java") && !inner.any (fun f => has f.path "EchoText"))
-  expectError "a binding with a Java profile has no interfaces yet"
-    (b.bind (fun b => Emit.package file echo "echo-text" { b with interfaces := [{ kind := "command", name := "echo", operations := [] }] } "sound")) ["interfaces", "library"]
   for (name, path, flow, verdict) in goldens do
     let flows ← flowsOf path
     let file ← readFile path
@@ -183,7 +185,7 @@ def runPackage : IO Unit := do
       Tests.Emit.golden s!"java/{name}" files
       let package := (((← bindingOf name).toOption.map (·.package)).getD "")
       expectEq s!"java/{name}: a library file imports only Java's own and the package's"
-        ((files.filter (fun f => f.path.startsWith "src/main/java/")).flatMap (fun f =>
+        ((files.filter (fun f => f.path.startsWith "src/main/java/" && !layered f.path)).flatMap (fun f =>
           (imports f.content).filter (fun l => !(l.startsWith "import java." || l.startsWith s!"import {package}.")))) []
       check s!"java/{name}: the library never calls what would lose a scale or change a letter outside a to z"
         ((files.filter (fun f => f.path.startsWith "src/main/java/")).all (fun f =>

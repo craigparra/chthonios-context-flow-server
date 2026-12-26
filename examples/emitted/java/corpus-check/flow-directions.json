@@ -1,11 +1,11 @@
 {"provided": [],
- "profile": "java-library",
+ "profile": "java-interfaces",
  "generated":
  {"note": "Change the flow or the binding, and emit again.",
   "graph": "35cdc2471cc9da429fac8983e6d07fec99d4077b67a63eb9eb16d7201779a1fb",
   "generator": "0.3.0",
   "by": "flow emit"},
- "digest": "b11986461c9841378951299c71d87d6d58a66b65e2c761a95bfd973f88397b8f",
+ "digest": "c88d6457f70187e0e1510acaef171a6d5d86e3ce7c70877f500e657c051d75c7",
  "bodies":
  [{"node": "check-claim",
    "kind": "effect",

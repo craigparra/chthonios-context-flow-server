@@ -19,8 +19,13 @@ def profile (fields : List (String × Json) := []) : Json :=
     ("component", term "flow-bind:library" "component" "determined")]
   Json.mkObj (base.filter (fun (k, _) => !fields.any (·.1 == k)) ++ fields)
 
-def binding (package : String := "flows.fadingecho") (prof : Json := profile) : Json :=
-  Json.mkObj [("binding", .str "echo-java"), ("flow", .str "echo-text"), ("package", .str package), ("profile", prof)]
+def binding (package : String := "flows.fadingecho") (prof : Json := profile) (interfaces : List Json := []) : Json :=
+  Json.mkObj ([("binding", .str "echo-java"), ("flow", .str "echo-text"), ("package", .str package), ("profile", prof)]
+    ++ (if interfaces.isEmpty then [] else [("interfaces", Json.arr interfaces.toArray)]))
+
+/-- An interface of the echo: a command or an API that fronts `echo-text`. -/
+def interface (kind name : String) : Json :=
+  Json.mkObj [("kind", .str kind), ("name", .str name), ("operations", .arr #[Json.mkObj [("flow", .str "echo-text")]])]
 
 def read (j : Json) : Except String Emit.Binding := Emit.Binding.read "x.json" (some j)
 
@@ -31,9 +36,10 @@ def run : IO Unit := do
     [("flow-bind-java:earlier-instant", "provides", some "zone.to_instant"), ("flow-bind-java:java-21", "language", none),
      ("flow-bind-java:java-conventions", "naming", none), ("flow-bind-java:junit-5", "tests", none),
      ("flow-bind-java:later-instant", "provides", some "zone.to_instant"), ("flow-bind-java:maven", "layout", none),
+     ("flow-bind-java:picocli", "command", none), ("flow-bind-java:spring-boot", "api", none),
      ("flow-bind-java:standard-library", "provides", none)]
   expectEq "it is the vocabulary a binding finds by its language"
-    ((Emit.vocabularyOf "flow-bind-java:java-21").map (fun v => (v.group, v.word, v.rows.length))) (some ("flow-bind-java", "java", 7))
+    ((Emit.vocabularyOf "flow-bind-java:java-21").map (fun v => (v.group, v.word, v.rows.length))) (some ("flow-bind-java", "java", 9))
   let b := (read binding).toOption
   expectEq "a profile that names no naming, layout or tests takes Java's standard ones"
     (b.map (fun b => (b.profile.naming.term, b.profile.layout.term, b.profile.tests.term)))
@@ -87,7 +93,27 @@ def run : IO Unit := do
   expectEq "the later instant is a direction a profile may name"
     ((read (binding "flows.x" (profile [("provides", Json.mkObj [("zone.to_instant", java "later-instant" "provides" (some "zone.to_instant"))])]))).toOption.map
       (fun b => (b.answers "zone.to_instant").term)) (some "flow-bind-java:later-instant")
-  expectError "a command has no direction in Java yet"
-    (read (binding "flows.x" (profile [("command", java "picocli" "command")]))) ["flow-bind-java:picocli"]
+  -- The command and the API
+  let command := interface "command" "fading-echo"
+  let api := interface "api" "Fading echo"
+  let both := profile [("command", java "picocli" "command"), ("api", java "spring-boot" "api")]
+  expectEq "a profile may name picocli for its command and Spring Boot for its API"
+    ((read (binding "flows.x" both [command, api])).toOption.map (fun b =>
+      (b.profile.command.map (·.term), b.profile.api.map (·.term), b.interfaces.map (·.kind))))
+    (some (some "flow-bind-java:picocli", some "flow-bind-java:spring-boot", ["command", "api"]))
+  expectError "a command with a profile that has no command direction is refused"
+    (read (binding "flows.x" (profile [("api", java "spring-boot" "api")]) [command])) ["the command fading-echo", "no command direction"]
+  expectError "an API with a profile that has no api direction is refused"
+    (read (binding "flows.x" (profile [("command", java "picocli" "command")]) [api])) ["the API Fading echo", "no api direction"]
+  expectError "the command's direction can't be the API's"
+    (read (binding "flows.x" (profile [("api", java "picocli" "api")]))) ["flow-bind-java:picocli", "command", "api"]
+  expectError "nor the API's the command's"
+    (read (binding "flows.x" (profile [("command", java "spring-boot" "command")]))) ["flow-bind-java:spring-boot", "api", "command"]
+  expectError "a direction of another slot can't build a command"
+    (read (binding "flows.x" (profile [("command", java "maven" "command")]))) ["flow-bind-java:maven", "layout", "command"]
+  expectError "Python's API in a Java profile is refused"
+    (read (binding "flows.x" (profile [("api", py "fastapi" "api")]))) ["flow-bind-py:fastapi", "flow-bind-java"]
+  expectError "and a direction Java doesn't have"
+    (read (binding "flows.x" (profile [("api", java "quarkus" "api")]))) ["flow-bind-java:quarkus"]
 
 end Tests.JavaVocabulary

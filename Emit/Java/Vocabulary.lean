@@ -48,6 +48,8 @@ def vocabulary : Vocabulary :=
       ⟨"flow-bind-java:junit-5", "tests", none⟩,
       ⟨"flow-bind-java:later-instant", "provides", some "zone.to_instant"⟩,
       ⟨"flow-bind-java:maven", "layout", none⟩,
+      ⟨"flow-bind-java:picocli", "command", none⟩,
+      ⟨"flow-bind-java:spring-boot", "api", none⟩,
       ⟨"flow-bind-java:standard-library", "provides", none⟩],
     libraryAnswers, standardAnswer, standard := some standard,
     refusesAnswer := fun i t =>

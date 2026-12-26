@@ -1,0 +1,93 @@
+{"x-generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "0119a750a2cdaa25bb3d0d47b25242b6c5d1205d9e990aafa9d2f468c25f0239",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "paths":
+ {"/echo-text":
+  {"post":
+   {"summary": "Runs the flow echo-text.",
+    "responses":
+    {"501":
+     {"description":
+      "The flow rests where nothing answers yet. The body says where.",
+      "content": {"application/json": {"schema": {"type": "object"}}}},
+     "422":
+     {"description": "The input isn't of the flow's input type.",
+      "content":
+      {"application/json":
+       {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+     "415":
+     {"description":
+      "The request's content type isn't one the operation takes.",
+      "content":
+      {"application/json":
+       {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+     "204":
+     {"description":
+      "The flow took its input and handed it on. There is nothing to say."},
+     "200":
+     {"description": "The flow ended.",
+      "content":
+      {"text/plain": {"schema": {"type": "string"}},
+       "application/json":
+       {"schema":
+        {"type": "object",
+         "required": ["ended", "case", "value"],
+         "properties":
+         {"value": {"$ref": "#/components/schemas/SpokenValue"},
+          "ended": {"const": "echo"},
+          "case": {"const": "Spoken"}}}}}}},
+    "requestBody":
+    {"required": true,
+     "content":
+     {"text/plain": {"schema": {"type": "string"}},
+      "application/json":
+      {"schema": {"$ref": "#/components/schemas/SplitTextInput"}}}},
+    "parameters":
+    [{"schema": {"type": "string"},
+      "required": false,
+      "name": "delimiter",
+      "in": "query",
+      "description":
+      "The input's delimiter, for a request of plain text. A request of JSON holds it in its body."},
+     {"schema": {"type": "string"},
+      "required": false,
+      "name": "separator",
+      "in": "query",
+      "description":
+      "The input's separator, for a request of plain text. A request of JSON holds it in its body."}],
+    "operationId": "echoText"}}},
+ "openapi": "3.1.0",
+ "info": {"version": "0.0.0+0119a750a2cd", "title": "Fading echo"},
+ "components":
+ {"schemas":
+  {"SpokenValue":
+   {"type": "object",
+    "required": ["text", "lines"],
+    "properties":
+    {"text": {"type": "string"},
+     "lines":
+     {"anyOf":
+      [{"type": "integer"},
+       {"type": "string", "pattern": "^-?[1-9][0-9]{15,}$"}]}}},
+   "SplitTextInput":
+   {"type": "object",
+    "required": ["text"],
+    "properties":
+    {"text": {"type": "string"},
+     "separator": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+     "delimiter": {"anyOf": [{"type": "string"}, {"type": "null"}]}}},
+   "Problem":
+   {"type": "object",
+    "required": ["detail"],
+    "properties":
+    {"detail":
+     {"type": "array",
+      "items":
+      {"type": "object",
+       "required": ["type", "loc", "msg"],
+       "properties":
+       {"type": {"type": "string"},
+        "msg": {"type": "string"},
+        "loc": {"type": "array"}}}}}}}}}
