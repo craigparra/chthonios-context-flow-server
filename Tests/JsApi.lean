@@ -76,6 +76,9 @@ def run : IO Unit := do
     for part in [s!"from \"../src/api-{direction}.js\"", "from \"node:test\"", "api(\"fading-echo\"", "/openapi.json", "%2F", "1e2000000", "Method Not Allowed"] do
       check s!"{direction}: the API's tests hold {part}" (has tests part)
     check s!"{direction}: the API's tests skip nothing" (!has tests "skip")
+    check s!"{direction}: the API's tests read the refusals every API is held to, and fail when there is none"
+      (has tests "fixture.get(\"refusals\")" && has tests "assert.ok(Array.isArray(refusals) && refusals.length > 0, \"the fixture has no refusal\");")
+    check s!"{direction}: and the echo's fixture has them" (has (contentOf files "test/fixtures/api/fading-echo.json") "\"refusals\"")
     expectEq s!"{direction}: every name the application has at its top is one no route may take"
       ((topNames app).filter (fun n => !(Emit.Js.apiNames ++ ["$", "echoText_", "echoText"]).contains n)) []
   -- The checked-in packages are what the generator gives

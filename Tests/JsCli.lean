@@ -143,6 +143,9 @@ def run : IO Unit := do
       "import * as echoText_ from \"../src/echo-text.js\";", "import * as codec from \"../src/codec.js\";", "cli.command(",
       "from \"node:test\"", "--no-such-switch-as-this", "usage: "] do
     check s!"the command's tests hold {part}" (has tests part)
+  check "the command's tests read the refusals every command is held to, and fail when there is none"
+    (has tests "fixture.get(\"refusals\")" && has tests "assert.ok(Array.isArray(refusals) && refusals.length > 0, \"the fixture has no refusal\");")
+  check "and the echo's fixture has them" (has (contentOf files "test/fixtures/cli/fading-echo.json") "\"refusals\"")
   -- A name the module has already
   let helpers := topNames cli
   check "a command named process leaves the process"

@@ -207,11 +207,12 @@ test("the layer: a content type the operation doesn't take is 415, and says whic
 
 test("the layer: a number of more than 4,300 digits or with an exponent of five is refused unread, and one in text is not", async () => {
   const seven = "7".repeat(4301);
-  for (const body of [`{"x":${seven}}`, `[-${seven}]`, `[0.${seven}]`, `[7.${seven.slice(1)}]`, `[${seven}e1]`, `["\\"",${seven}]`]) {
-    turned(await hand(asJson(body)), 422, "json_invalid", ["body"], "it isn't JSON the flow can read: a number has more than 4300 digits, which is too many for a request");
+  for (const body of [`{"x":${seven}}`, `[-${seven}]`, `[1,${seven} ]`, `["\\"",${seven}]`, `[${seven}]`]) {
+    turned(await hand(asJson(body)), 422, "json_invalid", ["body"], "it isn't JSON the flow can read: a whole number has more than 4300 digits, which is too many for a request");
   }
   turned(await hand(asText("a", `label=x&n=${seven}`)), 422, "json_invalid", ["query", "n"], /4300 digits/);
-  for (const body of [`[${seven.slice(1)}]`, `[0.${seven.slice(2)}]`, `["${seven}"]`, `["\\"${seven}"]`, `{"${seven}":1}`, `[${"1,".repeat(5000)}1]`]) {
+  // A number with a fraction or an exponent is no whole number as it is written, and is kept as it was written.
+  for (const body of [`[${seven.slice(1)}]`, `[0.${seven}]`, `[${seven}.5]`, `[${seven}e1]`, `[${seven}E-1]`, `[0.${"7".repeat(100000)}]`, `["${seven}"]`, `["\\"${seven}"]`, `{"${seven}":1}`, `[${"1,".repeat(5000)}1]`]) {
     assert.equal((await hand(asJson(body))).status, 200, body.slice(0, 20));
   }
   for (const body of ["[1e10000]", "[1E+10000]", "[1e-10000]", '["\\"",1e99999]']) turned(await hand(asJson(body)), 422, "json_invalid", ["body"], /exponent is too large/);
@@ -251,8 +252,20 @@ test("the layer: what the library refuses is 422, a body nobody wrote is 501 and
  * for byte. Then held where no case reaches: to the requests it must refuse.
  */
 function api(name, operations) {
-  const cases = $.parseJson(readFileSync(new URL(`./fixtures/api/${name}.json`, import.meta.url), "utf8")).get("cases");
+  const fixture = $.parseJson(readFileSync(new URL(`./fixtures/api/${name}.json`, import.meta.url), "utf8"));
+  const cases = fixture.get("cases");
   const paths = $.parseJson(DECODER.decode(DOCUMENT)).get("paths");
+  // What every language's API refuses, whatever its flows mean. An operation with no case has these too.
+  const refusals = fixture.get("refusals");
+  test("api: what every API refuses, each with its status", async () => {
+    assert.ok(Array.isArray(refusals) && refusals.length > 0, "the fixture has no refusal");
+    for (const held of refusals) {
+      const init = { headers: held.get("contentType") === null ? {} : { "content-type": held.get("contentType") } };
+      if (held.get("method") !== "GET") init.body = ENCODER.encode(held.get("body"));
+      const got = await call(held.get("method"), held.get("path"), init);
+      assert.equal(BigInt(got.status), held.get("status").whole(), `${held.get("name")}: ${DECODER.decode(got.bytes)}`);
+    }
+  });
   assert.deepEqual(Object.keys(operations).sort(), [...paths.keys()].sort());
   for (const [path, spec] of Object.entries(operations)) {
     if (cases.some((held) => held.get("path") === path)) continue;
@@ -371,7 +384,7 @@ function api(name, operations) {
       }
     });
     test(`api ${path}: a number of more than 4,300 digits is refused unread`, async () => {
-      for (const body of [`[${"7".repeat(4301)}]`, `{"no such field as this":0.${"7".repeat(4301)}}`]) {
+      for (const body of [`[${"7".repeat(4301)}]`, `{"no such field as this":-${"7".repeat(4301)}}`]) {
         const got = await call("POST", path, { headers: json, body: ENCODER.encode(body) });
         refused(got, 422, ["body"]);
         assert.match(jsonOf(got).get("detail")[0].get("msg"), /4300 digits/, body.slice(0, 20));
