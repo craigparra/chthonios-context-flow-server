@@ -159,7 +159,24 @@ def runProvided : IO Unit := do
   let _ ← golden "loan-approval" "examples/loan-approval.json" "loan-approval" "sound"
   let _ ← golden "label" "examples/label.json" "label-file" "sound"
 
+def runZones : IO Unit := do
+  let earlier ← golden "zones" "examples/zones.json" "zones" "sound"
+  let later ← golden "zones-later" "examples/zones.json" "zones" "sound"
+  check "zones gives the earlier instant of a local time that comes twice" (has (contentOf earlier "src/provided.js") "return $.zoneToInstantEarlier(date, time, zone);")
+  check "and zones-later the later" (has (contentOf later "src/provided.js") "return $.zoneToInstantLater(date, time, zone);")
+  check "which its test is told" (has (contentOf later "test/provided.test.js") "providedInterface(subject, \"zone.to_instant\", true, true);"
+    && has (contentOf earlier "test/provided.test.js") "providedInterface(subject, \"zone.to_instant\", true, false);")
+  let b1 ← bindingOf "zones"
+  let b2 ← bindingOf "zones-later"
+  check "the two bindings of zones differ in one direction, and so in their digests"
+    ((b2.answers "zone.to_instant").term == "flow-bind-js:later-instant" && (b1.answers "zone.to_instant").term == "flow-bind-js:earlier-instant"
+      && b1.digest != b2.digest)
+  expectEq "and the two packages differ only in what that direction decides"
+    ((earlier.zip later).filterMap (fun ((x : Emit.File), (y : Emit.File)) => if x.content == y.content then none else some x.path))
+    ["flow-directions.json", "flow-manifest.json", "src/provided.js", "test/provided.test.js"]
+
 def run : IO Unit := do
+  runZones
   runEcho
   runNames
   runScalars
