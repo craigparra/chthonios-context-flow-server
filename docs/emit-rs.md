@@ -1,0 +1,150 @@
+# Emit a flow as a Rust library
+
+`flow emit` writes a Rust package when its binding's profile names `flow-bind-rs:rust-2021`. The generator is
+`Emit/Rs/`. Read [Emit a flow in another language](emit-a-language.md) first: it gives the rule every generator keeps.
+
+A Rust package is a library. A binding of Rust with `interfaces`, a `command` or an `api` is refused.
+
+## Emit and test
+
+Run these from the repository's root. Lean runs in the build container, and Rust's tools in the image that
+`tools/lang-images.env` names as `RS_IMAGE`. Nothing is installed on the machine.
+
+```sh
+tools/emit_golden_rs.sh           # emits each package under examples/emitted/rs again
+tools/test_emitted_rs.sh          # runs cargo test in each package
+tools/test_emitted_rs.sh zones    # runs it in one
+```
+
+`tools/emit_golden_rs.sh` emits each binding in `examples/bindings/rs/`. One package is one command:
+
+```sh
+./dev.sh sh -c 'lake build flow >/dev/null && lake env .lake/build/bin/flow emit examples/zones.json zones \
+  --binding examples/bindings/rs/zones.json --out examples/emitted/rs/zones'
+```
+
+`tools/test_emitted_rs.sh` copies each package inside the container before it builds it. It writes no `target` folder
+and no `Cargo.lock` into a checked-in package. The volume `flow-cargo-rs` holds the crates Cargo fetches, and
+`flow-target-rs` holds what it builds. The script stops at the first package whose tests fail.
+
+A package has no `Cargo.lock`. `Cargo.toml` names each crate with an exact version, and Cargo chooses the crates those
+depend on.
+
+`Tests/RsEmit.lean` holds each checked-in package to what `flow emit` gives. Run `tools/emit_golden_rs.sh` after a
+change to the generator, then `./dev.sh lake test`.
+
+The runtime is Rust under `Emit/Rs/runtime/`, which `Emit/Rs/Runtime.lean` reads when it is built. Lake doesn't see a
+change to one of those files. A test says so, and this builds the module again:
+
+```sh
+./dev.sh sh -c 'rm -f .lake/build/lib/lean/Emit/Rs/Runtime.* .lake/build/ir/Emit/Rs/Runtime.* && lake build flow'
+```
+
+## What a package holds
+
+| Path | Holds |
+|---|---|
+| `Cargo.toml` | The package, its library and its crates, each with an exact version |
+| `src/lib.rs` | The modules, and `#![forbid(unsafe_code)]` |
+| `src/types.rs` | A struct for each record and an enum for each union |
+| `src/codec.rs` | Each type's JSON, and `from_text` and `to_text` |
+| `src/flows/<flow>.rs` | A function for each node and each edge, and `run` |
+| `src/exports.rs` | The names the binding exports |
+| `src/provided.rs` | The trait `Provided`, with a method for each provided interface the flows call |
+| `src/supplied.rs` | The trait `Supplied`, with a method for each effect or relation node |
+| `src/bodies/<flow>/<node>.rs` | A body, made once |
+| `src/rest.rs` | `Rest`, `Held`, `NoAnswer`, `Fault` and `Context` |
+| `src/json.rs`, `src/rt.rs`, `src/ops.rs` | The runtime: JSON, the scalar types and the operations |
+| `tests/` | A test file for each flow, and for the reads, the scalars, the exports, the interfaces and the bodies |
+| `tests/fixtures/` | Lean's fixtures |
+| `flow-manifest.json`, `flow-directions.json` | Every file with its SHA-256, and what a reader is told |
+
+A flow's module has `node_<node>`, `edges_of_<node>`, `ensures_<node>`, `bind_<edge>`, `each_<edge>` and `run`. Each
+takes a `Context` and gives a `Result`. `run` gives `Result<Rest, Fault>`: a `Rest` says how the run rests, and a
+`Fault` says a node broke its `ensures`. No path a value can take panics.
+
+A name Rust reserves is a raw identifier, such as `r#fn`. `self`, `Self`, `super` and `crate` gain a `_`. Two names
+that differ only in case or separator each get a name: the second gains `_2`.
+
+## Types
+
+| Flow type | Rust type |
+|---|---|
+| `Bool` | `bool` |
+| `Int` | `rt::BigInt`, which is `num_bigint::BigInt`, whatever the number's size |
+| `Text` | `String`. It is counted and cut in `char`s |
+| `Json` | `rt::Json`, which holds the compact text |
+| A record | A struct in `types`, with a field for each field |
+| `{}` | `rt::Unit` |
+| `{ key, value }` and `{ first, second }` | `rt::Entry<K, V>` and `rt::Pair<A, B>` |
+| A union | An enum in `types`, with a variant for each case |
+| `T?` | `Option<T>` |
+| `List T` | `Vec<T>` |
+| `Set T` | `rt::BTreeSet<T>` |
+| `Map K V` | `rt::BTreeMap<K, V>`, which keeps Lean's order of keys |
+| `Rounding` | `rt::Rounding` |
+
+Every type derives `Clone`, `Debug` and `PartialEq`.
+
+| Scalar | Rust type | Notes |
+|---|---|---|
+| `Int8` to `Int64`, `UInt8` to `UInt64` | `i8` to `i64`, `u8` to `u64` | |
+| `Decimal` | `rt::Decimal` | An unscaled `BigInt` and a scale. It keeps its scale |
+| `Float32`, `Float64` | `rt::Float32`, `rt::Float64` | Two are equal when their bits are. JSON keeps the bits |
+| `Bytes` | `rt::Bytes` | A `Vec<u8>` |
+| `Date` | `rt::Date` | Days from 1970 |
+| `Time` | `rt::Time` | Nanoseconds from midnight |
+| `Instant` | `rt::Instant` | Nanoseconds from 1970 |
+| `Duration` | `rt::Duration` | Nanoseconds, as a `BigInt` |
+| `Uuid`, `Uri` | `rt::Uuid`, `rt::Uri` | The checked text |
+
+The package reads and writes JSON with its own code in `src/json.rs`. It uses no `serde`. The reader refuses text
+nested deeper than 512 levels, and a number whose exponent is beyond 100,000 either way.
+
+`upper` and `lower` change only `a` to `z`. The calendar is the runtime's own code.
+
+## Directions
+
+A binding takes the standard profile's directions unless it names others.
+
+| Direction | Slot | Does |
+|---|---|---|
+| `flow-bind-rs:rust-2021` | language | The 2021 edition, stable Rust, no unsafe code |
+| `flow-bind-rs:rust-api-guidelines` | naming | Modules, functions and fields in `snake_case`, types and variants in `CamelCase` |
+| `flow-bind-rs:cargo` | layout | A Cargo library, with `num-bigint` at `=0.5.1` |
+| `flow-bind-rs:cargo-test` | tests | Tests for Cargo's own runner, with no crate added |
+| `flow-bind-rs:standard-library` | provides | Answers `float.*` with `f64` |
+| `flow-bind-rs:regex-crate` | provides | Answers `regex.*` with `regex` at `=1.13.2` |
+| `flow-bind-rs:sha2-crate` | provides | Answers `hash.sha256` with `sha2` at `=0.11.3` |
+| `flow-bind-rs:flate2-crate` | provides | Answers `compress.*` with `flate2` at `=1.1.11` |
+| `flow-bind-rs:chrono-tz-earlier-instant` | provides | Answers `zone.*` with `chrono-tz` at `=0.10.4` and `chrono` at `=0.4.46`. A local time that comes twice gives the earlier instant |
+| `flow-bind-rs:chrono-tz-later-instant` | provides | The same, and gives the later instant |
+| `flow-bind-rs:no-unsafe`, `flow-bind-rs:no-network`, `flow-bind-rs:idempotent` | body | Prose for whoever writes a body. They decide no byte of the code |
+
+`Cargo.toml` lists a crate only when the binding takes its direction for an interface the flows call.
+
+An interface with a direction that answers it has that answer as the default of its method in `Provided`. A caller may
+still implement the trait and write another. An interface with `flow-bind:supplied` is a method with no default, so a
+caller must write it. No direction of Rust's answers `locale.*`.
+
+When every interface has a default, the package has `Standard` and `Context::standard()`. Otherwise a caller builds a
+`Context` with `Context::new`, from its own `Provided` and a `Supplied`.
+
+Nothing is proved of a default. `tests/provided.rs` holds each to its type and its contract, `hash.sha256` to digests
+Lean computes, and `zone.to_instant` to which instant its direction gives.
+
+The answers of `regex.*` follow the crate `regex`, whose syntax is not Python's. It has no backreference and no
+look-around, and a pattern it can't read has no answer. The default of `compress.inflate` grows its output until the
+stream ends, so a caller that inflates bytes it doesn't trust sets its own limit first.
+
+## What a reader may edit
+
+A reader edits only the body files, `src/bodies/<flow>/<node>.rs`. `flow emit` makes each once, with a function that
+gives `None`, and never writes it again. Every other file is written again at each emit, and a file the generator no
+longer makes is removed.
+
+A body takes the node's input and gives `Some` output, or `None` when it has no answer. The run then rests at the
+node, unanswered. `tests/bodies.rs` holds each body to its node's types and its `ensures`, on the inputs of the node's
+fixtures.
+
+To change anything else, change the flow or the binding, and emit again.
