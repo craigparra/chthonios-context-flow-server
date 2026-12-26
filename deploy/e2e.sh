@@ -383,7 +383,7 @@ for language in "javascript package.json" "java pom.xml" "rust Cargo.toml"; do
 done
 # The JavaScript package needs nothing installed, so its own tests run here.
 (cd "$work/echo-javascript" && node --test > "$work/node-test.txt" 2>&1) || fail "the JavaScript echo's tests: $(tail -20 "$work/node-test.txt")"
-pass "the JavaScript echo passes its own tests: $(grep -E '^# pass' "$work/node-test.txt")"
+pass "the JavaScript echo passes its own tests: $(grep -E 'pass [0-9]+' "$work/node-test.txt" | tr -d '#ℹ ' )"
 
 # Delivery through a request, as the Secretary asks for one: the agent server takes the request, its route names the
 # toolkit's deliver_flow, and the package lands on the binding's branch of the stack's repository. It needs the agent
