@@ -1,4 +1,5 @@
 import Emit.Py.Vocabulary
+import Emit.Rs.Vocabulary
 /-!
 The languages a binding may name, each by its vocabulary. This is the first of the two places a language registers:
 it adds its own line to `vocabularies`, and nothing else here.
@@ -15,7 +16,7 @@ def vocabularies : List Vocabulary := [
   Py.vocabulary,
   named "flow-bind-js:node-22" "flow-bind-js" "javascript",
   named "flow-bind-java:java-21" "flow-bind-java" "java",
-  named "flow-bind-rs:rust-2021" "flow-bind-rs" "rust"]
+  Rs.vocabulary]
 
 /-- Every determined direction: the core's, then each language's. The vocabularies in `chthonios-context` name the same
 ones, and `tools/test_directions.py` fails when they differ. -/

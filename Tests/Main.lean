@@ -20,6 +20,7 @@ import Tests.Binding
 import Tests.Cli
 import Tests.OpenApi
 import Tests.Api
+import Tests.RsVocabulary
 open Tests
 
 unsafe def main : IO UInt32 := do
@@ -71,4 +72,5 @@ unsafe def main : IO UInt32 := do
   Tests.Cli.runCases
   Tests.OpenApi.run
   Tests.Api.run
+  Tests.RsVocabulary.run
   finish
