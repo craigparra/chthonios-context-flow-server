@@ -5,11 +5,11 @@
 mod common;
 
 use common::{each, part, same};
-use label::provided::Provided;
-use label::rest::{Context, Fault, NoAnswer, Rest};
-use label::rt::Wire;
-use label::supplied::Supplied;
-use label::{json, rt, types};
+use ::label::provided::Provided;
+use ::label::rest::{Context, Fault, NoAnswer, Rest};
+use ::label::rt::Wire;
+use ::label::supplied::Supplied;
+use ::label::{json, rt, types};
 
 /// Each scalar type's JSON: what Lean reads is read to the same value, and what Lean refuses is refused.
 #[test]

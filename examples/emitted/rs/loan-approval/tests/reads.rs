@@ -5,11 +5,11 @@
 mod common;
 
 use common::{each, part, same};
-use loan_approval::provided::Provided;
-use loan_approval::rest::{Context, Fault, NoAnswer, Rest};
-use loan_approval::rt::Wire;
-use loan_approval::supplied::Supplied;
-use loan_approval::{json, rt, types};
+use ::loan_approval::provided::Provided;
+use ::loan_approval::rest::{Context, Fault, NoAnswer, Rest};
+use ::loan_approval::rt::Wire;
+use ::loan_approval::supplied::Supplied;
+use ::loan_approval::{json, rt, types};
 
 /// A node's input as a caller might send it: what Lean reads is read to the same value, and what Lean refuses is refused.
 #[test]

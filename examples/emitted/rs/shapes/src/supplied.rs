@@ -2,33 +2,39 @@
 //! What answers for the effect and relation nodes, whose bodies the graph doesn't give.
 #![allow(unused_variables, unused_mut, unused_parens, unused_imports, unused_assignments, dead_code, non_snake_case)]
 
+use crate::rest::Fault;
 use crate::{rt, types};
 
 /// A method for each effect or relation node. Each one's default is the node's body file. A caller that answers
 /// another way implements the trait and writes the method.
 pub trait Supplied {
-    /// The relation node pick of choose. `None` is no answer, and the run rests there.
-    fn choose_pick(&self, input: &types::CountInput) -> Option<types::PickOutput> {
+    /// The relation node pick of choose. `Ok(None)` is no answer, and the run rests there.
+    /// A failure stops the run: the body file gives one until its body is written.
+    fn choose_pick(&self, input: &types::CountInput) -> Result<Option<types::PickOutput>, Fault> {
         crate::bodies::choose::pick::body(input)
     }
 
-    /// The effect node ask of ask-inner. `None` is no answer, and the run rests there.
-    fn ask_inner_ask(&self, input: &types::AskInput) -> Option<types::AskOutput> {
+    /// The effect node ask of ask-inner. `Ok(None)` is no answer, and the run rests there.
+    /// A failure stops the run: the body file gives one until its body is written.
+    fn ask_inner_ask(&self, input: &types::AskInput) -> Result<Option<types::AskOutput>, Fault> {
         crate::bodies::ask_inner::ask::body(input)
     }
 
-    /// The effect node ask of ask-top. `None` is no answer, and the run rests there.
-    fn ask_top_ask(&self, input: &types::AskInput) -> Option<types::AskOutput> {
+    /// The effect node ask of ask-top. `Ok(None)` is no answer, and the run rests there.
+    /// A failure stops the run: the body file gives one until its body is written.
+    fn ask_top_ask(&self, input: &types::AskInput) -> Result<Option<types::AskOutput>, Fault> {
         crate::bodies::ask_top::ask::body(input)
     }
 
-    /// The relation node ask-inner of ask-top. `None` is no answer, and the run rests there.
-    fn ask_top_ask_inner(&self, input: &types::AskInput) -> Option<types::AskInnerOutput> {
+    /// The relation node ask-inner of ask-top. `Ok(None)` is no answer, and the run rests there.
+    /// A failure stops the run: the body file gives one until its body is written.
+    fn ask_top_ask_inner(&self, input: &types::AskInput) -> Result<Option<types::AskInnerOutput>, Fault> {
         crate::bodies::ask_top::ask_inner::body(input)
     }
 
-    /// The relation node image of called. `None` is no answer, and the run rests there.
-    fn called_image(&self, input: &types::ImageInput) -> Option<types::ImageOutput> {
+    /// The relation node image of called. `Ok(None)` is no answer, and the run rests there.
+    /// A failure stops the run: the body file gives one until its body is written.
+    fn called_image(&self, input: &types::ImageInput) -> Result<Option<types::ImageOutput>, Fault> {
         crate::bodies::called::image::body(input)
     }
 }

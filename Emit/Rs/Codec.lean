@@ -53,12 +53,13 @@ def suppliedModule (flows : List Flow) (bodyFn : Flow → Node → Option String
       let kind := if n.kind == .relation then "relation" else "effect"
       let body := match bodyFn f n with
         | some path => s!"{path}(input)"
-        | none => "None"
-      methods := methods ++ [[s!"/// The {kind} node {docText n.name} of {docText f.name}. `None` is no answer, and the run rests there.",
-        s!"fn {suppliedMethod flows f n}(&self, input: &{inT}) -> Option<{outT}> " ++ "{", s!"    {body}", "}"]]
+        | none => "Ok(None)"
+      methods := methods ++ [[s!"/// The {kind} node {docText n.name} of {docText f.name}. `Ok(None)` is no answer, and the run rests there.",
+        "/// A failure stops the run: the body file gives one until its body is written.",
+        s!"fn {suppliedMethod flows f n}(&self, input: &{inT}) -> Result<Option<{outT}>, Fault> " ++ "{", s!"    {body}", "}"]]
   let between := "\n\n".intercalate (methods.map (fun b => "\n".intercalate (indent b)))
   let head := ["//! What answers for the effect and relation nodes, whose bodies the graph doesn't give.", allowed, "",
-    "use crate::{rt, types};"]
+    "use crate::rest::Fault;", "use crate::{rt, types};"]
   let trait_ := ["/// A method for each effect or relation node. Each one's default is the node's body file. A caller that answers",
     "/// another way implements the trait and writes the method.", "pub trait Supplied {"] ++ (if methods.isEmpty then [] else [between]) ++ ["}"]
   let bodies := ["/// What the body files answer.", "pub struct Bodies;", "", "impl Supplied for Bodies {}"]

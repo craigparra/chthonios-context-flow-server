@@ -93,7 +93,7 @@ pub fn run(input: &types::Item, cx: &Context) -> Result<Rest, Fault> {
                 }
             }
             At::N1(input) => {
-                let output = match cx.supplied.check_item_check_claim(&input) {
+                let output = match cx.supplied.check_item_check_claim(&input)? {
                     Some(output) => output,
                     None => return Ok(Rest::Unanswered { flow: FLOW, node: "check-claim", input: Held::ClaimValue(input) }),
                 };
@@ -108,7 +108,7 @@ pub fn run(input: &types::Item, cx: &Context) -> Result<Rest, Fault> {
                 }
             }
             At::N2(input) => {
-                let output = match cx.supplied.check_item_check_unit(&input) {
+                let output = match cx.supplied.check_item_check_unit(&input)? {
                     Some(output) => output,
                     None => return Ok(Rest::Unanswered { flow: FLOW, node: "check-unit", input: Held::ClaimValue(input) }),
                 };

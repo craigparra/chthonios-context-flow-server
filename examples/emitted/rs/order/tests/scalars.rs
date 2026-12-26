@@ -5,11 +5,11 @@
 mod common;
 
 use common::{each, part, same};
-use order::provided::Provided;
-use order::rest::{Context, Fault, NoAnswer, Rest};
-use order::rt::Wire;
-use order::supplied::Supplied;
-use order::{json, rt, types};
+use ::order::provided::Provided;
+use ::order::rest::{Context, Fault, NoAnswer, Rest};
+use ::order::rt::Wire;
+use ::order::supplied::Supplied;
+use ::order::{json, rt, types};
 
 /// Each scalar type's JSON: what Lean reads is read to the same value, and what Lean refuses is refused.
 #[test]

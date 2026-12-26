@@ -2,11 +2,11 @@
 //! What every test file uses: a fixture file's cases, JSON compared as text, and what answers from a fixture.
 #![allow(dead_code, unused_imports, unused_variables, unused_parens, unreachable_code, non_snake_case)]
 
-use corpus_check::provided::Provided;
-use corpus_check::rest::{Context, Fault, NoAnswer, Rest};
-use corpus_check::rt::Wire;
-use corpus_check::supplied::Supplied;
-use corpus_check::{json, rt, types};
+use ::corpus_check::provided::Provided;
+use ::corpus_check::rest::{Context, Fault, NoAnswer, Rest};
+use ::corpus_check::rt::Wire;
+use ::corpus_check::supplied::Supplied;
+use ::corpus_check::{json, rt, types};
 
 /// A fixture file, read with the package's own JSON.
 pub fn fixture(path: &str) -> json::Value {
@@ -111,20 +111,20 @@ pub fn check_run<I: Wire>(file: &json::Value, case: &json::Value, entry: &dyn Fn
 impl Provided for Answers {}
 
 impl Supplied for Given {
-    fn check_item_check_claim(&self, input: &types::ClaimValue) -> Option<types::CheckClaimOutput> {
-        self.answer("check-item", "check-claim", input)
+    fn check_item_check_claim(&self, input: &types::ClaimValue) -> Result<Option<types::CheckClaimOutput>, Fault> {
+        Ok(self.answer("check-item", "check-claim", input))
     }
 
-    fn check_item_check_unit(&self, input: &types::ClaimValue) -> Option<types::CheckClaimOutput> {
-        self.answer("check-item", "check-unit", input)
+    fn check_item_check_unit(&self, input: &types::ClaimValue) -> Result<Option<types::CheckClaimOutput>, Fault> {
+        Ok(self.answer("check-item", "check-unit", input))
     }
 
-    fn corpus_check_check_corpus(&self, input: &types::CheckCorpusInput) -> Option<types::CheckCorpusOutput> {
-        self.answer("corpus-check", "check-corpus", input)
+    fn corpus_check_check_corpus(&self, input: &types::CheckCorpusInput) -> Result<Option<types::CheckCorpusOutput>, Fault> {
+        Ok(self.answer("corpus-check", "check-corpus", input))
     }
 
-    fn corpus_check_summarise_check(&self, input: &types::SummariseValue) -> Option<types::SummariseCheckOutput> {
-        self.answer("corpus-check", "summarise-check", input)
+    fn corpus_check_summarise_check(&self, input: &types::SummariseValue) -> Result<Option<types::SummariseCheckOutput>, Fault> {
+        Ok(self.answer("corpus-check", "summarise-check", input))
     }
 }
 

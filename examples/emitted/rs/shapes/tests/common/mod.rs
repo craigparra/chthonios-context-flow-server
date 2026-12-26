@@ -2,11 +2,11 @@
 //! What every test file uses: a fixture file's cases, JSON compared as text, and what answers from a fixture.
 #![allow(dead_code, unused_imports, unused_variables, unused_parens, unreachable_code, non_snake_case)]
 
-use shapes::provided::Provided;
-use shapes::rest::{Context, Fault, NoAnswer, Rest};
-use shapes::rt::Wire;
-use shapes::supplied::Supplied;
-use shapes::{json, rt, types};
+use ::shapes::provided::Provided;
+use ::shapes::rest::{Context, Fault, NoAnswer, Rest};
+use ::shapes::rt::Wire;
+use ::shapes::supplied::Supplied;
+use ::shapes::{json, rt, types};
 
 /// A fixture file, read with the package's own JSON.
 pub fn fixture(path: &str) -> json::Value {
@@ -123,24 +123,24 @@ impl Provided for Answers {
 }
 
 impl Supplied for Given {
-    fn choose_pick(&self, input: &types::CountInput) -> Option<types::PickOutput> {
-        self.answer("choose", "pick", input)
+    fn choose_pick(&self, input: &types::CountInput) -> Result<Option<types::PickOutput>, Fault> {
+        Ok(self.answer("choose", "pick", input))
     }
 
-    fn ask_inner_ask(&self, input: &types::AskInput) -> Option<types::AskOutput> {
-        self.answer("ask-inner", "ask", input)
+    fn ask_inner_ask(&self, input: &types::AskInput) -> Result<Option<types::AskOutput>, Fault> {
+        Ok(self.answer("ask-inner", "ask", input))
     }
 
-    fn ask_top_ask(&self, input: &types::AskInput) -> Option<types::AskOutput> {
-        self.answer("ask-top", "ask", input)
+    fn ask_top_ask(&self, input: &types::AskInput) -> Result<Option<types::AskOutput>, Fault> {
+        Ok(self.answer("ask-top", "ask", input))
     }
 
-    fn ask_top_ask_inner(&self, input: &types::AskInput) -> Option<types::AskInnerOutput> {
-        self.answer("ask-top", "ask-inner", input)
+    fn ask_top_ask_inner(&self, input: &types::AskInput) -> Result<Option<types::AskInnerOutput>, Fault> {
+        Ok(self.answer("ask-top", "ask-inner", input))
     }
 
-    fn called_image(&self, input: &types::ImageInput) -> Option<types::ImageOutput> {
-        self.answer("called", "image", input)
+    fn called_image(&self, input: &types::ImageInput) -> Result<Option<types::ImageOutput>, Fault> {
+        Ok(self.answer("called", "image", input))
     }
 }
 

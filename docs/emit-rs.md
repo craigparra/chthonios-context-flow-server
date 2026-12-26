@@ -27,8 +27,9 @@ tools/test_emitted_rs.sh zones    # runs it in one
 and no `Cargo.lock` into a checked-in package. The volume `flow-cargo-rs` holds the crates Cargo fetches, and
 `flow-target-rs` holds what it builds. The script stops at the first package whose tests fail.
 
-A package has no `Cargo.lock`. `Cargo.toml` names each crate with an exact version, and Cargo chooses the crates those
-depend on.
+A package has no `Cargo.lock`. `Cargo.toml` pins each crate the package names with an exact version. Cargo chooses
+the crates those depend on, so they may move between two builds. The bytes `compress.deflate` gives may then differ
+between builds, since `flate2` deflates with a crate of its own. What they inflate to doesn't.
 
 `Tests/RsEmit.lean` holds each checked-in package to what `flow emit` gives. Run `tools/emit_golden_rs.sh` after a
 change to the generator, then `./dev.sh lake test`.
@@ -55,13 +56,14 @@ change to one of those files. A test says so, and this builds the module again:
 | `src/bodies/<flow>/<node>.rs` | A body, made once |
 | `src/rest.rs` | `Rest`, `Held`, `NoAnswer`, `Fault` and `Context` |
 | `src/json.rs`, `src/rt.rs`, `src/ops.rs` | The runtime: JSON, the scalar types and the operations |
-| `tests/` | A test file for each flow, and for the reads, the scalars, the exports, the interfaces and the bodies |
+| `tests/` | A test file for each flow, and for the reads, the scalars, the runtime, the exports, the interfaces and the bodies |
 | `tests/fixtures/` | Lean's fixtures |
 | `flow-manifest.json`, `flow-directions.json` | Every file with its SHA-256, and what a reader is told |
 
 A flow's module has `node_<node>`, `edges_of_<node>`, `ensures_<node>`, `bind_<edge>`, `each_<edge>` and `run`. Each
 takes a `Context` and gives a `Result`. `run` gives `Result<Rest, Fault>`: a `Rest` says how the run rests, and a
-`Fault` says a node broke its `ensures`. No path a value can take panics.
+`Fault` says a node broke its `ensures`, or that a run reached a body that isn't written. No path a value can take
+panics.
 
 A name Rust reserves is a raw identifier, such as `r#fn`. `self`, `Self`, `super` and `crate` gain a `_`. Two names
 that differ only in case or separator each get a name: the second gains `_2`.
@@ -98,8 +100,15 @@ Every type derives `Clone`, `Debug` and `PartialEq`.
 | `Duration` | `rt::Duration` | Nanoseconds, as a `BigInt` |
 | `Uuid`, `Uri` | `rt::Uuid`, `rt::Uri` | The checked text |
 
-The package reads and writes JSON with its own code in `src/json.rs`. It uses no `serde`. The reader refuses text
-nested deeper than 512 levels, and a number whose exponent is beyond 100,000 either way.
+The package reads and writes JSON with its own code in `src/json.rs`. It uses no `serde`.
+
+The reader differs from Lean's in two limits, so that no text can exhaust the stack or the memory:
+
+- It refuses text nested deeper than 513 arrays or objects. Lean reads 10,000 levels.
+- It refuses a number whose exponent is above 100,000. An exponent below zero is read whatever its size, except that
+  a number other than zero with more than 4,294,967,295 decimal places is refused.
+
+`tests/runtime.rs` holds the reader to both.
 
 `upper` and `lower` change only `a` to `z`. The calendar is the runtime's own code.
 
@@ -117,7 +126,7 @@ A binding takes the standard profile's directions unless it names others.
 | `flow-bind-rs:regex-crate` | provides | Answers `regex.*` with `regex` at `=1.13.2` |
 | `flow-bind-rs:sha2-crate` | provides | Answers `hash.sha256` with `sha2` at `=0.11.3` |
 | `flow-bind-rs:flate2-crate` | provides | Answers `compress.*` with `flate2` at `=1.1.11` |
-| `flow-bind-rs:chrono-tz-earlier-instant` | provides | Answers `zone.*` with `chrono-tz` at `=0.10.4` and `chrono` at `=0.4.46`. A local time that comes twice gives the earlier instant |
+| `flow-bind-rs:chrono-tz-earlier-instant` | provides | Answers `zone.*` with `chrono-tz` at `=0.10.4` and `chrono` at `=0.4.46`. A local time that comes twice gives the earlier instant. A year of 2100 or later has no answer |
 | `flow-bind-rs:chrono-tz-later-instant` | provides | The same, and gives the later instant |
 | `flow-bind-rs:no-unsafe`, `flow-bind-rs:no-network`, `flow-bind-rs:idempotent` | body | Prose for whoever writes a body. They decide no byte of the code |
 
@@ -131,20 +140,63 @@ When every interface has a default, the package has `Standard` and `Context::sta
 `Context` with `Context::new`, from its own `Provided` and a `Supplied`.
 
 Nothing is proved of a default. `tests/provided.rs` holds each to its type and its contract, `hash.sha256` to digests
-Lean computes, and `zone.to_instant` to which instant its direction gives.
+Lean computes, and `zone.to_instant` to which instant its direction gives. Three tests there reach what no fixture
+does: `compress_round_trip`, `regex_replacement` and `zone_years`.
 
-The answers of `regex.*` follow the crate `regex`, whose syntax is not Python's. It has no backreference and no
-look-around, and a pattern it can't read has no answer. The default of `compress.inflate` grows its output until the
-stream ends, so a caller that inflates bytes it doesn't trust sets its own limit first.
+### Regular expressions
+
+`regex.*` is the crate `regex`, and reads a pattern and a replacement as that crate does. A package in another
+language reads them as its own library does, so the same flow can answer differently.
+
+In a replacement:
+
+- `$1` and `${name}` stand for a group. `$1st` is the group named `1st`, which is empty when there is none: write
+  `${1}st`.
+- `$$` is a dollar sign.
+- A backslash is itself. `\1` is not a group.
+
+A pattern differs from Python's `re` in these ways:
+
+- `$` matches only at the end of the text. `^a$` doesn't match `a` followed by a line feed.
+- `\Z` is not read. `\z` is the end of the text.
+- There is no backreference and no look-around. A pattern with one has no answer.
+- `\d`, `\w` and `\s` follow Unicode, and `.` doesn't match a line feed.
+- An empty match is replaced wherever one is found: replacing `a*` in `baaac` with `-` gives `-b-c-`.
+- A pattern too large for the crate has no answer.
+
+### Compression
+
+`compress.inflate` gives none for bytes that aren't one whole raw DEFLATE stream. It grows its output until the
+stream ends, whatever the size, so a caller that inflates bytes it doesn't trust sets its own limit first.
+
+### Time zones
+
+`zone.*` is the crates `chrono-tz` and `chrono`.
+
+- The crate's rules for a zone end with the year 2099. Past it the crate leaves daylight time out. So a local time
+  or an instant of the year 2100 or later has no answer: the run rests, unanswered.
+- Before a zone's first rule, the answer is the zone's local mean time, as the zone's data gives it. Noon on 1 July
+  1800 in `America/New_York` is `1800-07-01T16:56:02Z`.
+- A zone the crate doesn't have gives none, and so does a local time that the clocks skip.
 
 ## What a reader may edit
 
-A reader edits only the body files, `src/bodies/<flow>/<node>.rs`. `flow emit` makes each once, with a function that
-gives `None`, and never writes it again. Every other file is written again at each emit, and a file the generator no
-longer makes is removed.
+A reader edits only the body files, `src/bodies/<flow>/<node>.rs`. `flow emit` makes each once and never writes it
+again. Every other file is written again at each emit, and a file the generator no longer makes is removed.
 
-A body takes the node's input and gives `Some` output, or `None` when it has no answer. The run then rests at the
-node, unanswered. `tests/bodies.rs` holds each body to its node's types and its `ensures`, on the inputs of the node's
-fixtures.
+A body takes the node's input and gives a `Result`:
+
+- `Ok(Some(output))` is the node's output.
+- `Ok(None)` is no answer. The run rests at the node, unanswered.
+- `Err(fault)` stops the run with that fault.
+
+As it is made, a body gives `Err(Fault::NoBody { flow, node })`, whose message is `<node> of <flow> has no body yet`.
+A run that reaches it returns that fault, so an unwritten body is never taken for a node with no answer.
+
+`tests/bodies.rs` holds each body to its node's types and its `ensures`, on the inputs of the node's fixtures. It
+passes a body that is as it was made, and fails any other fault.
+
+A module's file has the module's name. A flow or a node named `self`, `super` or `crate` is the module `self_`,
+`super_` or `crate_`.
 
 To change anything else, change the flow or the binding, and emit again.

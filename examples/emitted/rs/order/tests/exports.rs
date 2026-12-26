@@ -5,16 +5,16 @@
 mod common;
 
 use common::{each, part, same};
-use order::provided::Provided;
-use order::rest::{Context, Fault, NoAnswer, Rest};
-use order::rt::Wire;
-use order::supplied::Supplied;
-use order::{json, rt, types};
+use ::order::provided::Provided;
+use ::order::rest::{Context, Fault, NoAnswer, Rest};
+use ::order::rt::Wire;
+use ::order::supplied::Supplied;
+use ::order::{json, rt, types};
 
 /// total, given an input of order-total, rests as Lean's evaluator says order-total does.
 #[test]
 fn total_of_order_total() {
     each("order-total/run.json", &|file, case| {
-        common::check_run::<types::TotalInput>(file, case, &|input, cx| order::total(input, cx))
+        common::check_run::<types::TotalInput>(file, case, &|input, cx| ::order::total(input, cx))
     });
 }

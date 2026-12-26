@@ -5,12 +5,12 @@
 mod common;
 
 use common::{each, part, same};
-use label::flows::label_file as flow;
-use label::provided::Provided;
-use label::rest::{Context, Fault, NoAnswer, Rest};
-use label::rt::Wire;
-use label::supplied::Supplied;
-use label::{json, rt, types};
+use ::label::flows::label_file as flow;
+use ::label::provided::Provided;
+use ::label::rest::{Context, Fault, NoAnswer, Rest};
+use ::label::rt::Wire;
+use ::label::supplied::Supplied;
+use ::label::{json, rt, types};
 
 /// The node label, held to what Lean's evaluator gives.
 #[test]

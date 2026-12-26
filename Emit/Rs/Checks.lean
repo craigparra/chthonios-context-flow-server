@@ -20,8 +20,8 @@ partial def jsonLoses : Ty → Bool
 def testAllowed : String := "#![allow(dead_code, unused_imports, unused_variables, unused_parens, unreachable_code, non_snake_case)]"
 
 def testUses (lib : String) : List String :=
-  [s!"use {lib}::provided::Provided;", s!"use {lib}::rest::" ++ "{Context, Fault, NoAnswer, Rest};", s!"use {lib}::rt::Wire;",
-   s!"use {lib}::supplied::Supplied;", s!"use {lib}::" ++ "{json, rt, types};"]
+  [s!"use ::{lib}::provided::Provided;", s!"use ::{lib}::rest::" ++ "{Context, Fault, NoAnswer, Rest};", s!"use ::{lib}::rt::Wire;",
+   s!"use ::{lib}::supplied::Supplied;", s!"use ::{lib}::" ++ "{json, rt, types};"]
 
 /-- `tests/common/mod.rs`, without its header: what every test file uses, and what answers from a fixture. -/
 def commonModule (lib : String) (flows : List Flow) (ds : List Provided) (defaultOf : String → Option Default) : M String := do
@@ -38,8 +38,8 @@ def commonModule (lib : String) (flows : List Flow) (ds : List Provided) (defaul
     for n in f.nodes.filter isSupplied do
       let inT ← tyName (inputHint n) n.inTy
       let outT ← tyName (outputHint n) (.union n.outW)
-      supplied := supplied ++ [[s!"fn {suppliedMethod flows f n}(&self, input: &{inT}) -> Option<{outT}> " ++ "{",
-        s!"    self.answer({rsString f.name}, {rsString n.name}, input)", "}"]]
+      supplied := supplied ++ [[s!"fn {suppliedMethod flows f n}(&self, input: &{inT}) -> Result<Option<{outT}>, Fault> " ++ "{",
+        s!"    Ok(self.answer({rsString f.name}, {rsString n.name}, input))", "}"]]
   let between := fun (blocks : List (List String)) => "\n\n".intercalate (blocks.map (fun b => "\n".intercalate (indent b)))
   let impl := fun (head : String) (blocks : List (List String)) =>
     if blocks.isEmpty then head ++ " {}" else head ++ " {\n" ++ between blocks ++ "\n}"
@@ -113,8 +113,129 @@ def flowTestModule (lib : String) (mods : List (String × String)) (f : Flow) (n
   tests := tests ++ [fileTest "run" s!"Whole runs of {f.name}, held to how Lean's evaluator says each rests." s!"{f.name}/run.json"
     ["common::check_run(file, case, &|input, cx| flow::run(input, cx))"]]
   let head := [s!"//! The flow {docText f.name}, held to Lean's fixtures.", testAllowed, "", "mod common;", "",
-    "use common::{each, part, same};", s!"use {lib}::flows::{ident (flowMod mods f.name)} as flow;"] ++ testUses lib
+    "use common::{each, part, same};", s!"use ::{lib}::flows::{ident (flowMod mods f.name)} as flow;"] ++ testUses lib
   pure ("\n\n".intercalate ((head :: tests).map (fun b => "\n".intercalate b)) ++ "\n")
+
+/-- A test of the two defaults of `compress.*` together, which no fixture of Lean's reaches: Lean knows no answer of
+either. -/
+def compressTest : List String :=
+  ["/// Raw DEFLATE both ways: what is deflated inflates to itself whatever its size, and only one whole stream inflates.",
+   "#[test]", "fn compress_round_trip() {",
+   "    let defaults = common::Defaults;",
+   "    let noise = |count: u32, shift: u32| -> Vec<u8> { (0..count).map(|i| (i.wrapping_mul(2654435761) >> shift) as u8).collect() };",
+   "    let tried: Vec<Vec<u8>> = vec![Vec::new(), vec![7], noise(8193, 13), vec![b'a'; 300], vec![0u8; 100_000],",
+   "        (0..70_000u32).map(|i| (i % 7) as u8).collect(), noise(200_000, 7)];",
+   "    for data in tried.iter() {",
+   "        let squeezed = defaults.compress_deflate(&rt::Bytes(data.clone())).expect(\"deflate has an answer\");",
+   "        assert_eq!(defaults.compress_inflate(&squeezed), Some(Some(rt::Bytes(data.clone()))), \"{} bytes, deflated and inflated\", data.len());",
+   "        let mut cut = squeezed.0.clone();",
+   "        cut.pop();",
+   "        assert_eq!(defaults.compress_inflate(&rt::Bytes(cut)), Some(None), \"the stream of {} bytes, cut short\", data.len());",
+   "        let mut more = squeezed.0.clone();",
+   "        more.push(0);",
+   "        assert_eq!(defaults.compress_inflate(&rt::Bytes(more)), Some(None), \"the stream of {} bytes, with a byte after it\", data.len());",
+   "    }",
+   "    let stream = |hex: &str| rt::Bytes::from_hex(hex).expect(\"a test's own hex\");",
+   "    for empty in [\"0300\", \"010000ffff\"] {",
+   "        assert_eq!(defaults.compress_inflate(&stream(empty)), Some(Some(rt::Bytes(Vec::new()))), \"the empty stream {}\", empty);",
+   "    }",
+   "    for broken in [\"\", \"03\", \"030000\", \"0300ff\", \"ff\"] {",
+   "        assert_eq!(defaults.compress_inflate(&stream(broken)), Some(None), \"{} isn't one whole stream\", broken);",
+   "    }",
+   "}"]
+
+/-- A test that pins how the default of `regex.replace` reads a replacement, so that it can't change unnoticed. -/
+def regexTest : List String :=
+  ["/// The replacement is read as the crate regex reads one: `$1` and `${name}` are groups, `$$` is a dollar, and a",
+   "/// backslash is itself.",
+   "#[test]", "fn regex_replacement() {",
+   "    let defaults = common::Defaults;",
+   "    let replace = |pattern: &str, text: &str, replacement: &str| defaults.regex_replace(&pattern.to_string(), &text.to_string(), &replacement.to_string());",
+   "    assert_eq!(replace(\"(\\\\d+)\", \"cost 10\", \"<$1>\"), Some(\"cost <10>\".to_string()));",
+   "    assert_eq!(replace(\"(?<n>\\\\d+)\", \"cost 10\", \"${n}0\"), Some(\"cost 100\".to_string()));",
+   "    assert_eq!(replace(\"\\\\d+\", \"cost 10\", \"US$$5\"), Some(\"cost US$5\".to_string()));",
+   "    assert_eq!(replace(\"(\\\\d+)\", \"cost 10\", \"\\\\1\"), Some(\"cost \\\\1\".to_string()));",
+   "    assert_eq!(replace(\"a*\", \"baaac\", \"-\"), Some(\"-b-c-\".to_string()));",
+   "    assert_eq!(replace(\"(a\", \"abc\", \"-\"), None);",
+   "    assert_eq!(replace(\"(a)\\\\1\", \"aa\", \"-\"), None);",
+   "    assert_eq!(replace(\"(?=a)\", \"abc\", \"-\"), None);",
+   "    assert_eq!(replace(\"(\\\\d+)\", \"cost 10\", \"$1st\"), Some(\"cost \".to_string()));",
+   "    assert_eq!(replace(\"(\\\\d+)\", \"cost 10\", \"${1}st\"), Some(\"cost 10st\".to_string()));",
+   "    assert_eq!(replace(\"a$\", \"a\\n\", \"-\"), Some(\"a\\n\".to_string()));",
+   "    assert_eq!(replace(\"a\\\\z\", \"a\", \"-\"), Some(\"-\".to_string()));",
+   "    assert_eq!(replace(\"a\\\\Z\", \"a\", \"-\"), None);",
+   "    assert_eq!(replace(\"\\\\d\", \"\\u{663}\", \"-\"), Some(\"-\".to_string()));",
+   "    assert_eq!(replace(\".\", \"\\n\", \"-\"), Some(\"\\n\".to_string()));",
+   "}"]
+
+/-- A test of the years the defaults of `zone.*` answer for, which no fixture of Lean's reaches. -/
+def zoneYearsTest (instant local_ : Bool) : List String :=
+  ["/// The crate's rules for a zone end with 2099: a local time or an instant of 2100 or later has no answer, where a",
+   "/// wrong one would be given. Before a zone's first rule, the answer is the zone's local mean time, as its data says.",
+   "#[test]", "fn zone_years() {",
+   "    let defaults = common::Defaults;"]
+  ++ (if instant then [
+   "    let instant = |date: &str, time: &str, zone: &str| {",
+   "        let date = rt::Date::parse(date).expect(\"a test's own date\");",
+   "        let time = rt::Time::parse(time).expect(\"a test's own time\");",
+   "        defaults.zone_to_instant(&date, &time, &zone.to_string()).map(|found| found.map(|at| at.text()))",
+   "    };",
+   "    assert_eq!(instant(\"2099-07-01\", \"12:00:00\", \"America/New_York\"), Some(Some(\"2099-07-01T16:00:00Z\".to_string())));",
+   "    assert_eq!(instant(\"2099-01-01\", \"12:00:00\", \"America/New_York\"), Some(Some(\"2099-01-01T17:00:00Z\".to_string())));",
+   "    assert_eq!(instant(\"2100-07-01\", \"12:00:00\", \"America/New_York\"), None);",
+   "    assert_eq!(instant(\"2100-01-01\", \"00:00:00\", \"UTC\"), None);",
+   "    assert_eq!(instant(\"9999-12-31\", \"23:59:59\", \"Europe/Paris\"), None);",
+   "    // A local time of 2099 whose instant is of 2100.",
+   "    assert_eq!(instant(\"2099-12-31\", \"23:30:00\", \"America/New_York\"), None);",
+   "    assert_eq!(instant(\"1800-07-01\", \"12:00:00\", \"America/New_York\"), Some(Some(\"1800-07-01T16:56:02Z\".to_string())));",
+   "    assert_eq!(instant(\"0001-01-01\", \"12:00:00\", \"Asia/Tokyo\"), Some(Some(\"0001-01-01T02:41:01Z\".to_string())));"] else [])
+  ++ (if local_ then [
+   "    let local = |at: &str, zone: &str| {",
+   "        let at = rt::Instant::parse(at).expect(\"a test's own instant\");",
+   "        defaults.zone_to_local(&at, &zone.to_string()).map(|found| found.map(|wall| wall.to_json().text()))",
+   "    };",
+   "    assert_eq!(local(\"2099-07-01T16:00:00Z\", \"America/New_York\"), Some(Some(\"{\\\"date\\\":\\\"2099-07-01\\\",\\\"time\\\":\\\"12:00:00\\\"}\".to_string())));",
+   "    assert_eq!(local(\"2100-07-01T16:00:00Z\", \"America/New_York\"), None);",
+   "    // An instant of 2099 whose local time is of 2100.",
+   "    assert_eq!(local(\"2099-12-31T23:30:00Z\", \"Asia/Tokyo\"), None);",
+   "    assert_eq!(local(\"1800-07-01T16:56:02Z\", \"America/New_York\"), Some(Some(\"{\\\"date\\\":\\\"1800-07-01\\\",\\\"time\\\":\\\"12:00:00\\\"}\".to_string())));"] else [])
+  ++ ["}"]
+
+/-- `tests/runtime.rs`, without its header: what the runtime reads that no fixture of Lean's holds. -/
+def runtimeTestModule (lib : String) : String :=
+  "\n".intercalate (["//! The runtime's own JSON, where no fixture reaches it.", testAllowed, ""] ++ testUses lib ++ ["",
+   "/// A number with an exponent far below zero is read, as Lean reads it, and none of it is computed to say it isn't whole.",
+   "#[test]", "fn numbers_with_long_exponents() {",
+   "    let whole = |text: &str| json::parse(text).and_then(|j| <rt::BigInt as Wire>::from_json(&j));",
+   "    assert_eq!(whole(\"0e-999999\"), Ok(rt::int(0)));",
+   "    assert_eq!(whole(\"0.000e-4000000000\"), Ok(rt::int(0)));",
+   "    assert!(whole(\"1e-100001\").is_err());",
+   "    assert!(whole(\"123456789e-4000000000\").is_err());",
+   "    assert_eq!(whole(\"1200e-2\"), Ok(rt::int(12)));",
+   "    assert_eq!(whole(\"1.5e1\"), Ok(rt::int(15)));",
+   "    assert!(whole(\"1250e-3\").is_err());",
+   "    let float = |text: &str| json::parse(text).and_then(|j| <rt::Float64 as Wire>::from_json(&j)).map(|f| f.bits());",
+   "    assert_eq!(float(\"1e-100001\"), Ok(0));",
+   "    assert_eq!(float(\"1e-100000\"), Ok(0));",
+   "    assert!(json::parse(\"1e100000\").is_ok());",
+   "    assert!(json::parse(\"1e100001\").is_err());",
+   "    assert!(json::parse(\"1e-99999999999999999999\").is_err());",
+   "}", "",
+   "/// Text nested as deep as the reader allows is read, written, compared and dropped on a test's own stack.",
+   "#[test]", "fn nesting_at_the_limit() {",
+   "    let deep = |levels: usize| format!(\"{}{}\", \"[\".repeat(levels), \"]\".repeat(levels));",
+   "    let read = json::parse(&deep(513)).expect(\"513 levels are read\");",
+   "    assert_eq!(read.text(), deep(513));",
+   "    let copy = read.clone();",
+   "    assert!(copy == read);",
+   "    let held = rt::Json::parse(&deep(513)).expect(\"513 levels are held\");",
+   "    assert_eq!(held.text(), deep(513));",
+   "    assert_eq!(held.to_json().text(), deep(513));",
+   "    assert!(json::parse(&deep(514)).is_err());",
+   "    assert!(json::parse(&deep(100_000)).is_err());",
+   "    let keyed = format!(\"{}1{}\", \"{\\\"a\\\":\".repeat(512), \"}\".repeat(512));",
+   "    assert_eq!(json::parse(&keyed).map(|j| j.text()), Ok(keyed.clone()));",
+   "}"]) ++ "\n"
 
 /-- `tests/provided.rs`, without its header: each interface's contract as Lean checks it, and each default held to its
 type, its contract, and what Lean knows of its answer. `later` is which instant the binding's direction gives. -/
@@ -128,11 +249,11 @@ def providedTestModule (lib : String) (ds : List Provided) (defaultOf : String �
     let reads := (d.params.names.zip (vars.zip types)).map (fun (p, v, t) =>
       s!"let {v} = <{t} as Wire>::from_json(part(part(case, \"in\"), {rsString p}))?;")
     let args := ", ".intercalate (vars.map ("&" ++ ·))
-    let cx := ["let defaults = common::Defaults;", s!"let bodies = {lib}::supplied::Bodies;", "let cx = Context::new(&defaults, &bodies);"]
+    let cx := ["let defaults = common::Defaults;", s!"let bodies = ::{lib}::supplied::Bodies;", "let cx = Context::new(&defaults, &bodies);"]
     let keeps := if d.ensures.isNone then [] else [
       "for tried in part(case, \"keeps\").as_array().cloned().unwrap_or_default().iter() {",
       s!"    let out = <{resT} as Wire>::from_json(part(tried, \"out\"))?;",
-      s!"    let holds = {lib}::provided::{contractFn d}({args}, &out, &cx).map_err(common::lacking)?;",
+      s!"    let holds = ::{lib}::provided::{contractFn d}({args}, &out, &cx).map_err(common::lacking)?;",
       "    if Some(holds) != part(tried, \"holds\").as_bool() {",
       "        return Err(format!(\"the contract is {} for {}, and Lean says otherwise\", holds, part(tried, \"out\").text()));",
       "    }", "}"]
@@ -149,7 +270,7 @@ def providedTestModule (lib : String) (ds : List Provided) (defaultOf : String �
         s!"let read = <{resT} as Wire>::from_json(&written)?;",
         "same(\"the answer read and written again\", &read.to_json(), &written)?;"]
         ++ (if d.ensures.isSome then [
-        s!"if !{lib}::provided::{contractFn d}({args}, &result, &cx).map_err(common::lacking)? " ++ "{",
+        s!"if !::{lib}::provided::{contractFn d}({args}, &result, &cx).map_err(common::lacking)? " ++ "{",
         "    return Err(format!(\"the default breaks the contract: {}\", written.text()));", "}"] else [])
         ++ (if d.name == "zone.to_instant" && d.params.names == ["date", "time", "zone"] then [
         "match part(case, \"comes\").as_str() {",
@@ -190,12 +311,16 @@ def providedTestModule (lib : String) (ds : List Provided) (defaultOf : String �
         ++ (if d.ensures.isSome then ", keeps its contract, which is checked as Lean checks it" else "")
         ++ (if d.name == "hash.sha256" then ", is the digest Lean computes" else "") ++ ", and is the same when asked again."
     tests := tests ++ [fileTest name doc s!"provided/{d.name}.json" body]
+  let answered := fun (name : String) => ds.any (·.name == name) && (defaultOf name).isSome
+  if answered "compress.deflate" && answered "compress.inflate" then tests := tests ++ [compressTest]
+  if answered "regex.replace" then tests := tests ++ [regexTest]
+  if answered "zone.to_instant" || answered "zone.to_local" then tests := tests ++ [zoneYearsTest (answered "zone.to_instant") (answered "zone.to_local")]
   let head := ["//! The provided interfaces: each contract, and each default the binding's directions give.", testAllowed, "", "mod common;", "",
     "use common::{each, part, same};"] ++ testUses lib
   pure ("\n\n".intercalate ((head :: tests).map (fun b => "\n".intercalate b)) ++ "\n")
 
 /-- `tests/bodies.rs`, without its header: each body, held to its node's types and `ensures` on the node's fixture
-inputs. A body that has no answer yet passes. -/
+inputs. A body that isn't written passes on its own fault only. -/
 def bodiesTestModule (lib : String) (mods : List (String × String)) (flows : List Flow) : M String := do
   let mut tests : List (List String) := []
   let written := flows.flatMap (fun f => (f.nodes.filter isSupplied).map (fun n => (f, n)))
@@ -203,17 +328,25 @@ def bodiesTestModule (lib : String) (mods : List (String × String)) (flows : Li
   for (name, f, n) in names.zip written do
     let inT ← tyName (inputHint n) n.inTy
     let outT ← tyName (outputHint n) (.union n.outW)
-    let flowPath := s!"{lib}::flows::{ident (flowMod mods f.name)}"
+    let flowPath := s!"::{lib}::flows::{ident (flowMod mods f.name)}"
     tests := tests ++ [fileTest name s!"The body of {n.name} in {f.name}, held to the node's types and its ensures." s!"{f.name}/nodes/{n.name}.json"
       ([s!"let input = <{inT} as Wire>::from_json(part(case, \"in\"))?;",
-        s!"let output: {outT} = match {lib}::bodies::{ident (flowMod mods f.name)}::{ident (nodeName f n)}::body(&input) " ++ "{",
-        "    Some(output) => output,",
-        "    None => return Ok(()), // no answer, or no body yet",
+        s!"let output: {outT} = match ::{lib}::bodies::{ident (flowMod mods f.name)}::{ident (nodeName f n)}::body(&input) " ++ "{",
+        "    Ok(Some(output)) => output,",
+        "    Ok(None) => return Ok(()), // no answer",
+        s!"    Err(Fault::NoBody " ++ "{ flow, node }" ++ s!") if flow == {rsString f.name} && node == {rsString n.name} => " ++ "{",
+        "        // No body yet: the file is as flow emit made it. What answers for the node gives the same fault on.",
+        s!"        return match ::{lib}::supplied::Bodies.{suppliedMethod flows f n}(&input) " ++ "{",
+        s!"            Err(fault) if fault.to_string() == {rsString s!"{n.name} of {f.name} has no body yet"} => Ok(()),",
+        "            other => Err(format!(\"the body has no body yet, and what answers for the node gives {:?}\", other)),",
+        "        };",
+        "    }",
+        "    Err(fault) => return Err(fault.to_string()),",
         "};",
         "let written = output.to_json();",
         s!"let read = <{outT} as Wire>::from_json(&written)?;",
         "same(\"the output read and written again\", &read.to_json(), &written)?;",
-        "let defaults = common::Defaults;", s!"let bodies = {lib}::supplied::Bodies;", "let cx = Context::new(&defaults, &bodies);",
+        "let defaults = common::Defaults;", s!"let bodies = ::{lib}::supplied::Bodies;", "let cx = Context::new(&defaults, &bodies);",
         s!"match {flowPath}::{ensuresFn f n}(&input, &output, &cx) " ++ "{",
         "    Ok(true) => Ok(()),",
         "    Ok(false) => Err(format!(\"the body's output breaks the node's ensures: {}\", written.text())),",

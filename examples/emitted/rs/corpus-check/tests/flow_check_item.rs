@@ -5,12 +5,12 @@
 mod common;
 
 use common::{each, part, same};
-use corpus_check::flows::check_item as flow;
-use corpus_check::provided::Provided;
-use corpus_check::rest::{Context, Fault, NoAnswer, Rest};
-use corpus_check::rt::Wire;
-use corpus_check::supplied::Supplied;
-use corpus_check::{json, rt, types};
+use ::corpus_check::flows::check_item as flow;
+use ::corpus_check::provided::Provided;
+use ::corpus_check::rest::{Context, Fault, NoAnswer, Rest};
+use ::corpus_check::rt::Wire;
+use ::corpus_check::supplied::Supplied;
+use ::corpus_check::{json, rt, types};
 
 /// The node route-item, held to what Lean's evaluator gives.
 #[test]

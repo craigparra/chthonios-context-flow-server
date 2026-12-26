@@ -5,18 +5,18 @@
 mod common;
 
 use common::{each, part, same};
-use zones::provided::Provided;
-use zones::rest::{Context, Fault, NoAnswer, Rest};
-use zones::rt::Wire;
-use zones::supplied::Supplied;
-use zones::{json, rt, types};
+use ::zones::provided::Provided;
+use ::zones::rest::{Context, Fault, NoAnswer, Rest};
+use ::zones::rt::Wire;
+use ::zones::supplied::Supplied;
+use ::zones::{json, rt, types};
 
 /// The default for zone.to_instant: a result is of the interface's type, and is the same when asked again.
 #[test]
 fn zone_to_instant() {
     each("provided/zone.to_instant.json", &|file, case| {
         let defaults = common::Defaults;
-        let bodies = zones::supplied::Bodies;
+        let bodies = ::zones::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
         let v_date = <rt::Date as Wire>::from_json(part(part(case, "in"), "date"))?;
         let v_time = <rt::Time as Wire>::from_json(part(part(case, "in"), "time"))?;
@@ -64,4 +64,25 @@ fn zone_to_instant() {
             None => Err("no answer when asked again".to_string()),
         }
     });
+}
+
+/// The crate's rules for a zone end with 2099: a local time or an instant of 2100 or later has no answer, where a
+/// wrong one would be given. Before a zone's first rule, the answer is the zone's local mean time, as its data says.
+#[test]
+fn zone_years() {
+    let defaults = common::Defaults;
+    let instant = |date: &str, time: &str, zone: &str| {
+        let date = rt::Date::parse(date).expect("a test's own date");
+        let time = rt::Time::parse(time).expect("a test's own time");
+        defaults.zone_to_instant(&date, &time, &zone.to_string()).map(|found| found.map(|at| at.text()))
+    };
+    assert_eq!(instant("2099-07-01", "12:00:00", "America/New_York"), Some(Some("2099-07-01T16:00:00Z".to_string())));
+    assert_eq!(instant("2099-01-01", "12:00:00", "America/New_York"), Some(Some("2099-01-01T17:00:00Z".to_string())));
+    assert_eq!(instant("2100-07-01", "12:00:00", "America/New_York"), None);
+    assert_eq!(instant("2100-01-01", "00:00:00", "UTC"), None);
+    assert_eq!(instant("9999-12-31", "23:59:59", "Europe/Paris"), None);
+    // A local time of 2099 whose instant is of 2100.
+    assert_eq!(instant("2099-12-31", "23:30:00", "America/New_York"), None);
+    assert_eq!(instant("1800-07-01", "12:00:00", "America/New_York"), Some(Some("1800-07-01T16:56:02Z".to_string())));
+    assert_eq!(instant("0001-01-01", "12:00:00", "Asia/Tokyo"), Some(Some("0001-01-01T02:41:01Z".to_string())));
 }

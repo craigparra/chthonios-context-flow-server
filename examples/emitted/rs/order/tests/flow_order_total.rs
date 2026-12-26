@@ -5,12 +5,12 @@
 mod common;
 
 use common::{each, part, same};
-use order::flows::order_total as flow;
-use order::provided::Provided;
-use order::rest::{Context, Fault, NoAnswer, Rest};
-use order::rt::Wire;
-use order::supplied::Supplied;
-use order::{json, rt, types};
+use ::order::flows::order_total as flow;
+use ::order::provided::Provided;
+use ::order::rest::{Context, Fault, NoAnswer, Rest};
+use ::order::rt::Wire;
+use ::order::supplied::Supplied;
+use ::order::{json, rt, types};
 
 /// The node total, held to what Lean's evaluator gives.
 #[test]

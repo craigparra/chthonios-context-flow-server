@@ -5,12 +5,12 @@
 mod common;
 
 use common::{each, part, same};
-use shapes::flows::ask_top as flow;
-use shapes::provided::Provided;
-use shapes::rest::{Context, Fault, NoAnswer, Rest};
-use shapes::rt::Wire;
-use shapes::supplied::Supplied;
-use shapes::{json, rt, types};
+use ::shapes::flows::ask_top as flow;
+use ::shapes::provided::Provided;
+use ::shapes::rest::{Context, Fault, NoAnswer, Rest};
+use ::shapes::rt::Wire;
+use ::shapes::supplied::Supplied;
+use ::shapes::{json, rt, types};
 
 /// The node ask: its ensures as a check, and its edges, held to what Lean's evaluator gives.
 #[test]

@@ -5,11 +5,11 @@
 mod common;
 
 use common::{each, part, same};
-use corpus_check::provided::Provided;
-use corpus_check::rest::{Context, Fault, NoAnswer, Rest};
-use corpus_check::rt::Wire;
-use corpus_check::supplied::Supplied;
-use corpus_check::{json, rt, types};
+use ::corpus_check::provided::Provided;
+use ::corpus_check::rest::{Context, Fault, NoAnswer, Rest};
+use ::corpus_check::rt::Wire;
+use ::corpus_check::supplied::Supplied;
+use ::corpus_check::{json, rt, types};
 
 /// A node's input as a caller might send it: what Lean reads is read to the same value, and what Lean refuses is refused.
 #[test]

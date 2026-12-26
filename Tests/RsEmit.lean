@@ -224,7 +224,7 @@ def runProvided : IO Unit := do
   check "the body file names its node, its types and its instructed directions, in a comment"
     (has (text corpus body) "// The effect node check-claim of check-item. It takes types::ClaimValue and gives types::CheckClaimOutput."
       && has (text corpus body) "// - flow-bind-rs:no-network: The body opens no network connection"
-      && has (text corpus body) "pub fn body(input: &types::ClaimValue) -> Option<types::CheckClaimOutput> {\n    None\n}")
+      && has (text corpus body) "pub fn body(input: &types::ClaimValue) -> Result<Option<types::CheckClaimOutput>, Fault> {")
   check "and holds no Rust that a direction's comment gave" ((text corpus body).splitOn "\n" |>.all (fun l => l.startsWith "//" || !has l "flow-bind"))
   check "the body is what answers for its node, unless a caller answers another way"
     (has (text corpus "src/supplied.rs") "crate::bodies::check_item::check_claim::body(input)")
@@ -284,7 +284,94 @@ def runZones : IO Unit := do
     (withTerm "flow-bind-rs:standard-library")
     ["flow-bind-rs:standard-library doesn't say which instant a local time that comes twice gives", "flow-bind-rs:chrono-tz-earlier-instant or flow-bind-rs:chrono-tz-later-instant"]
 
+/-- A flow named `self`, with a body node named `crate` and a function node named `super`. -/
+def selfish : String := (Json.mkObj [("flows", .arr #[Json.mkObj [("name", "self"), ("start", "crate"),
+  ("nodes", .arr #[
+    Json.mkObj [("name", "crate"), ("kind", "relation"), ("in", "{ n: Int }"), ("out", "| Picked { m: Int }"), ("ensures", "out == Picked({ m: in.n })")],
+    Json.mkObj [("name", "super"), ("kind", "function"), ("in", "{ m: Int }"), ("out", "| Done"), ("ends", .arr #["Done"]), ("transform", "Done")]]),
+  ("edges", .arr #[Json.mkObj [("name", "self"), ("from", "crate"), ("case", "Picked"), ("to", "super"), ("bind", "out")]])]])]).compress
+
+/-- A package of a file's flow, with the echo's profile and a package name. -/
+def emittedAs (package path flow : String) (change : Emit.Binding → Emit.Binding := id) : IO (List Emit.File) := do
+  let file ← readFile path
+  let flows ← flowsOf path
+  let bound ← readFile "examples/bindings/rs/fading-echo.json"
+  let binding := Json.mkObj [("binding", "x-rust"), ("package", package), ("profile", (bound.getObjVal? "profile").toOption.getD .null)]
+  match (Emit.Binding.read "x.json" (some binding)).bind (fun b => Emit.package file flows flow (change b) "open") with
+  | .ok files => pure files
+  | .error e =>
+    check s!"{flow} is emitted as the package {package} ({e})" false
+    pure []
+
+/-- What the review of wave 1 found. -/
+def runReview : IO Unit := do
+  -- A test names the crate from the root, so no module of the test's own hides it
+  let label ← emitted "label" "examples/label.json" "label-file" "sound"
+  let tests := label.filter (fun f => f.path.startsWith "tests/" && f.path.endsWith ".rs")
+  check "every test file names its crate from the root, as ::label"
+    (!tests.isEmpty && tests.all (fun f => (f.content.splitOn "label::").length == (f.content.splitOn "::label::").length)
+      && tests.any (fun f => has f.content "use ::label::rt::Wire;"))
+  for name in ["common", "flow", "json", "rt", "types"] do
+    let fs ← emittedAs name "examples/label.json" "label-file"
+    check s!"a package named {name} names its crate from the root in its tests"
+      (has (text fs "tests/flow_label_file.rs") s!"use ::{name}::flows::label_file as flow;" && has (text fs "tests/common/mod.rs") s!"use ::{name}::rt::Wire;")
+  -- A body that isn't written is a fault, and not "no answer"
+  let corpus ← emitted "corpus-check" "examples/corpus-check.json" "corpus-check" "sound"
+  let body := text corpus "src/bodies/check_item/check_claim.rs"
+  check "a body that isn't written says so with a fault, and never panics"
+    (has body "pub fn body(input: &types::ClaimValue) -> Result<Option<types::CheckClaimOutput>, Fault> {\n    Err(Fault::NoBody { flow: \"check-item\", node: \"check-claim\" })\n}"
+      && !has body "panic!" && !has body "todo!" && !has body "unimplemented!")
+  check "the fault says which body" (has (text corpus "src/rest.rs") "NoBody { flow: &'static str, node: &'static str }"
+    && has (text corpus "src/rest.rs") "Fault::NoBody { flow, node } => write!(f, \"{} of {} has no body yet\", node, flow),")
+  check "what answers for a node gives the body's fault on"
+    (has (text corpus "src/supplied.rs") "fn check_item_check_claim(&self, input: &types::ClaimValue) -> Result<Option<types::CheckClaimOutput>, Fault> {")
+  check "and a run that reaches it returns the fault"
+    (has (text corpus "src/flows/check_item.rs") "let output = match cx.supplied.check_item_check_claim(&input)? {")
+  check "the bodies' test passes on the stub's own fault only"
+    (has (text corpus "tests/bodies.rs") "Err(Fault::NoBody { flow, node }) if flow == \"check-item\" && node == \"check-claim\" => {"
+      && has (text corpus "tests/bodies.rs") "Err(fault) => return Err(fault.to_string()),")
+  -- A module's name and its file's are one name
+  let flows := (loaded selfish).toOption.getD []
+  check "the flow named self loads" (!flows.isEmpty)
+  let bound ← readFile "examples/bindings/rs/fading-echo.json"
+  let binding := Json.mkObj [("binding", "self-rust"), ("package", "selfish"), ("profile", (bound.getObjVal? "profile").toOption.getD .null)]
+  match (Emit.Binding.read "x.json" (some binding)).bind (fun b => Emit.package ((Json.parse selfish).toOption.getD .null) flows "self" b "open") with
+  | .error e => check s!"the flow named self is emitted ({e})" false
+  | .ok files =>
+    let paths := files.map (·.path)
+    check "a flow named self has the module self_ and the file self_.rs"
+      (has (text files "src/lib.rs") "    pub mod self_;" && paths.contains "src/flows/self_.rs" && !paths.contains "src/flows/self.rs")
+    check "a body node named crate has the module crate_ and the file crate_.rs"
+      (has (text files "src/bodies.rs") "pub mod self_ {\n    pub mod crate_;\n}" && paths.contains "src/bodies/self_/crate_.rs"
+        && has (text files "src/supplied.rs") "crate::bodies::self_::crate_::body(input)")
+    check "and its fixtures keep the flow's own name" (paths.contains "tests/fixtures/self/nodes/crate.json")
+    check "the body file is the one made once" (files.all (fun f => f.once == (f.path == "src/bodies/self_/crate_.rs")))
+  -- Two exported names that would share a trait
+  let twice ← emittedAs "twice" "examples/fading-echo.json" "echo-text" (fun b =>
+    { b with exports := [{ name := "a_b", flows := ["echo-text", "echo-words"] }, { name := "a__b", flows := ["echo-words", "echo-text"] }] })
+  let exports := text twice "src/exports.rs"
+  check "two exported names for several flows each get a trait"
+    (has exports "pub trait ABInput {" && has exports "pub trait ABInput2 {" && has exports "pub fn a__b<I: ABInput>(" && has exports "pub fn a_b<I: ABInput2>("
+      && has (text twice "src/lib.rs") "pub use exports::{ABInput, ABInput2, a__b, a_b};")
+  -- The tests no fixture of Lean's reaches
+  let ops ← emitted "ops" "examples/emitted/ops.json" "ops" "sound"
+  check "ops tests inflate at every size, the replacement's syntax and the zones' years"
+    (has (text ops "tests/provided.rs") "fn compress_round_trip() {" && has (text ops "tests/provided.rs") "fn regex_replacement() {"
+      && has (text ops "tests/provided.rs") "fn zone_years() {" && has (text ops "tests/provided.rs") "let local = |at: &str, zone: &str| {")
+  let zones ← emitted "zones" "examples/zones.json" "zones" "sound"
+  check "a package tests only the defaults it has"
+    (has (text zones "tests/provided.rs") "fn zone_years() {" && !has (text zones "tests/provided.rs") "let local = |at: &str, zone: &str| {"
+      && !has (text zones "tests/provided.rs") "fn compress_round_trip() {" && !has (text zones "tests/provided.rs") "fn regex_replacement() {")
+  check "every package tests its runtime's JSON" ((label.map (·.path)).contains "tests/runtime.rs" && has (text label "tests/runtime.rs") "fn nesting_at_the_limit() {")
+  let provided := text ops "src/provided.rs"
+  check "inflate goes on while the stream is read or written, and never asks for the end in one call"
+    (has provided "puffer.decompress_vec(left, &mut found, flate2::FlushDecompress::None)" && !has provided "FlushDecompress::Finish"
+      && has provided "Ok(_) if puffer.total_in() > read || puffer.total_out() > written => {}")
+  check "a zone's answer stops with 2099" (has provided "if date.days() >= 47_482 {\n            return None;\n        }"
+    && has provided "if at.nanos() >= 47_482 * 86_400_000_000_000 {\n            return None;\n        }")
+
 def run : IO Unit := do
+  runReview
   runProvided
   runZones
   runShapes

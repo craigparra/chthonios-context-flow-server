@@ -124,7 +124,7 @@ pub fn run(input: &types::CheckCorpusInput, cx: &Context) -> Result<Rest, Fault>
     loop {
         match at {
             At::N0(input) => {
-                let output = match cx.supplied.corpus_check_check_corpus(&input) {
+                let output = match cx.supplied.corpus_check_check_corpus(&input)? {
                     Some(output) => output,
                     None => return Ok(Rest::Unanswered { flow: FLOW, node: "check-corpus", input: Held::CheckCorpusInput(input) }),
                 };
@@ -179,7 +179,7 @@ pub fn run(input: &types::CheckCorpusInput, cx: &Context) -> Result<Rest, Fault>
                 }
             }
             At::N2(input) => {
-                let output = match cx.supplied.corpus_check_summarise_check(&input) {
+                let output = match cx.supplied.corpus_check_summarise_check(&input)? {
                     Some(output) => output,
                     None => return Ok(Rest::Unanswered { flow: FLOW, node: "summarise-check", input: Held::SummariseValue(input) }),
                 };

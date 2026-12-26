@@ -10,15 +10,19 @@ run rests where a case ends it, at a handoff, or where no one edge holds.
 namespace Emit.Rs
 open Flow
 
+/-- A name that is a module's and its file's: the four words Rust can't write as a raw identifier gain their line
+here, before the names are made distinct, so that the module and the file have one name. -/
+def pathWord (s : String) : String := if ["self", "Self", "super", "crate"].contains s then s ++ "_" else s
+
 /-- Each flow of a package, with the module it is written to. Two flows never share one. -/
 def flowMods (flows : List Flow) : List (String × String) :=
-  (flows.map (·.name)).zip (distinctBy "_" (flows.map (fun f => snake f.name)))
+  (flows.map (·.name)).zip (distinctBy "_" (flows.map (fun f => pathWord (snake f.name))))
 
 def flowMod (mods : List (String × String)) (name : String) : String := (mods.lookup name).getD (snake name)
 
 /-- Each node of a flow, with its name in the names of the flow's functions. Two nodes never share one. -/
 def nodeNames (f : Flow) : List (String × String) :=
-  (f.nodes.map (·.name)).zip (distinctBy "_" (f.nodes.map (fun n => snake n.name)))
+  (f.nodes.map (·.name)).zip (distinctBy "_" (f.nodes.map (fun n => pathWord (snake n.name))))
 
 def nodeName (f : Flow) (n : Node) : String := ((nodeNames f).lookup n.name).getD (snake n.name)
 
@@ -222,7 +226,7 @@ def nodeBlocks (flows : List Flow) (mods : List (String × String)) (f : Flow) (
     | .effect | .relation => do
       let ens ← ensuresFunction f n inT outT
       let inV ← heldOf (inputHint n) n.inTy
-      let arm := [s!"let output = match cx.supplied.{suppliedMethod flows f n}(&input) " ++ "{", "    Some(output) => output,",
+      let arm := [s!"let output = match cx.supplied.{suppliedMethod flows f n}(&input)? " ++ "{", "    Some(output) => output,",
         "    None => return Ok(Rest::Unanswered { flow: FLOW, node: " ++ node ++ s!", input: Held::{inV}(input)" ++ " }),", "};",
         s!"match {ensuresFn f n}(&input, &output, cx) " ++ "{", "    Ok(true) => {}",
         "    Ok(false) => return Err(Fault::ContractBroken { flow: FLOW, node: " ++ node ++ " }),",

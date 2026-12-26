@@ -5,18 +5,18 @@
 mod common;
 
 use common::{each, part, same};
-use shapes::provided::Provided;
-use shapes::rest::{Context, Fault, NoAnswer, Rest};
-use shapes::rt::Wire;
-use shapes::supplied::Supplied;
-use shapes::{json, rt, types};
+use ::shapes::provided::Provided;
+use ::shapes::rest::{Context, Fault, NoAnswer, Rest};
+use ::shapes::rt::Wire;
+use ::shapes::supplied::Supplied;
+use ::shapes::{json, rt, types};
 
 /// The default for regex.matches: a result is of the interface's type, and is the same when asked again.
 #[test]
 fn regex_matches() {
     each("provided/regex.matches.json", &|file, case| {
         let defaults = common::Defaults;
-        let bodies = shapes::supplied::Bodies;
+        let bodies = ::shapes::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
         let v_pattern = <String as Wire>::from_json(part(part(case, "in"), "pattern"))?;
         let v_text = <String as Wire>::from_json(part(part(case, "in"), "text"))?;
@@ -42,12 +42,12 @@ fn regex_matches() {
 fn shapes_weight() {
     each("provided/shapes.weight.json", &|file, case| {
         let defaults = common::Defaults;
-        let bodies = shapes::supplied::Bodies;
+        let bodies = ::shapes::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
         let v_name = <String as Wire>::from_json(part(part(case, "in"), "name"))?;
         for tried in part(case, "keeps").as_array().cloned().unwrap_or_default().iter() {
             let out = <rt::BigInt as Wire>::from_json(part(tried, "out"))?;
-            let holds = shapes::provided::keeps_shapes_weight(&v_name, &out, &cx).map_err(common::lacking)?;
+            let holds = ::shapes::provided::keeps_shapes_weight(&v_name, &out, &cx).map_err(common::lacking)?;
             if Some(holds) != part(tried, "holds").as_bool() {
                 return Err(format!("the contract is {} for {}, and Lean says otherwise", holds, part(tried, "out").text()));
             }
@@ -61,7 +61,7 @@ fn shapes_weight() {
 fn shapes_even() {
     each("provided/shapes.even.json", &|file, case| {
         let defaults = common::Defaults;
-        let bodies = shapes::supplied::Bodies;
+        let bodies = ::shapes::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
         let v_n = <rt::BigInt as Wire>::from_json(part(part(case, "in"), "n"))?;
         Ok(())

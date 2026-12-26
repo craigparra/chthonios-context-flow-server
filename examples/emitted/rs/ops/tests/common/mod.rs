@@ -2,11 +2,11 @@
 //! What every test file uses: a fixture file's cases, JSON compared as text, and what answers from a fixture.
 #![allow(dead_code, unused_imports, unused_variables, unused_parens, unreachable_code, non_snake_case)]
 
-use ops::provided::Provided;
-use ops::rest::{Context, Fault, NoAnswer, Rest};
-use ops::rt::Wire;
-use ops::supplied::Supplied;
-use ops::{json, rt, types};
+use ::ops::provided::Provided;
+use ::ops::rest::{Context, Fault, NoAnswer, Rest};
+use ::ops::rt::Wire;
+use ::ops::supplied::Supplied;
+use ::ops::{json, rt, types};
 
 /// A fixture file, read with the package's own JSON.
 pub fn fixture(path: &str) -> json::Value {

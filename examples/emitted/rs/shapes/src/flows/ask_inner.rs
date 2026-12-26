@@ -29,7 +29,7 @@ pub fn run(input: &types::AskInput, cx: &Context) -> Result<Rest, Fault> {
     loop {
         match at {
             At::N0(input) => {
-                let output = match cx.supplied.ask_inner_ask(&input) {
+                let output = match cx.supplied.ask_inner_ask(&input)? {
                     Some(output) => output,
                     None => return Ok(Rest::Unanswered { flow: FLOW, node: "ask", input: Held::AskInput(input) }),
                 };

@@ -5,12 +5,12 @@
 mod common;
 
 use common::{each, part, same};
-use fading_echo::flows::echo_text as flow;
-use fading_echo::provided::Provided;
-use fading_echo::rest::{Context, Fault, NoAnswer, Rest};
-use fading_echo::rt::Wire;
-use fading_echo::supplied::Supplied;
-use fading_echo::{json, rt, types};
+use ::fading_echo::flows::echo_text as flow;
+use ::fading_echo::provided::Provided;
+use ::fading_echo::rest::{Context, Fault, NoAnswer, Rest};
+use ::fading_echo::rt::Wire;
+use ::fading_echo::supplied::Supplied;
+use ::fading_echo::{json, rt, types};
 
 /// The node split-text, held to what Lean's evaluator gives.
 #[test]

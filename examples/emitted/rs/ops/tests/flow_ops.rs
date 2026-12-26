@@ -5,12 +5,12 @@
 mod common;
 
 use common::{each, part, same};
-use ops::flows::ops as flow;
-use ops::provided::Provided;
-use ops::rest::{Context, Fault, NoAnswer, Rest};
-use ops::rt::Wire;
-use ops::supplied::Supplied;
-use ops::{json, rt, types};
+use ::ops::flows::ops as flow;
+use ::ops::provided::Provided;
+use ::ops::rest::{Context, Fault, NoAnswer, Rest};
+use ::ops::rt::Wire;
+use ::ops::supplied::Supplied;
+use ::ops::{json, rt, types};
 
 /// The node literals, held to what Lean's evaluator gives.
 #[test]

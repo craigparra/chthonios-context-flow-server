@@ -187,7 +187,7 @@ pub fn run(input: &types::LookInput, cx: &Context) -> Result<Rest, Fault> {
                 }
             }
             At::N1(input) => {
-                let output = match cx.supplied.called_image(&input) {
+                let output = match cx.supplied.called_image(&input)? {
                     Some(output) => output,
                     None => return Ok(Rest::Unanswered { flow: FLOW, node: "image", input: Held::ImageInput(input) }),
                 };

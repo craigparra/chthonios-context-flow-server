@@ -5,28 +5,36 @@
 mod common;
 
 use common::{each, part, same};
-use shapes::provided::Provided;
-use shapes::rest::{Context, Fault, NoAnswer, Rest};
-use shapes::rt::Wire;
-use shapes::supplied::Supplied;
-use shapes::{json, rt, types};
+use ::shapes::provided::Provided;
+use ::shapes::rest::{Context, Fault, NoAnswer, Rest};
+use ::shapes::rt::Wire;
+use ::shapes::supplied::Supplied;
+use ::shapes::{json, rt, types};
 
 /// The body of pick in choose, held to the node's types and its ensures.
 #[test]
 fn choose_pick() {
     each("choose/nodes/pick.json", &|file, case| {
         let input = <types::CountInput as Wire>::from_json(part(case, "in"))?;
-        let output: types::PickOutput = match shapes::bodies::choose::pick::body(&input) {
-            Some(output) => output,
-            None => return Ok(()), // no answer, or no body yet
+        let output: types::PickOutput = match ::shapes::bodies::choose::pick::body(&input) {
+            Ok(Some(output)) => output,
+            Ok(None) => return Ok(()), // no answer
+            Err(Fault::NoBody { flow, node }) if flow == "choose" && node == "pick" => {
+                // No body yet: the file is as flow emit made it. What answers for the node gives the same fault on.
+                return match ::shapes::supplied::Bodies.choose_pick(&input) {
+                    Err(fault) if fault.to_string() == "pick of choose has no body yet" => Ok(()),
+                    other => Err(format!("the body has no body yet, and what answers for the node gives {:?}", other)),
+                };
+            }
+            Err(fault) => return Err(fault.to_string()),
         };
         let written = output.to_json();
         let read = <types::PickOutput as Wire>::from_json(&written)?;
         same("the output read and written again", &read.to_json(), &written)?;
         let defaults = common::Defaults;
-        let bodies = shapes::supplied::Bodies;
+        let bodies = ::shapes::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
-        match shapes::flows::choose::ensures_pick(&input, &output, &cx) {
+        match ::shapes::flows::choose::ensures_pick(&input, &output, &cx) {
             Ok(true) => Ok(()),
             Ok(false) => Err(format!("the body's output breaks the node's ensures: {}", written.text())),
             Err(_) => Ok(()), // a provided interface has no default
@@ -39,17 +47,25 @@ fn choose_pick() {
 fn ask_inner_ask() {
     each("ask-inner/nodes/ask.json", &|file, case| {
         let input = <types::AskInput as Wire>::from_json(part(case, "in"))?;
-        let output: types::AskOutput = match shapes::bodies::ask_inner::ask::body(&input) {
-            Some(output) => output,
-            None => return Ok(()), // no answer, or no body yet
+        let output: types::AskOutput = match ::shapes::bodies::ask_inner::ask::body(&input) {
+            Ok(Some(output)) => output,
+            Ok(None) => return Ok(()), // no answer
+            Err(Fault::NoBody { flow, node }) if flow == "ask-inner" && node == "ask" => {
+                // No body yet: the file is as flow emit made it. What answers for the node gives the same fault on.
+                return match ::shapes::supplied::Bodies.ask_inner_ask(&input) {
+                    Err(fault) if fault.to_string() == "ask of ask-inner has no body yet" => Ok(()),
+                    other => Err(format!("the body has no body yet, and what answers for the node gives {:?}", other)),
+                };
+            }
+            Err(fault) => return Err(fault.to_string()),
         };
         let written = output.to_json();
         let read = <types::AskOutput as Wire>::from_json(&written)?;
         same("the output read and written again", &read.to_json(), &written)?;
         let defaults = common::Defaults;
-        let bodies = shapes::supplied::Bodies;
+        let bodies = ::shapes::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
-        match shapes::flows::ask_inner::ensures_ask(&input, &output, &cx) {
+        match ::shapes::flows::ask_inner::ensures_ask(&input, &output, &cx) {
             Ok(true) => Ok(()),
             Ok(false) => Err(format!("the body's output breaks the node's ensures: {}", written.text())),
             Err(_) => Ok(()), // a provided interface has no default
@@ -62,17 +78,25 @@ fn ask_inner_ask() {
 fn ask_top_ask() {
     each("ask-top/nodes/ask.json", &|file, case| {
         let input = <types::AskInput as Wire>::from_json(part(case, "in"))?;
-        let output: types::AskOutput = match shapes::bodies::ask_top::ask::body(&input) {
-            Some(output) => output,
-            None => return Ok(()), // no answer, or no body yet
+        let output: types::AskOutput = match ::shapes::bodies::ask_top::ask::body(&input) {
+            Ok(Some(output)) => output,
+            Ok(None) => return Ok(()), // no answer
+            Err(Fault::NoBody { flow, node }) if flow == "ask-top" && node == "ask" => {
+                // No body yet: the file is as flow emit made it. What answers for the node gives the same fault on.
+                return match ::shapes::supplied::Bodies.ask_top_ask(&input) {
+                    Err(fault) if fault.to_string() == "ask of ask-top has no body yet" => Ok(()),
+                    other => Err(format!("the body has no body yet, and what answers for the node gives {:?}", other)),
+                };
+            }
+            Err(fault) => return Err(fault.to_string()),
         };
         let written = output.to_json();
         let read = <types::AskOutput as Wire>::from_json(&written)?;
         same("the output read and written again", &read.to_json(), &written)?;
         let defaults = common::Defaults;
-        let bodies = shapes::supplied::Bodies;
+        let bodies = ::shapes::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
-        match shapes::flows::ask_top::ensures_ask(&input, &output, &cx) {
+        match ::shapes::flows::ask_top::ensures_ask(&input, &output, &cx) {
             Ok(true) => Ok(()),
             Ok(false) => Err(format!("the body's output breaks the node's ensures: {}", written.text())),
             Err(_) => Ok(()), // a provided interface has no default
@@ -85,17 +109,25 @@ fn ask_top_ask() {
 fn ask_top_ask_inner() {
     each("ask-top/nodes/ask-inner.json", &|file, case| {
         let input = <types::AskInput as Wire>::from_json(part(case, "in"))?;
-        let output: types::AskInnerOutput = match shapes::bodies::ask_top::ask_inner::body(&input) {
-            Some(output) => output,
-            None => return Ok(()), // no answer, or no body yet
+        let output: types::AskInnerOutput = match ::shapes::bodies::ask_top::ask_inner::body(&input) {
+            Ok(Some(output)) => output,
+            Ok(None) => return Ok(()), // no answer
+            Err(Fault::NoBody { flow, node }) if flow == "ask-top" && node == "ask-inner" => {
+                // No body yet: the file is as flow emit made it. What answers for the node gives the same fault on.
+                return match ::shapes::supplied::Bodies.ask_top_ask_inner(&input) {
+                    Err(fault) if fault.to_string() == "ask-inner of ask-top has no body yet" => Ok(()),
+                    other => Err(format!("the body has no body yet, and what answers for the node gives {:?}", other)),
+                };
+            }
+            Err(fault) => return Err(fault.to_string()),
         };
         let written = output.to_json();
         let read = <types::AskInnerOutput as Wire>::from_json(&written)?;
         same("the output read and written again", &read.to_json(), &written)?;
         let defaults = common::Defaults;
-        let bodies = shapes::supplied::Bodies;
+        let bodies = ::shapes::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
-        match shapes::flows::ask_top::ensures_ask_inner(&input, &output, &cx) {
+        match ::shapes::flows::ask_top::ensures_ask_inner(&input, &output, &cx) {
             Ok(true) => Ok(()),
             Ok(false) => Err(format!("the body's output breaks the node's ensures: {}", written.text())),
             Err(_) => Ok(()), // a provided interface has no default
@@ -108,17 +140,25 @@ fn ask_top_ask_inner() {
 fn called_image() {
     each("called/nodes/image.json", &|file, case| {
         let input = <types::ImageInput as Wire>::from_json(part(case, "in"))?;
-        let output: types::ImageOutput = match shapes::bodies::called::image::body(&input) {
-            Some(output) => output,
-            None => return Ok(()), // no answer, or no body yet
+        let output: types::ImageOutput = match ::shapes::bodies::called::image::body(&input) {
+            Ok(Some(output)) => output,
+            Ok(None) => return Ok(()), // no answer
+            Err(Fault::NoBody { flow, node }) if flow == "called" && node == "image" => {
+                // No body yet: the file is as flow emit made it. What answers for the node gives the same fault on.
+                return match ::shapes::supplied::Bodies.called_image(&input) {
+                    Err(fault) if fault.to_string() == "image of called has no body yet" => Ok(()),
+                    other => Err(format!("the body has no body yet, and what answers for the node gives {:?}", other)),
+                };
+            }
+            Err(fault) => return Err(fault.to_string()),
         };
         let written = output.to_json();
         let read = <types::ImageOutput as Wire>::from_json(&written)?;
         same("the output read and written again", &read.to_json(), &written)?;
         let defaults = common::Defaults;
-        let bodies = shapes::supplied::Bodies;
+        let bodies = ::shapes::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
-        match shapes::flows::called::ensures_image(&input, &output, &cx) {
+        match ::shapes::flows::called::ensures_image(&input, &output, &cx) {
             Ok(true) => Ok(()),
             Ok(false) => Err(format!("the body's output breaks the node's ensures: {}", written.text())),
             Err(_) => Ok(()), // a provided interface has no default

@@ -45,7 +45,7 @@
     "slot": "provides",
     "mode": "determined",
     "label": "chrono-tz, later instant",
-    "comment": "The interface is answered by the crates chrono-tz, version 0.10.4, and chrono, version 0.4.46, which the package then depends on. They answer the interfaces of time zones. Where a zone's clocks go back and a local time comes twice, the answer is the later of the two instants. A local time that the clocks skip has no answer.",
+    "comment": "The interface is answered by the crates chrono-tz, version 0.10.4, and chrono, version 0.4.46, which the package then depends on. They answer the interfaces of time zones. Where a zone's clocks go back and a local time comes twice, the answer is the later of the two instants. A local time that the clocks skip has no answer. The crate's rules for a zone end with the year 2099, so a local time or an instant of the year 2100 or later has no answer either. Before a zone's first rule, the answer is the zone's local mean time.",
     "interface": "zone.to_instant"
    }
   }

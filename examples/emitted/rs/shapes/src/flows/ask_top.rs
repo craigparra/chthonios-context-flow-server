@@ -70,7 +70,7 @@ pub fn run(input: &types::AskInput, cx: &Context) -> Result<Rest, Fault> {
     loop {
         match at {
             At::N0(input) => {
-                let output = match cx.supplied.ask_top_ask(&input) {
+                let output = match cx.supplied.ask_top_ask(&input)? {
                     Some(output) => output,
                     None => return Ok(Rest::Unanswered { flow: FLOW, node: "ask", input: Held::AskInput(input) }),
                 };
@@ -94,7 +94,7 @@ pub fn run(input: &types::AskInput, cx: &Context) -> Result<Rest, Fault> {
                 }
             }
             At::N1(input) => {
-                let output = match cx.supplied.ask_top_ask_inner(&input) {
+                let output = match cx.supplied.ask_top_ask_inner(&input)? {
                     Some(output) => output,
                     None => return Ok(Rest::Unanswered { flow: FLOW, node: "ask-inner", input: Held::AskInput(input) }),
                 };

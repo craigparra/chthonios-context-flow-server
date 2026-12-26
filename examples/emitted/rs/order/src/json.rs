@@ -25,7 +25,7 @@ pub enum Value {
 
 /// The deepest nesting that is read. Deeper text is refused, so that no text can exhaust the stack.
 const DEPTH: usize = 512;
-/// The greatest exponent that is read, either way.
+/// The greatest exponent that is read. One below zero is read whatever its size, where the number can be held.
 const EXPONENT: i64 = 100_000;
 
 pub fn pow10(n: u32) -> BigInt {
@@ -39,8 +39,15 @@ impl Number {
 
     /// The whole number this is, however it is written: `1.0` and `1e2` are whole.
     pub fn as_whole(&self) -> Option<BigInt> {
-        let unit = pow10(self.scale);
         let zero = BigInt::from(0u8);
+        if self.mantissa == zero {
+            return Some(zero);
+        }
+        // A number with no more digits than places is less than one, and no power of ten is computed to say so.
+        if self.scale != 0 && self.mantissa.magnitude().to_string().len() as u64 <= self.scale as u64 {
+            return None;
+        }
+        let unit = pow10(self.scale);
         if &self.mantissa % &unit == zero {
             Some(&self.mantissa / &unit)
         } else {
@@ -412,7 +419,8 @@ impl Reader {
                 return self.fail("a point with no digit after it");
             }
         }
-        let mut exponent: i64 = 0;
+        // The exponent, or none where it is below zero and too long to hold: only zero is read with one.
+        let mut exponent: Option<i64> = Some(0);
         if self.peek() == Some('e') || self.peek() == Some('E') {
             self.at += 1;
             let mut sign = 1;
@@ -427,8 +435,10 @@ impl Reader {
                 return self.fail("an exponent with no digit");
             }
             exponent = match digits.parse::<i64>() {
-                Ok(e) if e <= EXPONENT => sign * e,
-                _ => return self.fail("an exponent too large to read"),
+                Ok(e) if sign > 0 && e > EXPONENT => return self.fail("an exponent too large to read"),
+                Ok(e) => Some(sign * e),
+                Err(_) if sign < 0 => None,
+                Err(_) => return self.fail("an exponent too large to read"),
             };
         }
         let all = format!("{}{}", whole, fraction);
@@ -439,7 +449,13 @@ impl Reader {
         if negative {
             mantissa = -mantissa;
         }
-        let scale = fraction.len() as i64 - exponent;
+        if mantissa == BigInt::from(0u8) {
+            return Ok(Value::Num(Number { mantissa, scale: 0 }));
+        }
+        let scale = match exponent.and_then(|e| (fraction.len() as i64).checked_sub(e)) {
+            Some(places) if places <= u32::MAX as i64 => places,
+            _ => return self.fail("an exponent too far below zero to hold"),
+        };
         if scale < 0 {
             Ok(Value::Num(Number { mantissa: mantissa * pow10((-scale) as u32), scale: 0 }))
         } else {

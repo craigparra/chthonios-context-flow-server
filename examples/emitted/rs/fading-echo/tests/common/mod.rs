@@ -2,11 +2,11 @@
 //! What every test file uses: a fixture file's cases, JSON compared as text, and what answers from a fixture.
 #![allow(dead_code, unused_imports, unused_variables, unused_parens, unreachable_code, non_snake_case)]
 
-use fading_echo::provided::Provided;
-use fading_echo::rest::{Context, Fault, NoAnswer, Rest};
-use fading_echo::rt::Wire;
-use fading_echo::supplied::Supplied;
-use fading_echo::{json, rt, types};
+use ::fading_echo::provided::Provided;
+use ::fading_echo::rest::{Context, Fault, NoAnswer, Rest};
+use ::fading_echo::rt::Wire;
+use ::fading_echo::supplied::Supplied;
+use ::fading_echo::{json, rt, types};
 
 /// A fixture file, read with the package's own JSON.
 pub fn fixture(path: &str) -> json::Value {

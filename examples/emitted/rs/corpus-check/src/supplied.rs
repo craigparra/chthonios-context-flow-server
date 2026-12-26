@@ -2,28 +2,33 @@
 //! What answers for the effect and relation nodes, whose bodies the graph doesn't give.
 #![allow(unused_variables, unused_mut, unused_parens, unused_imports, unused_assignments, dead_code, non_snake_case)]
 
+use crate::rest::Fault;
 use crate::{rt, types};
 
 /// A method for each effect or relation node. Each one's default is the node's body file. A caller that answers
 /// another way implements the trait and writes the method.
 pub trait Supplied {
-    /// The effect node check-claim of check-item. `None` is no answer, and the run rests there.
-    fn check_item_check_claim(&self, input: &types::ClaimValue) -> Option<types::CheckClaimOutput> {
+    /// The effect node check-claim of check-item. `Ok(None)` is no answer, and the run rests there.
+    /// A failure stops the run: the body file gives one until its body is written.
+    fn check_item_check_claim(&self, input: &types::ClaimValue) -> Result<Option<types::CheckClaimOutput>, Fault> {
         crate::bodies::check_item::check_claim::body(input)
     }
 
-    /// The effect node check-unit of check-item. `None` is no answer, and the run rests there.
-    fn check_item_check_unit(&self, input: &types::ClaimValue) -> Option<types::CheckClaimOutput> {
+    /// The effect node check-unit of check-item. `Ok(None)` is no answer, and the run rests there.
+    /// A failure stops the run: the body file gives one until its body is written.
+    fn check_item_check_unit(&self, input: &types::ClaimValue) -> Result<Option<types::CheckClaimOutput>, Fault> {
         crate::bodies::check_item::check_unit::body(input)
     }
 
-    /// The effect node check-corpus of corpus-check. `None` is no answer, and the run rests there.
-    fn corpus_check_check_corpus(&self, input: &types::CheckCorpusInput) -> Option<types::CheckCorpusOutput> {
+    /// The effect node check-corpus of corpus-check. `Ok(None)` is no answer, and the run rests there.
+    /// A failure stops the run: the body file gives one until its body is written.
+    fn corpus_check_check_corpus(&self, input: &types::CheckCorpusInput) -> Result<Option<types::CheckCorpusOutput>, Fault> {
         crate::bodies::corpus_check::check_corpus::body(input)
     }
 
-    /// The effect node summarise-check of corpus-check. `None` is no answer, and the run rests there.
-    fn corpus_check_summarise_check(&self, input: &types::SummariseValue) -> Option<types::SummariseCheckOutput> {
+    /// The effect node summarise-check of corpus-check. `Ok(None)` is no answer, and the run rests there.
+    /// A failure stops the run: the body file gives one until its body is written.
+    fn corpus_check_summarise_check(&self, input: &types::SummariseValue) -> Result<Option<types::SummariseCheckOutput>, Fault> {
         crate::bodies::corpus_check::summarise_check::body(input)
     }
 }

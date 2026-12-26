@@ -36,9 +36,11 @@ def bodyFile (b : Binding) (mods : List (String × String)) (top : String) (f : 
     | told => ["//", s!"// Directions, from the binding {docText b.name}:"] ++ told.map (fun t => s!"// - {docText t.term}: {docText t.comment}")
   let lines := [s!"// Made once by flow emit, and never written again. This file is yours: write the body of {docText n.name} here.",
     "//", s!"// The {kind} node {docText n.name} of {docText f.name}. It takes {inT} and gives {outT}.",
-    "// Give `None` when there is no answer: the run rests there, unanswered."] ++ told ++ [
-    "#![allow(unused_imports, unused_variables)]", "", "use crate::{rt, types};", "",
-    s!"pub fn body(input: &{inT}) -> Option<{outT}> " ++ "{", "    None", "}"]
+    "// Give `Ok(None)` when there is no answer: the run rests there, unanswered. Give a failure to stop the run.",
+    "// Until the body is written it gives the failure below, which says so."] ++ told ++ [
+    "#![allow(unused_imports, unused_variables)]", "", "use crate::rest::Fault;", "use crate::{rt, types};", "",
+    s!"pub fn body(input: &{inT}) -> Result<Option<{outT}>, Fault> " ++ "{",
+    s!"    Err(Fault::NoBody " ++ "{ " ++ s!"flow: {rsString f.name}, node: {rsString n.name}" ++ " })", "}"]
   pure { path := bodyPath mods f n, content := "\n".intercalate lines ++ "\n", once := true }
 
 /-- `src/bodies.rs`, without its header: a module for each flow that has a body, and in it one for each body. -/
@@ -53,6 +55,8 @@ def bodiesModule (mods : List (String × String)) (flows : List Flow) : String :
 structure Exported where
   name : String
   flows : List (Flow × String)
+  /-- The trait the inputs of the name's flows have, where it stands for several. -/
+  trait_ : String := ""
 
 /-- The names at the root of a package's library, which no export may take. -/
 def rootNames : List String :=
@@ -83,9 +87,12 @@ def checkExports (b : Binding) (emitted : List Flow) (inputs : List (String × T
       types := types ++ [ty]
     out := out ++ [{ name := n, flows }]
   -- In the order of their names, so that the order they were written in changes no byte.
-  pure (out.toArray.qsort (fun x y => x.name < y.name)).toList
+  let sorted := (out.toArray.qsort (fun x y => x.name < y.name)).toList
+  -- Two names can give one trait, as a_b and a__b do, so each gets its own.
+  let traits := distinctBy "" (sorted.map (fun e => camel e.name ++ "Input")) (rootNames ++ sorted.map (·.name))
+  pure ((sorted.zip traits).map (fun (e, t) => { e with trait_ := t }))
 
-def exportTrait (e : Exported) : String := camel e.name ++ "Input"
+def exportTrait (e : Exported) : String := e.trait_
 
 /-- `src/exports.rs`, without its header. One name for one flow is that flow's `run`. One name for several is a
 function over a trait, which the input of each of those flows has. -/
@@ -118,7 +125,7 @@ def exportsTestModule (lib : String) (mods : List (String × String)) (exports :
   let names := distinctBy "_" (pairs.map (fun (e, f, _) => s!"{snake e.name}_of_{flowMod mods f.name}"))
   let tests := (names.zip pairs).map (fun (name, e, f, rust) =>
     fileTest name s!"{e.name}, given an input of {f.name}, rests as Lean's evaluator says {f.name} does." s!"{f.name}/run.json"
-      [s!"common::check_run::<{rust}>(file, case, &|input, cx| {lib}::{e.name}(input, cx))"])
+      [s!"common::check_run::<{rust}>(file, case, &|input, cx| ::{lib}::{e.name}(input, cx))"])
   let head := ["//! The names the package exports, held to the run fixtures of the flows they stand for.", testAllowed, "", "mod common;", "",
     "use common::{each, part, same};"] ++ testUses lib
   "\n\n".intercalate ((head :: tests).map (fun b => "\n".intercalate b)) ++ "\n"
@@ -192,7 +199,8 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     ⟨"src/provided.rs", rs providedText, false⟩,
     ⟨"src/supplied.rs", rs suppliedText, false⟩,
     ⟨"tests/common/mod.rs", rs common, false⟩,
-    ⟨"tests/reads.rs", rs readsTest, false⟩] ++ bodies
+    ⟨"tests/reads.rs", rs readsTest, false⟩,
+    ⟨"tests/runtime.rs", rs (runtimeTestModule lib), false⟩] ++ bodies
     ++ (if written.isEmpty then [] else [⟨"src/bodies.rs", rs (bodiesModule mods emitted), false⟩, ⟨"tests/bodies.rs", rs bodiesTest, false⟩])
     ++ (if ds.isEmpty then [] else [⟨"tests/provided.rs", rs providedTest, false⟩])
     ++ ds.map (fun d => ⟨s!"tests/fixtures/provided/{d.name}.json", jsonFile digest (providedFixtures (defaultOf b d.name).isSome d), false⟩)

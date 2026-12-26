@@ -5,12 +5,12 @@
 mod common;
 
 use common::{each, part, same};
-use zones::flows::zones as flow;
-use zones::provided::Provided;
-use zones::rest::{Context, Fault, NoAnswer, Rest};
-use zones::rt::Wire;
-use zones::supplied::Supplied;
-use zones::{json, rt, types};
+use ::zones::flows::zones as flow;
+use ::zones::provided::Provided;
+use ::zones::rest::{Context, Fault, NoAnswer, Rest};
+use ::zones::rt::Wire;
+use ::zones::supplied::Supplied;
+use ::zones::{json, rt, types};
 
 /// The node to-instant, held to what Lean's evaluator gives.
 #[test]

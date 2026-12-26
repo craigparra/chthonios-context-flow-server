@@ -5,17 +5,17 @@
 mod common;
 
 use common::{each, part, same};
-use fading_echo::provided::Provided;
-use fading_echo::rest::{Context, Fault, NoAnswer, Rest};
-use fading_echo::rt::Wire;
-use fading_echo::supplied::Supplied;
-use fading_echo::{json, rt, types};
+use ::fading_echo::provided::Provided;
+use ::fading_echo::rest::{Context, Fault, NoAnswer, Rest};
+use ::fading_echo::rt::Wire;
+use ::fading_echo::supplied::Supplied;
+use ::fading_echo::{json, rt, types};
 
 /// echo, given an input of echo-text, rests as Lean's evaluator says echo-text does.
 #[test]
 fn echo_of_echo_text() {
     each("echo-text/run.json", &|file, case| {
-        common::check_run::<types::SplitTextInput>(file, case, &|input, cx| fading_echo::echo(input, cx))
+        common::check_run::<types::SplitTextInput>(file, case, &|input, cx| ::fading_echo::echo(input, cx))
     });
 }
 
@@ -23,6 +23,6 @@ fn echo_of_echo_text() {
 #[test]
 fn echo_of_echo_words() {
     each("echo-words/run.json", &|file, case| {
-        common::check_run::<types::FadeInput>(file, case, &|input, cx| fading_echo::echo(input, cx))
+        common::check_run::<types::FadeInput>(file, case, &|input, cx| ::fading_echo::echo(input, cx))
     });
 }

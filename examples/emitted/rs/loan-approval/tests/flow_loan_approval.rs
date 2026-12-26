@@ -5,12 +5,12 @@
 mod common;
 
 use common::{each, part, same};
-use loan_approval::flows::loan_approval as flow;
-use loan_approval::provided::Provided;
-use loan_approval::rest::{Context, Fault, NoAnswer, Rest};
-use loan_approval::rt::Wire;
-use loan_approval::supplied::Supplied;
-use loan_approval::{json, rt, types};
+use ::loan_approval::flows::loan_approval as flow;
+use ::loan_approval::provided::Provided;
+use ::loan_approval::rest::{Context, Fault, NoAnswer, Rest};
+use ::loan_approval::rt::Wire;
+use ::loan_approval::supplied::Supplied;
+use ::loan_approval::{json, rt, types};
 
 /// The node assess, held to what Lean's evaluator gives.
 #[test]

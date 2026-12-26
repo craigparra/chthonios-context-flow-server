@@ -5,18 +5,18 @@
 mod common;
 
 use common::{each, part, same};
-use label::provided::Provided;
-use label::rest::{Context, Fault, NoAnswer, Rest};
-use label::rt::Wire;
-use label::supplied::Supplied;
-use label::{json, rt, types};
+use ::label::provided::Provided;
+use ::label::rest::{Context, Fault, NoAnswer, Rest};
+use ::label::rt::Wire;
+use ::label::supplied::Supplied;
+use ::label::{json, rt, types};
 
 /// The default for regex.matches: a result is of the interface's type, and is the same when asked again.
 #[test]
 fn regex_matches() {
     each("provided/regex.matches.json", &|file, case| {
         let defaults = common::Defaults;
-        let bodies = label::supplied::Bodies;
+        let bodies = ::label::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
         let v_pattern = <String as Wire>::from_json(part(part(case, "in"), "pattern"))?;
         let v_text = <String as Wire>::from_json(part(part(case, "in"), "text"))?;
@@ -42,12 +42,12 @@ fn regex_matches() {
 fn hash_sha256() {
     each("provided/hash.sha256.json", &|file, case| {
         let defaults = common::Defaults;
-        let bodies = label::supplied::Bodies;
+        let bodies = ::label::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
         let v_data = <rt::Bytes as Wire>::from_json(part(part(case, "in"), "data"))?;
         for tried in part(case, "keeps").as_array().cloned().unwrap_or_default().iter() {
             let out = <rt::Bytes as Wire>::from_json(part(tried, "out"))?;
-            let holds = label::provided::keeps_hash_sha256(&v_data, &out, &cx).map_err(common::lacking)?;
+            let holds = ::label::provided::keeps_hash_sha256(&v_data, &out, &cx).map_err(common::lacking)?;
             if Some(holds) != part(tried, "holds").as_bool() {
                 return Err(format!("the contract is {} for {}, and Lean says otherwise", holds, part(tried, "out").text()));
             }
@@ -59,7 +59,7 @@ fn hash_sha256() {
         let written = result.to_json();
         let read = <rt::Bytes as Wire>::from_json(&written)?;
         same("the answer read and written again", &read.to_json(), &written)?;
-        if !label::provided::keeps_hash_sha256(&v_data, &result, &cx).map_err(common::lacking)? {
+        if !::label::provided::keeps_hash_sha256(&v_data, &result, &cx).map_err(common::lacking)? {
             return Err(format!("the default breaks the contract: {}", written.text()));
         }
         if case.get("out").is_some() {

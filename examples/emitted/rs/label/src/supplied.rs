@@ -2,6 +2,7 @@
 //! What answers for the effect and relation nodes, whose bodies the graph doesn't give.
 #![allow(unused_variables, unused_mut, unused_parens, unused_imports, unused_assignments, dead_code, non_snake_case)]
 
+use crate::rest::Fault;
 use crate::{rt, types};
 
 /// A method for each effect or relation node. Each one's default is the node's body file. A caller that answers

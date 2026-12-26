@@ -29,7 +29,7 @@ pub fn run(input: &types::CountInput, cx: &Context) -> Result<Rest, Fault> {
     loop {
         match at {
             At::N0(input) => {
-                let output = match cx.supplied.choose_pick(&input) {
+                let output = match cx.supplied.choose_pick(&input)? {
                     Some(output) => output,
                     None => return Ok(Rest::Unanswered { flow: FLOW, node: "pick", input: Held::CountInput(input) }),
                 };

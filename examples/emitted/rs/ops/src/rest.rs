@@ -325,12 +325,15 @@ impl NoAnswer {
 pub enum Fault {
     /// An effect or relation node was given an output that breaks what the node promises.
     ContractBroken { flow: &'static str, node: &'static str },
+    /// An effect or relation node was reached, and its body file is as `flow emit` made it.
+    NoBody { flow: &'static str, node: &'static str },
 }
 
 impl std::fmt::Display for Fault {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Fault::ContractBroken { flow, node } => write!(f, "the output given for {} of {} breaks what the node promises", node, flow),
+            Fault::NoBody { flow, node } => write!(f, "{} of {} has no body yet", node, flow),
         }
     }
 }

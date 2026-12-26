@@ -5,16 +5,16 @@
 mod common;
 
 use common::{each, part, same};
-use loan_approval::provided::Provided;
-use loan_approval::rest::{Context, Fault, NoAnswer, Rest};
-use loan_approval::rt::Wire;
-use loan_approval::supplied::Supplied;
-use loan_approval::{json, rt, types};
+use ::loan_approval::provided::Provided;
+use ::loan_approval::rest::{Context, Fault, NoAnswer, Rest};
+use ::loan_approval::rt::Wire;
+use ::loan_approval::supplied::Supplied;
+use ::loan_approval::{json, rt, types};
 
 /// decide, given an input of loan-approval, rests as Lean's evaluator says loan-approval does.
 #[test]
 fn decide_of_loan_approval() {
     each("loan-approval/run.json", &|file, case| {
-        common::check_run::<types::AssessInput>(file, case, &|input, cx| loan_approval::decide(input, cx))
+        common::check_run::<types::AssessInput>(file, case, &|input, cx| ::loan_approval::decide(input, cx))
     });
 }

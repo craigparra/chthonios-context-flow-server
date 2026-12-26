@@ -2,11 +2,11 @@
 //! What every test file uses: a fixture file's cases, JSON compared as text, and what answers from a fixture.
 #![allow(dead_code, unused_imports, unused_variables, unused_parens, unreachable_code, non_snake_case)]
 
-use loan_approval::provided::Provided;
-use loan_approval::rest::{Context, Fault, NoAnswer, Rest};
-use loan_approval::rt::Wire;
-use loan_approval::supplied::Supplied;
-use loan_approval::{json, rt, types};
+use ::loan_approval::provided::Provided;
+use ::loan_approval::rest::{Context, Fault, NoAnswer, Rest};
+use ::loan_approval::rt::Wire;
+use ::loan_approval::supplied::Supplied;
+use ::loan_approval::{json, rt, types};
 
 /// A fixture file, read with the package's own JSON.
 pub fn fixture(path: &str) -> json::Value {

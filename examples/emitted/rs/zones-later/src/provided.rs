@@ -12,6 +12,11 @@ pub trait Provided {
     fn zone_to_instant(&self, date: &rt::Date, time: &rt::Time, zone: &String) -> Option<Option<rt::Instant>> {
         // Where a zone's clocks go back, a local time comes twice, and this gives the later. Where they go forward,
         // a local time is skipped, and this gives none, as it does for a zone the crate's data doesn't have.
+        // The crate's rules for a zone end with the year 2099, and past them it leaves daylight time out. So a local time
+        // or an instant of 2100 or later has no answer here, where a wrong one would be given.
+        if date.days() >= 47_482 {
+            return None;
+        }
         use chrono::{Offset, TimeZone};
         let found: chrono_tz::Tz = match zone.parse() {
             Ok(found) => found,
@@ -29,7 +34,11 @@ pub trait Provided {
         };
         let ahead = offset.fix().local_minus_utc() as i128;
         let day = date.days() as i128 * 86_400_000_000_000;
-        Some(rt::Instant::of_nanos(day - ahead * 1_000_000_000 + time.nanos() as i128))
+        let at = day - ahead * 1_000_000_000 + time.nanos() as i128;
+        if at >= 47_482 * 86_400_000_000_000 {
+            return None;
+        }
+        Some(rt::Instant::of_nanos(at))
     }
 }
 

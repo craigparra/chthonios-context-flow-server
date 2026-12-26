@@ -5,11 +5,11 @@
 mod common;
 
 use common::{each, part, same};
-use shapes::provided::Provided;
-use shapes::rest::{Context, Fault, NoAnswer, Rest};
-use shapes::rt::Wire;
-use shapes::supplied::Supplied;
-use shapes::{json, rt, types};
+use ::shapes::provided::Provided;
+use ::shapes::rest::{Context, Fault, NoAnswer, Rest};
+use ::shapes::rt::Wire;
+use ::shapes::supplied::Supplied;
+use ::shapes::{json, rt, types};
 
 /// A node's input as a caller might send it: what Lean reads is read to the same value, and what Lean refuses is refused.
 #[test]

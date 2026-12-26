@@ -5,28 +5,36 @@
 mod common;
 
 use common::{each, part, same};
-use corpus_check::provided::Provided;
-use corpus_check::rest::{Context, Fault, NoAnswer, Rest};
-use corpus_check::rt::Wire;
-use corpus_check::supplied::Supplied;
-use corpus_check::{json, rt, types};
+use ::corpus_check::provided::Provided;
+use ::corpus_check::rest::{Context, Fault, NoAnswer, Rest};
+use ::corpus_check::rt::Wire;
+use ::corpus_check::supplied::Supplied;
+use ::corpus_check::{json, rt, types};
 
 /// The body of check-claim in check-item, held to the node's types and its ensures.
 #[test]
 fn check_item_check_claim() {
     each("check-item/nodes/check-claim.json", &|file, case| {
         let input = <types::ClaimValue as Wire>::from_json(part(case, "in"))?;
-        let output: types::CheckClaimOutput = match corpus_check::bodies::check_item::check_claim::body(&input) {
-            Some(output) => output,
-            None => return Ok(()), // no answer, or no body yet
+        let output: types::CheckClaimOutput = match ::corpus_check::bodies::check_item::check_claim::body(&input) {
+            Ok(Some(output)) => output,
+            Ok(None) => return Ok(()), // no answer
+            Err(Fault::NoBody { flow, node }) if flow == "check-item" && node == "check-claim" => {
+                // No body yet: the file is as flow emit made it. What answers for the node gives the same fault on.
+                return match ::corpus_check::supplied::Bodies.check_item_check_claim(&input) {
+                    Err(fault) if fault.to_string() == "check-claim of check-item has no body yet" => Ok(()),
+                    other => Err(format!("the body has no body yet, and what answers for the node gives {:?}", other)),
+                };
+            }
+            Err(fault) => return Err(fault.to_string()),
         };
         let written = output.to_json();
         let read = <types::CheckClaimOutput as Wire>::from_json(&written)?;
         same("the output read and written again", &read.to_json(), &written)?;
         let defaults = common::Defaults;
-        let bodies = corpus_check::supplied::Bodies;
+        let bodies = ::corpus_check::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
-        match corpus_check::flows::check_item::ensures_check_claim(&input, &output, &cx) {
+        match ::corpus_check::flows::check_item::ensures_check_claim(&input, &output, &cx) {
             Ok(true) => Ok(()),
             Ok(false) => Err(format!("the body's output breaks the node's ensures: {}", written.text())),
             Err(_) => Ok(()), // a provided interface has no default
@@ -39,17 +47,25 @@ fn check_item_check_claim() {
 fn check_item_check_unit() {
     each("check-item/nodes/check-unit.json", &|file, case| {
         let input = <types::ClaimValue as Wire>::from_json(part(case, "in"))?;
-        let output: types::CheckClaimOutput = match corpus_check::bodies::check_item::check_unit::body(&input) {
-            Some(output) => output,
-            None => return Ok(()), // no answer, or no body yet
+        let output: types::CheckClaimOutput = match ::corpus_check::bodies::check_item::check_unit::body(&input) {
+            Ok(Some(output)) => output,
+            Ok(None) => return Ok(()), // no answer
+            Err(Fault::NoBody { flow, node }) if flow == "check-item" && node == "check-unit" => {
+                // No body yet: the file is as flow emit made it. What answers for the node gives the same fault on.
+                return match ::corpus_check::supplied::Bodies.check_item_check_unit(&input) {
+                    Err(fault) if fault.to_string() == "check-unit of check-item has no body yet" => Ok(()),
+                    other => Err(format!("the body has no body yet, and what answers for the node gives {:?}", other)),
+                };
+            }
+            Err(fault) => return Err(fault.to_string()),
         };
         let written = output.to_json();
         let read = <types::CheckClaimOutput as Wire>::from_json(&written)?;
         same("the output read and written again", &read.to_json(), &written)?;
         let defaults = common::Defaults;
-        let bodies = corpus_check::supplied::Bodies;
+        let bodies = ::corpus_check::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
-        match corpus_check::flows::check_item::ensures_check_unit(&input, &output, &cx) {
+        match ::corpus_check::flows::check_item::ensures_check_unit(&input, &output, &cx) {
             Ok(true) => Ok(()),
             Ok(false) => Err(format!("the body's output breaks the node's ensures: {}", written.text())),
             Err(_) => Ok(()), // a provided interface has no default
@@ -62,17 +78,25 @@ fn check_item_check_unit() {
 fn corpus_check_check_corpus() {
     each("corpus-check/nodes/check-corpus.json", &|file, case| {
         let input = <types::CheckCorpusInput as Wire>::from_json(part(case, "in"))?;
-        let output: types::CheckCorpusOutput = match corpus_check::bodies::corpus_check::check_corpus::body(&input) {
-            Some(output) => output,
-            None => return Ok(()), // no answer, or no body yet
+        let output: types::CheckCorpusOutput = match ::corpus_check::bodies::corpus_check::check_corpus::body(&input) {
+            Ok(Some(output)) => output,
+            Ok(None) => return Ok(()), // no answer
+            Err(Fault::NoBody { flow, node }) if flow == "corpus-check" && node == "check-corpus" => {
+                // No body yet: the file is as flow emit made it. What answers for the node gives the same fault on.
+                return match ::corpus_check::supplied::Bodies.corpus_check_check_corpus(&input) {
+                    Err(fault) if fault.to_string() == "check-corpus of corpus-check has no body yet" => Ok(()),
+                    other => Err(format!("the body has no body yet, and what answers for the node gives {:?}", other)),
+                };
+            }
+            Err(fault) => return Err(fault.to_string()),
         };
         let written = output.to_json();
         let read = <types::CheckCorpusOutput as Wire>::from_json(&written)?;
         same("the output read and written again", &read.to_json(), &written)?;
         let defaults = common::Defaults;
-        let bodies = corpus_check::supplied::Bodies;
+        let bodies = ::corpus_check::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
-        match corpus_check::flows::corpus_check::ensures_check_corpus(&input, &output, &cx) {
+        match ::corpus_check::flows::corpus_check::ensures_check_corpus(&input, &output, &cx) {
             Ok(true) => Ok(()),
             Ok(false) => Err(format!("the body's output breaks the node's ensures: {}", written.text())),
             Err(_) => Ok(()), // a provided interface has no default
@@ -85,17 +109,25 @@ fn corpus_check_check_corpus() {
 fn corpus_check_summarise_check() {
     each("corpus-check/nodes/summarise-check.json", &|file, case| {
         let input = <types::SummariseValue as Wire>::from_json(part(case, "in"))?;
-        let output: types::SummariseCheckOutput = match corpus_check::bodies::corpus_check::summarise_check::body(&input) {
-            Some(output) => output,
-            None => return Ok(()), // no answer, or no body yet
+        let output: types::SummariseCheckOutput = match ::corpus_check::bodies::corpus_check::summarise_check::body(&input) {
+            Ok(Some(output)) => output,
+            Ok(None) => return Ok(()), // no answer
+            Err(Fault::NoBody { flow, node }) if flow == "corpus-check" && node == "summarise-check" => {
+                // No body yet: the file is as flow emit made it. What answers for the node gives the same fault on.
+                return match ::corpus_check::supplied::Bodies.corpus_check_summarise_check(&input) {
+                    Err(fault) if fault.to_string() == "summarise-check of corpus-check has no body yet" => Ok(()),
+                    other => Err(format!("the body has no body yet, and what answers for the node gives {:?}", other)),
+                };
+            }
+            Err(fault) => return Err(fault.to_string()),
         };
         let written = output.to_json();
         let read = <types::SummariseCheckOutput as Wire>::from_json(&written)?;
         same("the output read and written again", &read.to_json(), &written)?;
         let defaults = common::Defaults;
-        let bodies = corpus_check::supplied::Bodies;
+        let bodies = ::corpus_check::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
-        match corpus_check::flows::corpus_check::ensures_summarise_check(&input, &output, &cx) {
+        match ::corpus_check::flows::corpus_check::ensures_summarise_check(&input, &output, &cx) {
             Ok(true) => Ok(()),
             Ok(false) => Err(format!("the body's output breaks the node's ensures: {}", written.text())),
             Err(_) => Ok(()), // a provided interface has no default

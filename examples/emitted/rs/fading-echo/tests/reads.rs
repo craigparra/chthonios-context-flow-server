@@ -5,11 +5,11 @@
 mod common;
 
 use common::{each, part, same};
-use fading_echo::provided::Provided;
-use fading_echo::rest::{Context, Fault, NoAnswer, Rest};
-use fading_echo::rt::Wire;
-use fading_echo::supplied::Supplied;
-use fading_echo::{json, rt, types};
+use ::fading_echo::provided::Provided;
+use ::fading_echo::rest::{Context, Fault, NoAnswer, Rest};
+use ::fading_echo::rt::Wire;
+use ::fading_echo::supplied::Supplied;
+use ::fading_echo::{json, rt, types};
 
 /// A node's input as a caller might send it: what Lean reads is read to the same value, and what Lean refuses is refused.
 #[test]

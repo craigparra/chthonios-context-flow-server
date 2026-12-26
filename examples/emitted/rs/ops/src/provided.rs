@@ -73,7 +73,12 @@ pub trait Provided {
 
     /// zone.to_local, by the crate chrono-tz: the binding's choice, flow-bind-rs:chrono-tz-earlier-instant. `None` is no answer.
     fn zone_to_local(&self, at: &rt::Instant, zone: &String) -> Option<Option<types::ZonesCalledValueLocal>> {
-        // A zone the crate's data doesn't have, and a local day outside years 1 to 9999, give none.
+        // A zone the crate's data doesn't have, and a local day before year 1, give none.
+        // The crate's rules for a zone end with the year 2099, and past them it leaves daylight time out. So a local time
+        // or an instant of 2100 or later has no answer here, where a wrong one would be given.
+        if at.nanos() >= 47_482 * 86_400_000_000_000 {
+            return None;
+        }
         use chrono::{Offset, TimeZone};
         let found: chrono_tz::Tz = match zone.parse() {
             Ok(found) => found,
@@ -86,6 +91,9 @@ pub trait Provided {
         };
         let ahead = found.offset_from_utc_datetime(&moment).fix().local_minus_utc() as i128;
         let local = at.nanos() + ahead * 1_000_000_000;
+        if local >= 47_482 * 86_400_000_000_000 {
+            return None;
+        }
         let days = i64::try_from(local.div_euclid(86_400_000_000_000)).ok().and_then(rt::Date::of_days);
         let nanos = i64::try_from(local.rem_euclid(86_400_000_000_000)).ok().and_then(rt::Time::of_nanos);
         match (days, nanos) {
@@ -98,6 +106,11 @@ pub trait Provided {
     fn zone_to_instant(&self, date: &rt::Date, time: &rt::Time, zone: &String) -> Option<Option<rt::Instant>> {
         // Where a zone's clocks go back, a local time comes twice, and this gives the earlier. Where they go forward,
         // a local time is skipped, and this gives none, as it does for a zone the crate's data doesn't have.
+        // The crate's rules for a zone end with the year 2099, and past them it leaves daylight time out. So a local time
+        // or an instant of 2100 or later has no answer here, where a wrong one would be given.
+        if date.days() >= 47_482 {
+            return None;
+        }
         use chrono::{Offset, TimeZone};
         let found: chrono_tz::Tz = match zone.parse() {
             Ok(found) => found,
@@ -115,7 +128,11 @@ pub trait Provided {
         };
         let ahead = offset.fix().local_minus_utc() as i128;
         let day = date.days() as i128 * 86_400_000_000_000;
-        Some(rt::Instant::of_nanos(day - ahead * 1_000_000_000 + time.nanos() as i128))
+        let at = day - ahead * 1_000_000_000 + time.nanos() as i128;
+        if at >= 47_482 * 86_400_000_000_000 {
+            return None;
+        }
+        Some(rt::Instant::of_nanos(at))
     }
 
     /// locale.upper has no default: whoever implements the trait answers it. `None` is no answer.
@@ -152,15 +169,19 @@ pub trait Provided {
         let mut puffer = flate2::Decompress::new(false);
         let mut found: Vec<u8> = Vec::with_capacity(data.0.len().saturating_mul(4).max(64));
         loop {
-            let taken = usize::try_from(puffer.total_in()).unwrap_or(usize::MAX);
+            let (read, written) = (puffer.total_in(), puffer.total_out());
+            if found.len() == found.capacity() {
+                found.reserve(found.capacity().max(64));
+            }
+            let taken = usize::try_from(read).unwrap_or(usize::MAX);
             let left: &[u8] = data.0.get(taken..).unwrap_or(&[]);
-            match puffer.decompress_vec(left, &mut found, flate2::FlushDecompress::Finish) {
+            match puffer.decompress_vec(left, &mut found, flate2::FlushDecompress::None) {
                 Ok(flate2::Status::StreamEnd) => {
                     let whole = usize::try_from(puffer.total_in()).ok() == Some(data.0.len());
                     return Some(if whole { Some(rt::Bytes(found)) } else { None });
                 }
-                // The stream wants more room, or it ends before it is whole.
-                Ok(_) if found.len() == found.capacity() => found.reserve(found.capacity().max(64)),
+                // Something was read or written: go on. Nothing was: the stream ends before it is whole.
+                Ok(_) if puffer.total_in() > read || puffer.total_out() > written => {}
                 _ => return Some(None),
             }
         }

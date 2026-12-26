@@ -5,11 +5,11 @@
 mod common;
 
 use common::{each, part, same};
-use zones::provided::Provided;
-use zones::rest::{Context, Fault, NoAnswer, Rest};
-use zones::rt::Wire;
-use zones::supplied::Supplied;
-use zones::{json, rt, types};
+use ::zones::provided::Provided;
+use ::zones::rest::{Context, Fault, NoAnswer, Rest};
+use ::zones::rt::Wire;
+use ::zones::supplied::Supplied;
+use ::zones::{json, rt, types};
 
 /// Each scalar type's JSON: what Lean reads is read to the same value, and what Lean refuses is refused.
 #[test]

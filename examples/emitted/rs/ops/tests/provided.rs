@@ -5,18 +5,18 @@
 mod common;
 
 use common::{each, part, same};
-use ops::provided::Provided;
-use ops::rest::{Context, Fault, NoAnswer, Rest};
-use ops::rt::Wire;
-use ops::supplied::Supplied;
-use ops::{json, rt, types};
+use ::ops::provided::Provided;
+use ::ops::rest::{Context, Fault, NoAnswer, Rest};
+use ::ops::rt::Wire;
+use ::ops::supplied::Supplied;
+use ::ops::{json, rt, types};
 
 /// The default for regex.matches: a result is of the interface's type, and is the same when asked again.
 #[test]
 fn regex_matches() {
     each("provided/regex.matches.json", &|file, case| {
         let defaults = common::Defaults;
-        let bodies = ops::supplied::Bodies;
+        let bodies = ::ops::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
         let v_pattern = <String as Wire>::from_json(part(part(case, "in"), "pattern"))?;
         let v_text = <String as Wire>::from_json(part(part(case, "in"), "text"))?;
@@ -42,7 +42,7 @@ fn regex_matches() {
 fn regex_replace() {
     each("provided/regex.replace.json", &|file, case| {
         let defaults = common::Defaults;
-        let bodies = ops::supplied::Bodies;
+        let bodies = ::ops::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
         let v_pattern = <String as Wire>::from_json(part(part(case, "in"), "pattern"))?;
         let v_text = <String as Wire>::from_json(part(part(case, "in"), "text"))?;
@@ -69,7 +69,7 @@ fn regex_replace() {
 fn float_add() {
     each("provided/float.add.json", &|file, case| {
         let defaults = common::Defaults;
-        let bodies = ops::supplied::Bodies;
+        let bodies = ::ops::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
         let v_a = <rt::Float64 as Wire>::from_json(part(part(case, "in"), "a"))?;
         let v_b = <rt::Float64 as Wire>::from_json(part(part(case, "in"), "b"))?;
@@ -95,7 +95,7 @@ fn float_add() {
 fn float_sub() {
     each("provided/float.sub.json", &|file, case| {
         let defaults = common::Defaults;
-        let bodies = ops::supplied::Bodies;
+        let bodies = ::ops::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
         let v_a = <rt::Float64 as Wire>::from_json(part(part(case, "in"), "a"))?;
         let v_b = <rt::Float64 as Wire>::from_json(part(part(case, "in"), "b"))?;
@@ -121,7 +121,7 @@ fn float_sub() {
 fn float_mul() {
     each("provided/float.mul.json", &|file, case| {
         let defaults = common::Defaults;
-        let bodies = ops::supplied::Bodies;
+        let bodies = ::ops::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
         let v_a = <rt::Float64 as Wire>::from_json(part(part(case, "in"), "a"))?;
         let v_b = <rt::Float64 as Wire>::from_json(part(part(case, "in"), "b"))?;
@@ -147,7 +147,7 @@ fn float_mul() {
 fn float_div() {
     each("provided/float.div.json", &|file, case| {
         let defaults = common::Defaults;
-        let bodies = ops::supplied::Bodies;
+        let bodies = ::ops::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
         let v_a = <rt::Float64 as Wire>::from_json(part(part(case, "in"), "a"))?;
         let v_b = <rt::Float64 as Wire>::from_json(part(part(case, "in"), "b"))?;
@@ -173,7 +173,7 @@ fn float_div() {
 fn float_sqrt() {
     each("provided/float.sqrt.json", &|file, case| {
         let defaults = common::Defaults;
-        let bodies = ops::supplied::Bodies;
+        let bodies = ::ops::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
         let v_x = <rt::Float64 as Wire>::from_json(part(part(case, "in"), "x"))?;
         let result: rt::Float64 = match defaults.float_sqrt(&v_x) {
@@ -198,7 +198,7 @@ fn float_sqrt() {
 fn float_of_decimal() {
     each("provided/float.of_decimal.json", &|file, case| {
         let defaults = common::Defaults;
-        let bodies = ops::supplied::Bodies;
+        let bodies = ::ops::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
         let v_d = <rt::Decimal as Wire>::from_json(part(part(case, "in"), "d"))?;
         let result: rt::Float64 = match defaults.float_of_decimal(&v_d) {
@@ -223,7 +223,7 @@ fn float_of_decimal() {
 fn float_to_decimal() {
     each("provided/float.to_decimal.json", &|file, case| {
         let defaults = common::Defaults;
-        let bodies = ops::supplied::Bodies;
+        let bodies = ::ops::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
         let v_x = <rt::Float64 as Wire>::from_json(part(part(case, "in"), "x"))?;
         let v_scale = <rt::BigInt as Wire>::from_json(part(part(case, "in"), "scale"))?;
@@ -250,12 +250,12 @@ fn float_to_decimal() {
 fn hash_sha256() {
     each("provided/hash.sha256.json", &|file, case| {
         let defaults = common::Defaults;
-        let bodies = ops::supplied::Bodies;
+        let bodies = ::ops::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
         let v_data = <rt::Bytes as Wire>::from_json(part(part(case, "in"), "data"))?;
         for tried in part(case, "keeps").as_array().cloned().unwrap_or_default().iter() {
             let out = <rt::Bytes as Wire>::from_json(part(tried, "out"))?;
-            let holds = ops::provided::keeps_hash_sha256(&v_data, &out, &cx).map_err(common::lacking)?;
+            let holds = ::ops::provided::keeps_hash_sha256(&v_data, &out, &cx).map_err(common::lacking)?;
             if Some(holds) != part(tried, "holds").as_bool() {
                 return Err(format!("the contract is {} for {}, and Lean says otherwise", holds, part(tried, "out").text()));
             }
@@ -267,7 +267,7 @@ fn hash_sha256() {
         let written = result.to_json();
         let read = <rt::Bytes as Wire>::from_json(&written)?;
         same("the answer read and written again", &read.to_json(), &written)?;
-        if !ops::provided::keeps_hash_sha256(&v_data, &result, &cx).map_err(common::lacking)? {
+        if !::ops::provided::keeps_hash_sha256(&v_data, &result, &cx).map_err(common::lacking)? {
             return Err(format!("the default breaks the contract: {}", written.text()));
         }
         if case.get("out").is_some() {
@@ -285,7 +285,7 @@ fn hash_sha256() {
 fn zone_to_local() {
     each("provided/zone.to_local.json", &|file, case| {
         let defaults = common::Defaults;
-        let bodies = ops::supplied::Bodies;
+        let bodies = ::ops::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
         let v_at = <rt::Instant as Wire>::from_json(part(part(case, "in"), "at"))?;
         let v_zone = <String as Wire>::from_json(part(part(case, "in"), "zone"))?;
@@ -311,7 +311,7 @@ fn zone_to_local() {
 fn zone_to_instant() {
     each("provided/zone.to_instant.json", &|file, case| {
         let defaults = common::Defaults;
-        let bodies = ops::supplied::Bodies;
+        let bodies = ::ops::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
         let v_date = <rt::Date as Wire>::from_json(part(part(case, "in"), "date"))?;
         let v_time = <rt::Time as Wire>::from_json(part(part(case, "in"), "time"))?;
@@ -366,7 +366,7 @@ fn zone_to_instant() {
 fn locale_upper() {
     each("provided/locale.upper.json", &|file, case| {
         let defaults = common::Defaults;
-        let bodies = ops::supplied::Bodies;
+        let bodies = ::ops::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
         let v_text = <String as Wire>::from_json(part(part(case, "in"), "text"))?;
         let v_locale = <String as Wire>::from_json(part(part(case, "in"), "locale"))?;
@@ -379,7 +379,7 @@ fn locale_upper() {
 fn locale_lower() {
     each("provided/locale.lower.json", &|file, case| {
         let defaults = common::Defaults;
-        let bodies = ops::supplied::Bodies;
+        let bodies = ::ops::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
         let v_text = <String as Wire>::from_json(part(part(case, "in"), "text"))?;
         let v_locale = <String as Wire>::from_json(part(part(case, "in"), "locale"))?;
@@ -392,7 +392,7 @@ fn locale_lower() {
 fn locale_compare() {
     each("provided/locale.compare.json", &|file, case| {
         let defaults = common::Defaults;
-        let bodies = ops::supplied::Bodies;
+        let bodies = ::ops::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
         let v_a = <String as Wire>::from_json(part(part(case, "in"), "a"))?;
         let v_b = <String as Wire>::from_json(part(part(case, "in"), "b"))?;
@@ -406,7 +406,7 @@ fn locale_compare() {
 fn compress_deflate() {
     each("provided/compress.deflate.json", &|file, case| {
         let defaults = common::Defaults;
-        let bodies = ops::supplied::Bodies;
+        let bodies = ::ops::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
         let v_data = <rt::Bytes as Wire>::from_json(part(part(case, "in"), "data"))?;
         let result: rt::Bytes = match defaults.compress_deflate(&v_data) {
@@ -431,7 +431,7 @@ fn compress_deflate() {
 fn compress_inflate() {
     each("provided/compress.inflate.json", &|file, case| {
         let defaults = common::Defaults;
-        let bodies = ops::supplied::Bodies;
+        let bodies = ::ops::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
         let v_data = <rt::Bytes as Wire>::from_json(part(part(case, "in"), "data"))?;
         let result: Option<rt::Bytes> = match defaults.compress_inflate(&v_data) {
@@ -456,7 +456,7 @@ fn compress_inflate() {
 fn ops_even() {
     each("provided/ops.even.json", &|file, case| {
         let defaults = common::Defaults;
-        let bodies = ops::supplied::Bodies;
+        let bodies = ::ops::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
         let v_n = <rt::BigInt as Wire>::from_json(part(part(case, "in"), "n"))?;
         Ok(())
@@ -468,16 +468,95 @@ fn ops_even() {
 fn ops_next() {
     each("provided/ops.next.json", &|file, case| {
         let defaults = common::Defaults;
-        let bodies = ops::supplied::Bodies;
+        let bodies = ::ops::supplied::Bodies;
         let cx = Context::new(&defaults, &bodies);
         let v_n = <rt::BigInt as Wire>::from_json(part(part(case, "in"), "n"))?;
         for tried in part(case, "keeps").as_array().cloned().unwrap_or_default().iter() {
             let out = <rt::BigInt as Wire>::from_json(part(tried, "out"))?;
-            let holds = ops::provided::keeps_ops_next(&v_n, &out, &cx).map_err(common::lacking)?;
+            let holds = ::ops::provided::keeps_ops_next(&v_n, &out, &cx).map_err(common::lacking)?;
             if Some(holds) != part(tried, "holds").as_bool() {
                 return Err(format!("the contract is {} for {}, and Lean says otherwise", holds, part(tried, "out").text()));
             }
         }
         Ok(())
     });
+}
+
+/// Raw DEFLATE both ways: what is deflated inflates to itself whatever its size, and only one whole stream inflates.
+#[test]
+fn compress_round_trip() {
+    let defaults = common::Defaults;
+    let noise = |count: u32, shift: u32| -> Vec<u8> { (0..count).map(|i| (i.wrapping_mul(2654435761) >> shift) as u8).collect() };
+    let tried: Vec<Vec<u8>> = vec![Vec::new(), vec![7], noise(8193, 13), vec![b'a'; 300], vec![0u8; 100_000],
+        (0..70_000u32).map(|i| (i % 7) as u8).collect(), noise(200_000, 7)];
+    for data in tried.iter() {
+        let squeezed = defaults.compress_deflate(&rt::Bytes(data.clone())).expect("deflate has an answer");
+        assert_eq!(defaults.compress_inflate(&squeezed), Some(Some(rt::Bytes(data.clone()))), "{} bytes, deflated and inflated", data.len());
+        let mut cut = squeezed.0.clone();
+        cut.pop();
+        assert_eq!(defaults.compress_inflate(&rt::Bytes(cut)), Some(None), "the stream of {} bytes, cut short", data.len());
+        let mut more = squeezed.0.clone();
+        more.push(0);
+        assert_eq!(defaults.compress_inflate(&rt::Bytes(more)), Some(None), "the stream of {} bytes, with a byte after it", data.len());
+    }
+    let stream = |hex: &str| rt::Bytes::from_hex(hex).expect("a test's own hex");
+    for empty in ["0300", "010000ffff"] {
+        assert_eq!(defaults.compress_inflate(&stream(empty)), Some(Some(rt::Bytes(Vec::new()))), "the empty stream {}", empty);
+    }
+    for broken in ["", "03", "030000", "0300ff", "ff"] {
+        assert_eq!(defaults.compress_inflate(&stream(broken)), Some(None), "{} isn't one whole stream", broken);
+    }
+}
+
+/// The replacement is read as the crate regex reads one: `$1` and `${name}` are groups, `$$` is a dollar, and a
+/// backslash is itself.
+#[test]
+fn regex_replacement() {
+    let defaults = common::Defaults;
+    let replace = |pattern: &str, text: &str, replacement: &str| defaults.regex_replace(&pattern.to_string(), &text.to_string(), &replacement.to_string());
+    assert_eq!(replace("(\\d+)", "cost 10", "<$1>"), Some("cost <10>".to_string()));
+    assert_eq!(replace("(?<n>\\d+)", "cost 10", "${n}0"), Some("cost 100".to_string()));
+    assert_eq!(replace("\\d+", "cost 10", "US$$5"), Some("cost US$5".to_string()));
+    assert_eq!(replace("(\\d+)", "cost 10", "\\1"), Some("cost \\1".to_string()));
+    assert_eq!(replace("a*", "baaac", "-"), Some("-b-c-".to_string()));
+    assert_eq!(replace("(a", "abc", "-"), None);
+    assert_eq!(replace("(a)\\1", "aa", "-"), None);
+    assert_eq!(replace("(?=a)", "abc", "-"), None);
+    assert_eq!(replace("(\\d+)", "cost 10", "$1st"), Some("cost ".to_string()));
+    assert_eq!(replace("(\\d+)", "cost 10", "${1}st"), Some("cost 10st".to_string()));
+    assert_eq!(replace("a$", "a\n", "-"), Some("a\n".to_string()));
+    assert_eq!(replace("a\\z", "a", "-"), Some("-".to_string()));
+    assert_eq!(replace("a\\Z", "a", "-"), None);
+    assert_eq!(replace("\\d", "\u{663}", "-"), Some("-".to_string()));
+    assert_eq!(replace(".", "\n", "-"), Some("\n".to_string()));
+}
+
+/// The crate's rules for a zone end with 2099: a local time or an instant of 2100 or later has no answer, where a
+/// wrong one would be given. Before a zone's first rule, the answer is the zone's local mean time, as its data says.
+#[test]
+fn zone_years() {
+    let defaults = common::Defaults;
+    let instant = |date: &str, time: &str, zone: &str| {
+        let date = rt::Date::parse(date).expect("a test's own date");
+        let time = rt::Time::parse(time).expect("a test's own time");
+        defaults.zone_to_instant(&date, &time, &zone.to_string()).map(|found| found.map(|at| at.text()))
+    };
+    assert_eq!(instant("2099-07-01", "12:00:00", "America/New_York"), Some(Some("2099-07-01T16:00:00Z".to_string())));
+    assert_eq!(instant("2099-01-01", "12:00:00", "America/New_York"), Some(Some("2099-01-01T17:00:00Z".to_string())));
+    assert_eq!(instant("2100-07-01", "12:00:00", "America/New_York"), None);
+    assert_eq!(instant("2100-01-01", "00:00:00", "UTC"), None);
+    assert_eq!(instant("9999-12-31", "23:59:59", "Europe/Paris"), None);
+    // A local time of 2099 whose instant is of 2100.
+    assert_eq!(instant("2099-12-31", "23:30:00", "America/New_York"), None);
+    assert_eq!(instant("1800-07-01", "12:00:00", "America/New_York"), Some(Some("1800-07-01T16:56:02Z".to_string())));
+    assert_eq!(instant("0001-01-01", "12:00:00", "Asia/Tokyo"), Some(Some("0001-01-01T02:41:01Z".to_string())));
+    let local = |at: &str, zone: &str| {
+        let at = rt::Instant::parse(at).expect("a test's own instant");
+        defaults.zone_to_local(&at, &zone.to_string()).map(|found| found.map(|wall| wall.to_json().text()))
+    };
+    assert_eq!(local("2099-07-01T16:00:00Z", "America/New_York"), Some(Some("{\"date\":\"2099-07-01\",\"time\":\"12:00:00\"}".to_string())));
+    assert_eq!(local("2100-07-01T16:00:00Z", "America/New_York"), None);
+    // An instant of 2099 whose local time is of 2100.
+    assert_eq!(local("2099-12-31T23:30:00Z", "Asia/Tokyo"), None);
+    assert_eq!(local("1800-07-01T16:56:02Z", "America/New_York"), Some(Some("{\"date\":\"1800-07-01\",\"time\":\"12:00:00\"}".to_string())));
 }
