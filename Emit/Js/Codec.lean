@@ -8,9 +8,6 @@ built once and named, so two places of one structure share one.
 namespace Emit.Js
 open Flow
 
-/-- The codec of a scalar type: a name of `runtime.js`. -/
-def scalarCodec (_s : Scalar) : Option String := none
-
 structure Codecs where
   /-- A type, to the name it was built under. -/
   built : List (Ty × String) := []

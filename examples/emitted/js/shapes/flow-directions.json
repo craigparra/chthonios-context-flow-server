@@ -1,0 +1,51 @@
+{"provided":
+ [{"interface": "shapes.weight",
+   "directions":
+   [{"term": "flow-bind:supplied",
+     "label": "supplied",
+     "comment":
+     "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]},
+  {"interface": "shapes.even",
+   "directions":
+   [{"term": "flow-bind:supplied",
+     "label": "supplied",
+     "comment":
+     "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]}],
+ "profile": "javascript-library",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "b68bb01ee9813bf0f74addb1b516fbd035c6284c43908493e340bec0fb727226",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "digest": "7a97c5ddc3a77be118a6748b239afc918f11d209941eb8e7d3c79116058f6275",
+ "bodies":
+ [{"node": "pick",
+   "kind": "relation",
+   "flow": "choose",
+   "file": "src/bodies/choose/pick.js",
+   "directions":
+   [{"term": "flow-bind-example:awkward-text",
+     "label": "awkward \"text\"",
+     "comment":
+     "Text that is hard to carry: a \"quote\", a \\ backslash, three quotes \"\"\" in a row,\na second line, é ☃ 😀,\u0009and a tab."}]},
+  {"node": "ask",
+   "kind": "effect",
+   "flow": "ask-inner",
+   "file": "src/bodies/ask-inner/ask.js",
+   "directions": []},
+  {"node": "ask",
+   "kind": "effect",
+   "flow": "ask-top",
+   "file": "src/bodies/ask-top/ask.js",
+   "directions": []},
+  {"node": "ask-inner",
+   "kind": "relation",
+   "flow": "ask-top",
+   "file": "src/bodies/ask-top/ask-inner.js",
+   "directions": []},
+  {"node": "image",
+   "kind": "relation",
+   "flow": "called",
+   "file": "src/bodies/called/image.js",
+   "directions": []}],
+ "binding": "shapes-javascript"}

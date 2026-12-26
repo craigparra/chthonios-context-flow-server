@@ -12,12 +12,13 @@ def runtimeParts : List (String × String) := [
   ("scalars.js", include_str "runtime/scalars.js"),
   ("codec.js", include_str "runtime/codec.js"),
   ("ops.js", include_str "runtime/ops.js"),
+  ("library.js", include_str "runtime/library.js"),
   ("engine.js", include_str "runtime/engine.js")]
 
 /-- `src/runtime.js`, without its header. -/
 def runtimeModule : String :=
   "// What every generated module of the package calls: how a run rests, JSON as Lean reads and writes it, the scalar\n"
-  ++ "// types, the operations of the flow language, and what follows a flow's graph. It imports nothing.\n\n"
+  ++ "// types, the operations of the flow language, the provided interfaces it answers, and what follows a flow's graph. It imports nothing.\n\n"
   ++ String.join (runtimeParts.map (·.2))
 
 /-- `test/harness.js`, without its header. -/

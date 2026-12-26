@@ -106,8 +106,26 @@ def runNames : IO Unit := do
   expectEq "a text is a JavaScript string, with what a source can't hold escaped" (Emit.Js.jsString "a\"b\\c\n\u2028é😀")
     "\"a\\\"b\\\\c\\n\\u2028é😀\""
 
+def runScalars : IO Unit := do
+  for s in Scalar.all do
+    match Emit.Js.scalarTable.lookup s with
+    | none => check s!"{s.name} has a row in JavaScript's table of scalars" false
+    | some row =>
+      check s!"{s.name} has a row in JavaScript's table of scalars, and the runtime has its codec"
+        (has Emit.Js.runtimeModule s!"export const {row.codec} = ")
+  let files ← golden "shapes" "examples/emitted/shapes.json" "json" "open"
+  check "a node that has no transform has a body file, made once"
+    (files.any (fun f => f.path == "src/bodies/choose/pick.js" && f.once) && Emit.Js.isBody "src/bodies/choose/pick.js"
+      && !Emit.Js.isBody "src/choose.js")
+  check "two nodes that camel case brings together each get a function"
+    (has (contentOf files "src/json.js") "export function a1(input) {" && has (contentOf files "src/json.js") "export function a1_2(input) {")
+  check "a part that calls a provided interface is never one JavaScript may skip"
+    (has (contentOf files "src/short.js") "$.and(false, provided.shapesEven(input.x))")
+  check "an interface with no default has no answer" (has (contentOf files "src/provided.js") "throw new $.NoAnswer(\"shapes.weight\", [name]);")
+
 def run : IO Unit := do
   runEcho
   runNames
+  runScalars
 
 end Tests.JsEmit

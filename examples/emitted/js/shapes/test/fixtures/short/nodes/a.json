@@ -1,0 +1,33 @@
+{"provided":
+ {"shapes.even":
+  [{"out": true, "in": {"n": 0}},
+   {"out": false, "in": {"n": 1}},
+   {"out": true, "in": {"n": 2}},
+   {"out": false, "in": {"n": -1}}]},
+ "node": "a",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "b68bb01ee9813bf0f74addb1b516fbd035c6284c43908493e340bec0fb727226",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "flow": "short",
+ "cut": false,
+ "cases":
+ [{"why": "boundary",
+   "out": {"value": {"either": true, "both": false}, "tag": "Told"},
+   "next": null,
+   "name": "boundary-0",
+   "in": {"x": 0},
+   "edge": null},
+  {"why": "boundary",
+   "out": {"value": {"either": true, "both": false}, "tag": "Told"},
+   "next": null,
+   "name": "boundary-1",
+   "in": {"x": 1},
+   "edge": null},
+  {"why": "boundary",
+   "out": {"value": {"either": true, "both": false}, "tag": "Told"},
+   "next": null,
+   "name": "boundary-2",
+   "in": {"x": -1},
+   "edge": null}]}

@@ -22,7 +22,7 @@
    "path": "src/echo-words.js"},
   {"sha256": "32d498bd56fb0c94d8dc4e87c8413c9e2bf2edd005e463cc27f3ff1e6eede2d5",
    "path": "src/index.js"},
-  {"sha256": "dd13c5d5b1c3cdf24daea8ddf3cf7333d2f1987f7804ee9d77cbadd62932ec47",
+  {"sha256": "64ae9d712e59797640eb8d7d6377579dd2231c69366819cba26c1aeda5a2385a",
    "path": "src/runtime.js"},
   {"sha256": "f6728bae5a1d23920a492d94ad60f0402dfbab47fd4c45b9aa9ee73686155626",
    "path": "src/types.js"},

@@ -1,0 +1,80 @@
+{"generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "b68bb01ee9813bf0f74addb1b516fbd035c6284c43908493e340bec0fb727226",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "flow": "ask-top",
+ "cut": false,
+ "cases":
+ [{"rest": {"unanswered": "ask", "input": {"q": ""}},
+   "name": "boundary-0",
+   "in": {"q": ""},
+   "answers": {}},
+  {"rest": {"unanswered": "ask", "input": {"q": "a"}},
+   "name": "boundary-1",
+   "in": {"q": "a"},
+   "answers": {}},
+  {"rest": {"unanswered": "ask", "input": {"q": "é ☃"}},
+   "name": "boundary-2",
+   "in": {"q": "é ☃"},
+   "answers": {}},
+  {"rest": {"ended": "s", "case": "Yes"},
+   "name": "prefer-ask-Yes",
+   "in": {"q": ""},
+   "answers":
+   {"ask-top":
+    {"ask-inner": [{"out": {"value": {"q": ""}, "tag": "Go"}, "in": {"q": ""}}],
+     "ask": [{"out": {"tag": "Yes"}, "in": {"q": ""}}]},
+    "ask-inner": {"ask": [{"out": {"tag": "Yes"}, "in": {"q": ""}}]}}},
+  {"rest": {"ended": "s", "case": "No"},
+   "name": "prefer-ask-No",
+   "in": {"q": ""},
+   "answers":
+   {"ask-top":
+    {"ask-inner": [{"out": {"value": {"q": ""}, "tag": "Go"}, "in": {"q": ""}}],
+     "ask": [{"out": {"tag": "Yes"}, "in": {"q": ""}}]},
+    "ask-inner": {"ask": [{"out": {"tag": "No"}, "in": {"q": ""}}]}}},
+  {"rest": {"ended": "s", "case": "Yes"},
+   "name": "prefer-ask-Yes_2",
+   "in": {"q": ""},
+   "answers":
+   {"ask-top":
+    {"ask-inner": [{"out": {"value": {"q": ""}, "tag": "Go"}, "in": {"q": ""}}],
+     "ask": [{"out": {"tag": "Yes"}, "in": {"q": ""}}]},
+    "ask-inner": {"ask": [{"out": {"tag": "Yes"}, "in": {"q": ""}}]}}},
+  {"rest": {"ended": "ask", "case": "No"},
+   "name": "prefer-ask-No_2",
+   "in": {"q": ""},
+   "answers": {"ask-top": {"ask": [{"out": {"tag": "No"}, "in": {"q": ""}}]}}},
+  {"rest": {"ended": "s", "case": "Yes"},
+   "name": "prefer-ask-inner-Go",
+   "in": {"q": ""},
+   "answers":
+   {"ask-top":
+    {"ask-inner": [{"out": {"value": {"q": ""}, "tag": "Go"}, "in": {"q": ""}}],
+     "ask": [{"out": {"tag": "Yes"}, "in": {"q": ""}}]},
+    "ask-inner": {"ask": [{"out": {"tag": "Yes"}, "in": {"q": ""}}]}}},
+  {"rest": {"unanswered": "ask", "input": {"q": ""}},
+   "name": "silent-ask",
+   "in": {"q": ""},
+   "answers":
+   {"ask-top":
+    {"ask-inner": [{"out": {"value": {"q": ""}, "tag": "Go"}, "in": {"q": ""}}],
+     "ask": [{"out": {"tag": "Yes"}, "in": {"q": ""}}]}}},
+  {"rest": {"unanswered": "ask", "input": {"q": ""}},
+   "name": "silent-ask_2",
+   "in": {"q": ""},
+   "answers": {}},
+  {"rest": {"unanswered": "ask-inner", "input": {"q": ""}},
+   "name": "silent-ask-inner",
+   "in": {"q": ""},
+   "answers": {"ask-top": {"ask": [{"out": {"tag": "Yes"}, "in": {"q": ""}}]}}},
+  {"rest": null,
+   "name": "broken-ask-inner",
+   "in": {"q": ""},
+   "broken": {"node": "ask-inner", "flow": "ask-top"},
+   "answers":
+   {"ask-top":
+    {"ask-inner":
+     [{"out": {"value": {"q": "a"}, "tag": "Go"}, "in": {"q": ""}}],
+     "ask": [{"out": {"tag": "Yes"}, "in": {"q": ""}}]}}}]}

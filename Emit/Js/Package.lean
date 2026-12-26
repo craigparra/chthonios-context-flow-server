@@ -1,4 +1,5 @@
 import Emit.Js.Run
+import Emit.Js.Provided
 import Emit.Js.Runtime
 import Emit.Js.Vocabulary
 import Emit.Binding
@@ -130,12 +131,12 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     | none => throw s!"no flow {flowName}"
   let digest := digestOf file
   let emitted := flowsFor flows top
-  if emitted.any (fun f => !(flowCalls f).isEmpty) then
-    throw s!"flow {top.name}: flow emit has no JavaScript for a provided interface yet"
-  let hasProvided := false
+  let ds ← calledProvided emitted
+  let hasProvided := !ds.isEmpty
   let written := emitted.flatMap (fun f => (f.nodes.filter isSupplied).map (fun n => (f, n)))
-  let ((modules, bodies, inputs, codec), nm) ← (do
+  let ((modules, bodies, inputs, codec, providedText), nm) ← (do
       nameAll emitted
+      nameProvided ds
       let modules ← emitted.mapM (fun f => do pure (f, ← flowModule flows emitted hasProvided f))
       let bodies ← written.mapM (fun (f, n) => bodyFile b emitted top.name f n)
       -- The class of each flow's input, for a name that stands for several flows.
@@ -145,8 +146,9 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
           | .record fs => do pure (f.name, n.inTy, ← classOf (inputHint n) fs)
           | t => pure (f.name, t, "")
         | none => pure (f.name, Ty.bool, ""))
-      let codec ← codecModule emitted []
-      pure (modules, bodies, inputs, codec) : M _).run {}
+      let providedText ← if ds.isEmpty then pure "" else providedModule b ds
+      let codec ← codecModule emitted ds
+      pure (modules, bodies, inputs, codec, providedText) : M _).run {}
   let js := fun (text : String) => headerLine digest ++ "\n" ++ text
   let taken := ["ContractBroken", "Decimal", "Duration", "Ended", "HandedOff", "Instant", "Json", "NoAnswer", "NoEdge", "PlainDate",
     "PlainTime", "Refused", "Some", "Unanswered", "UnansweredCall", "Waiting", "codec", "runtime", "standard", "T"]
@@ -166,6 +168,7 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     { path := "src/types.js", content := js nm.typesModule },
     { path := "src/codec.js", content := js codec },
     { path := "test/harness.js", content := js harnessModule }] ++ bodies
+    ++ (if ds.isEmpty then [] else [{ path := "src/provided.js", content := js providedText }])
   let mut missing : List Missing := []
   let mut cut : List String := []
   for (f, text) in modules do
@@ -186,6 +189,24 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   files := files ++ [{ path := "test/fixtures/reads.json", content := jsonFile digest (readFixtures emitted) },
     { path := "test/reads.test.js", content := js ("// Each node's input as a caller might send it, read and refused as Lean reads and refuses it.\n"
         ++ "import { reads } from \"./harness.js\";\n\nreads();\n") }]
+  if !nm.scalars.isEmpty then
+    files := files ++ [{ path := "test/fixtures/scalars.json", content := jsonFile digest (scalarFixtures nm.scalars) },
+      { path := "test/scalars.test.js", content := js ("// Each scalar type's JSON, read and refused as Lean reads and refuses it.\n"
+        ++ "import { scalars } from \"./harness.js\";\n\nscalars();\n") }]
+  if !written.isEmpty then
+    let used := (emitted.filter (fun f => f.nodes.any isSupplied))
+    files := files ++ [{ path := "test/bodies.test.js", content := js ("\n".intercalate (
+      ["// Each body, held to its node's types and its ensures on the node's fixture inputs. One that isn't written gives no", "// answer, and passes."]
+      ++ used.map (fun f => s!"import * as {flowJs emitted f}_ from \"../src/{flowStem emitted f}.js\";")
+      ++ ["import { body } from \"./harness.js\";", ""]
+      ++ written.map (fun (f, n) => s!"body({flowJs emitted f}_, {jsString n.name}, {if jsonLoses (.union n.outW) then "true" else "false"});")) ++ "\n") }]
+  -- The package's own answers are tested apart from the flows: no fixture of theirs ever calls one.
+  if !ds.isEmpty then
+    files := files ++ ds.map (fun d => { path := s!"test/fixtures/provided/{d.name}.json", content := jsonFile digest (providedFixtures (defaultOf b d.name).isSome d) })
+      ++ [{ path := "test/provided.test.js", content := js ("\n".intercalate (
+        ["// Each provided interface, apart from the flows: an answer of the package's own is held to the interface's type and", "// contract, and an interface with none has no answer.",
+         "import * as subject from \"../src/provided.js\";", "import { providedInterface } from \"./harness.js\";", ""]
+        ++ ds.map (fun d => s!"providedInterface(subject, {jsString d.name}, {if (defaultOf b d.name).isSome then "true" else "false"}, {if (b.answers d.name).term == "flow-bind-js:later-instant" then "true" else "false"});")) ++ "\n") }]
   if !exports.isEmpty then
     let pairs := exports.flatMap (fun e => e.flows.map (fun (f, _) => (e, f)))
     files := files ++ [{ path := "test/exports.test.js", content := js ("\n".intercalate (
@@ -201,7 +222,8 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     ("bodies", .arr (written.map (fun (f, n) => Json.mkObj [("flow", .str f.name), ("node", .str n.name),
       ("kind", .str (if n.kind == .relation then "relation" else "effect")), ("file", .str (bodyPath emitted f n)),
       ("directions", toldJson (b.bodyDirections top.name f.name n.name))])).toArray),
-    ("provided", .arr #[])]
+    ("provided", .arr ((ds.filter (fun d => (defaultOf b d.name).isNone)).map (fun d => Json.mkObj [("interface", .str d.name),
+      ("directions", toldJson [b.answers d.name])])).toArray)]
   files := files ++ [{ path := "flow-directions.json", content := directions.pretty ++ "\n" }]
   let sorted := (files.toArray.qsort (fun a b => a.path < b.path)).toList
   -- Two files at one path would be one file, and the other's tests would be gone without a word.
@@ -215,7 +237,7 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
       ("directions", .arr ((b.bodyDirections top.name f.name n.name).map (fun t => Json.str t.term)).toArray)])).toArray),
     ("files", .arr (sorted.map (fun f => Json.mkObj ([("path", .str f.path), ("sha256", .str (sha256Text f.content))]
       ++ (if f.once then [("once", .bool true)] else [])))).toArray),
-    ("provided", .arr #[]),
+    ("provided", providedManifest b ds),
     ("missing", .arr (missing.map Missing.toJson).toArray),
     ("cut", .arr (cut.map Json.str).toArray)]
   let manifestFile : File := { path := "flow-manifest.json", content := manifest.pretty ++ "\n" }

@@ -2,6 +2,8 @@ import Flow.Structure
 import Emit.Graph
 import Emit.Js.Types
 import Emit.Js.Ops
+import Emit.Js.Scalars
+import Emit.Js.Library
 /-!
 An expression of the flow language as JavaScript.
 
@@ -56,15 +58,6 @@ def exprsList : Exprs → List Expr
 def armsList : Arms → List (String × String × Expr)
   | .nil => []
   | .cons tag x body rest => (tag, x, body) :: armsList rest
-
-/-- The method of the provided for an interface: `hash.sha256` is `hashSha256`. -/
-def providedFn (name : String) : String := safe (lowerCamel name)
-
-/-- A whole number. -/
-def intLit (i : Int) : String := if i < 0 then s!"(-{i.natAbs}n)" else s!"{i}n"
-
-/-- A literal of a scalar type. -/
-def scalarLiteral (_s : Scalar) (_v : Value) : Option String := none
 
 mutual
 /-- `e`, whose type is `t`, as JavaScript. -/
