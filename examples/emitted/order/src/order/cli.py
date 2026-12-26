@@ -8,6 +8,7 @@ library, and writes how the run rested.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from typing import Any, BinaryIO
@@ -50,9 +51,19 @@ def _text(data: bytes) -> str:
     return data.decode("utf-8")
 
 
+def _bounded(number: str) -> float:
+    """Refuses a number with an exponent of five digits or more. The library would read it exactly, and that takes
+    time that grows with the square of the exponent."""
+    if len(number.lower().partition("e")[2].lstrip("+-")) > 4:
+        raise ValueError(f"the exponent of {number[:40]} is too large to read")
+    return 0.0
+
+
 def _json(text: str, what: str) -> Any:
     try:
-        return codec.loads(text)
+        j = codec.loads(text)
+        json.loads(text, parse_float=_bounded, parse_int=len)
+        return j
     except (ValueError, RecursionError) as fault:
         raise ValueError(f"{what} isn't JSON the flow can read: {fault}") from None
 

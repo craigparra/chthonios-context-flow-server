@@ -30,6 +30,8 @@ def casesOf (files : List Emit.File) (path : String) : List Json :=
   (((Json.parse (text files path)).toOption.bind (fun j => (j.getObjValAs? (Array Json) "cases").toOption)).getD #[]).toList
 def caseOf (files : List Emit.File) (path name : String) : Json :=
   ((casesOf files path).find? (fun c => (c.getObjValAs? String "name").toOption == some name)).getD .null
+def refusalsOf (files : List Emit.File) (path : String) : List Json :=
+  (((Json.parse (text files path)).toOption.bind (fun j => (j.getObjValAs? (Array Json) "refusals").toOption)).getD #[]).toList
 def part (c : Json) (k : String) : Json := (c.getObjVal? k).toOption.getD .null
 def word (c : Json) (k : String) : String := ((c.getObjVal? k).toOption.map Json.compress).getD "absent"
 def js (x : Json) : String := x.compress
@@ -130,6 +132,17 @@ def runCases : IO Unit := do
   let corpus := (← emit "examples/corpus-check.json" "corpus-check" "corpus_check" [command "corpus-check" (op "corpus-check")]).toOption.getD []
   check "a flow that needs a body gives its command no case" (has (text corpus "src/corpus_check/cli.py") "def corpus_check("
     && (casesOf corpus "tests/fixtures/cli/corpus-check.json").isEmpty)
+  -- What every command refuses, whatever its flow means: the same in every language
+  let refused := (refusalsOf files "tests/fixtures/cli/fading-echo.json").map (fun c => (word c "name", word c "args", word c "stdin", word c "exit"))
+  expectEq "the echo's command refuses a switch it hasn't, JSON beside words, what isn't JSON, what isn't its input, and a huge exponent"
+    refused [("\"unknown-switch\"", "[\"--no-such-switch-as-this\"]", "null", "2"),
+             ("\"json-beside-content\"", "[\"--json\",\"--\",\"a\"]", "\"{}\"", "2"),
+             ("\"not-json\"", "[\"--json\"]", "\"{\"", "3"),
+             ("\"huge-exponent\"", "[\"--json\"]", "\"[1e2000000]\"", "3"),
+             ("\"not-the-input\"", "[\"--json\"]", "\"[]\"", "3")]
+  check "a command with no case still has its refusals" (!(refusalsOf corpus "tests/fixtures/cli/corpus-check.json").isEmpty)
+  check "Python's tests run each refusal" (has (text files "tests/test_cli.py") "def test_refusals(self)")
+  check "Python's command refuses a huge exponent unread" (has (text files "src/fading_echo/cli.py") "parse_float=_bounded")
   let tests := text files "tests/test_cli.py"
   for part in ["class FadingEchoTest(", "def test_boundary_0_words(self)", "def test_help(self)", "def test_unknown_switch(self)", "io.BytesIO"] do
     check s!"the command's tests hold {part}" (has tests part)

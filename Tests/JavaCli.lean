@@ -47,7 +47,7 @@ def run : IO Unit := do
   let cli := text files (main ++ "cli/Cli.java")
   let invocation := text files (main ++ "cli/Invocation.java")
   check "each of the command's files says it is generated"
-    (layer.all (fun p => has (String.join (((text files p).splitOn "\n").take 3)) "enerated"))
+    (layer.all (fun p => if p.endsWith ".json" then has (text files p) "\"x-generated\"" else has (String.join (((text files p).splitOn "\n").take 3)) "enerated"))
   check "the command's files are in the package's cli" (has cli "package flows.fadingecho.cli;" && has invocation "package flows.fadingecho.cli;")
   expectEq "no library file imports picocli, and none is in cli"
     ((files.filter (fun f => f.path.startsWith "src/main/java/" && !has f.path "/cli/")).filter (fun f => has f.content "picocli")).length 0

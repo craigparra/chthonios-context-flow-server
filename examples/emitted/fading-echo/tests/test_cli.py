@@ -16,11 +16,16 @@ def _cases(path: str) -> dict:
     return {case["name"]: case for case in codec.loads(text)["cases"]}
 
 
+def _refusals(path: str) -> list:
+    return codec.loads((FIXTURES / path).read_text(encoding="utf-8"))["refusals"]
+
+
 class _Command:
     """A command, held to the cases Lean derived from its flow's run fixtures: the arguments and standard input it is
     given, the exit code it gives, and what it writes."""
 
     cases: dict
+    refusals: list
 
     def call(self, args: list, stdin: str | None) -> tuple:
         out, err = io.BytesIO(), io.BytesIO()
@@ -40,6 +45,14 @@ class _Command:
         else:
             self.assertEqual(out, b"")
 
+    def test_refusals(self) -> None:
+        self.assertTrue(self.refusals)
+        for case in self.refusals:
+            with self.subTest(case["name"]):
+                code, out, err = self.call(case["args"], case["stdin"])
+                self.assertEqual((code, out), (case["exit"], b""), err)
+                self.assertTrue(err)
+
     def test_help(self) -> None:
         code, out, err = self.call(["--help"], None)
         self.assertEqual((code, err), (0, b""))
@@ -55,6 +68,7 @@ class FadingEchoTest(_Command, unittest.TestCase):
     """The command fading-echo, given each run of echo-text that Lean's evaluator ran."""
 
     cases = _cases("fading-echo.json")
+    refusals = _refusals("fading-echo.json")
     entry = staticmethod(cli.fading_echo)
 
     def test_boundary_0_json(self) -> None:

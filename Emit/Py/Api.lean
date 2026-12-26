@@ -312,7 +312,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
     ++ s!"    from {b.package} import api\nexcept (ImportError, RuntimeError):  # the test client says a missing httpx2 with a RuntimeError\n    TestClient = None\n\n"
     ++ s!"SOURCE = Path(__file__).resolve().parents[1] / \"src\" / {pyString b.package}\n"
     ++ s!"FIXTURES = Path(__file__).parent / \"fixtures\" / \"api\" / {pyString s!"{b.package}.json"}\n"
-    ++ "CASES = {case[\"name\"]: case for case in codec.loads(FIXTURES.read_text(encoding=\"utf-8\"))[\"cases\"]}\n" ++ r#"
+    ++ "CASES = {case[\"name\"]: case for case in codec.loads(FIXTURES.read_text(encoding=\"utf-8\"))[\"cases\"]}\n"
+    ++ "REFUSALS = json.loads(FIXTURES.read_text(encoding=\"utf-8\"))[\"refusals\"]\n" ++ r#"
 
 @unittest.skipIf(TestClient is None, "FastAPI and httpx2 aren't installed: pip install '.[api,api-tests]'")
 class ApiTest(unittest.TestCase):
@@ -336,6 +337,14 @@ class ApiTest(unittest.TestCase):
             self.assertEqual(codec.dumps(codec.loads(reply.text)), codec.dumps(case["json"]))
         else:
             self.assertEqual(reply.content, b"")
+
+    def test_refusals(self) -> None:
+        self.assertTrue(REFUSALS)
+        for case in REFUSALS:
+            with self.subTest(case["name"]):
+                headers = {} if case["contentType"] is None else {"content-type": case["contentType"]}
+                reply = self.client.request(case["method"], case["path"], content=case["body"].encode("utf-8"), headers=headers)
+                self.assertEqual(reply.status_code, case["status"], reply.text)
 
     def test_the_description_served_is_the_one_generated(self) -> None:
         reply = self.client.get("/openapi.json")
@@ -375,7 +384,7 @@ class ApiTest(unittest.TestCase):
                 self.assertTrue(reply.json()["detail"][0]["msg"])
 "#
   let cases := ((fixtures.getObjValAs? (Array Json) "cases").toOption.getD #[]).toList.filterMap (fun k => (k.getObjValAs? String "name").toOption)
-  let taken := ["check", "setUp", "client", "test_the_description_served_is_the_one_generated", "test_each_path_described_has_its_route_and_no_other",
+  let taken := ["check", "setUp", "client", "test_refusals", "test_the_description_served_is_the_one_generated", "test_each_path_described_has_its_route_and_no_other",
     "test_the_documentation_page_loads", "test_a_body_of_another_content_type_is_refused", "test_a_body_that_is_no_json_is_refused", "test_a_number_with_a_huge_exponent_is_refused_unread"]
   let methods := distinct (cases.map (fun n => s!"test_{snake n}")) taken
   head ++ String.join ((methods.zip cases).map (fun (m, n) => s!"\n    def {m}(self) -> None:\n        self.check({pyString n})\n"))

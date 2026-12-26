@@ -18,6 +18,7 @@ except (ImportError, RuntimeError):  # the test client says a missing httpx2 wit
 SOURCE = Path(__file__).resolve().parents[1] / "src" / "fading_echo"
 FIXTURES = Path(__file__).parent / "fixtures" / "api" / "fading_echo.json"
 CASES = {case["name"]: case for case in codec.loads(FIXTURES.read_text(encoding="utf-8"))["cases"]}
+REFUSALS = json.loads(FIXTURES.read_text(encoding="utf-8"))["refusals"]
 
 
 @unittest.skipIf(TestClient is None, "FastAPI and httpx2 aren't installed: pip install '.[api,api-tests]'")
@@ -42,6 +43,14 @@ class ApiTest(unittest.TestCase):
             self.assertEqual(codec.dumps(codec.loads(reply.text)), codec.dumps(case["json"]))
         else:
             self.assertEqual(reply.content, b"")
+
+    def test_refusals(self) -> None:
+        self.assertTrue(REFUSALS)
+        for case in REFUSALS:
+            with self.subTest(case["name"]):
+                headers = {} if case["contentType"] is None else {"content-type": case["contentType"]}
+                reply = self.client.request(case["method"], case["path"], content=case["body"].encode("utf-8"), headers=headers)
+                self.assertEqual(reply.status_code, case["status"], reply.text)
 
     def test_the_description_served_is_the_one_generated(self) -> None:
         reply = self.client.get("/openapi.json")

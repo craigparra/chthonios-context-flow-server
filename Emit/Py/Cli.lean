@@ -61,9 +61,19 @@ def _text(data: bytes) -> str:
     return data.decode("utf-8")
 
 
+def _bounded(number: str) -> float:
+    """Refuses a number with an exponent of five digits or more. The library would read it exactly, and that takes
+    time that grows with the square of the exponent."""
+    if len(number.lower().partition("e")[2].lstrip("+-")) > 4:
+        raise ValueError(f"the exponent of {number[:40]} is too large to read")
+    return 0.0
+
+
 def _json(text: str, what: str) -> Any:
     try:
-        return codec.loads(text)
+        j = codec.loads(text)
+        json.loads(text, parse_float=_bounded, parse_int=len)
+        return j
     except (ValueError, RecursionError) as fault:
         raise ValueError(f"{what} isn't JSON the flow can read: {fault}") from None
 
@@ -202,7 +212,7 @@ def cliModule (b : Binding) (cs : List Command) : String :=
   let head := [s!"\"\"\"The command lines of {b.package}, as its binding gives them.", "",
     "Only this module knows of arguments, streams and exit codes. Each command reads its input, runs its flow through the",
     "library, and writes how the run rested.", "\"\"\"", "", "from __future__ import annotations", "",
-    "import argparse", "import os", "import sys", "from typing import Any, BinaryIO", "",
+    "import argparse", "import json", "import os", "import sys", "from typing import Any, BinaryIO", "",
     "from . import codec"] ++ modules.map (fun m => s!"from . import {m}") ++ ["from ._runtime import ContractBroken, Ended, HandedOff, Rest", ""]
   "\n".intercalate head ++ trimmed cliHelpers ++ "\n"
     ++ String.join (cs.map (fun c => "\n\n" ++ "\n".intercalate (commandFunction c) ++ "\n"))
@@ -228,11 +238,16 @@ def _cases(path: str) -> dict:
     return {case["name"]: case for case in codec.loads(text)["cases"]}
 
 
+def _refusals(path: str) -> list:
+    return codec.loads((FIXTURES / path).read_text(encoding="utf-8"))["refusals"]
+
+
 class _Command:
     """A command, held to the cases Lean derived from its flow's run fixtures: the arguments and standard input it is
     given, the exit code it gives, and what it writes."""
 
     cases: dict
+    refusals: list
 
     def call(self, args: list, stdin: str | None) -> tuple:
         out, err = io.BytesIO(), io.BytesIO()
@@ -252,6 +267,14 @@ class _Command:
         else:
             self.assertEqual(out, b"")
 
+    def test_refusals(self) -> None:
+        self.assertTrue(self.refusals)
+        for case in self.refusals:
+            with self.subTest(case["name"]):
+                code, out, err = self.call(case["args"], case["stdin"])
+                self.assertEqual((code, out), (case["exit"], b""), err)
+                self.assertTrue(err)
+
     def test_help(self) -> None:
         code, out, err = self.call(["--help"], None)
         self.assertEqual((code, err), (0, b""))
@@ -265,10 +288,11 @@ class _Command:
   let classNames := distinct (cs.map (fun (c, _) => camel c.name ++ "Test")) ["_Command"]
   let classes := (cs.zip classNames).map (fun ((c, fixtures), cls) =>
     let cases := ((fixtures.getObjValAs? (Array Json) "cases").toOption.getD #[]).toList.filterMap (fun k => (k.getObjValAs? String "name").toOption)
-    let methods := distinct (cases.map (fun n => s!"test_{snake n}")) ["check", "cases", "call", "entry", "test_help", "test_unknown_switch"]
+    let methods := distinct (cases.map (fun n => s!"test_{snake n}")) ["check", "cases", "refusals", "call", "entry", "test_help", "test_unknown_switch", "test_refusals"]
     [s!"class {cls}(_Command, unittest.TestCase):",
      s!"    \"\"\"The command {c.name}, given each run of {c.flow.name} that Lean's evaluator ran.\"\"\"", "",
      s!"    cases = _cases({pyString s!"{c.name}.json"})",
+     s!"    refusals = _refusals({pyString s!"{c.name}.json"})",
      s!"    entry = staticmethod(cli.{c.function})"]
     ++ ((methods.zip cases).flatMap (fun (m, n) => ["", s!"    def {m}(self) -> None:", s!"        self.check({pyString n})"])))
   head ++ String.join (classes.map (fun cl => "\n\n" ++ "\n".intercalate cl ++ "\n"))

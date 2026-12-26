@@ -5,7 +5,7 @@ open Tests Flow
 namespace Tests.Api
 open Tests.Emit (has)
 open Tests.Binding (text)
-open Tests.Cli (op names command echoOp casesOf caseOf part word)
+open Tests.Cli (op names command echoOp casesOf caseOf refusalsOf part word)
 open Tests.OpenApi (api emit echo fields)
 open Lean (Json)
 
@@ -57,6 +57,20 @@ def run : IO Unit := do
   let fmodels := text taken "src/fields_pkg/api_models.py"
   for part in ["flag: bool", "count: int | float | str | None = None", "items: list[str]", "maxLines: int | float | str"] do
     check s!"a model holds {part}" (has fmodels part)
+  -- What every API refuses, whatever its flows mean: the same in every language
+  let refused := (refusalsOf files path).map (fun c => (word c "name", word c "method", word c "contentType", word c "status"))
+  expectEq "the echo's API refuses another method, another content type, what isn't JSON, numbers too large to read, what isn't its input, and a path it hasn't"
+    refused [("\"echo-text-get\"", "\"GET\"", "null", "405"),
+             ("\"echo-text-another-content-type\"", "\"POST\"", "\"application/x-www-form-urlencoded\"", "415"),
+             ("\"echo-text-not-json\"", "\"POST\"", "\"application/json\"", "422"),
+             ("\"echo-text-empty\"", "\"POST\"", "\"application/json\"", "422"),
+             ("\"echo-text-huge-exponent\"", "\"POST\"", "\"application/json\"", "422"),
+             ("\"echo-text-long-number\"", "\"POST\"", "\"application/json\"", "422"),
+             ("\"echo-text-not-the-input\"", "\"POST\"", "\"application/json\"", "422"),
+             ("\"no-such-route\"", "\"POST\"", "\"application/json\"", "404")]
+  check "an operation that takes no text refuses text" ((refusalsOf taken "tests/fixtures/api/fields_pkg.json").any (fun c =>
+    word c "name" == "\"fields-text\"" && word c "status" == "415"))
+  check "Python's tests send each refusal" (has (text files "tests/test_api.py") "def test_refusals(self)")
   check "a failing ending's case is a 400" ((casesOf taken "tests/fixtures/api/fields_pkg.json").any (fun c => word c "status" == "400"))
   check "a JSON-only operation has no text case" (!(casesOf taken "tests/fixtures/api/fields_pkg.json").any (fun c => word c "contentType" == "\"text/plain\""))
   -- A field named as a type the annotations use can't keep its name: `str: str | None = None` would read None as the type.

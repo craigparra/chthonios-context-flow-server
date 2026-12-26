@@ -93,6 +93,19 @@ def checkCommands (functionsFor : List String → List String) (b : Binding) (fl
     out := out ++ [{ name := i.name, function, flow := f, start, operation := o, quiet := fronted.quiet, handoffs := fronted.handoffs }]
   pure out
 
+/-- What a command refuses, whatever its flow means: the arguments and standard input, and the exit code. Nothing is
+written to standard output, and something to standard error. Every language's command is held to these, so a
+command with no case still has them. 2 is for the arguments, and 3 for an input that isn't the flow's. -/
+def cliRefusals (c : Command) : List Json :=
+  let refusal := fun (name : String) (args : List String) (stdin : Json) (code : Nat) =>
+    Json.mkObj [("name", .str name), ("args", .arr (args.map Json.str).toArray), ("stdin", stdin), ("exit", .num code)]
+  [refusal "unknown-switch" ["--no-such-switch-as-this"] .null 2]
+  ++ (if c.operation.content.isSome then [refusal "json-beside-content" ["--json", "--", "a"] (.str "{}") 2] else [])
+  ++ [refusal "not-json" ["--json"] (.str "{") 3,
+      -- Read exactly, it would take time that grows with the square of the exponent.
+      refusal "huge-exponent" ["--json"] (.str "[1e2000000]") 3]
+  ++ (if c.isRecord then [refusal "not-the-input" ["--json"] (.str "[]") 3] else [])
+
 /-- `tests/fixtures/cli/<command>.json`: for each run fixture of the command's flow, how it is given to the command and
 what the command must do with it. A run is given as JSON, as switches, and with its content after the switches. A
 flow that needs a body or a provided interface has no case: its fixtures were run with answers the command hasn't. -/
@@ -141,6 +154,7 @@ def cliFixtures (flows : List Flow) (c : Command) (runs : Json) : Json :=
       ++ (match content with
           | some t => [case_ "words" (args ++ ["--", t]) .null shown]
           | none => []))
-  Json.mkObj [("command", .str c.name), ("flow", .str c.flow.name), ("cases", .arr cases.toArray)]
+  Json.mkObj [("command", .str c.name), ("flow", .str c.flow.name), ("cases", .arr cases.toArray),
+    ("refusals", .arr (cliRefusals c).toArray)]
 
 end Emit

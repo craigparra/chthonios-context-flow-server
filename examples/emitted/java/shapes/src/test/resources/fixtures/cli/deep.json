@@ -1,4 +1,15 @@
-{"generated":
+{"refusals":
+ [{"stdin": null,
+   "name": "unknown-switch",
+   "exit": 2,
+   "args": ["--no-such-switch-as-this"]},
+  {"stdin": "{", "name": "not-json", "exit": 3, "args": ["--json"]},
+  {"stdin": "[1e2000000]",
+   "name": "huge-exponent",
+   "exit": 3,
+   "args": ["--json"]},
+  {"stdin": "[]", "name": "not-the-input", "exit": 3, "args": ["--json"]}],
+ "generated":
  {"note": "Change the flow or the binding, and emit again.",
   "graph": "b68bb01ee9813bf0f74addb1b516fbd035c6284c43908493e340bec0fb727226",
   "generator": "0.3.0",
