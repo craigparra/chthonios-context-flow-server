@@ -205,6 +205,27 @@ static Stream<DynamicTest> cases(String path, Entry entry) {
     });
 }
 
+/** A command, held to what every language's command refuses: the neutral refusals of its fixture file. Each gives
+the arguments and standard input, and the exit code. Nothing is written as a result, and something is said. A file
+with no refusal fails: a test of none would pass with nothing run. */
+static Stream<DynamicTest> refused(String path, Entry entry) {
+    Json file = Fixtures.file(path);
+    List<Json> refusals = file.at("refusals").asList().orElseThrow();
+    assertFalse(refusals.isEmpty(), path + " holds no refusal");
+    return refusals.stream().map(refusal -> DynamicTest.dynamicTest(Fixtures.text(refusal, "name"), () -> {
+        List<String> args = new ArrayList<>();
+        for (Json arg : refusal.at("args").asList().orElseThrow()) {
+            args.add(arg.asText().orElseThrow());
+        }
+        String stdin = refusal.at("stdin").isNull() ? "" : Fixtures.text(refusal, "stdin");
+        Done done = call(entry, args, stdin.getBytes(StandardCharsets.UTF_8));
+        String where = path + ", refusal " + Fixtures.text(refusal, "name") + ": " + done.said();
+        assertEquals(refusal.at("exit").asInt().orElseThrow().intValue(), done.code(), where);
+        assertEquals(0, done.out().length, where);
+        assertFalse(done.said().isBlank(), where);
+    }));
+}
+
 /** What a command can't take: the arguments, standard input, and the exit code that says so. */
 record Refusal(String name, List<String> args, byte[] stdin, int code) {}
 
@@ -282,9 +303,10 @@ its flow has a node with no transform, to what the library does with no body wri
 have a case: a test of no case would pass with nothing run. The test compares, and decides nothing. -/
 def cliTestClass (b : Binding) (nm : Named) (flows : List Flow) (cls : String) (cs : List Command) (cased : List Bool) :
     Except String (List String) := do
-  let taken := classMembers ++ ["call", "cases", "refusals", "helps", "Entry", "Done", "Refusal"]
+  let taken := classMembers ++ ["call", "cases", "refusals", "refused", "helps", "Entry", "Done", "Refusal"]
   let names := apart (cs.map (·.function)) taken
-  let more := apart (cs.flatMap (fun c => [c.function ++ "Refuses", c.function ++ "Helps", c.function ++ "WithoutABody"])) (taken ++ names)
+  let more := apart (cs.flatMap (fun c => [c.function ++ "Refuses", c.function ++ "Helps", c.function ++ "WithoutABody",
+    c.function ++ "RefusesWhatEveryCommandDoes"])) (taken ++ names)
   let mut methods : List (List String) := []
   for (((c, name), has), i) in ((cs.zip names).zip cased).zipIdx do
     let entry := s!"{b.package}.cli.Cli::{c.function}"
@@ -293,20 +315,23 @@ def cliTestClass (b : Binding) (nm : Named) (flows : List Flow) (cls : String) (
       methods := methods ++ [[s!"/** The command {docText c.name}, given each run of {docText c.flow.name} that Lean's evaluator ran. */", "@TestFactory",
         s!"Stream<DynamicTest> {name}() " ++ "{", s!"    return cases({javaString s!"cli/{c.name}.json"}, {entry});", "}"]]
     methods := methods ++ [
+      [s!"/** The command {docText c.name}, given what every language's command refuses. */", "@TestFactory",
+        s!"Stream<DynamicTest> {more.getD (4 * i + 3) "refusesWhatEveryCommandDoes"}() " ++ "{",
+        s!"    return refused({javaString s!"cli/{c.name}.json"}, {entry});", "}"],
       [s!"/** The command {docText c.name}, given what it can't take. */", "@TestFactory",
-        s!"Stream<DynamicTest> {more.getD (3 * i) "refuses"}() " ++ "{"]
+        s!"Stream<DynamicTest> {more.getD (4 * i) "refuses"}() " ++ "{"]
         ++ (if own.isEmpty then [s!"    return refusals({entry});"]
             else ["    byte[] none = new byte[0];", s!"    return refusals({entry},"]
               ++ (own.zipIdx.map (fun (r, k) => s!"        {r}{if k + 1 == own.length then ");" else ","}")))
         ++ ["}"],
       [s!"/** The command {docText c.name}, asked how it is used. */", "@Test",
-        s!"void {more.getD (3 * i + 1) "helps"}() " ++ "{", s!"    helps({entry});", "}"]]
+        s!"void {more.getD (4 * i + 1) "helps"}() " ++ "{", s!"    helps({entry});", "}"]]
     if (flowNeeds flows c.flow).supplied then
       let wire ← wireFor nm c.start.inTy
       methods := methods ++ [[
         s!"/** The command {docText c.name}, where a run of {docText c.flow.name} reaches a node with no body: the exit code is 5, and the",
         "command names the node as the library does. A run that reaches none is skipped: its bodies are written. */", "@TestFactory",
-        s!"Stream<DynamicTest> {more.getD (3 * i + 2) "withoutABody"}() " ++ "{",
+        s!"Stream<DynamicTest> {more.getD (4 * i + 2) "withoutABody"}() " ++ "{",
         s!"    return Fixtures.tests({javaString s!"{c.flow.name}/run.json"}, (file, fixture) -> " ++ "{",
         "        String said = null;",
         "        try {",

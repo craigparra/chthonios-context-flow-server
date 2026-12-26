@@ -66,6 +66,27 @@ class CliTest {
         });
     }
 
+    /** A command, held to what every language's command refuses: the neutral refusals of its fixture file. Each gives
+    the arguments and standard input, and the exit code. Nothing is written as a result, and something is said. A file
+    with no refusal fails: a test of none would pass with nothing run. */
+    static Stream<DynamicTest> refused(String path, Entry entry) {
+        Json file = Fixtures.file(path);
+        List<Json> refusals = file.at("refusals").asList().orElseThrow();
+        assertFalse(refusals.isEmpty(), path + " holds no refusal");
+        return refusals.stream().map(refusal -> DynamicTest.dynamicTest(Fixtures.text(refusal, "name"), () -> {
+            List<String> args = new ArrayList<>();
+            for (Json arg : refusal.at("args").asList().orElseThrow()) {
+                args.add(arg.asText().orElseThrow());
+            }
+            String stdin = refusal.at("stdin").isNull() ? "" : Fixtures.text(refusal, "stdin");
+            Done done = call(entry, args, stdin.getBytes(StandardCharsets.UTF_8));
+            String where = path + ", refusal " + Fixtures.text(refusal, "name") + ": " + done.said();
+            assertEquals(refusal.at("exit").asInt().orElseThrow().intValue(), done.code(), where);
+            assertEquals(0, done.out().length, where);
+            assertFalse(done.said().isBlank(), where);
+        }));
+    }
+
     /** What a command can't take: the arguments, standard input, and the exit code that says so. */
     record Refusal(String name, List<String> args, byte[] stdin, int code) {}
 
@@ -96,6 +117,12 @@ class CliTest {
         assertEquals(0, done.code(), done.said());
         assertEquals("", done.said());
         assertTrue(new String(done.out(), StandardCharsets.UTF_8).startsWith("Usage: "));
+    }
+
+    /** The command corpus-check, given what every language's command refuses. */
+    @TestFactory
+    Stream<DynamicTest> corpusCheckRefusesWhatEveryCommandDoes() {
+        return refused("cli/corpus-check.json", flows.corpuscheck.cli.Cli::corpusCheck);
     }
 
     /** The command corpus-check, given what it can't take. */

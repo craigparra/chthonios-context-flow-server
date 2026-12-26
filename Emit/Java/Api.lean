@@ -417,6 +417,21 @@ void underAContextPathTheDescriptionSaysWhereTheRoutesAre() throws Exception {
     Fixtures.same(Json.object(served), described());
 }
 
+/** The API, held to what every language's API refuses: the neutral refusals of its fixture file. Each gives a
+request, and the status of its reply. A file with no refusal fails: a test of none would pass with nothing run. */
+@TestFactory
+Stream<DynamicTest> refused() {
+    List<Json> refusals = Fixtures.file("@FIXTURES@").at("refusals").asList().orElseThrow();
+    assertFalse(refusals.isEmpty(), "@FIXTURES@ holds no refusal");
+    return refusals.stream().map(refusal -> DynamicTest.dynamicTest(Fixtures.text(refusal, "name"), () -> {
+        String contentType = refusal.at("contentType").isNull() ? null : Fixtures.text(refusal, "contentType");
+        MockHttpServletResponse reply = send(mvc, Fixtures.text(refusal, "method"), Fixtures.text(refusal, "path"), contentType,
+            Fixtures.text(refusal, "body").getBytes(StandardCharsets.UTF_8));
+        assertEquals(refusal.at("status").asInt().orElseThrow().intValue(), reply.getStatus(),
+            "refusal " + Fixtures.text(refusal, "name") + ": " + reply.getContentAsString(StandardCharsets.UTF_8));
+    }));
+}
+
 /** Each path the description has is a route that takes a POST, and refuses a body of a content type it doesn't take. */
 @TestFactory
 Stream<DynamicTest> eachPathDescribedHasItsRoute() throws Exception {
@@ -472,7 +487,7 @@ def apiTestClass (b : Binding) (nm : Named) (flows : List Flow) (a : Api) (hasCa
     Except String (List String) := do
   let helpers := lines ((apiTestHelpers.replace "@TEST@" cls).replace "@RESOURCE@" ("/" ++ openApiResource b))
   let cases := if hasCases then lines (apiCasesBody.replace "@FIXTURES@" s!"api/{b.package}.json") ++ [""] else []
-  let body := lines apiTestBody
+  let body := lines (apiTestBody.replace "@FIXTURES@" s!"api/{b.package}.json")
   -- An input of another type, and one with a needed field left out, for each operation whose input is a record.
   let refusals := a.ops.flatMap (fun o => match o.fronted.start.inTy with
     | .record fs => [s!"new Refusal({javaString o.path}, \"[]\")"]
@@ -494,7 +509,7 @@ def apiTestClass (b : Binding) (nm : Named) (flows : List Flow) (a : Api) (hasCa
      "        }));", "}"]]
   let supplied := a.ops.filter (fun o => (flowNeeds flows o.fronted.flow).supplied)
   let names := apart (supplied.map (fun o => o.function ++ "WithoutABody"))
-    (classMembers ++ ["send", "json", "described", "mvc", "cases", "Refusal"])
+    (classMembers ++ ["send", "json", "described", "mvc", "cases", "refused", "Refusal"])
   let mut bare : List (List String) := []
   for (o, name) in supplied.zip names do
     let f := o.fronted.flow

@@ -111,6 +111,9 @@ def run : IO Unit := do
   let apiTest := text files (test ++ "ApiTest.java")
   check "the API's test refuses an input of another type and one with its needed field left out, and reads a context path"
     (has apiTest "new Refusal(\"/echo-text\", \"[]\")" && has apiTest "new Refusal(\"/echo-text\", \"{}\")" && has apiTest ".contextPath(\"/ctx\")")
+  check "the API's test reads the neutral refusals, and fails where there is none"
+    (has apiTest "Fixtures.file(\"api/flows.fadingecho.json\").at(\"refusals\")" && has apiTest "holds no refusal"
+      && has apiTest "Stream<DynamicTest> refused()")
   let runnerTest := text files (test ++ "ApiRunnerTest.java")
   check "a runner of the test's own shows what a node with no body and a broken contract reply"
     (has runnerTest "has no body yet" && has runnerTest "assertEquals(501," && has runnerTest "new ContractBroken(" && has runnerTest "assertEquals(422,")
@@ -154,6 +157,8 @@ def run : IO Unit := do
   let capi := text cfiles "src/test/java/flows/corpuscheck/ApiTest.java"
   check "an API with no case has no test of its cases, which would pass with nothing run"
     (!capi.isEmpty && !has capi "Stream<DynamicTest> cases()")
+  check "an API with no case is still held to the neutral refusals"
+    (has capi "Fixtures.file(\"api/flows.corpuscheck.json\").at(\"refusals\")")
   check "and is held to the library instead: where a run reaches a node with no body, the reply is 501 and says which"
     (has capi "Stream<DynamicTest> corpusCheckWithoutABody()" && has capi "assertEquals(501, reply.getStatus()")
   expectEq "the test of what every route does is held as its source file"

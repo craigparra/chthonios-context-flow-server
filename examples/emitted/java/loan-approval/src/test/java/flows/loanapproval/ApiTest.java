@@ -101,6 +101,21 @@ class ApiTest {
         Fixtures.same(Json.object(served), described());
     }
 
+    /** The API, held to what every language's API refuses: the neutral refusals of its fixture file. Each gives a
+    request, and the status of its reply. A file with no refusal fails: a test of none would pass with nothing run. */
+    @TestFactory
+    Stream<DynamicTest> refused() {
+        List<Json> refusals = Fixtures.file("api/flows.loanapproval.json").at("refusals").asList().orElseThrow();
+        assertFalse(refusals.isEmpty(), "api/flows.loanapproval.json holds no refusal");
+        return refusals.stream().map(refusal -> DynamicTest.dynamicTest(Fixtures.text(refusal, "name"), () -> {
+            String contentType = refusal.at("contentType").isNull() ? null : Fixtures.text(refusal, "contentType");
+            MockHttpServletResponse reply = send(mvc, Fixtures.text(refusal, "method"), Fixtures.text(refusal, "path"), contentType,
+                Fixtures.text(refusal, "body").getBytes(StandardCharsets.UTF_8));
+            assertEquals(refusal.at("status").asInt().orElseThrow().intValue(), reply.getStatus(),
+                "refusal " + Fixtures.text(refusal, "name") + ": " + reply.getContentAsString(StandardCharsets.UTF_8));
+        }));
+    }
+
     /** Each path the description has is a route that takes a POST, and refuses a body of a content type it doesn't take. */
     @TestFactory
     Stream<DynamicTest> eachPathDescribedHasItsRoute() throws Exception {
