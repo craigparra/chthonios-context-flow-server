@@ -28,10 +28,13 @@ def vocabulary : Vocabulary :=
     rows := [
       ⟨"flow-bind-js:camel-case", "naming", none⟩,
       ⟨"flow-bind-js:earlier-instant", "provides", some "zone.to_instant"⟩,
+      ⟨"flow-bind-js:express", "api", none⟩,
+      ⟨"flow-bind-js:hono", "api", none⟩,
       ⟨"flow-bind-js:later-instant", "provides", some "zone.to_instant"⟩,
       ⟨"flow-bind-js:node-22", "language", none⟩,
       ⟨"flow-bind-js:node-test", "tests", none⟩,
       ⟨"flow-bind-js:package-exports", "layout", none⟩,
+      ⟨"flow-bind-js:parse-args", "command", none⟩,
       ⟨"flow-bind-js:runtime", "provides", none⟩],
     libraryAnswers, standardAnswer, standard := some standard,
     refusesAnswer := fun i t =>
