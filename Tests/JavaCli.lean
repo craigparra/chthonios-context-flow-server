@@ -25,7 +25,8 @@ def run : IO Unit := do
   let path := "examples/fading-echo.json"
   let file ← readFile path
   let echo ← flowsOf path
-  let b ← bindingOf "fading-echo"
+  -- The command alone: `Tests/JavaApi.lean` holds the API.
+  let b := (← bindingOf "fading-echo").map (fun b => { b with interfaces := b.interfaces.filter (·.kind == "command") })
   let main := "src/main/java/flows/fadingecho/"
   let test := "src/test/java/flows/fadingecho/"
   let got := b.bind (fun b => Emit.package file echo "echo-text" b "sound")

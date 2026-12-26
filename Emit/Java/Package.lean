@@ -1,5 +1,6 @@
 import Emit.Java.Provided
 import Emit.Java.Cli
+import Emit.Java.Api
 import Emit.Fixtures
 import Emit.Digest
 import Emit.Binding
@@ -447,8 +448,8 @@ def exportsTestClass (tests : List (String × String)) (exports : List Exported)
     ++ ((methods.map indent).intersperse [""] |>.flatten) ++ ["}"]
 
 /-- `pom.xml`: the package as a Maven project. The library has no dependency, and JUnit is there for the tests alone.
-A command brings picocli, and nothing else changes. -/
-def pom (digest : String) (b : Binding) (top : Flow) (cli : Bool := false) : String :=
+A command brings picocli. An API brings Spring Boot's parent, which then gives JUnit its version too. Nothing else changes. -/
+def pom (digest : String) (b : Binding) (top : Flow) (cli : Bool := false) (api : Bool := false) : String :=
   let segments := b.package.splitOn "."
   let group := ".".intercalate segments.dropLast
   let artifact := segments.getLast?.getD b.package
@@ -458,7 +459,7 @@ def pom (digest : String) (b : Binding) (top : Flow) (cli : Bool := false) : Str
     "<project xmlns=\"http://maven.apache.org/POM/4.0.0\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"",
     "         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">",
     "  <modelVersion>4.0.0</modelVersion>",
-    "",
+    ""] ++ (if api then apiParent else []) ++ [
     s!"  <groupId>{group}</groupId>",
     s!"  <artifactId>{artifact}</artifactId>",
     s!"  <version>0.0.0-{(digest.take 12).toString}</version>",
@@ -473,13 +474,13 @@ def pom (digest : String) (b : Binding) (top : Flow) (cli : Bool := false) : Str
     "    <project.build.outputTimestamp>1970-01-01T00:00:00Z</project.build.outputTimestamp>",
     "  </properties>",
     "",
-    "  <dependencies>"] ++ (if cli then cliDependency else []) ++ [
+    "  <dependencies>"] ++ (if cli then cliDependency else []) ++ (if api then apiDependency else []) ++ [
     "    <dependency>",
     "      <groupId>org.junit.jupiter</groupId>",
-    "      <artifactId>junit-jupiter</artifactId>",
-    "      <version>5.11.4</version>",
+    "      <artifactId>junit-jupiter</artifactId>"] ++ (if api then [] else [
+    "      <version>5.11.4</version>"]) ++ [
     "      <scope>test</scope>",
-    "    </dependency>",
+    "    </dependency>"] ++ (if api then apiTestDependencies else []) ++ [
     "  </dependencies>",
     "",
     "  <build>",
@@ -491,7 +492,7 @@ def pom (digest : String) (b : Binding) (top : Flow) (cli : Bool := false) : Str
     "      <plugin>",
     "        <artifactId>maven-surefire-plugin</artifactId>",
     "        <version>3.5.2</version>",
-    "      </plugin>",
+    "      </plugin>"] ++ (if api then apiPlugins else []) ++ [
     "    </plugins>",
     "  </build>",
     "</project>", ""])
@@ -504,8 +505,6 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     | some f => pure f
     | none => throw s!"no flow {flowName}"
   if let some refusal := vocabulary.refusesPackage b.package then throw s!"the binding: package: {refusal}"
-  if b.interfaces.any (·.kind == "api") then
-    throw "the binding: interfaces: flow emit writes no API for Java yet, so a binding with a Java profile has no api"
   let digest := digestOf file
   let emitted := flowsFor flows top
   let ds ← calledProvided emitted
@@ -528,6 +527,7 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   let exports ← checkExports b emitted inputs
   -- The interfaces: a layer over the library, which changes no file of it.
   let commands ← checkCommands b flows emitted
+  let api ← checkApi b flows emitted
   let main := s!"src/main/java/{packagePath b.package}"
   let test := s!"src/test/java/{packagePath b.package}"
   let fixtures := "src/test/resources/fixtures"
@@ -535,7 +535,7 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   let javaTest := fun (text : List String) => javaFile digest b.package "" text (testImports ("\n".intercalate text))
   let testNames := (emitted.map (·.name)).zip (apart (emitted.map (fun f => flowClass nm f ++ "Test")) nm.used)
   let mut files : List File := [
-    { path := "pom.xml", content := pom digest b top !commands.isEmpty },
+    { path := "pom.xml", content := pom digest b top (!commands.isEmpty) api.isSome },
     { path := s!"{main}/Codec.java", content := java "" codec },
     { path := s!"{test}/Fixtures.java", content := ownSource digest b.package fixturesSource },
     { path := s!"{test}/ReadsTest.java", content := ownSource digest b.package readsTestSource },
@@ -592,6 +592,34 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
       { path := s!"{main}/cli/Invocation.java", content := ownSource digest b.package invocationSource },
       { path := s!"{test}/{cls}.java", content := javaFile digest b.package "" tests (testImports ("\n".intercalate tests) ++ cliTestImports) }]
       ++ cased.map (fun (c, fx) => { path := s!"{fixtures}/cli/{c.name}.json", content := jsonFile digest fx })
+  if let some a := api then
+    let names := apiNames b nm a
+    let resources := "src/main/resources"
+    let document := (openApi ⟨nm.records, nm.cases, nm.unions⟩ flows a s!"0.0.0+{(digest.take 12).toString}").setObjVal! "x-generated" (generatedJson digest)
+    let controller ← controllerClass b nm a names
+    let configuration := configurationClass b nm flows a names
+    let taken := nm.used ++ testNames.map (·.2) ++ ["CliTest"]
+    let testClasses := apart ["ApiTest", "ApiRunnerTest", "ApiPropertiesTest", "ApiSuppliedTest"] taken
+    let apiTest := fun (text : List String) =>
+      javaFile digest b.package "" text (testImports ("\n".intercalate text) ++ apiTestImports text)
+    files := files ++ [
+      { path := s!"{main}/api/Serving.java", content := ownSource digest b.package servingSource },
+      { path := s!"{main}/api/{names.properties}.java", content := javaFile digest b.package ".api" (propertiesRecord b names) propertiesImports },
+      { path := s!"{main}/api/{names.controller}.java", content := javaFile digest b.package ".api" controller (controllerImports b controller) },
+      { path := s!"{main}/api/{names.configuration}.java", content := javaFile digest b.package ".api" configuration (configurationImports configuration) },
+      { path := importsPath, content := importsFile digest b names },
+      { path := s!"{resources}/application.yml", content := applicationYml digest b },
+      { path := s!"{resources}/{openApiResource b}", content := document.pretty ++ "\n" },
+      { path := s!"{test}/api/app/Application.java", content := javaFile digest b.package ".api.app" (applicationClass b) applicationImports },
+      { path := s!"{test}/{testClasses.getD 0 "ApiTest"}.java", content := apiTest (apiTestClass b (testClasses.getD 0 "ApiTest")) },
+      { path := s!"{test}/{testClasses.getD 1 "ApiRunnerTest"}.java", content := apiTest (apiRunnerTestClass b a names (testClasses.getD 1 "ApiRunnerTest")) },
+      { path := s!"{test}/{testClasses.getD 2 "ApiPropertiesTest"}.java", content := apiTest (apiPropertiesTestClass b (testClasses.getD 2 "ApiPropertiesTest")) },
+      { path := s!"{fixtures}/api/{b.package}.json", content := jsonFile digest (apiFixtures flows a allRuns) }]
+    for (o, runner) in a.ops.zip names.runners do
+      files := files ++ [{ path := s!"{main}/api/{runner}.java", content := javaFile digest b.package ".api" (← runnerInterface b nm o runner) }]
+    if !(suppliedOps flows a).isEmpty then
+      let cls := testClasses.getD 3 "ApiSuppliedTest"
+      files := files ++ [{ path := s!"{test}/{cls}.java", content := apiTest (apiSuppliedTestClass b nm flows a (givenFns nm emitted) cls) }]
   if !nm.scalars.isEmpty then
     files := files ++ [{ path := s!"{fixtures}/scalars.json", content := jsonFile digest (scalarFixtures nm.scalars) },
       { path := s!"{test}/ScalarsTest.java", content := ownSource digest b.package scalarsTestSource }]
