@@ -731,6 +731,10 @@ These are refused, each with the name in the message:
 - A `bodies` entry for a node the flows don't have, or for one the generator writes itself, and two entries whose
   names differ only in case.
 
+A binding names its language, and the generator for that language writes the package. Python has one. JavaScript,
+Java and Rust are named and have none yet, so a binding that names one is refused. [Emit a flow in another
+language](docs/emit-a-language.md) says how one is added.
+
 `flow directions` prints the rows, the interfaces each language's library answers, and the words of `supplied`.
 `examples/bindings/rows.json` is that output, and `tools/test_directions.py` holds it to the vocabularies.
 
