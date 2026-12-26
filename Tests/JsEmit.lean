@@ -1,6 +1,7 @@
 import Tests.Harness
 import Tests.Review
 import Tests.Emit
+import Tests.EmitRest
 import Emit
 open Tests Flow
 
@@ -123,9 +124,27 @@ def runScalars : IO Unit := do
     (has (contentOf files "src/short.js") "$.and(false, provided.shapesEven(input.x))")
   check "an interface with no default has no answer" (has (contentOf files "src/provided.js") "throw new $.NoAnswer(\"shapes.weight\", [name]);")
 
+def jsFn (op : Flow.Op) (ts : List Flow.Ty) : Option String :=
+  (Emit.Js.Op.js op ts).map (fun
+    | .fn name => name
+    | .classed _ name => name
+    | .rounding name => name)
+
+def runOps : IO Unit := do
+  -- An operation with no JavaScript for any of its types is named. One with JavaScript for some is named with the rest.
+  let without := Flow.Op.all.flatMap (fun op =>
+    let all := Tests.EmitRest.acceptedBy op
+    let lacking := all.filter (fun ts => (jsFn op ts).isNone)
+    if lacking.isEmpty then [] else if lacking.length == all.length then [op.name]
+    else lacking.map (fun ts => s!"{op.name} ({", ".intercalate (ts.map Flow.Ty.show)})"))
+  expectEq "every operation has a row in JavaScript's table" without []
+  let named := (Flow.Op.all.flatMap (fun op => (Tests.EmitRest.acceptedBy op).filterMap (jsFn op))).eraseDups
+  expectEq "and each row names a function the runtime has" (named.filter (fun name => !has Emit.Js.runtimeModule s!"export function {name}(")) []
+
 def run : IO Unit := do
   runEcho
   runNames
   runScalars
+  runOps
 
 end Tests.JsEmit

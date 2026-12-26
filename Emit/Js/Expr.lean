@@ -59,6 +59,12 @@ def armsList : Arms → List (String × String × Expr)
   | .nil => []
   | .cons tag x body rest => (tag, x, body) :: armsList rest
 
+/-- The ways to round, each with what it carries, which is nothing. -/
+def roundingCases : List (String × Ty) :=
+  match Ty.rounding with
+  | .union cs => cs.toList
+  | _ => []
+
 mutual
 /-- `e`, whose type is `t`, as JavaScript. -/
 partial def compile (ctx : Ctx) (t : Ty) (e : Expr) : C String := do
@@ -246,6 +252,9 @@ partial def compile (ctx : Ctx) (t : Ty) (e : Expr) : C String := do
         | .record fs => (classOf (← get).hint fs : M String)
         | _ => unsupported s!"the operation {op.name}, which makes no record"
       pure s!"$.{name}({", ".intercalate ([s!"T.{cls}"] ++ cs)})"
+    | some (.rounding name) => do
+      let modes ← roundingCases.mapM (fun (c, ct) => do pure s!"{c}: T.{← (caseClass c ct : M String)}")
+      pure ("$." ++ name ++ "({ " ++ ", ".intercalate modes ++ " }, " ++ ", ".intercalate cs ++ ")")
     | none => unsupported s!"the operation {op.name} on ({", ".intercalate (ts.map Ty.show)})"
   | .provided name params _ args => do
     let cs ← compileAll ctx ((params.toList.map (·.2)).zip (exprsList args))

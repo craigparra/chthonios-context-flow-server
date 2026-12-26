@@ -146,7 +146,8 @@ export function compare(a, b) {
     if (a === b) return Object.is(a, -0) ? -1 : 1;
     return a < b ? -1 : 1;
   }
-  return a.compare(b);
+  // A value with no order of its own is left where it is.
+  return a !== null && typeof a === "object" && typeof a.compare === "function" ? a.compare(b) : 0;
 }
 
 export function lt(a, b) {

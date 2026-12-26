@@ -1,0 +1,12 @@
+{"interface": "zone.to_local",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "672086c54908b0d6c341a935014b875e078612fcdd3385e9d402f1e8a872d8b4",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "cases":
+ [{"name": "boundary-0", "in": {"zone": "", "at": "1970-01-01T00:00:00Z"}},
+  {"name": "boundary-1",
+   "in": {"zone": "", "at": "1970-01-01T00:00:00.000000001Z"}},
+  {"name": "boundary-2",
+   "in": {"zone": "", "at": "1969-12-31T23:59:59.999999999Z"}}]}

@@ -152,7 +152,7 @@
    "path": "src/loop.js"},
   {"sha256": "80742ed626aacb94087b7d31efc3145068a4cf5fab854c37bb4d71e1977144e4",
    "path": "src/provided.js"},
-  {"sha256": "f14e1070fdba4add9c3d4efd887d7948f401ab117b2bd949b0b4883973b92e87",
+  {"sha256": "36555ca0d3f31c26560251cac2391253adff871f5cb468a78114ce6a3e22029a",
    "path": "src/runtime.js"},
   {"sha256": "d2d0ed4b180cc045cfeba7d27a03c937f3b59658cf87eaa988507e670b491763",
    "path": "src/short.js"},
