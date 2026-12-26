@@ -10,5 +10,15 @@ publish = false
 name = "order"
 path = "src/lib.rs"
 
+[[bin]]
+name = "order-total"
+path = "src/bin/order-total.rs"
+required-features = ["cli"]
+
+[features]
+default = ["cli"]
+cli = ["dep:clap"]
+
 [dependencies]
+clap = { version = "=4.6.10", optional = true, default-features = false, features = ["error-context", "help", "std", "usage"] }
 num-bigint = "=0.5.1"

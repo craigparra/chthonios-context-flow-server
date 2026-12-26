@@ -1,0 +1,1446 @@
+{"generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "0cbf35bee7964080b5b38ed1e8b21d11940bd3307a1c3ce0260b09f0ef81f90a",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "flow": "loan-approval",
+ "command": "loan-approval",
+ "cases":
+ [{"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-0-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-0-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":1,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-1-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-1-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=1",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":255,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-2-json",
+   "json":
+   {"value":
+    {"reasons": [{"tag": "FigureNotPossible"}, {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-2-switches",
+   "json":
+   {"value":
+    {"reasons": [{"tag": "FigureNotPossible"}, {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=255",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":1,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-3-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "HasDefault"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-3-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "HasDefault"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=1",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":255,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-4-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "HasDefault"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-4-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "HasDefault"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=255",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"1\",\"repayment\":\"0\"}",
+   "name": "boundary-5-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-5-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=1",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"-1\",\"repayment\":\"0\"}",
+   "name": "boundary-6-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-6-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=-1",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0.5\",\"repayment\":\"0\"}",
+   "name": "boundary-7-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-7-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0.5",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"-0.5\",\"repayment\":\"0\"}",
+   "name": "boundary-8-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-8-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=-0.5",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"2.50\",\"repayment\":\"0\"}",
+   "name": "boundary-9-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-9-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=2.50",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0.01\",\"repayment\":\"0\"}",
+   "name": "boundary-10-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-10-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0.01",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0.00\",\"repayment\":\"0\"}",
+   "name": "boundary-11-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-11-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0.00",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"1\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-12-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-12-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=1",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"-1\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-13-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-13-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=-1",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0.5\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-14-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-14-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0.5",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"-0.5\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-15-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-15-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=-0.5",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"2.50\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-16-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-16-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=2.50",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0.01\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-17-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-17-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0.01",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0.00\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-18-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-18-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0.00",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"1\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-19-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-19-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=1",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"-1\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-20-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-20-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=-1",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0.5\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-21-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-21-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=0.5",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"-0.5\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-22-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-22-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=-0.5",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"2.50\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-23-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-23-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=2.50",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0.01\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-24-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-24-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=0.01",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0.00\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-25-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-25-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=0.00",
+    "--amount=0",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"1\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-26-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-26-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=1",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"-1\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-27-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-27-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=-1",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0.5\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-28-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-28-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=0.5",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"-0.5\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-29-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-29-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=-0.5",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"2.50\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-30-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-30-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=2.50",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0.01\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-31-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-31-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=0.01",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0.00\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0\"}",
+   "name": "boundary-32-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-32-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=0.00",
+    "--repayment=0"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"1\"}",
+   "name": "boundary-33-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-33-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=1"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"-1\"}",
+   "name": "boundary-34-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-34-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=-1"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0.5\"}",
+   "name": "boundary-35-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-35-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=0.5"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"-0.5\"}",
+   "name": "boundary-36-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-36-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=-0.5"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"2.50\"}",
+   "name": "boundary-37-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-37-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=2.50"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0.01\"}",
+   "name": "boundary-38-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-38-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=0.01"]},
+  {"stdin":
+   "{\"age\":0,\"amount\":\"0\",\"commitments\":\"0\",\"defaults\":0,\"expenses\":\"0\",\"income\":\"0\",\"repayment\":\"0.00\"}",
+   "name": "boundary-39-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-39-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=0",
+    "--defaults=0",
+    "--income=0",
+    "--expenses=0",
+    "--commitments=0",
+    "--amount=0",
+    "--repayment=0.00"]},
+  {"stdin":
+   "{\"age\":255,\"amount\":\"0.00\",\"commitments\":\"0.00\",\"defaults\":255,\"expenses\":\"0.00\",\"income\":\"0.00\",\"repayment\":\"0.00\"}",
+   "name": "boundary-40-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "HasDefault"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-40-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "HasDefault"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=255",
+    "--defaults=255",
+    "--income=0.00",
+    "--expenses=0.00",
+    "--commitments=0.00",
+    "--amount=0.00",
+    "--repayment=0.00"]},
+  {"stdin":
+   "{\"age\":34,\"amount\":\"25000\",\"commitments\":\"650.00\",\"defaults\":0,\"expenses\":\"2400.00\",\"income\":\"6200.00\",\"repayment\":\"510.00\"}",
+   "name": "boundary-41-json",
+   "json":
+   {"value": {"spare": "2640.00", "repayment": "510.00", "amount": "25000"},
+    "ended": "approve",
+    "case": "Approved"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-41-switches",
+   "json":
+   {"value": {"spare": "2640.00", "repayment": "510.00", "amount": "25000"},
+    "ended": "approve",
+    "case": "Approved"},
+   "exit": 0,
+   "args":
+   ["--age=34",
+    "--defaults=0",
+    "--income=6200.00",
+    "--expenses=2400.00",
+    "--commitments=650.00",
+    "--amount=25000",
+    "--repayment=510.00"]},
+  {"stdin":
+   "{\"age\":18,\"amount\":\"50000\",\"commitments\":\"650.00\",\"defaults\":0,\"expenses\":\"4230.00\",\"income\":\"6200.00\",\"repayment\":\"1020.00\"}",
+   "name": "boundary-42-json",
+   "json":
+   {"value": {"spare": "300.00", "repayment": "1020.00", "amount": "50000"},
+    "ended": "approve",
+    "case": "Approved"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-42-switches",
+   "json":
+   {"value": {"spare": "300.00", "repayment": "1020.00", "amount": "50000"},
+    "ended": "approve",
+    "case": "Approved"},
+   "exit": 0,
+   "args":
+   ["--age=18",
+    "--defaults=0",
+    "--income=6200.00",
+    "--expenses=4230.00",
+    "--commitments=650.00",
+    "--amount=50000",
+    "--repayment=1020.00"]},
+  {"stdin":
+   "{\"age\":34,\"amount\":\"50000.01\",\"commitments\":\"650.00\",\"defaults\":0,\"expenses\":\"2400.00\",\"income\":\"6200.00\",\"repayment\":\"1020.00\"}",
+   "name": "boundary-43-json",
+   "json":
+   {"input": {"spare": "2130.00", "repayment": "1020.00", "amount": "50000.01"},
+    "handedOff": "credit-officer"},
+   "exit": 4,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-43-switches",
+   "json":
+   {"input": {"spare": "2130.00", "repayment": "1020.00", "amount": "50000.01"},
+    "handedOff": "credit-officer"},
+   "exit": 4,
+   "args":
+   ["--age=34",
+    "--defaults=0",
+    "--income=6200.00",
+    "--expenses=2400.00",
+    "--commitments=650.00",
+    "--amount=50000.01",
+    "--repayment=1020.00"]},
+  {"stdin":
+   "{\"age\":34,\"amount\":\"25000\",\"commitments\":\"650.00\",\"defaults\":0,\"expenses\":\"4740.01\",\"income\":\"6200.00\",\"repayment\":\"510.00\"}",
+   "name": "boundary-44-json",
+   "json":
+   {"value": {"reasons": [{"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-44-switches",
+   "json":
+   {"value": {"reasons": [{"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=34",
+    "--defaults=0",
+    "--income=6200.00",
+    "--expenses=4740.01",
+    "--commitments=650.00",
+    "--amount=25000",
+    "--repayment=510.00"]},
+  {"stdin":
+   "{\"age\":17,\"amount\":\"0\",\"commitments\":\"650.00\",\"defaults\":2,\"expenses\":\"6000.00\",\"income\":\"6200.00\",\"repayment\":\"510.00\"}",
+   "name": "boundary-45-json",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "HasDefault"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args": ["--json"]},
+  {"stdin": null,
+   "name": "boundary-45-switches",
+   "json":
+   {"value":
+    {"reasons":
+     [{"tag": "UnderAge"},
+      {"tag": "HasDefault"},
+      {"tag": "FigureNotPossible"},
+      {"tag": "TooLittleToSpare"}]},
+    "ended": "assess",
+    "case": "Declined"},
+   "exit": 0,
+   "args":
+   ["--age=17",
+    "--defaults=2",
+    "--income=6200.00",
+    "--expenses=6000.00",
+    "--commitments=650.00",
+    "--amount=0",
+    "--repayment=510.00"]}]}

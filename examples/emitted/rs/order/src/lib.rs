@@ -2,6 +2,8 @@
 //! order: the flow order-total as a Rust library.
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "cli")]
+pub mod cli;
 pub mod codec;
 pub mod exports;
 /// A module for each flow.

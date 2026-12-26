@@ -1,9 +1,10 @@
-# Emit a flow as a Rust library
+# Emit a flow as a Rust package
 
 `flow emit` writes a Rust package when its binding's profile names `flow-bind-rs:rust-2021`. The generator is
 `Emit/Rs/`. Read [Emit a flow in another language](emit-a-language.md) first: it gives the rule every generator keeps.
 
-A Rust package is a library. A binding of Rust with `interfaces`, a `command` or an `api` is refused.
+A Rust package is a library. A binding that names a command adds [a command](#a-command) over it. A binding of Rust
+with an API is refused.
 
 ## Emit and test
 
@@ -178,6 +179,72 @@ stream ends, whatever the size, so a caller that inflates bytes it doesn't trust
 - Before a zone's first rule, the answer is the zone's local mean time, as the zone's data gives it. Noon on 1 July
   1800 in `America/New_York` is `1800-07-01T16:56:02Z`.
 - A zone the crate doesn't have gives none, and so does a local time that the clocks skip.
+
+## A command
+
+A profile that takes `flow-bind-rs:clap` for `command` lets its binding name commands. Each command is a binary of
+the package, a function in the library's module `cli`, and a file of cases.
+
+| Path | Holds |
+|---|---|
+| `src/cli.rs` | A function for each command, named after it: `cli::fading_echo` for `fading-echo` |
+| `src/bin/<command>.rs` | The binary. It calls the command's function and exits with its code |
+| `tests/cli.rs` | The command's tests |
+| `tests/fixtures/cli/<command>.json` | Lean's cases: the arguments, standard input, the exit code and what is written |
+
+A command's function takes the arguments without the program's name, and standard input, output and error. It gives
+the exit code. It exits nothing and reads no environment, so a test calls it in its own process.
+
+```rust
+pub fn fading_echo<I, T>(args: I, stdin: &mut dyn Read, stdout: &mut dyn Write, stderr: &mut dyn Write) -> i32
+```
+
+The command reads its arguments as [Python's command](../README.md#an-interface) does: a switch for each field,
+`--json` and `--input FILE` for the whole input as JSON, and the content field's text after the switches or on
+standard input. A switch given twice takes the last value. The exit codes are the same:
+
+| Code | Means |
+|---|---|
+| 0 | The flow ended, or handed off quietly. A quiet handoff writes nothing |
+| 1 | The flow ended in a case the binding lists under `fails`, or the result couldn't be written |
+| 2 | The arguments are wrong. clap writes the message |
+| 3 | The input isn't the flow's input: not UTF-8, not JSON, or of another type |
+| 4 | The run rests without ending |
+| 5 | The run reached a body that isn't written. The message names the node |
+| 141 | Nobody reads the output |
+
+The help is clap's, so its text differs from Python's. clap's `--version` is off.
+
+A command runs with `Context::standard()`. Where the package has an interface with no default, the command gives it
+no answer, and a run that calls it rests with code 4.
+
+Run the echo's command in the image:
+
+```sh
+. tools/lang-images.env
+docker run --rm -v flow-cargo-rs:/usr/local/cargo/registry -v flow-target-rs:/target \
+  -e CARGO_TARGET_DIR=/target/fading-echo -v "$PWD/examples/emitted/rs/fading-echo":/package:ro "$RS_IMAGE" \
+  sh -c "rm -rf /work && cp -r /package /work && cd /work && cargo run --quiet --bin fading-echo -- --separator ', ' 'hello there world'"
+```
+
+It prints:
+
+```text
+hello there world, hello there, hello
+```
+
+### Features
+
+clap is behind the package's feature `cli`. The feature is on by default when the binding names a command. Build the
+library alone with `cargo build --lib --no-default-features`: it then builds no clap and no binary.
+
+clap is built with its features `error-context`, `help`, `std` and `usage` only, so it writes no colour.
+
+### A binary and no Cargo.lock
+
+A package has no `Cargo.lock`, and a binary built from it takes whatever versions Cargo chooses that day for the crates
+clap depends on. Two builds of one package can then hold different code. Whoever ships the binary commits a
+`Cargo.lock` beside their own build, or builds with `cargo build --locked` from one they keep.
 
 ## What a reader may edit
 

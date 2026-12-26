@@ -78,8 +78,8 @@ def runPackage : IO Unit := do
   check "no file of the echo is made once" (files.all (fun f => !f.once && !Emit.Rs.isBody f.path))
   let cargo := text files "Cargo.toml"
   check "Cargo.toml names the package and its library" (has cargo "name = \"fading-echo\"" && has cargo "name = \"fading_echo\"")
-  check "and num-bigint with its exact version, and no other crate"
-    (has cargo "[dependencies]\nnum-bigint = \"=0.5.1\"\n" && !has cargo "regex" && !has cargo "serde")
+  check "and num-bigint with its exact version, and no crate that answers an interface"
+    (has cargo "\nnum-bigint = \"=0.5.1\"\n" && !has cargo "regex" && !has cargo "serde")
   let sources := files.filter (fun f => f.path.startsWith "src/")
   check "the library forbids unsafe code" (has (text files "src/lib.rs") "#![forbid(unsafe_code)]")
   check "and holds none, and nothing that panics"
@@ -95,11 +95,6 @@ def runPackage : IO Unit := do
       && has (text files "src/exports.rs") "impl EchoInput for types::SplitTextInput {"
       && has (text files "src/exports.rs") "impl EchoInput for types::FadeInput {")
   golden "fading-echo" files
-  let echo ← flowsOf "examples/fading-echo.json"
-  let bound := (Emit.Binding.read "x" (some (← readFile "examples/bindings/rs/fading-echo.json"))).toOption.getD { package := "x" }
-  expectError "a binding of Rust with a command is refused until Rust has one"
-    ((Emit.Rs.package (← readFile "examples/fading-echo.json") echo "echo-text"
-      { bound with interfaces := [{ kind := "command", name := "echo", operations := [] }] } "sound").map (·.length)) ["no command or API"]
   for (name, source) in Emit.Rs.runtimeSources do
     expectEq s!"the generator holds Emit/Rs/runtime/{name} as it is. Build Emit.Rs.Runtime again after a change to it"
       (source == (← IO.FS.readFile s!"Emit/Rs/runtime/{name}")) true

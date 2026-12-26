@@ -3,7 +3,7 @@
  "flow": "json",
  "package": "shapes",
  "profile": {
-  "name": "rust-library",
+  "name": "rust-interfaces",
   "language": {
    "term": "flow-bind-rs:rust-2021",
    "slot": "language",
@@ -38,6 +38,13 @@
    "mode": "determined",
    "label": "cargo test",
    "comment": "The tests are written for Cargo's own test runner. They read their fixtures with the package's own reader of JSON, so no crate is added to run them."
+  },
+  "command": {
+   "term": "flow-bind-rs:clap",
+   "slot": "command",
+   "mode": "determined",
+   "label": "clap",
+   "comment": "A command line is built with the builder of the crate clap, version 4.6.10, and is a binary of the package. Each field of the flow's input is a switch, plain text follows the switches or arrives on standard input, and the exit code says how the run rested. The crate is behind the package's feature cli, which is on unless whoever builds the package turns it off, so the library can be built without it."
   }
  },
  "bodies": {
@@ -50,5 +57,19 @@
     "comment": "Text that is hard to carry: a \"quote\", a \\ backslash, three quotes \"\"\" in a row,\na second line, é ☃ 😀,\tand a tab."
    }
   ]
- }
+ },
+ "interfaces": [
+  {
+   "kind": "command",
+   "name": "deep",
+   "operations": [
+    {
+     "flow": "deep",
+     "fails": [
+      "Stop"
+     ]
+    }
+   ]
+  }
+ ]
 }

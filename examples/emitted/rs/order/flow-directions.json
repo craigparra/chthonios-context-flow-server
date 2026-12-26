@@ -1,10 +1,10 @@
 {"provided": [],
- "profile": "rust-library",
+ "profile": "rust-interfaces",
  "generated":
  {"note": "Change the flow or the binding, and emit again.",
   "graph": "8089da4b40800a8f7f9da3a50a92ba43243ca4d549e593b825accf4c14d32678",
   "generator": "0.3.0",
   "by": "flow emit"},
- "digest": "d56213cf82dfc2ccf5125327548d1030fef62437c41c0fc081bc23ee37669292",
+ "digest": "21cffcdc70eeb92c63e0ee0fd48384dcfbaf444baa0f591e2e6929dc80bec156",
  "bodies": [],
  "binding": "order-rust"}

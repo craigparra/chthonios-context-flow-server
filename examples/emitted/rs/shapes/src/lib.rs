@@ -3,6 +3,8 @@
 #![forbid(unsafe_code)]
 
 pub mod bodies;
+#[cfg(feature = "cli")]
+pub mod cli;
 pub mod codec;
 /// A module for each flow.
 pub mod flows {
