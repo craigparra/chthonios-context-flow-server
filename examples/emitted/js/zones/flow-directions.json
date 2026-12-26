@@ -1,0 +1,10 @@
+{"provided": [],
+ "profile": "javascript-library",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "30ca458fd0635c48d26cf8b2d0dc4d22c00963025b336fbb2b638fbce378d187",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "digest": "21c35d7bacfaabeb340eeb28c9d8bab80d8e075982b7a0346a2c3875b9d3c003",
+ "bodies": [],
+ "binding": "zones-javascript"}

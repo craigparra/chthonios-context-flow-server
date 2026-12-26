@@ -22,6 +22,8 @@ import Tests.OpenApi
 import Tests.Api
 import Tests.JavaVocabulary
 import Tests.JavaEmit
+import Tests.JsVocabulary
+import Tests.JsEmit
 open Tests
 
 unsafe def main : IO UInt32 := do
@@ -75,4 +77,6 @@ unsafe def main : IO UInt32 := do
   Tests.Api.run
   Tests.JavaVocabulary.run
   Tests.JavaEmit.run
+  Tests.JsVocabulary.run
+  Tests.JsEmit.run
   finish

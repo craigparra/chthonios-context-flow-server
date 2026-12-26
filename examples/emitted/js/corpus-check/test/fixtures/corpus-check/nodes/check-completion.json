@@ -1,0 +1,148 @@
+{"node": "check-completion",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "35cdc2471cc9da429fac8983e6d07fec99d4077b67a63eb9eb16d7201779a1fb",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "flow": "corpus-check",
+ "cut": false,
+ "cases":
+ [{"why": "boundary",
+   "out": {"value": {"name": "-final"}, "tag": "Summarise"},
+   "next": {"node": "summarise-check", "input": {"name": "-final"}},
+   "name": "boundary-0",
+   "in": {"results": [], "from": {"items": [], "check": ""}},
+   "edge": "summarise"},
+  {"why": "boundary",
+   "out": {"value": {"name": "a-final"}, "tag": "Summarise"},
+   "next": {"node": "summarise-check", "input": {"name": "a-final"}},
+   "name": "boundary-1",
+   "in": {"results": [], "from": {"items": [], "check": "a"}},
+   "edge": "summarise"},
+  {"why": "boundary",
+   "out": {"value": {"name": "é ☃-final"}, "tag": "Summarise"},
+   "next": {"node": "summarise-check", "input": {"name": "é ☃-final"}},
+   "name": "boundary-2",
+   "in": {"results": [], "from": {"items": [], "check": "é ☃"}},
+   "edge": "summarise"},
+  {"why": "boundary",
+   "out":
+   {"value": {"name": "one-final-finaltwo-finalthree-final"},
+    "tag": "Summarise"},
+   "next":
+   {"node": "summarise-check",
+    "input": {"name": "one-final-finaltwo-finalthree-final"}},
+   "name": "boundary-3",
+   "in":
+   {"results": [],
+    "from": {"items": [], "check": "one-final-finaltwo-finalthree"}},
+   "edge": "summarise"},
+  {"why": "boundary",
+   "out": {"value": {"name": "-final"}, "tag": "Summarise"},
+   "next": {"node": "summarise-check", "input": {"name": "-final"}},
+   "name": "boundary-4",
+   "in":
+   {"results": [],
+    "from": {"items": [{"value": {"id": ""}, "tag": "Claim"}], "check": ""}},
+   "edge": "summarise"},
+  {"why": "boundary",
+   "out": {"value": {"name": "-final"}, "tag": "Summarise"},
+   "next": {"node": "summarise-check", "input": {"name": "-final"}},
+   "name": "boundary-5",
+   "in":
+   {"results": [],
+    "from":
+    {"items":
+     [{"value": {"id": ""}, "tag": "Claim"},
+      {"value": {"id": ""}, "tag": "Unit"},
+      {"value": {"id": "a"}, "tag": "Claim"}],
+     "check": ""}},
+   "edge": "summarise"},
+  {"why": "boundary",
+   "out": {"value": {"name": "-final"}, "tag": "Summarise"},
+   "next": {"node": "summarise-check", "input": {"name": "-final"}},
+   "name": "boundary-6",
+   "in":
+   {"results": [],
+    "from":
+    {"items":
+     [{"value": {"id": "é ☃"}, "tag": "Claim"},
+      {"value": {"id": "one-final-finaltwo-finalthree"}, "tag": "Claim"},
+      {"value": {"id": "a"}, "tag": "Unit"},
+      {"value": {"id": "é ☃"}, "tag": "Unit"},
+      {"value": {"id": "one-final-finaltwo-finalthree"}, "tag": "Unit"}],
+     "check": ""}},
+   "edge": "summarise"},
+  {"why": "boundary",
+   "out":
+   {"value": {"name": "one-final-finaltwo-finalthree-final"},
+    "tag": "Summarise"},
+   "next":
+   {"node": "summarise-check",
+    "input": {"name": "one-final-finaltwo-finalthree-final"}},
+   "name": "boundary-7",
+   "in":
+   {"results": [],
+    "from":
+    {"items":
+     [{"value": {"id": "é ☃"}, "tag": "Claim"},
+      {"value": {"id": "one-final-finaltwo-finalthree"}, "tag": "Claim"},
+      {"value": {"id": "a"}, "tag": "Unit"},
+      {"value": {"id": "é ☃"}, "tag": "Unit"},
+      {"value": {"id": "one-final-finaltwo-finalthree"}, "tag": "Unit"}],
+     "check": "one-final-finaltwo-finalthree"}},
+   "edge": "summarise"},
+  {"why": "boundary",
+   "out": {"tag": "Wait"},
+   "next": null,
+   "name": "boundary-8",
+   "in": {"results": [null], "from": {"items": [], "check": ""}},
+   "edge": null},
+  {"why": "boundary",
+   "out": {"tag": "Wait"},
+   "next": null,
+   "name": "boundary-9",
+   "in":
+   {"results":
+    [null,
+     {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+     {"value": {"reason": ""}, "tag": "Failed"}],
+    "from": {"items": [], "check": ""}},
+   "edge": null},
+  {"why": "boundary",
+   "out": {"value": {"name": "-final"}, "tag": "Summarise"},
+   "next": {"node": "summarise-check", "input": {"name": "-final"}},
+   "name": "boundary-10",
+   "in":
+   {"results":
+    [{"value": {"verdict": {"tag": "Failed"}}, "tag": "Judged"},
+     {"value": {"verdict": {"tag": "Unsure"}}, "tag": "Judged"},
+     {"value": {"reason": "a"}, "tag": "Failed"},
+     {"value": {"reason": "é ☃"}, "tag": "Failed"},
+     {"value": {"reason": "one-final-finaltwo-finalthree"}, "tag": "Failed"}],
+    "from": {"items": [], "check": ""}},
+   "edge": "summarise"},
+  {"why": "boundary",
+   "out":
+   {"value": {"name": "one-final-finaltwo-finalthree-final"},
+    "tag": "Summarise"},
+   "next":
+   {"node": "summarise-check",
+    "input": {"name": "one-final-finaltwo-finalthree-final"}},
+   "name": "boundary-11",
+   "in":
+   {"results":
+    [{"value": {"verdict": {"tag": "Failed"}}, "tag": "Judged"},
+     {"value": {"verdict": {"tag": "Unsure"}}, "tag": "Judged"},
+     {"value": {"reason": "a"}, "tag": "Failed"},
+     {"value": {"reason": "é ☃"}, "tag": "Failed"},
+     {"value": {"reason": "one-final-finaltwo-finalthree"}, "tag": "Failed"}],
+    "from":
+    {"items":
+     [{"value": {"id": "é ☃"}, "tag": "Claim"},
+      {"value": {"id": "one-final-finaltwo-finalthree"}, "tag": "Claim"},
+      {"value": {"id": "a"}, "tag": "Unit"},
+      {"value": {"id": "é ☃"}, "tag": "Unit"},
+      {"value": {"id": "one-final-finaltwo-finalthree"}, "tag": "Unit"}],
+     "check": "one-final-finaltwo-finalthree"}},
+   "edge": "summarise"}]}

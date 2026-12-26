@@ -1,0 +1,141 @@
+{"provided":
+ {"shapes.weight":
+  [{"out": 1, "in": {"name": "a"}},
+   {"out": 1, "in": {"name": "onepng$png$twopng$three"}},
+   {"out": 1, "in": {"name": "a.png"}},
+   {"out": 1, "in": {"name": "q2"}},
+   {"out": 0, "in": {"name": "p4"}}],
+  "regex.matches":
+  [{"out": true, "in": {"text": "a", "pattern": "png$"}},
+   {"out": true, "in": {"text": "a", "pattern": "^a"}},
+   {"out": false, "in": {"text": "é ☃", "pattern": "png$"}},
+   {"out": true, "in": {"text": "onepng$png$twopng$three", "pattern": "png$"}},
+   {"out": true, "in": {"text": "onepng$png$twopng$three", "pattern": "^a"}},
+   {"out": false, "in": {"text": "onepng$png$twopng$three", "pattern": "^p"}},
+   {"out": true, "in": {"text": "a.png", "pattern": "png$"}},
+   {"out": true, "in": {"text": "a.png", "pattern": "^a"}},
+   {"out": false, "in": {"text": "p1", "pattern": "^p"}},
+   {"out": true, "in": {"text": "q2", "pattern": "^p"}},
+   {"out": false, "in": {"text": "p3", "pattern": "^p"}},
+   {"out": true, "in": {"text": "p4", "pattern": "^p"}},
+   {"out": false, "in": {"text": "b", "pattern": "png$"}}]},
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "b68bb01ee9813bf0f74addb1b516fbd035c6284c43908493e340bec0fb727226",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "flow": "called",
+ "cut": false,
+ "cases":
+ [{"rest": {"ended": "look", "case": "Skipped"},
+   "name": "boundary-0",
+   "in": {"parts": [], "name": ""},
+   "answers": {}},
+  {"rest":
+   {"unanswered": "image", "input": {"weight": 1, "parts": [], "name": "a"}},
+   "name": "boundary-1",
+   "in": {"parts": [], "name": "a"},
+   "answers": {}},
+  {"rest": {"input": {"name": "é ☃"}, "handedOff": "other"},
+   "name": "boundary-2",
+   "in": {"parts": [], "name": "é ☃"},
+   "answers": {}},
+  {"rest":
+   {"unanswered": "image",
+    "input": {"weight": 1, "parts": [], "name": "onepng$png$twopng$three"}},
+   "name": "boundary-3",
+   "in": {"parts": [], "name": "onepng$png$twopng$three"},
+   "answers": {}},
+  {"rest": {"ended": "look", "case": "Skipped"},
+   "name": "boundary-4",
+   "in": {"parts": [""], "name": ""},
+   "answers": {}},
+  {"rest": {"ended": "look", "case": "Skipped"},
+   "name": "boundary-5",
+   "in": {"parts": ["", "a", "é ☃"], "name": ""},
+   "answers": {}},
+  {"rest": {"ended": "look", "case": "Skipped"},
+   "name": "boundary-6",
+   "in": {"parts": ["onepng$png$twopng$three"], "name": ""},
+   "answers": {}},
+  {"rest":
+   {"unanswered": "image",
+    "input":
+    {"weight": 1,
+     "parts": ["onepng$png$twopng$three"],
+     "name": "onepng$png$twopng$three"}},
+   "name": "boundary-7",
+   "in":
+   {"parts": ["onepng$png$twopng$three"], "name": "onepng$png$twopng$three"},
+   "answers": {}},
+  {"rest":
+   {"unanswered": "image",
+    "input": {"weight": 1, "parts": ["p1", "q2", "p3", "p4"], "name": "a.png"}},
+   "name": "boundary-8",
+   "in": {"parts": ["p1", "q2", "p3", "p4"], "name": "a.png"},
+   "answers": {}},
+  {"rest": {"input": {"name": "b"}, "handedOff": "other"},
+   "name": "boundary-9",
+   "in": {"parts": [], "name": "b"},
+   "answers": {}},
+  {"rest": {"value": 0, "ended": "total", "case": "Tally"},
+   "name": "prefer-image-Named",
+   "in": {"parts": [], "name": "a"},
+   "answers":
+   {"called":
+    {"image":
+     [{"out": {"value": {"ok": true}, "tag": "Named"},
+       "in": {"weight": 1, "parts": [], "name": "a"}}]}}},
+  {"rest":
+   {"unanswered": "image", "input": {"weight": 1, "parts": [], "name": "a"}},
+   "name": "silent-image",
+   "in": {"parts": [], "name": "a"},
+   "answers": {}},
+  {"rest": {"value": 2, "ended": "total", "case": "Tally"},
+   "name": "each-each-part",
+   "in": {"parts": ["p1", "q2", "p3", "p4"], "name": "a.png"},
+   "answers":
+   {"called":
+    {"image":
+     [{"out": {"value": {"ok": true}, "tag": "Named"},
+       "in":
+       {"weight": 1, "parts": ["p1", "q2", "p3", "p4"], "name": "a.png"}}]}}},
+  {"rest": null,
+   "name": "broken-image",
+   "in": {"parts": [], "name": "a"},
+   "broken": {"node": "image", "flow": "called"},
+   "answers":
+   {"called":
+    {"image":
+     [{"out": {"value": {"ok": false}, "tag": "Named"},
+       "in": {"weight": 1, "parts": [], "name": "a"}}]}}},
+  {"rest":
+   {"unanswered": "regex.matches",
+    "node": "look",
+    "in": {"text": "a", "pattern": "png$"}},
+   "provided": {},
+   "name": "no-answers",
+   "in": {"parts": [], "name": "a"},
+   "answers": {}},
+  {"rest":
+   {"unanswered": "regex.matches",
+    "node": "image",
+    "in": {"text": "onepng$png$twopng$three", "pattern": "^p"}},
+   "provided":
+   {"shapes.weight": [{"out": 1, "in": {"name": "onepng$png$twopng$three"}}],
+    "regex.matches":
+    [{"out": true,
+      "in": {"text": "onepng$png$twopng$three", "pattern": "png$"}},
+     {"out": true,
+      "in": {"text": "onepng$png$twopng$three", "pattern": "^a"}}]},
+   "name": "one-answer-short",
+   "in":
+   {"parts": ["onepng$png$twopng$three"], "name": "onepng$png$twopng$three"},
+   "answers":
+   {"called":
+    {"image":
+     [{"out": {"value": {"ok": true}, "tag": "Named"},
+       "in":
+       {"weight": 1,
+        "parts": ["onepng$png$twopng$three"],
+        "name": "onepng$png$twopng$three"}}]}}}]}

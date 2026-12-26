@@ -1,0 +1,52 @@
+{
+ "binding": "echo-javascript",
+ "flow": "echo-text",
+ "package": "fading-echo",
+ "profile": {
+  "name": "javascript-library",
+  "language": {
+   "term": "flow-bind-js:node-22",
+   "slot": "language",
+   "mode": "determined",
+   "label": "Node 22",
+   "comment": "The package is written for Node 22 or later, as ES modules. It uses nothing that an earlier version lacks and nothing that a later one removes."
+  },
+  "component": {
+   "term": "flow-bind:library",
+   "slot": "component",
+   "mode": "determined",
+   "label": "library",
+   "comment": "The flow is emitted as a library: a package that other code imports and calls. An interface, where the binding has one, is a thin layer over it."
+  },
+  "naming": {
+   "term": "flow-bind-js:camel-case",
+   "slot": "naming",
+   "mode": "determined",
+   "label": "camel case",
+   "comment": "Functions and fields are named in camel case, classes in Pascal case and files in kebab case. A name that JavaScript won't take, or that would change what an object is, gains a trailing underscore, and two names that fall together are told apart by a number."
+  },
+  "layout": {
+   "term": "flow-bind-js:package-exports",
+   "slot": "layout",
+   "mode": "determined",
+   "label": "package exports",
+   "comment": "The package has a package.json that says its files are ES modules and lists what it exports. Its modules are in a folder named src and its tests are in a folder named test beside it."
+  },
+  "tests": {
+   "term": "flow-bind-js:node-test",
+   "slot": "tests",
+   "mode": "determined",
+   "label": "Node test runner",
+   "comment": "The tests are written for Node's own test runner and are found by its discovery. Nothing is installed to run them."
+  }
+ },
+ "exports": [
+  {
+   "name": "echo",
+   "flows": [
+    "echo-text",
+    "echo-words"
+   ]
+  }
+ ]
+}
