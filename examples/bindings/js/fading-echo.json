@@ -3,7 +3,7 @@
  "flow": "echo-text",
  "package": "fading-echo",
  "profile": {
-  "name": "javascript-library",
+  "name": "javascript-command",
   "language": {
    "term": "flow-bind-js:node-22",
    "slot": "language",
@@ -38,6 +38,13 @@
    "mode": "determined",
    "label": "Node test runner",
    "comment": "The tests are written for Node's own test runner and are found by its discovery. Nothing is installed to run them."
+  },
+  "command": {
+   "term": "flow-bind-js:parse-args",
+   "slot": "command",
+   "mode": "determined",
+   "label": "parseArgs",
+   "comment": "A command line is built with parseArgs, which Node gives in its own util module, and is installed as a bin of the package. Each field of the flow's input is a switch, plain text follows the switches or arrives on standard input, and the exit code says how the run rested. Nothing is installed to run it."
   }
  },
  "exports": [
@@ -46,6 +53,24 @@
    "flows": [
     "echo-text",
     "echo-words"
+   ]
+  }
+ ],
+ "interfaces": [
+  {
+   "kind": "command",
+   "name": "fading-echo",
+   "operations": [
+    {
+     "flow": "echo-text",
+     "content": "text",
+     "plain": {
+      "Spoken": "text"
+     },
+     "quiet": [
+      "echo-words/silent"
+     ]
+    }
    ]
   }
  ]

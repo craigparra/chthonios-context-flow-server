@@ -1,0 +1,100 @@
+{
+ "binding": "echo-javascript-hono",
+ "flow": "echo-text",
+ "package": "fading-echo-hono",
+ "profile": {
+  "name": "javascript-hono",
+  "language": {
+   "term": "flow-bind-js:node-22",
+   "slot": "language",
+   "mode": "determined",
+   "label": "Node 22",
+   "comment": "The package is written for Node 22 or later, as ES modules. It uses nothing that an earlier version lacks and nothing that a later one removes."
+  },
+  "component": {
+   "term": "flow-bind:library",
+   "slot": "component",
+   "mode": "determined",
+   "label": "library",
+   "comment": "The flow is emitted as a library: a package that other code imports and calls. An interface, where the binding has one, is a thin layer over it."
+  },
+  "naming": {
+   "term": "flow-bind-js:camel-case",
+   "slot": "naming",
+   "mode": "determined",
+   "label": "camel case",
+   "comment": "Functions and fields are named in camel case, classes in Pascal case and files in kebab case. A name that JavaScript won't take, or that would change what an object is, gains a trailing underscore, and two names that fall together are told apart by a number."
+  },
+  "layout": {
+   "term": "flow-bind-js:package-exports",
+   "slot": "layout",
+   "mode": "determined",
+   "label": "package exports",
+   "comment": "The package has a package.json that says its files are ES modules and lists what it exports. Its modules are in a folder named src and its tests are in a folder named test beside it."
+  },
+  "tests": {
+   "term": "flow-bind-js:node-test",
+   "slot": "tests",
+   "mode": "determined",
+   "label": "Node test runner",
+   "comment": "The tests are written for Node's own test runner and are found by its discovery. Nothing is installed to run them."
+  },
+  "command": {
+   "term": "flow-bind-js:parse-args",
+   "slot": "command",
+   "mode": "determined",
+   "label": "parseArgs",
+   "comment": "A command line is built with parseArgs, which Node gives in its own util module, and is installed as a bin of the package. Each field of the flow's input is a switch, plain text follows the switches or arrives on standard input, and the exit code says how the run rested. Nothing is installed to run it."
+  },
+  "api": {
+   "term": "flow-bind-js:hono",
+   "slot": "api",
+   "mode": "determined",
+   "label": "Hono",
+   "comment": "An API is a Hono application with a route for each operation, which the package exports. It needs hono 5.0.6, which the package's dependencies name exactly, and to serve it on Node, @hono/node-server 2.2.0, which is a development dependency. Its module imports nothing from Node and uses only the web's own requests and responses, so it runs on Node, Deno, Bun and Cloudflare Workers as it is. It serves the OpenAPI description the generator wrote, takes JSON, takes plain text where the binding names a content field, and its status says how the run rested. It reads each body as the bytes that were sent and gives their text to the package's own reader, so that no number is lost. Hono has to be installed to run it, and the library and the command need nothing."
+  }
+ },
+ "exports": [
+  {
+   "name": "echo",
+   "flows": [
+    "echo-text",
+    "echo-words"
+   ]
+  }
+ ],
+ "interfaces": [
+  {
+   "kind": "command",
+   "name": "fading-echo",
+   "operations": [
+    {
+     "flow": "echo-text",
+     "content": "text",
+     "plain": {
+      "Spoken": "text"
+     },
+     "quiet": [
+      "echo-words/silent"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "api",
+   "name": "Fading echo",
+   "operations": [
+    {
+     "flow": "echo-text",
+     "content": "text",
+     "plain": {
+      "Spoken": "text"
+     },
+     "quiet": [
+      "echo-words/silent"
+     ]
+    }
+   ]
+  }
+ ]
+}

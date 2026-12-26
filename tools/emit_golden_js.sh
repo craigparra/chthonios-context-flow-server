@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 # The flow file of each binding, the flow it binds, and what else `flow emit` is told.
 source_of() {
   case "$1" in
-    fading-echo) echo "examples/fading-echo.json echo-text --proofs examples/fading-echo.proofs.json" ;;
+    fading-echo|fading-echo-express|fading-echo-hono) echo "examples/fading-echo.json echo-text --proofs examples/fading-echo.proofs.json" ;;
     shapes) echo "examples/emitted/shapes.json json --allow-open" ;;
     corpus-check) echo "examples/corpus-check.json corpus-check" ;;
     ops) echo "examples/emitted/ops.json ops" ;;

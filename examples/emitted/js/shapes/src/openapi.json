@@ -1,0 +1,133 @@
+{"x-generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "b68bb01ee9813bf0f74addb1b516fbd035c6284c43908493e340bec0fb727226",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "paths":
+ {"/weigh":
+  {"post":
+   {"summary": "Runs the flow weigh.",
+    "responses":
+    {"501":
+     {"description":
+      "The flow rests where nothing answers yet. The body says where.",
+      "content": {"application/json": {"schema": {"type": "object"}}}},
+     "422":
+     {"description": "The input isn't of the flow's input type.",
+      "content":
+      {"application/json":
+       {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+     "415":
+     {"description":
+      "The request's content type isn't one the operation takes.",
+      "content":
+      {"application/json":
+       {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+     "200":
+     {"description": "The flow ended.",
+      "content":
+      {"application/json":
+       {"schema":
+        {"type": "object",
+         "required": ["ended", "case", "value"],
+         "properties":
+         {"value": {"$ref": "#/components/schemas/WeighedValue"},
+          "ended": {"const": "a"},
+          "case": {"const": "Weighed"}}}}}}},
+    "requestBody":
+    {"required": true,
+     "content":
+     {"text/plain": {"schema": {"type": "string"}},
+      "application/json":
+      {"schema": {"$ref": "#/components/schemas/AInput2"}}}},
+    "parameters":
+    [{"schema":
+      {"anyOf":
+       [{"type": "integer"},
+        {"type": "string", "pattern": "^-?[1-9][0-9]{15,}$"}]},
+      "required": true,
+      "name": "weight",
+      "in": "query",
+      "description":
+      "The input's weight, for a request of plain text. A request of JSON holds it in its body."}],
+    "operationId": "weigh"}},
+  "/deep":
+  {"post":
+   {"summary": "Runs the flow deep.",
+    "responses":
+    {"501":
+     {"description":
+      "The flow rests where nothing answers yet. The body says where.",
+      "content": {"application/json": {"schema": {"type": "object"}}}},
+     "422":
+     {"description": "The input isn't of the flow's input type.",
+      "content":
+      {"application/json":
+       {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+     "415":
+     {"description":
+      "The request's content type isn't one the operation takes.",
+      "content":
+      {"application/json":
+       {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+     "400":
+     {"description": "The flow ended in a case that means failure.",
+      "content":
+      {"application/json":
+       {"schema":
+        {"type": "object",
+         "required": ["ended", "case"],
+         "properties":
+         {"ended": {"const": "state"}, "case": {"const": "Stop"}}}}}},
+     "202":
+     {"description":
+      "The flow rests without ending: it waits, or it handed off. The body says where.",
+      "content": {"application/json": {"schema": {"type": "object"}}}}},
+    "requestBody":
+    {"required": true,
+     "content":
+     {"application/json":
+      {"schema": {"$ref": "#/components/schemas/CountInput"}}}},
+    "operationId": "deep"}}},
+ "openapi": "3.1.0",
+ "info": {"version": "0.0.0+b68bb01ee981", "title": "Shapes"},
+ "components":
+ {"schemas":
+  {"WeighedValue":
+   {"type": "object",
+    "required": ["weight"],
+    "properties":
+    {"weight":
+     {"anyOf":
+      [{"type": "integer"},
+       {"type": "string", "pattern": "^-?[1-9][0-9]{15,}$"}]}}},
+   "Problem":
+   {"type": "object",
+    "required": ["detail"],
+    "properties":
+    {"detail":
+     {"type": "array",
+      "items":
+      {"type": "object",
+       "required": ["type", "loc", "msg"],
+       "properties":
+       {"type": {"type": "string"},
+        "msg": {"type": "string"},
+        "loc": {"type": "array"}}}}}},
+   "CountInput":
+   {"type": "object",
+    "required": ["n"],
+    "properties":
+    {"n":
+     {"anyOf":
+      [{"type": "integer"},
+       {"type": "string", "pattern": "^-?[1-9][0-9]{15,}$"}]}}},
+   "AInput2":
+   {"type": "object",
+    "required": ["name", "weight"],
+    "properties":
+    {"weight":
+     {"anyOf":
+      [{"type": "integer"},
+       {"type": "string", "pattern": "^-?[1-9][0-9]{15,}$"}]},
+     "name": {"type": "string"}}}}}}
