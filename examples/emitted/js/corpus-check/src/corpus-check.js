@@ -6,7 +6,11 @@ import * as sub_checkItem from "./check-item.js";
 import { checkCorpus as body_checkCorpus } from "./bodies/corpus-check/check-corpus.js";
 import { summariseCheck as body_summariseCheck } from "./bodies/corpus-check/summarise-check.js";
 
-/** The function node check-completion of corpus-check. */
+/**
+ * The function node check-completion of corpus-check.
+ * @param {T.CheckCompletionInput} input
+ * @returns {T.CheckCompletionOutput}
+ */
 export function checkCompletion(input) {
   return (input.results.some((r) => $.equal(r, null)) ? new T.Wait() : new T.Summarise(new T.SummariseValue({ name: (input.from.check + "-final") })));
 }
@@ -163,9 +167,14 @@ export const flow = {
   ]),
 };
 
-/** Runs corpus-check from its start, check-corpus, until the run rests, and gives how it rests.
+/**
+ * Runs corpus-check from its start, check-corpus, until the run rests, and gives how it rests.
  * `given.supplied` answers for each effect and relation node, and without it the body files do. `given.provided`
- * answers each provided interface, and without it the package's own answers do, where it has them. */
+ * answers each provided interface, and without it the package's own answers do, where it has them.
+ * @param {T.CheckCorpusInput} input
+ * @param {{ supplied?: object, provided?: object }} [given]
+ * @returns {Promise<$.Rest>}
+ */
 export function run(input, given = {}) {
   return $.run(flow, input, given);
 }

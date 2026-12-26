@@ -5,7 +5,11 @@ import * as T from "./types.js";
 import { checkClaim as body_checkClaim } from "./bodies/check-item/check-claim.js";
 import { checkUnit as body_checkUnit } from "./bodies/check-item/check-unit.js";
 
-/** The function node route-item of check-item. */
+/**
+ * The function node route-item of check-item.
+ * @param {T.Item} input
+ * @returns {T.Item}
+ */
 export function routeItem(input) {
   return input;
 }
@@ -113,9 +117,14 @@ export const flow = {
   ]),
 };
 
-/** Runs check-item from its start, route-item, until the run rests, and gives how it rests.
+/**
+ * Runs check-item from its start, route-item, until the run rests, and gives how it rests.
  * `given.supplied` answers for each effect and relation node, and without it the body files do. `given.provided`
- * answers each provided interface, and without it the package's own answers do, where it has them. */
+ * answers each provided interface, and without it the package's own answers do, where it has them.
+ * @param {T.Item} input
+ * @param {{ supplied?: object, provided?: object }} [given]
+ * @returns {Promise<$.Rest>}
+ */
 export function run(input, given = {}) {
   return $.run(flow, input, given);
 }

@@ -5,8 +5,8 @@ import * as echoText_ from "./echo-text.js";
 import * as T from "./types.js";
 
 export {
-  ContractBroken, Decimal, Duration, Ended, HandedOff, Instant, Json, NoAnswer, NoEdge, PlainDate, PlainTime, Refused, Some,
-  Unanswered, UnansweredCall, Waiting,
+  ContractBroken, Decimal, Duration, Ended, HandedOff, Instant, Json, NoAnswer, NoBody, NoEdge, PlainDate, PlainTime, Refused,
+  Some, Unanswered, UnansweredCall, Waiting,
 } from "./runtime.js";
 export * from "./types.js";
 export * as codec from "./codec.js";
@@ -15,7 +15,11 @@ export * as echoWords from "./echo-words.js";
 export * as echoText from "./echo-text.js";
 
 /** Runs echo-text when given a SplitTextInput and echo-words when given a FadeInput, until the run rests.
- * Whatever else it is given goes to that flow's `run`. */
+ * Whatever else it is given goes to that flow's `run`.
+ * @param {T.SplitTextInput | T.FadeInput} input
+ * @param {{ supplied?: object, provided?: object }} [given]
+ * @returns {Promise<import("./runtime.js").Rest>}
+ */
 export function echo(input, given) {
   if (input instanceof T.SplitTextInput) return echoText_.run(input, given);
   if (input instanceof T.FadeInput) return echoWords_.run(input, given);

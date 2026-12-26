@@ -4,7 +4,11 @@ import { standard } from "./provided.js";
 import * as $ from "./runtime.js";
 import * as T from "./types.js";
 
-/** The function node count of loop. */
+/**
+ * The function node count of loop.
+ * @param {T.CountInput} input
+ * @returns {T.CountOutput}
+ */
 export function count(input) {
   return ((input.n === 0n) ? new T.Done2() : new T.More(input));
 }
@@ -56,9 +60,14 @@ export const flow = {
   ]),
 };
 
-/** Runs loop from its start, count, until the run rests, and gives how it rests.
+/**
+ * Runs loop from its start, count, until the run rests, and gives how it rests.
  * `given.supplied` answers for each effect and relation node, and without it the body files do. `given.provided`
- * answers each provided interface, and without it the package's own answers do, where it has them. */
+ * answers each provided interface, and without it the package's own answers do, where it has them.
+ * @param {T.CountInput} input
+ * @param {{ supplied?: object, provided?: object }} [given]
+ * @returns {Promise<$.Rest>}
+ */
 export function run(input, given = {}) {
   return $.run(flow, input, given);
 }

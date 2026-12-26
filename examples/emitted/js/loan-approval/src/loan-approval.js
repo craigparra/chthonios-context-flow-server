@@ -3,12 +3,37 @@ import * as codec from "./codec.js";
 import * as $ from "./runtime.js";
 import * as T from "./types.js";
 
-/** The function node assess of loan-approval. */
+/**
+ * The function node assess of loan-approval.
+ * @param {T.AssessInput} input
+ * @returns {T.AssessOutput}
+ */
 export function assess(input) {
-  return ((spare) => ((adult) => ((clean) => ((possible) => ((affordable) => ((((adult && clean) && possible) && affordable) ? new T.Eligible(new T.EligibleValue({ amount: input.amount, repayment: input.repayment, spare: spare })) : new T.Declined(new T.DeclinedValue({ reasons: [...[...[...(adult ? [] : [new T.UnderAge()]), ...(clean ? [] : [new T.HasDefault()])], ...(possible ? [] : [new T.FigureNotPossible()])], ...(affordable ? [] : [new T.TooLittleToSpare()])] }))))($.le($.Decimal.of("300"), spare)))((((($.lt($.Decimal.of("0"), input.amount) && $.lt($.Decimal.of("0"), input.repayment)) && $.le($.Decimal.of("0"), input.income)) && $.le($.Decimal.of("0"), input.expenses)) && $.le($.Decimal.of("0"), input.commitments))))(($.same(input.defaults) === 0n)))((18n <= $.same(input.age))))(input.income.sub(input.expenses).sub(input.commitments).sub(input.repayment));
+  return (() => {
+    const spare = input.income.sub(input.expenses).sub(input.commitments).sub(input.repayment);
+    return (() => {
+      const adult = (18n <= $.same(input.age));
+      return (() => {
+        const clean = ($.same(input.defaults) === 0n);
+        return (() => {
+          const possible = (((($.lt($.Decimal.of("0"), input.amount) && $.lt($.Decimal.of("0"), input.repayment)) && $.le($.Decimal.of("0"), input.income)) && $.le($.Decimal.of("0"), input.expenses)) && $.le($.Decimal.of("0"), input.commitments));
+          return (() => {
+            const affordable = $.le($.Decimal.of("300"), spare);
+            return ((((adult && clean) && possible) && affordable) ? new T.Eligible(new T.EligibleValue({ amount: input.amount, repayment: input.repayment, spare: spare })) : new T.Declined(new T.DeclinedValue({
+              reasons: [...[...[...(adult ? [] : [new T.UnderAge()]), ...(clean ? [] : [new T.HasDefault()])], ...(possible ? [] : [new T.FigureNotPossible()])], ...(affordable ? [] : [new T.TooLittleToSpare()])],
+            })));
+          })();
+        })();
+      })();
+    })();
+  })();
 }
 
-/** The function node approve of loan-approval. */
+/**
+ * The function node approve of loan-approval.
+ * @param {T.EligibleValue} input
+ * @returns {T.ApproveOutput}
+ */
 export function approve(input) {
   return new T.Approved(input);
 }
@@ -83,9 +108,14 @@ export const flow = {
   ]),
 };
 
-/** Runs loan-approval from its start, assess, until the run rests, and gives how it rests.
+/**
+ * Runs loan-approval from its start, assess, until the run rests, and gives how it rests.
  * `given.supplied` answers for each effect and relation node, and without it the body files do. `given.provided`
- * answers each provided interface, and without it the package's own answers do, where it has them. */
+ * answers each provided interface, and without it the package's own answers do, where it has them.
+ * @param {T.AssessInput} input
+ * @param {{ supplied?: object, provided?: object }} [given]
+ * @returns {Promise<$.Rest>}
+ */
 export function run(input, given = {}) {
   return $.run(flow, input, given);
 }

@@ -4,9 +4,20 @@ import * as $ from "./runtime.js";
 import * as T from "./types.js";
 import * as sub_echoWords from "./echo-words.js";
 
-/** The function node split-text of echo-text. */
+/**
+ * The function node split-text of echo-text.
+ * @param {T.SplitTextInput} input
+ * @returns {T.SplitTextOutput}
+ */
 export function splitText(input) {
-  return ((joiner) => new T.Pieces(new T.FadeInput({ joiner: joiner, separator: $.orElse(input.separator, "\n"), words: $.split(input.text, joiner) })))($.orElse(input.delimiter, " "));
+  return (() => {
+    const joiner = $.orElse(input.delimiter, " ");
+    return new T.Pieces(new T.FadeInput({
+      joiner: joiner,
+      separator: $.orElse(input.separator, "\n"),
+      words: $.split(input.text, joiner),
+    }));
+  })();
 }
 
 /** The graph of echo-text: each node, its cases, and the edges that leave on each. */
@@ -65,9 +76,14 @@ export const flow = {
   ]),
 };
 
-/** Runs echo-text from its start, split-text, until the run rests, and gives how it rests.
+/**
+ * Runs echo-text from its start, split-text, until the run rests, and gives how it rests.
  * `given.supplied` answers for each effect and relation node, and without it the body files do. `given.provided`
- * answers each provided interface, and without it the package's own answers do, where it has them. */
+ * answers each provided interface, and without it the package's own answers do, where it has them.
+ * @param {T.SplitTextInput} input
+ * @param {{ supplied?: object, provided?: object }} [given]
+ * @returns {Promise<$.Rest>}
+ */
 export function run(input, given = {}) {
   return $.run(flow, input, given);
 }

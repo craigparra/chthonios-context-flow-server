@@ -4,8 +4,12 @@ import * as T from "../../types.js";
 
 /**
  * The relation node ask-inner of ask-top. Give one of new T.Go(value),
- * or nothing when there is no answer. The function may be async.
+ * or null when there is no answer. The function may be async. Until it is written it throws $.NoBody, so that
+ * a body nobody has written is never taken for a body with no answer.
+ *
+ * @param {T.AskInput} input
+ * @returns {T.AskInnerOutput | null | Promise<T.AskInnerOutput | null>}
  */
 export function askInner(input) {
-  return undefined; // ask-inner has no body yet
+  throw new $.NoBody("ask-inner", "ask-top");
 }

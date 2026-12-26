@@ -4,9 +4,17 @@ import { standard } from "./provided.js";
 import * as $ from "./runtime.js";
 import * as T from "./types.js";
 
-/** The function node label of label-file. */
+/**
+ * The function node label of label-file.
+ * @param {T.LabelInput} input
+ * @param {ReturnType<typeof standard>} provided what answers each provided interface the node calls
+ * @returns {T.LabelOutput}
+ */
 export function label(input, provided) {
-  return new T.Labelled(new T.LabelledValue({ key: $.toHex(provided.hashSha256(input.data)), image: provided.regexMatches("[.](png|jpg)$", input.name) }));
+  return new T.Labelled(new T.LabelledValue({
+    key: $.toHex(provided.hashSha256(input.data)),
+    image: provided.regexMatches("[.](png|jpg)$", input.name),
+  }));
 }
 
 /** The graph of label-file: each node, its cases, and the edges that leave on each. */
@@ -36,9 +44,14 @@ export const flow = {
   ]),
 };
 
-/** Runs label-file from its start, label, until the run rests, and gives how it rests.
+/**
+ * Runs label-file from its start, label, until the run rests, and gives how it rests.
  * `given.supplied` answers for each effect and relation node, and without it the body files do. `given.provided`
- * answers each provided interface, and without it the package's own answers do, where it has them. */
+ * answers each provided interface, and without it the package's own answers do, where it has them.
+ * @param {T.LabelInput} input
+ * @param {{ supplied?: object, provided?: object }} [given]
+ * @returns {Promise<$.Rest>}
+ */
 export function run(input, given = {}) {
   return $.run(flow, input, given);
 }

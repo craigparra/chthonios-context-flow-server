@@ -9,7 +9,8 @@ An expression of the flow language as JavaScript.
 
 The walk carries the type of each expression, as the type checker passes it down, because JavaScript needs a class
 for every record and every case. Every expression becomes one JavaScript expression, in brackets wherever two could be
-read two ways: a `let` and a `match` are a function called where they stand. JavaScript evaluates what it is given
+read two ways: a `match` is a function called where it stands, and a `let` is a block called where it stands, which
+names its value on a line of its own. JavaScript evaluates what it is given
 from left to right, as Lean does, and a part that Lean always evaluates is never one JavaScript may skip when the part
 calls a provided interface.
 -/
@@ -94,8 +95,12 @@ partial def compile (ctx : Ctx) (t : Ty) (e : Expr) : C String := do
     | .record fs => do
       let cls ← (classOf (← get).hint fs : M String)
       let parts ← compileFields ctx fs efs
+      let fields := parts.map (fun (n, c) => s!"{jsField fs n}: {c}")
+      let short := "new T." ++ cls ++ "({ " ++ ", ".intercalate fields ++ " })"
       if parts.isEmpty then pure s!"new T.{cls}()"
-      else pure ("new T." ++ cls ++ "({ " ++ ", ".intercalate (parts.map (fun (n, c) => s!"{jsField fs n}: {c}")) ++ " })")
+      -- A record of many fields has each on a line of its own, in the order it was written.
+      else if short.length <= 100 && !short.contains '\n' then pure short
+      else pure ("new T." ++ cls ++ "({\n" ++ "\n".intercalate (indent (fields.map (· ++ ","))) ++ "\n})")
     | _ => throw s!"a record where {t.show} is expected"
   | .tag n p =>
     match t.optOf?, t with
@@ -153,7 +158,9 @@ partial def compile (ctx : Ctx) (t : Ty) (e : Expr) : C String := do
     let cv ← compile ctx tv v
     withVar x (fun px => do
       let cb ← compile ((x, tv) :: ctx) t body
-      pure s!"(({px}) => {cb})({cv})")
+      -- A block, so that the value is named on a line of its own before the code that uses it. The name is one
+      -- nothing else in the function has, so the value never reads it.
+      pure ("(() => {\n" ++ "\n".intercalate (indent [s!"const {px} = {cv};", s!"return {cb};"]) ++ "\n})()"))
   | .bin op l r => do
     let scalarOf := match typeOf ctx none l with
       | .ok (.scalar s) => (op.scalar? s).map (fun (rt, _) => (s, rt))

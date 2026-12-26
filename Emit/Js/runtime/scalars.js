@@ -147,7 +147,10 @@ function isFloat(format, value) {
 function floatOfNum(format, n) {
   if (n.mantissa === 0n) return 0;
   const size = n.mantissa < 0n ? -n.mantissa : n.mantissa;
-  const bits = nearestBits(format, size, 10n ** BigInt(n.exponent));
+  // A number below 2^-1100 is nearest zero in either format. One with this many places is below it, whatever its
+  // digits, since ten to the places is more than two to them: so ten to the places is never made for it.
+  if (n.exponent > BigInt(size.toString(16).length) * 4n + 1100n) return n.mantissa < 0n ? -0 : 0;
+  const bits = nearestBits(format, size, 10n ** n.exponent);
   if (bits === infinityBits(format)) throw new Refused(`the number ${describe(n)} is too large for ${format.name}`);
   const value = fromBits(format, bits);
   return n.mantissa < 0n ? -value : value;
@@ -189,7 +192,7 @@ function writeFloat(format, value) {
   if (Number.isNaN(value)) return "NaN";
   if (value === Infinity) return "Infinity";
   if (value === -Infinity) return "-Infinity";
-  if (value === 0) return Object.is(value, -0) ? "-0.0" : new Num(0n, 0);
+  if (value === 0) return Object.is(value, -0) ? "-0.0" : new Num(0n, 0n);
   const negative = value < 0;
   const bits = toBits(format, negative ? -value : value);
   const fraction = bits & ((1n << format.fractionBits) - 1n);
@@ -206,7 +209,7 @@ function writeFloat(format, value) {
   }
   const [d, k] = found ?? digitsAt(num, den, BigInt(format.digits));
   const signed = negative ? -d : d;
-  return k < 0n ? new Num(signed, Number(-k)) : new Num(signed * 10n ** k, 0);
+  return k < 0n ? new Num(signed, -k) : new Num(signed * 10n ** k, 0n);
 }
 
 function floatOf(format, text) {

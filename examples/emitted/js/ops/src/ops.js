@@ -4,284 +4,833 @@ import { standard } from "./provided.js";
 import * as $ from "./runtime.js";
 import * as T from "./types.js";
 
-/** The function node literals of ops. */
+/**
+ * The function node literals of ops.
+ * @param {T.LiteralsInput} input
+ * @returns {T.LiteralsOutput}
+ */
 export function literals(input) {
-  return new T.Literals(new T.LiteralsValue({ d: $.Decimal.of("12.50"), f: $.float64Of("1.5"), g: $.float32Of("0.1"), nan: $.float64Of("NaN"), zero: $.float64Of("-0.0"), far: $.float64Of("100000000000000000000000"), raw: $.bytesOf("000102ff"), id: "123e4567-e89b-12d3-a456-426614174000", link: "https://example.org/a", day: $.PlainDate.of("2024-02-29"), at: $.PlainTime.of("13:05:00.5"), when: $.Instant.of("2026-12-23T12:05:00Z"), long: $.Duration.of("PT5400S"), a: (-128n), b: 32767n, c: (-2147483648n), e: 9223372036854775807n, p: 255n, q: 65535n, r: 4294967295n, s: 18446744073709551615n, same: $.equal($.Decimal.of("1.0"), $.Decimal.of("1.00")) }));
+  return new T.Literals(new T.LiteralsValue({
+    d: $.Decimal.of("12.50"),
+    f: $.float64Of("1.5"),
+    g: $.float32Of("0.1"),
+    nan: $.float64Of("NaN"),
+    zero: $.float64Of("-0.0"),
+    far: $.float64Of("100000000000000000000000"),
+    raw: $.bytesOf("000102ff"),
+    id: "123e4567-e89b-12d3-a456-426614174000",
+    link: "https://example.org/a",
+    day: $.PlainDate.of("2024-02-29"),
+    at: $.PlainTime.of("13:05:00.5"),
+    when: $.Instant.of("2026-12-23T12:05:00Z"),
+    long: $.Duration.of("PT5400S"),
+    a: (-128n),
+    b: 32767n,
+    c: (-2147483648n),
+    e: 9223372036854775807n,
+    p: 255n,
+    q: 65535n,
+    r: 4294967295n,
+    s: 18446744073709551615n,
+    same: $.equal($.Decimal.of("1.0"), $.Decimal.of("1.00")),
+  }));
 }
 
-/** The function node decimals of ops. */
+/**
+ * The function node decimals of ops.
+ * @param {T.DecimalsInput} input
+ * @returns {T.DecimalsOutput}
+ */
 export function decimals(input) {
-  return new T.Decimals(new T.DecimalsValue({ sum: input.a.add(input.b), difference: input.a.sub(input.b), product: input.a.mul(input.b), scaled: input.a.mul($.Decimal.of("2.50")).sub($.Decimal.of("0.125").mul(input.b)), less: $.lt(input.a, input.b), most: $.le(input.a, input.b), same: $.equal(input.a, input.b) }));
+  return new T.Decimals(new T.DecimalsValue({
+    sum: input.a.add(input.b),
+    difference: input.a.sub(input.b),
+    product: input.a.mul(input.b),
+    scaled: input.a.mul($.Decimal.of("2.50")).sub($.Decimal.of("0.125").mul(input.b)),
+    less: $.lt(input.a, input.b),
+    most: $.le(input.a, input.b),
+    same: $.equal(input.a, input.b),
+  }));
 }
 
-/** The function node durations of ops. */
+/**
+ * The function node durations of ops.
+ * @param {T.DurationsInput} input
+ * @returns {T.DurationsOutput}
+ */
 export function durations(input) {
-  return new T.Durations(new T.DurationsValue({ sum: input.a.add(input.b), difference: input.a.sub(input.b), times: input.a.add($.Duration.of("PT0.000000001S")).times(input.n), less: $.lt(input.a, input.b), most: $.le(input.a, input.b) }));
+  return new T.Durations(new T.DurationsValue({
+    sum: input.a.add(input.b),
+    difference: input.a.sub(input.b),
+    times: input.a.add($.Duration.of("PT0.000000001S")).times(input.n),
+    less: $.lt(input.a, input.b),
+    most: $.le(input.a, input.b),
+  }));
 }
 
-/** The function node instants of ops. */
+/**
+ * The function node instants of ops.
+ * @param {T.InstantsInput} input
+ * @returns {T.InstantsOutput}
+ */
 export function instants(input) {
-  return new T.Instants(new T.InstantsValue({ between: input.a.since(input.b), since: input.a.since($.Instant.of("2000-01-01T00:00:00Z")), less: $.lt(input.a, input.b), most: $.le(input.a, input.b) }));
+  return new T.Instants(new T.InstantsValue({
+    between: input.a.since(input.b),
+    since: input.a.since($.Instant.of("2000-01-01T00:00:00Z")),
+    less: $.lt(input.a, input.b),
+    most: $.le(input.a, input.b),
+  }));
 }
 
-/** The function node floats of ops. */
+/**
+ * The function node floats of ops.
+ * @param {T.FloatsInput} input
+ * @returns {T.FloatsOutput}
+ */
 export function floats(input) {
-  return new T.Floats(new T.FloatsValue({ less: $.lt(input.a, input.b), most: $.le(input.a, input.b), same: $.equal(input.a, input.b), a: input.a }));
+  return new T.Floats(new T.FloatsValue({
+    less: $.lt(input.a, input.b),
+    most: $.le(input.a, input.b),
+    same: $.equal(input.a, input.b),
+    a: input.a,
+  }));
 }
 
-/** The function node small-floats of ops. */
+/**
+ * The function node small-floats of ops.
+ * @param {T.SmallFloatsInput} input
+ * @returns {T.SmallFloatsOutput}
+ */
 export function smallFloats(input) {
-  return new T.SmallFloats(new T.SmallFloatsValue({ less: $.lt(input.a, input.b), most: $.le(input.a, input.b), same: $.equal(input.a, input.b), a: input.a }));
+  return new T.SmallFloats(new T.SmallFloatsValue({
+    less: $.lt(input.a, input.b),
+    most: $.le(input.a, input.b),
+    same: $.equal(input.a, input.b),
+    a: input.a,
+  }));
 }
 
-/** The function node days of ops. */
+/**
+ * The function node days of ops.
+ * @param {T.DaysInput} input
+ * @returns {T.DaysOutput}
+ */
 export function days(input) {
-  return new T.Days(new T.DaysValue({ before: $.lt(input.a, input.b), upto: $.le(input.a, input.b), earlier: $.lt(input.s, input.t), by: $.le(input.s, input.t), a: input.a, s: input.s }));
+  return new T.Days(new T.DaysValue({
+    before: $.lt(input.a, input.b),
+    upto: $.le(input.a, input.b),
+    earlier: $.lt(input.s, input.t),
+    by: $.le(input.s, input.t),
+    a: input.a,
+    s: input.s,
+  }));
 }
 
-/** The function node sized of ops. */
+/**
+ * The function node sized of ops.
+ * @param {T.SizedInput} input
+ * @returns {T.SizedOutput}
+ */
 export function sized(input) {
-  return new T.Sized(new T.SizedValue({ quantity: input.quantity, big: input.big, wide: input.wide, same: $.equal(input.quantity, 1n) }));
+  return new T.Sized(new T.SizedValue({
+    quantity: input.quantity,
+    big: input.big,
+    wide: input.wide,
+    same: $.equal(input.quantity, 1n),
+  }));
 }
 
-/** The function node carried of ops. */
+/**
+ * The function node carried of ops.
+ * @param {T.CarriedInput} input
+ * @returns {T.CarriedOutput}
+ */
 export function carried(input) {
-  return new T.Carried(new T.CarriedValue({ data: input.data, id: input.id, link: input.link, empty: $.equal(input.data, $.bytesOf("")), nil: $.equal(input.id, "00000000-0000-0000-0000-000000000000") }));
+  return new T.Carried(new T.CarriedValue({
+    data: input.data,
+    id: input.id,
+    link: input.link,
+    empty: $.equal(input.data, $.bytesOf("")),
+    nil: $.equal(input.id, "00000000-0000-0000-0000-000000000000"),
+  }));
 }
 
-/** The function node jsons of ops. */
+/**
+ * The function node jsons of ops.
+ * @param {T.JsonsInput} input
+ * @returns {T.JsonsOutput}
+ */
 export function jsons(input) {
-  return new T.Jsons(new T.JsonsValue({ same: $.equal(input.a, input.b), a: input.a, both: [input.a, input.b], maybe: input.b }));
+  return new T.Jsons(new T.JsonsValue({
+    same: $.equal(input.a, input.b),
+    a: input.a,
+    both: [input.a, input.b],
+    maybe: input.b,
+  }));
 }
 
-/** The function node maps of ops. */
+/**
+ * The function node maps of ops.
+ * @param {T.MapsInput} input
+ * @returns {T.MapsOutput}
+ */
 export function maps(input) {
   return new T.Maps(new T.MapsValue({ same: $.equal(input.a, input.b), a: input.a }));
 }
 
-/** The function node keyed of ops. */
+/**
+ * The function node keyed of ops.
+ * @param {T.KeyedInput} input
+ * @returns {T.KeyedOutput}
+ */
 export function keyed(input) {
-  return new T.Keyed(new T.KeyedValue({ byNumber: input.byNumber, byDay: input.byDay, ids: input.ids, days: input.days, bare: $.equal(input.days, null) }));
+  return new T.Keyed(new T.KeyedValue({
+    byNumber: input.byNumber,
+    byDay: input.byDay,
+    ids: input.ids,
+    days: input.days,
+    bare: $.equal(input.days, null),
+  }));
 }
 
-/** The function node sets of ops. */
+/**
+ * The function node sets of ops.
+ * @param {T.SetsInput} input
+ * @returns {T.SetsOutput}
+ */
 export function sets(input) {
   return new T.Sets(new T.SetsValue({ same: $.equal(input.a, input.b), a: input.a }));
 }
 
-/** The function node matching of ops. */
+/**
+ * The function node matching of ops.
+ * @param {T.MatchingInput} input
+ * @returns {T.MatchingOutput}
+ */
 export function matching(input) {
-  return new T.Matching(new T.MatchingValue({ n: ((matched) => (matched instanceof T.Red ? 0n : matched instanceof T.Green ? ((g) => g.n)(matched.value) : matched instanceof T.Blue ? ((b) => $.sizeText(b.t))(matched.value) : $.unreachable()))(input.c), o: ((matched_2) => (matched_2 === null ? (0n - 1n) : ((v) => (v + 1n))(matched_2)))(input.o), label: ((matched_3) => (matched_3 instanceof T.Red ? "red" : matched_3 instanceof T.Green ? ((g_2) => ((twice) => ((twice < 0n) ? "low" : "green"))((g_2.n * 2n)))(matched_3.value) : matched_3 instanceof T.Blue ? ((b_2) => b_2.t)(matched_3.value) : $.unreachable()))(input.c) }));
+  return new T.Matching(new T.MatchingValue({
+    n: ((matched) => (matched instanceof T.Red ? 0n : matched instanceof T.Green ? ((g) => g.n)(matched.value) : matched instanceof T.Blue ? ((b) => $.sizeText(b.t))(matched.value) : $.unreachable()))(input.c),
+    o: ((matched_2) => (matched_2 === null ? (0n - 1n) : ((v) => (v + 1n))(matched_2)))(input.o),
+    label: ((matched_3) => (matched_3 instanceof T.Red ? "red" : matched_3 instanceof T.Green ? ((g_2) => (() => {
+      const twice = (g_2.n * 2n);
+      return ((twice < 0n) ? "low" : "green");
+    })())(matched_3.value) : matched_3 instanceof T.Blue ? ((b_2) => b_2.t)(matched_3.value) : $.unreachable()))(input.c),
+  }));
 }
 
-/** The function node sorting of ops. */
+/**
+ * The function node sorting of ops.
+ * @param {T.SortingInput} input
+ * @returns {T.SortingOutput}
+ */
 export function sorting(input) {
-  return new T.Sorting(new T.SortingValue({ byAge: $.sortBy(input.people, (p) => p.age).map((p_2) => p_2.name), byName: $.sortBy(input.people, (p_3) => p_3.name).map((p_4) => p_4.name), byPaid: $.sortBy(input.people, (p_5) => p_5.paid).map((p_6) => p_6.name), byDouble: $.sortBy(input.people, (p_7) => ((d) => (0n - d))((p_7.age * 2n))).map((p_8) => p_8.name) }));
+  return new T.Sorting(new T.SortingValue({
+    byAge: $.sortBy(input.people, (p) => p.age).map((p_2) => p_2.name),
+    byName: $.sortBy(input.people, (p_3) => p_3.name).map((p_4) => p_4.name),
+    byPaid: $.sortBy(input.people, (p_5) => p_5.paid).map((p_6) => p_6.name),
+    byDouble: $.sortBy(input.people, (p_7) => (() => {
+      const d = (p_7.age * 2n);
+      return (0n - d);
+    })()).map((p_8) => p_8.name),
+  }));
 }
 
-/** The function node texts of ops. */
+/**
+ * The function node texts of ops.
+ * @param {T.TextsInput} input
+ * @returns {T.TextsOutput}
+ */
 export function texts(input) {
-  return new T.Texts(new T.TextsValue({ trimmed: $.trim(input.t), has: $.containsText(input.t, input.p), starts: $.startsWith(input.t, input.p), ends: $.endsWith(input.t, input.p), at: $.indexOfText(input.t, input.p), letters: $.chars(input.t), big: $.upper(input.t), small: $.lower(input.t), count: $.sizeText(input.t), pieces: $.split(input.t, input.p), joined: $.join($.chars(input.t), input.p) }));
+  return new T.Texts(new T.TextsValue({
+    trimmed: $.trim(input.t),
+    has: $.containsText(input.t, input.p),
+    starts: $.startsWith(input.t, input.p),
+    ends: $.endsWith(input.t, input.p),
+    at: $.indexOfText(input.t, input.p),
+    letters: $.chars(input.t),
+    big: $.upper(input.t),
+    small: $.lower(input.t),
+    count: $.sizeText(input.t),
+    pieces: $.split(input.t, input.p),
+    joined: $.join($.chars(input.t), input.p),
+  }));
 }
 
-/** The function node replacing of ops. */
+/**
+ * The function node replacing of ops.
+ * @param {T.ReplacingInput} input
+ * @returns {T.ReplacingOutput}
+ */
 export function replacing(input) {
-  return new T.Replacing(new T.ReplacingValue({ replaced: $.replaceText(input.t, input.old, input.new), rejoined: $.join($.split(input.t, input.old), input.new) }));
+  return new T.Replacing(new T.ReplacingValue({
+    replaced: $.replaceText(input.t, input.old, input.new),
+    rejoined: $.join($.split(input.t, input.old), input.new),
+  }));
 }
 
-/** The function node slicing of ops. */
+/**
+ * The function node slicing of ops.
+ * @param {T.SlicingInput} input
+ * @returns {T.SlicingOutput}
+ */
 export function slicing(input) {
-  return new T.Slicing(new T.SlicingValue({ part: $.sliceText(input.t, input.a, input.b), taken: $.take($.chars(input.t), input.a), dropped: $.drop($.chars(input.t), input.b), got: $.getItem($.chars(input.t), input.a), span: $.range(input.a, input.b) }));
+  return new T.Slicing(new T.SlicingValue({
+    part: $.sliceText(input.t, input.a, input.b),
+    taken: $.take($.chars(input.t), input.a),
+    dropped: $.drop($.chars(input.t), input.b),
+    got: $.getItem($.chars(input.t), input.a),
+    span: $.range(input.a, input.b),
+  }));
 }
 
-/** The function node numbers of ops. */
+/**
+ * The function node numbers of ops.
+ * @param {T.NumbersInput} input
+ * @returns {T.NumbersOutput}
+ */
 export function numbers(input) {
-  return new T.Numbers(new T.NumbersValue({ quotient: $.div(input.a, input.b), remainder: $.mod(input.a, input.b), size: $.abs(input.a), least: $.min(input.a, input.b), most: $.max(input.a, input.b), text: $.textOf(input.a), back: $.parseWhole($.textOf(input.a)), total: $.sum($.range(input.a, input.b)), less: $.textOfBool((input.a < input.b)) }));
+  return new T.Numbers(new T.NumbersValue({
+    quotient: $.div(input.a, input.b),
+    remainder: $.mod(input.a, input.b),
+    size: $.abs(input.a),
+    least: $.min(input.a, input.b),
+    most: $.max(input.a, input.b),
+    text: $.textOf(input.a),
+    back: $.parseWhole($.textOf(input.a)),
+    total: $.sum($.range(input.a, input.b)),
+    less: $.textOfBool((input.a < input.b)),
+  }));
 }
 
-/** The function node parsing of ops. */
+/**
+ * The function node parsing of ops.
+ * @param {T.BlueValue} input
+ * @returns {T.ParsingOutput}
+ */
 export function parsing(input) {
   return new T.Parsing(new T.ParsingValue({ n: $.parseWhole(input.t) }));
 }
 
-/** The function node lists of ops. */
+/**
+ * The function node lists of ops.
+ * @param {T.ListsInput} input
+ * @returns {T.ListsOutput}
+ */
 export function lists(input) {
-  return new T.Lists(new T.ListsValue({ head: $.first(input.xs), tail: $.last(input.xs), reversed: $.reverse(input.xs), sorted: $.sort(input.xs), unique: $.distinct(input.xs), has: $.containsItem(input.xs, input.x), at: $.indexOfItem(input.xs, input.x), flat: $.flatten([input.xs, [input.x], input.xs]), zipped: $.zip(T.ListsValueZippedItem, input.xs, $.reverse(input.xs)), short: $.zip(T.ListsValueZippedItem, input.xs, [input.x]), got: $.getItem(input.xs, input.x), taken: $.take(input.xs, input.x), dropped: $.drop(input.xs, input.x), otherwise: $.orElse($.first(input.xs), input.x), total: $.sum(input.xs) }));
+  return new T.Lists(new T.ListsValue({
+    head: $.first(input.xs),
+    tail: $.last(input.xs),
+    reversed: $.reverse(input.xs),
+    sorted: $.sort(input.xs),
+    unique: $.distinct(input.xs),
+    has: $.containsItem(input.xs, input.x),
+    at: $.indexOfItem(input.xs, input.x),
+    flat: $.flatten([input.xs, [input.x], input.xs]),
+    zipped: $.zip(T.ListsValueZippedItem, input.xs, $.reverse(input.xs)),
+    short: $.zip(T.ListsValueZippedItem, input.xs, [input.x]),
+    got: $.getItem(input.xs, input.x),
+    taken: $.take(input.xs, input.x),
+    dropped: $.drop(input.xs, input.x),
+    otherwise: $.orElse($.first(input.xs), input.x),
+    total: $.sum(input.xs),
+  }));
 }
 
-/** The function node sorts of ops. */
+/**
+ * The function node sorts of ops.
+ * @param {T.SortsInput} input
+ * @returns {T.SortsOutput}
+ */
 export function sorts(input) {
-  return new T.Sorts(new T.SortsValue({ ts: $.sort(input.ts), ds: $.sort(input.ds), fs: $.sort(input.fs), has: $.containsItem(input.ds, $.Decimal.of("1.0")), at: $.indexOfItem(input.fs, $.float64Of("NaN")), unique: $.distinct(input.ds) }));
+  return new T.Sorts(new T.SortsValue({
+    ts: $.sort(input.ts),
+    ds: $.sort(input.ds),
+    fs: $.sort(input.fs),
+    has: $.containsItem(input.ds, $.Decimal.of("1.0")),
+    at: $.indexOfItem(input.fs, $.float64Of("NaN")),
+    unique: $.distinct(input.ds),
+  }));
 }
 
-/** The function node sorts-more of ops. */
+/**
+ * The function node sorts-more of ops.
+ * @param {T.SortsMoreInput} input
+ * @returns {T.SortsMoreOutput}
+ */
 export function sortsMore(input) {
-  return new T.SortsMore(new T.SortsMoreValue({ days: $.sort(input.days), ids: $.sort(input.ids), ns: $.sort(input.ns), unique: $.distinct(input.ns) }));
+  return new T.SortsMore(new T.SortsMoreValue({
+    days: $.sort(input.days),
+    ids: $.sort(input.ids),
+    ns: $.sort(input.ns),
+    unique: $.distinct(input.ns),
+  }));
 }
 
-/** The function node options of ops. */
+/**
+ * The function node options of ops.
+ * @param {T.OptionsInput} input
+ * @returns {T.OptionsOutput}
+ */
 export function options(input) {
-  return new T.Options(new T.OptionsValue({ depth: ((matched) => (matched === null ? 0n : ((v) => ((matched_2) => (matched_2 === null ? 1n : ((w) => (2n + w))(matched_2)))(v))(matched.value)))($.firstSome(input.xs)), inner: ((matched_3) => (matched_3 === null ? null : ((v_2) => v_2)(matched_3.value)))($.firstSome(input.xs)), filled: $.orElseSome($.firstSome(input.xs), input.d), tail: $.orElseSome($.lastSome(input.xs), input.d), got: $.orElseSome($.getItemSome(input.xs, 1n), input.d), same: $.equal($.firstSome(input.xs), $.lastSome(input.xs)), kept: ((r) => $.equal(r.a, new $.Some(input.d)))(new T.OptionsRecord({ a: $.firstSome(input.xs), b: 1n })) }));
+  return new T.Options(new T.OptionsValue({
+    depth: ((matched) => (matched === null ? 0n : ((v) => ((matched_2) => (matched_2 === null ? 1n : ((w) => (2n + w))(matched_2)))(v))(matched.value)))($.firstSome(input.xs)),
+    inner: ((matched_3) => (matched_3 === null ? null : ((v_2) => v_2)(matched_3.value)))($.firstSome(input.xs)),
+    filled: $.orElseSome($.firstSome(input.xs), input.d),
+    tail: $.orElseSome($.lastSome(input.xs), input.d),
+    got: $.orElseSome($.getItemSome(input.xs, 1n), input.d),
+    same: $.equal($.firstSome(input.xs), $.lastSome(input.xs)),
+    kept: (() => {
+      const r = new T.OptionsRecord({ a: $.firstSome(input.xs), b: 1n });
+      return $.equal(r.a, new $.Some(input.d));
+    })(),
+  }));
 }
 
-/** The function node texted of ops. */
+/**
+ * The function node texted of ops.
+ * @param {T.TextedInput} input
+ * @returns {T.TextedOutput}
+ */
 export function texted(input) {
   return new T.Texted(new T.TextedValue({ d: $.textOf(input.d), id: $.same(input.id), link: $.same(input.link) }));
 }
 
-/** The function node texted-more of ops. */
+/**
+ * The function node texted-more of ops.
+ * @param {T.TextedMoreInput} input
+ * @returns {T.TextedMoreOutput}
+ */
 export function textedMore(input) {
   return new T.TextedMore(new T.TextedMoreValue({ j: $.textOfJson(input.j), n: $.textOf(input.n), b: $.textOfBool(input.b) }));
 }
 
-/** The function node sizes of ops. */
+/**
+ * The function node sizes of ops.
+ * @param {T.SizesInput} input
+ * @returns {T.SizesOutput}
+ */
 export function sizes(input) {
-  return new T.Sizes(new T.SizesValue({ data: $.sizeBytes(input.data), m: $.sizeOf(input.m), s: $.sizeOf(input.s), part: $.sliceBytes(input.data, 1n, 3n), clipped: $.sliceBytes(input.data, (0n - 1n), $.sizeOf(input.m)) }));
+  return new T.Sizes(new T.SizesValue({
+    data: $.sizeBytes(input.data),
+    m: $.sizeOf(input.m),
+    s: $.sizeOf(input.s),
+    part: $.sliceBytes(input.data, 1n, 3n),
+    clipped: $.sliceBytes(input.data, (0n - 1n), $.sizeOf(input.m)),
+  }));
 }
 
-/** The function node dates of ops. */
+/**
+ * The function node dates of ops.
+ * @param {T.DatesInput} input
+ * @returns {T.DatesOutput}
+ */
 export function dates(input) {
-  return new T.Dates(new T.DatesValue({ later: $.addDays(input.d, input.n), between: $.daysBetween(input.d, input.e), y: $.yearOf(input.d), m: $.monthOf(input.d), dd: $.dayOf(input.d), wd: $.weekdayOf(input.d), text: $.textOf(input.d) }));
+  return new T.Dates(new T.DatesValue({
+    later: $.addDays(input.d, input.n),
+    between: $.daysBetween(input.d, input.e),
+    y: $.yearOf(input.d),
+    m: $.monthOf(input.d),
+    dd: $.dayOf(input.d),
+    wd: $.weekdayOf(input.d),
+    text: $.textOf(input.d),
+  }));
 }
 
-/** The function node times of ops. */
+/**
+ * The function node times of ops.
+ * @param {T.TimesInput} input
+ * @returns {T.TimesOutput}
+ */
 export function times(input) {
-  return new T.Times(new T.TimesValue({ h: $.hourOf(input.t), m: $.minuteOf(input.t), s: $.secondOf(input.t), ns: $.nanosecondOf(input.t), text: $.textOf(input.t) }));
+  return new T.Times(new T.TimesValue({
+    h: $.hourOf(input.t),
+    m: $.minuteOf(input.t),
+    s: $.secondOf(input.t),
+    ns: $.nanosecondOf(input.t),
+    text: $.textOf(input.t),
+  }));
 }
 
-/** The function node moments of ops. */
+/**
+ * The function node moments of ops.
+ * @param {T.MomentsInput} input
+ * @returns {T.MomentsOutput}
+ */
 export function moments(input) {
-  return new T.Moments(new T.MomentsValue({ day: $.dateOf(input.i), time: $.timeOf(input.i), back: $.instantOf($.dateOf(input.i), $.timeOf(input.i)), later: $.addDuration(input.i, input.d), text: $.textOf(input.i), long: $.textOf(input.d), secs: $.toSeconds(input.d), nanos: $.toNanoseconds(input.d) }));
+  return new T.Moments(new T.MomentsValue({
+    day: $.dateOf(input.i),
+    time: $.timeOf(input.i),
+    back: $.instantOf($.dateOf(input.i), $.timeOf(input.i)),
+    later: $.addDuration(input.i, input.d),
+    text: $.textOf(input.i),
+    long: $.textOf(input.d),
+    secs: $.toSeconds(input.d),
+    nanos: $.toNanoseconds(input.d),
+  }));
 }
 
-/** The function node spans of ops. */
+/**
+ * The function node spans of ops.
+ * @param {T.GreenValue} input
+ * @returns {T.SpansOutput}
+ */
 export function spans(input) {
   return new T.Spans(new T.SpansValue({ secs: $.seconds(input.n), nanos: $.nanoseconds(input.n) }));
 }
 
-/** The function node parsed-calendar of ops. */
+/**
+ * The function node parsed-calendar of ops.
+ * @param {T.BlueValue} input
+ * @returns {T.ParsedCalendarOutput}
+ */
 export function parsedCalendar(input) {
-  return new T.ParsedCalendar(new T.ParsedCalendarValue({ d: $.parseDate(input.t), t: $.parseTime(input.t), i: $.parseInstant(input.t), span: $.parseDuration(input.t) }));
+  return new T.ParsedCalendar(new T.ParsedCalendarValue({
+    d: $.parseDate(input.t),
+    t: $.parseTime(input.t),
+    i: $.parseInstant(input.t),
+    span: $.parseDuration(input.t),
+  }));
 }
 
-/** The function node parsed-ids of ops. */
+/**
+ * The function node parsed-ids of ops.
+ * @param {T.BlueValue} input
+ * @returns {T.ParsedIdsOutput}
+ */
 export function parsedIds(input) {
-  return new T.ParsedIds(new T.ParsedIdsValue({ id: $.parseUuid(input.t), link: $.parseUri(input.t), number: $.parseDecimal(input.t), hex: $.fromHex(input.t), b64: $.fromBase64(input.t) }));
+  return new T.ParsedIds(new T.ParsedIdsValue({
+    id: $.parseUuid(input.t),
+    link: $.parseUri(input.t),
+    number: $.parseDecimal(input.t),
+    hex: $.fromHex(input.t),
+    b64: $.fromBase64(input.t),
+  }));
 }
 
-/** The function node parsed-json of ops. */
+/**
+ * The function node parsed-json of ops.
+ * @param {T.BlueValue} input
+ * @returns {T.ParsedJsonOutput}
+ */
 export function parsedJson(input) {
-  return new T.ParsedJson(new T.ParsedJsonValue({ j: $.jsonOfText(input.t), text: ((matched) => (matched === null ? "not JSON" : ((j) => $.textOfJson(j))(matched)))($.jsonOfText(input.t)) }));
+  return new T.ParsedJson(new T.ParsedJsonValue({
+    j: $.jsonOfText(input.t),
+    text: ((matched) => (matched === null ? "not JSON" : ((j) => $.textOfJson(j))(matched)))($.jsonOfText(input.t)),
+  }));
 }
 
-/** The function node parsed-json-more of ops. */
+/**
+ * The function node parsed-json-more of ops.
+ * @param {T.BlueValue} input
+ * @returns {T.ParsedJsonMoreOutput}
+ */
 export function parsedJsonMore(input) {
   return new T.ParsedJsonMore(new T.ParsedJsonMoreValue({ j: $.jsonOfText(input.t) }));
 }
 
-/** The function node jsons-in of ops. */
+/**
+ * The function node jsons-in of ops.
+ * @param {T.JsonsInInput} input
+ * @returns {T.JsonsInOutput}
+ */
 export function jsonsIn(input) {
-  return new T.JsonsIn(new T.JsonsInValue({ field: $.jsonGet(input.j, input.name), item: $.jsonAt(input.j, input.i), text: $.asText(input.j), number: $.asInt(input.j), flag: $.asBool(input.j), items: $.asList(input.j), inner: ((matched) => (matched === null ? null : ((v) => $.asText(v))(matched)))($.jsonGet(input.j, input.name)) }));
+  return new T.JsonsIn(new T.JsonsInValue({
+    field: $.jsonGet(input.j, input.name),
+    item: $.jsonAt(input.j, input.i),
+    text: $.asText(input.j),
+    number: $.asInt(input.j),
+    flag: $.asBool(input.j),
+    items: $.asList(input.j),
+    inner: ((matched) => (matched === null ? null : ((v) => $.asText(v))(matched)))($.jsonGet(input.j, input.name)),
+  }));
 }
 
-/** The function node mapped of ops. */
+/**
+ * The function node mapped of ops.
+ * @param {T.MappedInput} input
+ * @returns {T.MappedOutput}
+ */
 export function mapped(input) {
-  return new T.Mapped(new T.MappedValue({ found: $.lookup(input.m, input.k), has: $.hasKey(input.m, input.k), more: $.put(input.m, input.k, input.v), less: $.removeKey(input.m, input.k), ks: $.keys(input.m), vs: $.values(input.m), es: $.entries(T.MappedValueEsItem, input.m), back: $.toMap($.entries(T.MappedValueEsItem, $.put(input.m, input.k, input.v))), n: $.sizeOf($.put(input.m, input.k, input.v)) }));
+  return new T.Mapped(new T.MappedValue({
+    found: $.lookup(input.m, input.k),
+    has: $.hasKey(input.m, input.k),
+    more: $.put(input.m, input.k, input.v),
+    less: $.removeKey(input.m, input.k),
+    ks: $.keys(input.m),
+    vs: $.values(input.m),
+    es: $.entries(T.MappedValueEsItem, input.m),
+    back: $.toMap($.entries(T.MappedValueEsItem, $.put(input.m, input.k, input.v))),
+    n: $.sizeOf($.put(input.m, input.k, input.v)),
+  }));
 }
 
-/** The function node mapped-more of ops. */
+/**
+ * The function node mapped-more of ops.
+ * @param {T.MappedMoreInput} input
+ * @returns {T.MappedMoreOutput}
+ */
 export function mappedMore(input) {
-  return new T.MappedMore(new T.MappedMoreValue({ got: $.orElseSome($.lookupSome(input.m, input.k), "none there"), made: $.toMap(input.es), ks: $.keys($.toMap(input.es)), vs: $.values(input.m) }));
+  return new T.MappedMore(new T.MappedMoreValue({
+    got: $.orElseSome($.lookupSome(input.m, input.k), "none there"),
+    made: $.toMap(input.es),
+    ks: $.keys($.toMap(input.es)),
+    vs: $.values(input.m),
+  }));
 }
 
-/** The function node setted of ops. */
+/**
+ * The function node setted of ops.
+ * @param {T.SettedInput} input
+ * @returns {T.SettedOutput}
+ */
 export function setted(input) {
-  return new T.Setted(new T.SettedValue({ has: $.has(input.s, input.x), more: $.add(input.s, input.x), less: $.removeItem(input.s, input.x), both: $.union(input.s, input.t), shared: $.intersect(input.s, input.t), listed: $.toList(input.s), made: $.toSet([input.x, input.x, 3n, 1n]), n: $.sizeOf($.add(input.s, input.x)) }));
+  return new T.Setted(new T.SettedValue({
+    has: $.has(input.s, input.x),
+    more: $.add(input.s, input.x),
+    less: $.removeItem(input.s, input.x),
+    both: $.union(input.s, input.t),
+    shared: $.intersect(input.s, input.t),
+    listed: $.toList(input.s),
+    made: $.toSet([input.x, input.x, 3n, 1n]),
+    n: $.sizeOf($.add(input.s, input.x)),
+  }));
 }
 
-/** The function node setted-days of ops. */
+/**
+ * The function node setted-days of ops.
+ * @param {T.SettedDaysInput} input
+ * @returns {T.SettedDaysOutput}
+ */
 export function settedDays(input) {
   return new T.SettedDays(new T.SettedDaysValue({ listed: $.toList(input.s), ids: $.toList(input.ids) }));
 }
 
-/** The function node bytes-ops of ops. */
+/**
+ * The function node bytes-ops of ops.
+ * @param {T.BytesOpsInput} input
+ * @returns {T.BytesOpsOutput}
+ */
 export function bytesOps(input) {
-  return new T.BytesOps(new T.BytesOpsValue({ hex: $.toHex(input.data), b64: $.toBase64(input.data), back: $.fromHex($.toHex(input.data)), again: $.fromBase64($.toBase64(input.data)) }));
+  return new T.BytesOps(new T.BytesOpsValue({
+    hex: $.toHex(input.data),
+    b64: $.toBase64(input.data),
+    back: $.fromHex($.toHex(input.data)),
+    again: $.fromBase64($.toBase64(input.data)),
+  }));
 }
 
-/** The function node rounded of ops. */
+/**
+ * The function node rounded of ops.
+ * @param {T.RoundedInput} input
+ * @returns {T.RoundedOutput}
+ */
 export function rounded(input) {
-  return new T.Rounded(new T.RoundedValue({ m0: $.roundDecimal({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.d, input.scale, new T.HalfEven()), m1: $.roundDecimal({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.d, input.scale, new T.HalfUp()), m2: $.roundDecimal({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.d, input.scale, new T.Down()), m3: $.roundDecimal({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.d, input.scale, new T.Up()), m4: $.roundDecimal({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.d, input.scale, new T.Floor()), m5: $.roundDecimal({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.d, input.scale, new T.Ceiling()) }));
+  return new T.Rounded(new T.RoundedValue({
+    m0: $.roundDecimal({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.d, input.scale, new T.HalfEven()),
+    m1: $.roundDecimal({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.d, input.scale, new T.HalfUp()),
+    m2: $.roundDecimal({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.d, input.scale, new T.Down()),
+    m3: $.roundDecimal({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.d, input.scale, new T.Up()),
+    m4: $.roundDecimal({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.d, input.scale, new T.Floor()),
+    m5: $.roundDecimal({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.d, input.scale, new T.Ceiling()),
+  }));
 }
 
-/** The function node divided of ops. */
+/**
+ * The function node divided of ops.
+ * @param {T.DividedInput} input
+ * @returns {T.DividedOutput}
+ */
 export function divided(input) {
-  return new T.Divided(new T.DividedValue({ m0: $.divide({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.a, input.b, input.scale, new T.HalfEven()), m1: $.divide({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.a, input.b, input.scale, new T.HalfUp()), m2: $.divide({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.a, input.b, input.scale, new T.Down()), m3: $.divide({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.a, input.b, input.scale, new T.Up()), m4: $.divide({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.a, input.b, input.scale, new T.Floor()), m5: $.divide({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.a, input.b, input.scale, new T.Ceiling()) }));
+  return new T.Divided(new T.DividedValue({
+    m0: $.divide({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.a, input.b, input.scale, new T.HalfEven()),
+    m1: $.divide({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.a, input.b, input.scale, new T.HalfUp()),
+    m2: $.divide({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.a, input.b, input.scale, new T.Down()),
+    m3: $.divide({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.a, input.b, input.scale, new T.Up()),
+    m4: $.divide({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.a, input.b, input.scale, new T.Floor()),
+    m5: $.divide({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.a, input.b, input.scale, new T.Ceiling()),
+  }));
 }
 
-/** The function node divided-more of ops. */
+/**
+ * The function node divided-more of ops.
+ * @param {T.DecimalsInput} input
+ * @returns {T.DividedMoreOutput}
+ */
 export function dividedMore(input) {
-  return new T.DividedMore(new T.DividedValue({ m0: $.divide({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.a, input.b, 2n, new T.HalfEven()), m1: $.divide({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.a, input.b, 2n, new T.HalfUp()), m2: $.divide({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.a, input.b, 2n, new T.Down()), m3: $.divide({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.a, input.b, 2n, new T.Up()), m4: $.divide({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.a, input.b, 2n, new T.Floor()), m5: $.divide({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.a, input.b, 2n, new T.Ceiling()) }));
+  return new T.DividedMore(new T.DividedValue({
+    m0: $.divide({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.a, input.b, 2n, new T.HalfEven()),
+    m1: $.divide({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.a, input.b, 2n, new T.HalfUp()),
+    m2: $.divide({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.a, input.b, 2n, new T.Down()),
+    m3: $.divide({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.a, input.b, 2n, new T.Up()),
+    m4: $.divide({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.a, input.b, 2n, new T.Floor()),
+    m5: $.divide({ HalfEven: T.HalfEven, HalfUp: T.HalfUp, Down: T.Down, Up: T.Up, Floor: T.Floor, Ceiling: T.Ceiling }, input.a, input.b, 2n, new T.Ceiling()),
+  }));
 }
 
-/** The function node decimal-more of ops. */
+/**
+ * The function node decimal-more of ops.
+ * @param {T.DecimalMoreInput} input
+ * @returns {T.DecimalMoreOutput}
+ */
 export function decimalMore(input) {
-  return new T.DecimalMore(new T.DecimalMoreValue({ whole: $.toDecimal(input.n), places: $.scaleOf(input.d), text: $.textOf(input.d), parsed: $.parseDecimal($.textOf(input.d)) }));
+  return new T.DecimalMore(new T.DecimalMoreValue({
+    whole: $.toDecimal(input.n),
+    places: $.scaleOf(input.d),
+    text: $.textOf(input.d),
+    parsed: $.parseDecimal($.textOf(input.d)),
+  }));
 }
 
-/** The function node sized-ops of ops. */
+/**
+ * The function node sized-ops of ops.
+ * @param {T.GreenValue} input
+ * @returns {T.SizedOpsOutput}
+ */
 export function sizedOps(input) {
-  return new T.SizedOps(new T.SizedOpsValue({ a: $.toInt8(input.n), b: $.toInt16(input.n), c: $.toInt32(input.n), e: $.toInt64(input.n), p: $.toUInt8(input.n), q: $.toUInt16(input.n), r: $.toUInt32(input.n), s: $.toUInt64(input.n), back: $.same($.orElse($.toUInt8(input.n), 7n)) }));
+  return new T.SizedOps(new T.SizedOpsValue({
+    a: $.toInt8(input.n),
+    b: $.toInt16(input.n),
+    c: $.toInt32(input.n),
+    e: $.toInt64(input.n),
+    p: $.toUInt8(input.n),
+    q: $.toUInt16(input.n),
+    r: $.toUInt32(input.n),
+    s: $.toUInt64(input.n),
+    back: $.same($.orElse($.toUInt8(input.n), 7n)),
+  }));
 }
 
-/** The function node parsed-json-last of ops. */
+/**
+ * The function node parsed-json-last of ops.
+ * @param {T.BlueValue} input
+ * @returns {T.ParsedJsonLastOutput}
+ */
 export function parsedJsonLast(input) {
-  return new T.ParsedJsonLast(new T.ParsedJsonLastValue({ j: $.jsonOfText(input.t), same: $.equal($.jsonOfText(input.t), $.jsonOfText("[\"�\"]")) }));
+  return new T.ParsedJsonLast(new T.ParsedJsonLastValue({
+    j: $.jsonOfText(input.t),
+    same: $.equal($.jsonOfText(input.t), $.jsonOfText("[\"�\"]")),
+  }));
 }
 
-/** The function node floats-called of ops. */
+/**
+ * The function node floats-called of ops.
+ * @param {T.FloatsInput} input
+ * @param {ReturnType<typeof standard>} provided what answers each provided interface the node calls
+ * @returns {T.FloatsCalledOutput}
+ */
 export function floatsCalled(input, provided) {
-  return new T.FloatsCalled(new T.FloatsCalledValue({ sum: provided.floatAdd(input.a, input.b), diff: provided.floatSub(input.a, input.b), product: provided.floatMul(input.a, input.b), quotient: provided.floatDiv(input.a, input.b), root: provided.floatSqrt(input.a) }));
+  return new T.FloatsCalled(new T.FloatsCalledValue({
+    sum: provided.floatAdd(input.a, input.b),
+    diff: provided.floatSub(input.a, input.b),
+    product: provided.floatMul(input.a, input.b),
+    quotient: provided.floatDiv(input.a, input.b),
+    root: provided.floatSqrt(input.a),
+  }));
 }
 
-/** The function node floats-near of ops. */
+/**
+ * The function node floats-near of ops.
+ * @param {T.FloatsNearInput} input
+ * @param {ReturnType<typeof standard>} provided what answers each provided interface the node calls
+ * @returns {T.FloatsNearOutput}
+ */
 export function floatsNear(input, provided) {
   return new T.FloatsNear(new T.FloatsNearValue({ near: provided.floatOfDecimal(input.d) }));
 }
 
-/** The function node floats-back of ops. */
+/**
+ * The function node floats-back of ops.
+ * @param {T.FloatsBackInput} input
+ * @param {ReturnType<typeof standard>} provided what answers each provided interface the node calls
+ * @returns {T.FloatsBackOutput}
+ */
 export function floatsBack(input, provided) {
   return new T.FloatsBack(new T.FloatsBackValue({ back: provided.floatToDecimal(input.x, input.n, new T.HalfEven()) }));
 }
 
-/** The function node zones-called of ops. */
+/**
+ * The function node zones-called of ops.
+ * @param {T.ZonesCalledInput} input
+ * @param {ReturnType<typeof standard>} provided what answers each provided interface the node calls
+ * @returns {T.ZonesCalledOutput}
+ */
 export function zonesCalled(input, provided) {
-  return new T.ZonesCalled(new T.ZonesCalledValue({ local: provided.zoneToLocal(input.at, input.zone), moment: provided.zoneToInstant(input.day, input.time, input.zone) }));
+  return new T.ZonesCalled(new T.ZonesCalledValue({
+    local: provided.zoneToLocal(input.at, input.zone),
+    moment: provided.zoneToInstant(input.day, input.time, input.zone),
+  }));
 }
 
-/** The function node texts-called of ops. */
+/**
+ * The function node texts-called of ops.
+ * @param {T.TextsInput} input
+ * @param {ReturnType<typeof standard>} provided what answers each provided interface the node calls
+ * @returns {T.TextsCalledOutput}
+ */
 export function textsCalled(input, provided) {
-  return new T.TextsCalled(new T.TextsCalledValue({ found: provided.regexMatches(input.p, input.t), swapped: provided.regexReplace(input.p, input.t, "-"), up: provided.localeUpper(input.t, "tr"), down: provided.localeLower(input.t, "tr"), order: provided.localeCompare(input.t, input.p, "sv") }));
+  return new T.TextsCalled(new T.TextsCalledValue({
+    found: provided.regexMatches(input.p, input.t),
+    swapped: provided.regexReplace(input.p, input.t, "-"),
+    up: provided.localeUpper(input.t, "tr"),
+    down: provided.localeLower(input.t, "tr"),
+    order: provided.localeCompare(input.t, input.p, "sv"),
+  }));
 }
 
-/** The function node bytes-called of ops. */
+/**
+ * The function node bytes-called of ops.
+ * @param {T.BytesOpsInput} input
+ * @param {ReturnType<typeof standard>} provided what answers each provided interface the node calls
+ * @returns {T.BytesCalledOutput}
+ */
 export function bytesCalled(input, provided) {
-  return new T.BytesCalled(new T.BytesCalledValue({ digest: provided.hashSha256(input.data), small: provided.compressDeflate(input.data), back: provided.compressInflate(input.data) }));
+  return new T.BytesCalled(new T.BytesCalledValue({
+    digest: provided.hashSha256(input.data),
+    small: provided.compressDeflate(input.data),
+    back: provided.compressInflate(input.data),
+  }));
 }
 
-/** The function node short-cut of ops. */
+/**
+ * The function node short-cut of ops.
+ * @param {T.ShortCutInput} input
+ * @param {ReturnType<typeof standard>} provided what answers each provided interface the node calls
+ * @returns {T.ShortCutOutput}
+ */
 export function shortCut(input, provided) {
-  return new T.ShortCut(new T.ShortCutValue({ both: $.and(input.ok, provided.opsEven(input.x)), either: $.or(input.ok, provided.opsEven((input.x + 1n))), picked: (input.ok ? provided.opsNext(input.x) : 0n), each: $.allOf([input.x, (input.x + 2n)], (n) => provided.opsEven(n)) }));
+  return new T.ShortCut(new T.ShortCutValue({
+    both: $.and(input.ok, provided.opsEven(input.x)),
+    either: $.or(input.ok, provided.opsEven((input.x + 1n))),
+    picked: (input.ok ? provided.opsNext(input.x) : 0n),
+    each: $.allOf([input.x, (input.x + 2n)], (n) => provided.opsEven(n)),
+  }));
 }
 
-/** The function node bytes-joined of ops. */
+/**
+ * The function node bytes-joined of ops.
+ * @param {T.BytesJoinedInput} input
+ * @returns {T.BytesJoinedOutput}
+ */
 export function bytesJoined(input) {
-  return new T.BytesJoined(new T.BytesJoinedValue({ both: $.concatBytes(input.a, input.b), size: $.sizeBytes($.concatBytes(input.a, input.b)) }));
+  return new T.BytesJoined(new T.BytesJoinedValue({
+    both: $.concatBytes(input.a, input.b),
+    size: $.sizeBytes($.concatBytes(input.a, input.b)),
+  }));
 }
 
-/** The function node long-numbers of ops. */
+/**
+ * The function node long-numbers of ops.
+ * @param {T.BlueValue} input
+ * @returns {T.LongNumbersOutput}
+ */
 export function longNumbers(input) {
-  return new T.LongNumbers(new T.LongNumbersValue({ n: $.parseWhole(input.t), j: $.jsonOfText(input.t), d: $.parseDecimal(input.t), p: $.parseDuration((("PT" + input.t) + "S")), back: ((matched) => (matched === null ? "" : ((n) => $.textOf((n + 1n)))(matched)))($.parseWhole(input.t)) }));
+  return new T.LongNumbers(new T.LongNumbersValue({
+    n: $.parseWhole(input.t),
+    j: $.jsonOfText(input.t),
+    d: $.parseDecimal(input.t),
+    p: $.parseDuration((("PT" + input.t) + "S")),
+    back: ((matched) => (matched === null ? "" : ((n) => $.textOf((n + 1n)))(matched)))($.parseWhole(input.t)),
+  }));
 }
 
 /** The graph of ops: each node, its cases, and the edges that leave on each. */
@@ -1191,9 +1740,14 @@ export const flow = {
   ]),
 };
 
-/** Runs ops from its start, literals, until the run rests, and gives how it rests.
+/**
+ * Runs ops from its start, literals, until the run rests, and gives how it rests.
  * `given.supplied` answers for each effect and relation node, and without it the body files do. `given.provided`
- * answers each provided interface, and without it the package's own answers do, where it has them. */
+ * answers each provided interface, and without it the package's own answers do, where it has them.
+ * @param {T.LiteralsInput} input
+ * @param {{ supplied?: object, provided?: object }} [given]
+ * @returns {Promise<$.Rest>}
+ */
 export function run(input, given = {}) {
   return $.run(flow, input, given);
 }

@@ -73,6 +73,10 @@ def providedModule (b : Binding) (ds : List Provided) : M String := do
   for d in ds do
     let (names, out) := providedParams d
     let params := ", ".intercalate names
+    -- What the method takes and what it gives, for a reader and for a checker of types.
+    let types ← do
+      let taken ← (d.params.toList.zip names).mapM (fun ((_, t), name) => do pure (" * @param {" ++ (← jsType "$." "T." t) ++ "} " ++ name))
+      pure (taken ++ [" * @returns {" ++ (← jsType "$." "T." d.res) ++ "}"])
     match defaultOf b d.name with
     | some dflt =>
       let cls ← if !dflt.classed then pure [] else match d.res.optOf?.getD d.res with
@@ -81,12 +85,12 @@ def providedModule (b : Binding) (ds : List Provided) : M String := do
       let cls ← if !dflt.rounding then pure cls else do
         let modes ← roundingCases.mapM (fun (c, ct) => do pure s!"{c}: T.{← caseClass c ct}")
         pure (["{ " ++ ", ".intercalate modes ++ " }"] ++ cls)
-      methods := methods ++ [[s!"/** {commentText d.name}, by the runtime's own answer, made from {dflt.uses}: the binding's choice. */",
+      methods := methods ++ [["/**", s!" * {commentText d.name}, by the runtime's own answer, made from {dflt.uses}: the binding's choice."] ++ types ++ [" */",
         s!"{providedFn d.name}({params}) " ++ "{", s!"  return $.{dflt.fn}({", ".intercalate (cls ++ names)});", "},"]]
     | none =>
       let told := b.answers d.name
-      methods := methods ++ [[s!"/** {commentText d.name} has no default: there is no answer until the caller gives one.",
-        s!" * {told.term}: {commentText told.comment} */",
+      methods := methods ++ [["/**", s!" * {commentText d.name} has no default: there is no answer until the caller gives one.",
+        s!" * {told.term}: {commentText told.comment}"] ++ types ++ [" */",
         s!"{providedFn d.name}({params}) " ++ "{", s!"  throw new $.NoAnswer({jsString d.name}, [{params}]);", "},"]]
     match d.ensures with
     | none => pure ()
@@ -99,11 +103,12 @@ def providedModule (b : Binding) (ds : List Provided) : M String := do
   pure ("\n".intercalate ([
     "// What answers the provided interfaces the flows call. A provided is an object with a method for each interface.",
     "// Each is a function of its arguments alone: the same arguments always give the same answer. One throws",
-    "// `$.NoAnswer` where it has none, and the run rests there.",
+    "// `$.NoAnswer` where it has none, and the run rests there. A method answers at once: it is never async.",
     "import * as $ from \"./runtime.js\";", "import * as T from \"./types.js\";", "",
     "const STANDARD = Object.freeze({"] ++ indent (methods.map (fun m => "\n".intercalate m) |>.intersperse "" |>.flatMap (·.splitOn "\n")) ++ ["});", "",
-    "/** What `run` uses when it is given no other: the runtime's answer for each interface the binding gives it, and no",
-    " * answer for the rest. Nothing is proved of an answer. The tests hold each to its interface's type and contract. */",
+    "/**", " * What `run` uses when it is given no other: the runtime's answer for each interface the binding gives it, and no",
+    " * answer for the rest. Nothing is proved of an answer. The tests hold each to its interface's type and contract.",
+    " * @returns {typeof STANDARD}", " */",
     "export function standard() {", "  return STANDARD;", "}", "",
     "/** The check of each interface that states a contract, by the interface's name: its arguments, then a result. */",
     "export const contracts = new Map(["] ++ indent contracts ++ ["]);"]) ++ "\n")

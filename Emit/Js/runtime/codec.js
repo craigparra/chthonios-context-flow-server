@@ -21,7 +21,7 @@ function readInt(what, j) {
 }
 
 function writeInt(value) {
-  return -EXACT <= value && value <= EXACT ? new Num(value, 0) : String(value);
+  return -EXACT <= value && value <= EXACT ? new Num(value, 0n) : String(value);
 }
 
 export const boolCodec = Object.freeze({
@@ -153,12 +153,9 @@ export function someOf(inner) {
 
 /** The pairs in the order of their keys. A key that is there twice is refused. */
 function inOrder(what, pairs) {
-  const sorted = [];
-  for (const pair of pairs) {
-    let at = 0;
-    while (at < sorted.length && compare(sorted[at][0], pair[0]) < 0) at += 1;
-    if (at < sorted.length && compare(sorted[at][0], pair[0]) === 0) throw new Refused(`${what} appears twice`);
-    sorted.splice(at, 0, pair);
+  const sorted = [...pairs].sort((x, y) => compare(x[0], y[0]));
+  for (let at = 1; at < sorted.length; at += 1) {
+    if (compare(sorted[at - 1][0], sorted[at][0]) === 0) throw new Refused(`${what} appears twice`);
   }
   return sorted;
 }

@@ -9,7 +9,10 @@ interface's type and contract, and `hash.sha256` to digests Lean computes.
 namespace Emit.Js
 
 /-- The method of the provided for an interface: `hash.sha256` is `hashSha256`. -/
-def providedFn (name : String) : String := safe (lowerCamel name)
+def providedFn (name : String) : String :=
+  let c := lowerCamel name
+  -- `value.of` would be `valueOf`, which every object has: a provided with that method changes what the object is.
+  if memberNames.contains c || c.startsWith "__" then c ++ "_" else safe c
 
 /-- The runtime's answer for a provided interface: a function of `runtime.js` that takes the interface's arguments,
 after the class of the interface's result where `classed` says the function makes one, and what it is made from. -/

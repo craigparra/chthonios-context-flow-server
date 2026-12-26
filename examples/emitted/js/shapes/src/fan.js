@@ -5,12 +5,20 @@ import * as $ from "./runtime.js";
 import * as T from "./types.js";
 import * as sub_choose from "./choose.js";
 
-/** The function node spread of fan. */
+/**
+ * The function node spread of fan.
+ * @param {T.SpreadInput} input
+ * @returns {T.SpreadOutput}
+ */
 export function spread(input) {
   return new T.Many(input);
 }
 
-/** The function node gathered of fan. */
+/**
+ * The function node gathered of fan.
+ * @param {T.GatheredInput} input
+ * @returns {T.GatheredOutput}
+ */
 export function gathered(input) {
   return (input.results.some((r) => $.equal(r, null)) ? new T.Wait() : new T.All(BigInt(input.results.length)));
 }
@@ -83,9 +91,14 @@ export const flow = {
   ]),
 };
 
-/** Runs fan from its start, spread, until the run rests, and gives how it rests.
+/**
+ * Runs fan from its start, spread, until the run rests, and gives how it rests.
  * `given.supplied` answers for each effect and relation node, and without it the body files do. `given.provided`
- * answers each provided interface, and without it the package's own answers do, where it has them. */
+ * answers each provided interface, and without it the package's own answers do, where it has them.
+ * @param {T.SpreadInput} input
+ * @param {{ supplied?: object, provided?: object }} [given]
+ * @returns {Promise<$.Rest>}
+ */
 export function run(input, given = {}) {
   return $.run(flow, input, given);
 }

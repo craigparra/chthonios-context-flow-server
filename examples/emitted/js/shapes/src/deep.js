@@ -4,17 +4,29 @@ import { standard } from "./provided.js";
 import * as $ from "./runtime.js";
 import * as T from "./types.js";
 
-/** The function node x of deep. */
+/**
+ * The function node x of deep.
+ * @param {T.CountInput} input
+ * @returns {T.XOutput}
+ */
 export function x(input) {
   return new T.Step(input);
 }
 
-/** The function node y of deep. */
+/**
+ * The function node y of deep.
+ * @param {T.CountInput} input
+ * @returns {T.XOutput}
+ */
 export function y(input) {
   return new T.Step(input);
 }
 
-/** The function node state of deep. */
+/**
+ * The function node state of deep.
+ * @param {T.CountInput} input
+ * @returns {T.StateOutput}
+ */
 export function state(input) {
   return ((input.n === 0n) ? new T.Stop() : new T.Step(input));
 }
@@ -118,9 +130,14 @@ export const flow = {
   ]),
 };
 
-/** Runs deep from its start, x, until the run rests, and gives how it rests.
+/**
+ * Runs deep from its start, x, until the run rests, and gives how it rests.
  * `given.supplied` answers for each effect and relation node, and without it the body files do. `given.provided`
- * answers each provided interface, and without it the package's own answers do, where it has them. */
+ * answers each provided interface, and without it the package's own answers do, where it has them.
+ * @param {T.CountInput} input
+ * @param {{ supplied?: object, provided?: object }} [given]
+ * @returns {Promise<$.Rest>}
+ */
 export function run(input, given = {}) {
   return $.run(flow, input, given);
 }

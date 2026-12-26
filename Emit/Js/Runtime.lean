@@ -24,4 +24,7 @@ def runtimeModule : String :=
 /-- `test/harness.js`, without its header. -/
 def harnessModule : String := include_str "runtime/harness.js"
 
+/-- `test/runtime.test.js`, without its header: the runtime held where no fixture of Lean's reaches. -/
+def runtimeTestModule : String := include_str "runtime/runtime.test.js"
+
 end Emit.Js

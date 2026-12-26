@@ -44,7 +44,10 @@ def jsString (s : String) : String :=
     else c.toString
   "\"" ++ String.join (s.toList.map esc) ++ "\""
 
-def indent (lines : List String) : List String := lines.map (fun l => if l.isEmpty then l else "  " ++ l)
+/-- Each line two spaces in. A text of several lines is taken line by line, so that code written over several lines
+keeps its shape wherever it is put. -/
+def indent (lines : List String) : List String :=
+  (lines.flatMap (·.splitOn "\n")).map (fun l => if l.isEmpty then l else "  " ++ l)
 
 /-- A text inside a comment: on one line, and with nothing that would end the comment. -/
 def commentText (s : String) : String :=
@@ -77,8 +80,9 @@ def globalNames : List String :=
    "Object", "Promise", "Proxy", "RangeError", "Reflect", "RegExp", "Set", "String", "Symbol", "TypeError",
    "Uint8Array", "WeakMap", "WeakSet", "globalThis", "console", "process", "require", "module", "exports"]
 
-/-- A name as a local or a function: `class` is `class_`. -/
+/-- A name as a local or a function: `class` is `class_`. So is `then`: a module that exports a `then` is taken for a
+promise by `await import(...)`, which calls it and waits for ever. -/
 def safe (name : String) : String :=
-  if jsKeywords.contains name || globalNames.contains name then name ++ "_" else name
+  if jsKeywords.contains name || globalNames.contains name || name == "then" then name ++ "_" else name
 
 end Emit.Js

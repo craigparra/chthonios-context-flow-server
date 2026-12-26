@@ -13,27 +13,47 @@ import * as sub_spread from "./spread.js";
 import * as sub_called from "./called.js";
 import * as sub_short from "./short.js";
 
-/** The function node run of json. */
+/**
+ * The function node run of json.
+ * @param {string} input
+ * @returns {T.RunOutput}
+ */
 export function run_2(input) {
   return new T.Go3(new T.Go3Value({ class: $.sizeText(input), class_2: 1n, x: 2n, value: 3n }));
 }
 
-/** The function node split of json. */
+/**
+ * The function node split of json.
+ * @param {T.Go3Value} input
+ * @returns {T.SplitOutput}
+ */
 export function split(input) {
   return ((input.class === 0n) ? new T.Few(new T.AInput({ n: input.x, s: "a,b" })) : new T.Parts($.split("a,b", ",")));
 }
 
-/** The function node inner of json. */
+/**
+ * The function node inner of json.
+ * @param {T.AInput} input
+ * @returns {T.InnerOutput}
+ */
 export function inner(input) {
   return new T.Next(input);
 }
 
-/** The function node a-1 of json. */
+/**
+ * The function node a-1 of json.
+ * @param {T.AInput} input
+ * @returns {T.A1Output}
+ */
 export function a1(input) {
   return new T.Fin((input.n * 2n));
 }
 
-/** The function node a1 of json. */
+/**
+ * The function node a1 of json.
+ * @param {(bigint | null)[]} input
+ * @returns {T.A1Output2}
+ */
 export function a1_2(input) {
   return ((BigInt(input.length) === 0n) ? new T.Empty() : new T.Count(BigInt(input.length)));
 }
@@ -108,7 +128,10 @@ export const flow = {
               to: "inner",
               bound: null,
               otherwise: null,
-              bind: (input, output, provided) => ((inner) => new T.AInput({ n: inner, s: output.value.s }))((output.value.n + 1n)),
+              bind: (input, output, provided) => (() => {
+                const inner = (output.value.n + 1n);
+                return new T.AInput({ n: inner, s: output.value.s });
+              })(),
               each: null,
             },
             {
@@ -170,7 +193,10 @@ export const flow = {
               to: "a-1",
               bound: null,
               otherwise: null,
-              bind: (input, output, provided) => ((inner) => new T.AInput({ n: inner, s: input.s }))((output.value + 1n)),
+              bind: (input, output, provided) => (() => {
+                const inner = (output.value + 1n);
+                return new T.AInput({ n: inner, s: input.s });
+              })(),
               each: null,
             },
           ],
@@ -369,9 +395,14 @@ export const flow = {
   ]),
 };
 
-/** Runs json from its start, run, until the run rests, and gives how it rests.
+/**
+ * Runs json from its start, run, until the run rests, and gives how it rests.
  * `given.supplied` answers for each effect and relation node, and without it the body files do. `given.provided`
- * answers each provided interface, and without it the package's own answers do, where it has them. */
+ * answers each provided interface, and without it the package's own answers do, where it has them.
+ * @param {string} input
+ * @param {{ supplied?: object, provided?: object }} [given]
+ * @returns {Promise<$.Rest>}
+ */
 export function run(input, given = {}) {
   return $.run(flow, input, given);
 }

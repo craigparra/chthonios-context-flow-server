@@ -37,11 +37,15 @@ def bodyFile (b : Binding) (emitted : List Flow) (top : String) (f : Flow) (n : 
   let told := match b.bodyDirections top f.name n.name with
     | [] => []
     | told => [" *", s!" * Directions, from the binding {commentText b.name}:"] ++ told.map (fun t => s!" * - {t.term}: {commentText t.comment}")
+  let inT ← jsType "$." "T." n.inTy
+  let outT ← jsType "$." "T." (.union n.outW)
   let lines := [s!"// Made once by flow emit, and never written again. This file is yours: write the body of {commentText n.name} here.",
     "import * as $ from \"../../runtime.js\";", "import * as T from \"../../types.js\";", "",
     "/**", s!" * The {kind} node {commentText n.name} of {commentText f.name}. Give one of {", ".intercalate cases},",
-    " * or nothing when there is no answer. The function may be async."] ++ told ++ [" */",
-    s!"export function {nodeFn f n}(input) " ++ "{", s!"  return undefined; // {commentText n.name} has no body yet", "}"]
+    " * or null when there is no answer. The function may be async. Until it is written it throws $.NoBody, so that",
+    " * a body nobody has written is never taken for a body with no answer."] ++ told ++ [
+    " *", " * @param {" ++ inT ++ "} input", " * @returns {" ++ outT ++ " | null | Promise<" ++ outT ++ " | null>}", " */",
+    s!"export function {nodeFn f n}(input) " ++ "{", s!"  throw new $.NoBody({jsString n.name}, {jsString f.name});", "}"]
   pure { path := bodyPath emitted f n, content := "\n".intercalate lines ++ "\n", once := true }
 
 /-- A name a package exports, checked: the flows it stands for, each with the class of its input. -/
@@ -61,6 +65,8 @@ def checkExports (b : Binding) (emitted : List Flow) (inputs : List (String × T
     if jsKeywords.contains n || globalNames.contains n then
       throw s!"the binding: {n} is a word JavaScript keeps for itself, so the package can't export it"
     if n == "run" then throw "the binding: run is what each flow's module calls its own entry. Export the flow under another name"
+    if n == "then" then
+      throw "the binding: a module that exports then is taken for a promise, and await import of the package would wait on it for ever. Export the flow under another name"
     if taken.contains n then throw s!"the binding: the package has {n} already. Export the flow under another name"
     if out.any (·.name == n) then throw s!"the binding: {n} is exported twice"
     let mut flows : List (Flow × String) := []
@@ -95,7 +101,10 @@ def indexModule (b : Binding) (emitted : List Flow) (top : Flow) (hasProvided : 
   let modules := emitted.filter (fun f => several.any (fun e => e.flows.any (·.1.name == f.name)))
   let fns := several.map (fun e =>
     [s!"/** Runs {listed (e.flows.map (fun (f, cls) => s!"{commentText f.name} when given a {cls}")) "and"}, until the run rests.",
-     " * Whatever else it is given goes to that flow's `run`. */",
+     " * Whatever else it is given goes to that flow's `run`.",
+     " * @param {" ++ " | ".intercalate (e.flows.map (fun (_, cls) => s!"T.{cls}")) ++ "} input",
+     " * @param {{ supplied?: object, provided?: object }} [given]",
+     " * @returns {Promise<import(\"./runtime.js\").Rest>}", " */",
      s!"export function {e.name}(input, given) " ++ "{"]
       ++ e.flows.map (fun (f, cls) => s!"  if (input instanceof T.{cls}) return {flowJs emitted f}_.run(input, given);")
       ++ [s!"  throw new TypeError({jsString s!"{e.name} takes {listed (e.flows.map (·.2)) "or"}"});", "}"])
@@ -103,8 +112,8 @@ def indexModule (b : Binding) (emitted : List Flow) (top : Flow) (hasProvided : 
     ++ modules.map (fun f => s!"import * as {flowJs emitted f}_ from \"./{flowStem emitted f}.js\";")
     ++ (if several.isEmpty then [] else ["import * as T from \"./types.js\";"])
     ++ ["",
-    "export {", "  ContractBroken, Decimal, Duration, Ended, HandedOff, Instant, Json, NoAnswer, NoEdge, PlainDate, PlainTime, Refused, Some,",
-    "  Unanswered, UnansweredCall, Waiting,", "} from \"./runtime.js\";",
+    "export {", "  ContractBroken, Decimal, Duration, Ended, HandedOff, Instant, Json, NoAnswer, NoBody, NoEdge, PlainDate, PlainTime, Refused,",
+    "  Some, Unanswered, UnansweredCall, Waiting,", "} from \"./runtime.js\";",
     "export * from \"./types.js\";", "export * as codec from \"./codec.js\";", "export * as runtime from \"./runtime.js\";"]
     ++ (if hasProvided then ["export { standard } from \"./provided.js\";"] else [])
     ++ emitted.map (fun f => s!"export * as {flowJs emitted f} from \"./{flowStem emitted f}.js\";")
@@ -129,6 +138,8 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   let top ← match findFlow flows flowName.toLower with
     | some f => pure f
     | none => throw s!"no flow {flowName}"
+  if b.profile.command.isSome || b.profile.api.isSome || !b.interfaces.isEmpty then
+    throw "a JavaScript package is a library: flow emit has no command and no API for JavaScript yet. Take the command, the api and the interfaces out of the binding"
   let digest := digestOf file
   let emitted := flowsFor flows top
   let ds ← calledProvided emitted
@@ -150,7 +161,7 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
       let codec ← codecModule emitted ds
       pure (modules, bodies, inputs, codec, providedText) : M _).run {}
   let js := fun (text : String) => headerLine digest ++ "\n" ++ text
-  let taken := ["ContractBroken", "Decimal", "Duration", "Ended", "HandedOff", "Instant", "Json", "NoAnswer", "NoEdge", "PlainDate",
+  let taken := ["ContractBroken", "Decimal", "Duration", "Ended", "HandedOff", "Instant", "Json", "NoAnswer", "NoBody", "NoEdge", "PlainDate",
     "PlainTime", "Refused", "Some", "Unanswered", "UnansweredCall", "Waiting", "codec", "runtime", "standard", "T"]
     ++ nm.typeNames ++ emitted.map (flowJs emitted) ++ emitted.map (fun f => flowJs emitted f ++ "_")
   let exports ← checkExports b emitted inputs taken
@@ -167,7 +178,8 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     { path := "src/runtime.js", content := js runtimeModule },
     { path := "src/types.js", content := js nm.typesModule },
     { path := "src/codec.js", content := js codec },
-    { path := "test/harness.js", content := js harnessModule }] ++ bodies
+    { path := "test/harness.js", content := js harnessModule },
+    { path := "test/runtime.test.js", content := js runtimeTestModule }] ++ bodies
     ++ (if ds.isEmpty then [] else [{ path := "src/provided.js", content := js providedText }])
   let mut missing : List Missing := []
   let mut cut : List String := []
@@ -196,7 +208,7 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   if !written.isEmpty then
     let used := (emitted.filter (fun f => f.nodes.any isSupplied))
     files := files ++ [{ path := "test/bodies.test.js", content := js ("\n".intercalate (
-      ["// Each body, held to its node's types and its ensures on the node's fixture inputs. One that isn't written gives no", "// answer, and passes."]
+      ["// Each body, held to its node's types and its ensures on the node's fixture inputs. One that isn't written yet is", "// skipped, and one that has no answer passes."]
       ++ used.map (fun f => s!"import * as {flowJs emitted f}_ from \"../src/{flowStem emitted f}.js\";")
       ++ ["import { body } from \"./harness.js\";", ""]
       ++ written.map (fun (f, n) => s!"body({flowJs emitted f}_, {jsString n.name}, {if jsonLoses (.union n.outW) then "true" else "false"});")) ++ "\n") }]

@@ -63,7 +63,12 @@ export function sizeOf(held) {
 
 /** The text without the spaces, tabs and line ends at its two ends. */
 export function trim(text) {
-  return text.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "");
+  const blank = (at) => text[at] === " " || text[at] === "\t" || text[at] === "\r" || text[at] === "\n";
+  let start = 0;
+  let end = text.length;
+  while (start < end && blank(start)) start += 1;
+  while (end > start && blank(end - 1)) end -= 1;
+  return text.slice(start, end);
 }
 
 export function containsText(text, part) {
@@ -203,9 +208,13 @@ export function flatten(lists) {
 
 /** The list without the later copies of an element. */
 export function distinct(items) {
-  const kept = [];
-  for (const item of items) if (!kept.some((other) => equal(other, item))) kept.push(item);
-  return kept;
+  const seen = new Set();
+  return items.filter((item) => {
+    const key = keyOf(item);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 /** The first of one list with the first of the other, and so on, for as long as both have one. `kind` is the class
@@ -440,9 +449,9 @@ export function entries(kind, held) {
 
 /** The map of a list of entries. A key that comes twice has its last value. */
 export function toMap(items) {
-  let out = new Map();
-  for (const item of items) out = put(out, item.key, item.value);
-  return out;
+  // The sort keeps entries with one key in the order they came, so the last of each is the one to keep.
+  const sorted = [...items].sort((x, y) => compare(x.key, y.key));
+  return new Map(sorted.filter((item, at) => at + 1 === sorted.length || !equal(item.key, sorted[at + 1].key)).map((item) => [item.key, item.value]));
 }
 
 export function has(items, item) {
@@ -463,14 +472,19 @@ export function removeItem(items, item) {
   return new Set([...items].filter((other) => !equal(other, item)));
 }
 
+/** The elements in order, each once. */
+function inOrderOnce(items) {
+  const sorted = [...items].sort(compare);
+  return new Set(sorted.filter((item, at) => at === 0 || !equal(item, sorted[at - 1])));
+}
+
 export function union(a, b) {
-  let out = a;
-  for (const item of b) out = add(out, item);
-  return out;
+  return inOrderOnce([...a, ...b]);
 }
 
 export function intersect(a, b) {
-  return new Set([...a].filter((item) => has(b, item)));
+  const others = new Set([...b].map(keyOf));
+  return new Set([...a].filter((item) => others.has(keyOf(item))));
 }
 
 /** The set's elements, in order. */
@@ -480,7 +494,7 @@ export function toList(items) {
 
 /** The set of a list's elements. */
 export function toSet(items) {
-  return union(new Set(), items);
+  return inOrderOnce(items);
 }
 
 // JSON.

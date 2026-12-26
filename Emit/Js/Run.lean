@@ -166,8 +166,12 @@ def nodeFunction (f : Flow) (n : Node) : M (List String) := do
     | .function, some tr => pure tr
     | _, _ => throw s!"the node {n.name} isn't a function"
   let c ← compiled s!"flow {f.name}, node {n.name}" (camel n.name ++ "Record") [("in", "input")] (nodeCtx n) (.union n.outW) tr
-  pure ([s!"/** The function node {commentText n.name} of {commentText f.name}. */",
-    s!"export function {nodeFn f n}(input{if callsAny [tr] then ", provided" else ""}) " ++ "{", s!"  return {c};", "}"])
+  let takes := callsAny [tr]
+  pure (["/**", s!" * The function node {commentText n.name} of {commentText f.name}.",
+    " * @param {" ++ (← jsType "$." "T." n.inTy) ++ "} input"]
+    ++ (if takes then [" * @param {ReturnType<typeof standard>} provided what answers each provided interface the node calls"] else [])
+    ++ [" * @returns {" ++ (← jsType "$." "T." (.union n.outW)) ++ "}", " */",
+    s!"export function {nodeFn f n}(input{if takes then ", provided" else ""}) " ++ "{"] ++ indent [s!"return {c};"] ++ ["}"])
 
 /-- A flow's module, without its header. `hasProvided` says whether the package has `provided.js`. -/
 def flowModule (flows emitted : List Flow) (hasProvided : Bool) (f : Flow) : M String := do
@@ -195,9 +199,13 @@ def flowModule (flows emitted : List Flow) (hasProvided : Bool) (f : Flow) : M S
       ++ bodies.reverse.zipIdx.reverse.map (fun (l, i) => if i == 0 then l ++ "," else l)
       ++ (member "nodes" (mapOf rows)).reverse.zipIdx.reverse.map (fun (l, i) => if i == 0 then l ++ "," else l))
     ++ ["};"]
-  let run := [s!"/** Runs {commentText f.name} from its start, {commentText f.start}, until the run rests, and gives how it rests.",
+  let startTy ← match f.node? f.start with
+    | some n => jsType "$." "T." n.inTy
+    | none => pure "unknown"
+  let run := ["/**", s!" * Runs {commentText f.name} from its start, {commentText f.start}, until the run rests, and gives how it rests.",
     " * `given.supplied` answers for each effect and relation node, and without it the body files do. `given.provided`",
-    " * answers each provided interface, and without it the package's own answers do, where it has them. */",
+    " * answers each provided interface, and without it the package's own answers do, where it has them.",
+    " * @param {" ++ startTy ++ "} input", " * @param {{ supplied?: object, provided?: object }} [given]", " * @returns {Promise<$.Rest>}", " */",
     "export function run(input, given = {}) {", "  return $.run(flow, input, given);", "}"]
   pure ("\n".intercalate (imports ++ [""] ++ ((functions ++ [table, run]).map (fun b => "\n".intercalate b)).intersperse "") ++ "\n")
 

@@ -6,12 +6,20 @@ import * as T from "./types.js";
 import * as sub_weigh from "./weigh.js";
 import { image as body_image } from "./bodies/called/image.js";
 
-/** The function node look of called. */
+/**
+ * The function node look of called.
+ * @param {T.LookInput} input
+ * @returns {T.LookOutput}
+ */
 export function look(input) {
   return (($.sizeText(input.name) === 0n) ? new T.Skipped() : new T.Seen(input));
 }
 
-/** The function node total of called. */
+/**
+ * The function node total of called.
+ * @param {T.TotalInput} input
+ * @returns {T.TotalOutput}
+ */
 export function total(input) {
   return (input.results.some((r) => $.equal(r, null)) ? new T.Wait() : new T.Tally(input.results.reduce((acc, r_2) => (acc + ((matched) => (matched === null ? 0n : ((w) => ((matched_2) => (matched_2 instanceof T.Weighed ? ((d) => d.weight)(matched_2.value) : $.unreachable()))(w))(matched)))(r_2)), 0n)));
 }
@@ -46,7 +54,11 @@ export const flow = {
               to: "image",
               bound: null,
               otherwise: null,
-              bind: (input, output, provided) => new T.ImageInput({ name: output.value.name, parts: output.value.parts, weight: provided.shapesWeight(output.value.name) }),
+              bind: (input, output, provided) => new T.ImageInput({
+                name: output.value.name,
+                parts: output.value.parts,
+                weight: provided.shapesWeight(output.value.name),
+              }),
               each: null,
             },
             {
@@ -128,9 +140,14 @@ export const flow = {
   ]),
 };
 
-/** Runs called from its start, look, until the run rests, and gives how it rests.
+/**
+ * Runs called from its start, look, until the run rests, and gives how it rests.
  * `given.supplied` answers for each effect and relation node, and without it the body files do. `given.provided`
- * answers each provided interface, and without it the package's own answers do, where it has them. */
+ * answers each provided interface, and without it the package's own answers do, where it has them.
+ * @param {T.LookInput} input
+ * @param {{ supplied?: object, provided?: object }} [given]
+ * @returns {Promise<$.Rest>}
+ */
 export function run(input, given = {}) {
   return $.run(flow, input, given);
 }

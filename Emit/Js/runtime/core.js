@@ -1,5 +1,7 @@
 // How a run rests.
 
+/** @typedef {Ended | HandedOff | NoEdge | Waiting | Unanswered | UnansweredCall} Rest How a run rests. */
+
 /** A node gave a case that ends the run. */
 export class Ended {
   constructor(flow, node, caseName, value) {
@@ -85,6 +87,17 @@ export class NoAnswer extends Error {
   }
 }
 
+/** An effect or relation node whose body nobody has written yet. The body file that `flow emit` makes throws it, so
+ * that a body not written is never taken for a body that has no answer. */
+export class NoBody extends Error {
+  constructor(node, flow) {
+    super(`${node} of ${flow} has no body yet`);
+    this.name = "NoBody";
+    this.node = node;
+    this.flow = flow;
+  }
+}
+
 /** What isn't a value of the type it was read as, or isn't JSON. */
 export class Refused extends Error {
   constructor(message) {
@@ -132,6 +145,36 @@ export function equal(a, b) {
   if (a instanceof Map) return a.size === b.size && equal([...a], [...b]);
   const names = Object.keys(a);
   return names.length === Object.keys(b).length && names.every((name) => equal(a[name], b[name]));
+}
+
+const KINDS = new WeakMap();
+let kinds = 0;
+
+/** A number for each class, so that two values of two classes never have one key. */
+function kindOf(value) {
+  const kind = Object.getPrototypeOf(value);
+  let found = KINDS.get(kind);
+  if (found === undefined) {
+    kinds += 1;
+    found = kinds;
+    KINDS.set(kind, found);
+  }
+  return found;
+}
+
+/** A text that two values share exactly when `equal` says they are the same value: what a list is searched by,
+ * so that finding each of its elements among the rest isn't the square of its length. */
+export function keyOf(value) {
+  if (value === null) return "z";
+  if (typeof value === "string") return `s${value.length}:${value}`;
+  if (typeof value === "bigint") return `i${value};`;
+  if (typeof value === "boolean") return value ? "t" : "f";
+  if (typeof value === "number") return Object.is(value, -0) ? "n-0;" : `n${value};`;
+  if (value instanceof Uint8Array) return `b${value.length}:${value.join(",")};`;
+  if (Array.isArray(value)) return `[${value.length}:${value.map(keyOf).join("")}]`;
+  if (value instanceof Set) return `{${value.size}:${[...value].map(keyOf).join("")}}`;
+  if (value instanceof Map) return `<${value.size}:${[...value].map(([key, held]) => keyOf(key) + keyOf(held)).join("")}>`;
+  return `(${kindOf(value)}:${Object.keys(value).map((name) => `${name.length}:${name}=${keyOf(value[name])}`).join("")})`;
 }
 
 /** Two values of a type that has an order: below zero, zero, or above. Whole numbers are in the order of numbers,

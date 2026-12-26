@@ -4,6 +4,8 @@
 
 // How a run rests.
 
+/** @typedef {Ended | HandedOff | NoEdge | Waiting | Unanswered | UnansweredCall} Rest How a run rests. */
+
 /** A node gave a case that ends the run. */
 export class Ended {
   constructor(flow, node, caseName, value) {
@@ -89,6 +91,17 @@ export class NoAnswer extends Error {
   }
 }
 
+/** An effect or relation node whose body nobody has written yet. The body file that `flow emit` makes throws it, so
+ * that a body not written is never taken for a body that has no answer. */
+export class NoBody extends Error {
+  constructor(node, flow) {
+    super(`${node} of ${flow} has no body yet`);
+    this.name = "NoBody";
+    this.node = node;
+    this.flow = flow;
+  }
+}
+
 /** What isn't a value of the type it was read as, or isn't JSON. */
 export class Refused extends Error {
   constructor(message) {
@@ -136,6 +149,36 @@ export function equal(a, b) {
   if (a instanceof Map) return a.size === b.size && equal([...a], [...b]);
   const names = Object.keys(a);
   return names.length === Object.keys(b).length && names.every((name) => equal(a[name], b[name]));
+}
+
+const KINDS = new WeakMap();
+let kinds = 0;
+
+/** A number for each class, so that two values of two classes never have one key. */
+function kindOf(value) {
+  const kind = Object.getPrototypeOf(value);
+  let found = KINDS.get(kind);
+  if (found === undefined) {
+    kinds += 1;
+    found = kinds;
+    KINDS.set(kind, found);
+  }
+  return found;
+}
+
+/** A text that two values share exactly when `equal` says they are the same value: what a list is searched by,
+ * so that finding each of its elements among the rest isn't the square of its length. */
+export function keyOf(value) {
+  if (value === null) return "z";
+  if (typeof value === "string") return `s${value.length}:${value}`;
+  if (typeof value === "bigint") return `i${value};`;
+  if (typeof value === "boolean") return value ? "t" : "f";
+  if (typeof value === "number") return Object.is(value, -0) ? "n-0;" : `n${value};`;
+  if (value instanceof Uint8Array) return `b${value.length}:${value.join(",")};`;
+  if (Array.isArray(value)) return `[${value.length}:${value.map(keyOf).join("")}]`;
+  if (value instanceof Set) return `{${value.size}:${[...value].map(keyOf).join("")}}`;
+  if (value instanceof Map) return `<${value.size}:${[...value].map(([key, held]) => keyOf(key) + keyOf(held)).join("")}>`;
+  return `(${kindOf(value)}:${Object.keys(value).map((name) => `${name.length}:${name}=${keyOf(value[name])}`).join("")})`;
 }
 
 /** Two values of a type that has an order: below zero, zero, or above. Whole numbers are in the order of numbers,
@@ -194,24 +237,34 @@ export function unreachable() {
 
 // JSON as Lean reads and writes it. A number keeps its own text: nothing passes through a JavaScript number.
 
-/** A JSON number: `mantissa / 10 ** exponent`, the exponent zero or more. */
+/** A JSON number: `mantissa / 10 ** exponent`, each a bigint, the exponent zero or more. */
 export class Num {
   constructor(mantissa, exponent) {
     this.mantissa = mantissa;
-    this.exponent = exponent;
+    this.exponent = BigInt(exponent);
     Object.freeze(this);
   }
 
   /** The whole number this is, however it is written, or null when it has a fraction. */
   whole() {
-    const unit = 10n ** BigInt(this.exponent);
+    if (this.mantissa === 0n) return 0n;
+    if (this.exponent === 0n) return this.mantissa;
+    // A number with more places than its mantissa has bits has a fraction: ten to that many is the greater.
+    if (this.exponent > BigInt(this.mantissa.toString(16).length) * 4n) return null;
+    const unit = 10n ** this.exponent;
     return this.mantissa % unit === 0n ? this.mantissa / unit : null;
   }
 }
 
+/** The deepest an array or an object may be inside others and still be read, the outermost being 1. It is Lean's. */
+export const JSON_DEPTH = 10000;
+
+/** The greatest exponent a number may be written with, above zero. It is Lean's. One below zero has no limit. */
+const JSON_EXPONENT = 100000n;
+
 const JSON_NUMBER = /-?(?:0|[1-9][0-9]*)(?:\.([0-9]+))?(?:[eE]([+-]?[0-9]+))?/y;
 
-/** The number a text writes as JSON writes one, or null. */
+/** The number a text writes as JSON writes one, or null: for what isn't one, and for an exponent above 100000. */
 export function numberOf(text) {
   JSON_NUMBER.lastIndex = 0;
   const found = JSON_NUMBER.exec(text);
@@ -219,23 +272,42 @@ export function numberOf(text) {
   return numberFound(found);
 }
 
+/** The number a match of JSON_NUMBER writes, or null when its exponent is one Lean refuses. */
 function numberFound(found) {
   const fraction = found[1] ?? "";
-  const whole = found[0].slice(0, found[0].length - (found[2] === undefined ? 0 : found[2].length + 1)).replace(".", "");
+  const written = found[2];
+  let shift = 0n;
+  if (written !== undefined) {
+    const down = written[0] === "-";
+    let at = down || written[0] === "+" ? 1 : 0;
+    while (at < written.length - 1 && written[at] === "0") at += 1;
+    // Seven digits are above the limit whatever they are, so nothing longer is ever made a number of.
+    if (!down && written.length - at > 6) return null;
+    shift = BigInt(written.slice(at));
+    if (!down && shift > JSON_EXPONENT) return null;
+    if (down) shift = -shift;
+  }
+  const whole = found[0].slice(0, found[0].length - (written === undefined ? 0 : written.length + 1)).replace(".", "");
   const mantissa = BigInt(whole);
-  const exponent = BigInt(fraction.length) - BigInt(found[2] ?? "0");
-  return exponent < 0n ? new Num(mantissa * 10n ** -exponent, 0) : new Num(mantissa, Number(exponent));
+  const exponent = BigInt(fraction.length) - shift;
+  return exponent < 0n ? new Num(mantissa * 10n ** -exponent, 0n) : new Num(mantissa, exponent);
 }
 
 /** JSON from text, as Lean reads it: null, true or false, a string, a Num, an array, or a Map for an object. An
- * object with a name twice isn't read. Half of a surrogate pair that came without its other half is U+FFFD. */
+ * object with a name twice isn't read, nor is an array or an object more than 10000 deep, nor a number written
+ * with an exponent above 100000. Half of a surrogate pair that came without its other half is U+FFFD. What is open
+ * is kept in a list, not in calls, so that depth never ends in a RangeError. */
 export function parseJson(text) {
   let at = 0;
   const fail = (what) => {
     throw new Refused(`not JSON: ${what} at ${at}`);
   };
   const space = () => {
-    while (at < text.length && " \t\n\r".includes(text[at])) at += 1;
+    for (;;) {
+      const c = text[at];
+      if (c !== " " && c !== "\t" && c !== "\n" && c !== "\r") return;
+      at += 1;
+    }
   };
   const string = () => {
     at += 1;
@@ -269,83 +341,100 @@ export function parseJson(text) {
       else fail("an escape JSON doesn't have");
     }
   };
-  const value = () => {
+  const name = () => {
     space();
-    const c = text[at];
-    if (c === '"') return string();
-    if (c === "[") {
-      at += 1;
-      const items = [];
-      space();
-      if (text[at] === "]") {
-        at += 1;
-        return items;
-      }
-      for (;;) {
-        items.push(value());
-        space();
-        if (text[at] === ",") at += 1;
-        else if (text[at] === "]") {
-          at += 1;
-          return items;
-        } else fail("an array with no end");
-      }
-    }
-    if (c === "{") {
-      at += 1;
-      const found = new Map();
-      space();
-      if (text[at] === "}") {
-        at += 1;
-        return found;
-      }
-      for (;;) {
-        space();
-        if (text[at] !== '"') fail("a name that isn't a string");
-        const name = string();
-        if (found.has(name)) fail(`the name ${name} twice in an object`);
-        space();
-        if (text[at] !== ":") fail("a name with no colon");
-        at += 1;
-        found.set(name, value());
-        space();
-        if (text[at] === ",") at += 1;
-        else if (text[at] === "}") {
-          at += 1;
-          return found;
-        } else fail("an object with no end");
-      }
-    }
-    for (const [word, held] of [["null", null], ["true", true], ["false", false]]) {
-      if (text.startsWith(word, at)) {
-        at += word.length;
-        return held;
-      }
-    }
-    JSON_NUMBER.lastIndex = at;
-    const found = JSON_NUMBER.exec(text);
-    if (found === null) fail("no value");
-    at += found[0].length;
-    return numberFound(found);
+    if (text[at] !== '"') fail("a name that isn't a string");
+    const found = string();
+    space();
+    if (text[at] !== ":") fail("a name with no colon");
+    at += 1;
+    return found;
   };
   if (typeof text !== "string") throw new Refused("not JSON: no text");
-  const found = value();
-  space();
-  if (at !== text.length) fail("more after the value");
-  return found;
+  // Each array or object that is open: what it holds so far, and for an object the name whose value is being read.
+  const open = [];
+  for (;;) {
+    // A value starts here. One that is whole at once is `held`. An array or an object with something in it is opened.
+    space();
+    const c = text[at];
+    let held;
+    if (c === "[" || c === "{") {
+      if (open.length >= JSON_DEPTH) fail(`an array or an object more than ${JSON_DEPTH} deep`);
+      at += 1;
+      space();
+      if (text[at] === (c === "[" ? "]" : "}")) {
+        at += 1;
+        held = c === "[" ? [] : new Map();
+      } else {
+        open.push(c === "[" ? { items: [] } : { found: new Map(), name: name() });
+        continue;
+      }
+    } else if (c === '"') held = string();
+    else if (text.startsWith("null", at)) [held, at] = [null, at + 4];
+    else if (text.startsWith("true", at)) [held, at] = [true, at + 4];
+    else if (text.startsWith("false", at)) [held, at] = [false, at + 5];
+    else {
+      JSON_NUMBER.lastIndex = at;
+      const found = JSON_NUMBER.exec(text);
+      if (found === null) fail("no value");
+      held = numberFound(found);
+      if (held === null) fail("a number written with an exponent above 100000");
+      at += found[0].length;
+    }
+    // A value is whole. It goes into what is open, and whatever that closes is whole in its turn.
+    for (;;) {
+      if (open.length === 0) {
+        space();
+        if (at !== text.length) fail("more after the value");
+        return held;
+      }
+      const top = open[open.length - 1];
+      if (top.items !== undefined) {
+        top.items.push(held);
+        space();
+        if (text[at] === ",") {
+          at += 1;
+          break;
+        }
+        if (text[at] !== "]") fail("an array with no end");
+        held = top.items;
+      } else {
+        if (top.found.has(top.name)) fail(`the name ${top.name} twice in an object`);
+        top.found.set(top.name, held);
+        space();
+        if (text[at] === ",") {
+          at += 1;
+          top.name = name();
+          break;
+        }
+        if (text[at] !== "}") fail("an object with no end");
+        held = top.found;
+      }
+      at += 1;
+      open.pop();
+    }
+  }
+}
+
+/** A text without the zeros at its end. */
+function withoutZeros(text) {
+  let end = text.length;
+  while (end > 0 && text[end - 1] === "0") end -= 1;
+  return text.slice(0, end);
 }
 
 function numberText(mantissa, exponent) {
   if (mantissa === 0n) return "0";
-  if (exponent === 0) return String(mantissa);
+  if (exponent === 0n) return String(mantissa);
   const sign = mantissa < 0n ? "-" : "";
   const size = mantissa < 0n ? -mantissa : mantissa;
-  const shift = Math.min(9 + String(size).length - exponent, 0);
-  const unit = 10n ** BigInt(exponent + shift);
+  let shift = 9n + BigInt(String(size).length) - exponent;
+  if (shift > 0n) shift = 0n;
+  const unit = 10n ** (exponent + shift);
   const left = size / unit;
   const low = size % unit;
-  if (low === 0n && shift === 0) return `${sign}${left}`;
-  return `${sign}${left}.` + String(unit + low).slice(1).replace(/0+$/, "") + (shift ? `e${shift}` : "");
+  if (low === 0n && shift === 0n) return `${sign}${left}`;
+  return `${sign}${left}.` + withoutZeros(String(unit + low).slice(1)) + (shift === 0n ? "" : `e${shift}`);
 }
 
 function textJson(text) {
@@ -361,27 +450,55 @@ function textJson(text) {
   return out + '"';
 }
 
-/** JSON as compact text, as Lean writes it: an object's names in order, and each number in one form. */
-export function writeJson(j) {
+function scalarJson(j) {
   if (j === null) return "null";
   if (j === true) return "true";
   if (j === false) return "false";
   if (typeof j === "string") return textJson(j);
   if (typeof j === "bigint") return String(j);
   if (j instanceof Num) return numberText(j.mantissa, j.exponent);
-  if (Array.isArray(j)) return "[" + j.map(writeJson).join(",") + "]";
-  if (j instanceof Map) {
-    const names = [...j.keys()].sort(compareText);
-    return "{" + names.map((name) => textJson(name) + ":" + writeJson(j.get(name))).join(",") + "}";
-  }
   throw new TypeError("not JSON");
+}
+
+/** JSON as compact text, as Lean writes it: an object's names in order, and each number in one form. What is open
+ * is kept in a list, not in calls, so that depth never ends in a RangeError. Writing has no limit of depth. */
+export function writeJson(j) {
+  const out = [];
+  // Each array or object that is open: what it holds, an object's names in order, and how far the writing has come.
+  const open = [];
+  let held = j;
+  for (;;) {
+    if (Array.isArray(held)) {
+      out.push("[");
+      open.push({ held, names: null, at: 0 });
+    } else if (held instanceof Map) {
+      out.push("{");
+      open.push({ held, names: [...held.keys()].sort(compareText), at: 0 });
+    } else out.push(scalarJson(held));
+    for (;;) {
+      if (open.length === 0) return out.join("");
+      const top = open[open.length - 1];
+      if (top.at < (top.names ?? top.held).length) {
+        if (top.at > 0) out.push(",");
+        if (top.names === null) held = top.held[top.at];
+        else {
+          out.push(textJson(top.names[top.at]), ":");
+          held = top.held.get(top.names[top.at]);
+        }
+        top.at += 1;
+        break;
+      }
+      out.push(top.names === null ? "]" : "}");
+      open.pop();
+    }
+  }
 }
 
 /** JSON as this runtime holds it, from JSON as JavaScript's own `JSON.parse` gives it. A number goes by its
  * shortest text, so one beyond 2^53 has already lost what it lost: read text with `parseJson` to lose nothing. */
 export function jsonOf(native) {
   if (native === null || typeof native === "boolean" || typeof native === "string") return native;
-  if (typeof native === "bigint") return new Num(native, 0);
+  if (typeof native === "bigint") return new Num(native, 0n);
   if (typeof native === "number") {
     const found = Number.isFinite(native) ? numberOf(String(native)) : null;
     if (found === null) throw new Refused("not JSON: a number that isn't finite");
@@ -552,7 +669,10 @@ function isFloat(format, value) {
 function floatOfNum(format, n) {
   if (n.mantissa === 0n) return 0;
   const size = n.mantissa < 0n ? -n.mantissa : n.mantissa;
-  const bits = nearestBits(format, size, 10n ** BigInt(n.exponent));
+  // A number below 2^-1100 is nearest zero in either format. One with this many places is below it, whatever its
+  // digits, since ten to the places is more than two to them: so ten to the places is never made for it.
+  if (n.exponent > BigInt(size.toString(16).length) * 4n + 1100n) return n.mantissa < 0n ? -0 : 0;
+  const bits = nearestBits(format, size, 10n ** n.exponent);
   if (bits === infinityBits(format)) throw new Refused(`the number ${describe(n)} is too large for ${format.name}`);
   const value = fromBits(format, bits);
   return n.mantissa < 0n ? -value : value;
@@ -594,7 +714,7 @@ function writeFloat(format, value) {
   if (Number.isNaN(value)) return "NaN";
   if (value === Infinity) return "Infinity";
   if (value === -Infinity) return "-Infinity";
-  if (value === 0) return Object.is(value, -0) ? "-0.0" : new Num(0n, 0);
+  if (value === 0) return Object.is(value, -0) ? "-0.0" : new Num(0n, 0n);
   const negative = value < 0;
   const bits = toBits(format, negative ? -value : value);
   const fraction = bits & ((1n << format.fractionBits) - 1n);
@@ -611,7 +731,7 @@ function writeFloat(format, value) {
   }
   const [d, k] = found ?? digitsAt(num, den, BigInt(format.digits));
   const signed = negative ? -d : d;
-  return k < 0n ? new Num(signed, Number(-k)) : new Num(signed * 10n ** k, 0);
+  return k < 0n ? new Num(signed, -k) : new Num(signed * 10n ** k, 0n);
 }
 
 function floatOf(format, text) {
@@ -1035,7 +1155,7 @@ function readInt(what, j) {
 }
 
 function writeInt(value) {
-  return -EXACT <= value && value <= EXACT ? new Num(value, 0) : String(value);
+  return -EXACT <= value && value <= EXACT ? new Num(value, 0n) : String(value);
 }
 
 export const boolCodec = Object.freeze({
@@ -1167,12 +1287,9 @@ export function someOf(inner) {
 
 /** The pairs in the order of their keys. A key that is there twice is refused. */
 function inOrder(what, pairs) {
-  const sorted = [];
-  for (const pair of pairs) {
-    let at = 0;
-    while (at < sorted.length && compare(sorted[at][0], pair[0]) < 0) at += 1;
-    if (at < sorted.length && compare(sorted[at][0], pair[0]) === 0) throw new Refused(`${what} appears twice`);
-    sorted.splice(at, 0, pair);
+  const sorted = [...pairs].sort((x, y) => compare(x[0], y[0]));
+  for (let at = 1; at < sorted.length; at += 1) {
+    if (compare(sorted[at - 1][0], sorted[at][0]) === 0) throw new Refused(`${what} appears twice`);
   }
   return sorted;
 }
@@ -1352,7 +1469,12 @@ export function sizeOf(held) {
 
 /** The text without the spaces, tabs and line ends at its two ends. */
 export function trim(text) {
-  return text.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "");
+  const blank = (at) => text[at] === " " || text[at] === "\t" || text[at] === "\r" || text[at] === "\n";
+  let start = 0;
+  let end = text.length;
+  while (start < end && blank(start)) start += 1;
+  while (end > start && blank(end - 1)) end -= 1;
+  return text.slice(start, end);
 }
 
 export function containsText(text, part) {
@@ -1492,9 +1614,13 @@ export function flatten(lists) {
 
 /** The list without the later copies of an element. */
 export function distinct(items) {
-  const kept = [];
-  for (const item of items) if (!kept.some((other) => equal(other, item))) kept.push(item);
-  return kept;
+  const seen = new Set();
+  return items.filter((item) => {
+    const key = keyOf(item);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 /** The first of one list with the first of the other, and so on, for as long as both have one. `kind` is the class
@@ -1729,9 +1855,9 @@ export function entries(kind, held) {
 
 /** The map of a list of entries. A key that comes twice has its last value. */
 export function toMap(items) {
-  let out = new Map();
-  for (const item of items) out = put(out, item.key, item.value);
-  return out;
+  // The sort keeps entries with one key in the order they came, so the last of each is the one to keep.
+  const sorted = [...items].sort((x, y) => compare(x.key, y.key));
+  return new Map(sorted.filter((item, at) => at + 1 === sorted.length || !equal(item.key, sorted[at + 1].key)).map((item) => [item.key, item.value]));
 }
 
 export function has(items, item) {
@@ -1752,14 +1878,19 @@ export function removeItem(items, item) {
   return new Set([...items].filter((other) => !equal(other, item)));
 }
 
+/** The elements in order, each once. */
+function inOrderOnce(items) {
+  const sorted = [...items].sort(compare);
+  return new Set(sorted.filter((item, at) => at === 0 || !equal(item, sorted[at - 1])));
+}
+
 export function union(a, b) {
-  let out = a;
-  for (const item of b) out = add(out, item);
-  return out;
+  return inOrderOnce([...a, ...b]);
 }
 
 export function intersect(a, b) {
-  return new Set([...a].filter((item) => has(b, item)));
+  const others = new Set([...b].map(keyOf));
+  return new Set([...a].filter((item) => others.has(keyOf(item))));
 }
 
 /** The set's elements, in order. */
@@ -1769,7 +1900,7 @@ export function toList(items) {
 
 /** The set of a list's elements. */
 export function toSet(items) {
-  return union(new Set(), items);
+  return inOrderOnce(items);
 }
 
 // JSON.
@@ -1981,11 +2112,33 @@ const ZONE_FORMATS = new Map();
 // Before this, the year 1000, every zone keeps the offset it had then: its local mean time.
 const EARLIEST_PROBE = -30610224000;
 
-/** How many seconds a zone's clocks are ahead of UTC at a moment, which is seconds from 1970. A zone the system's
- * data doesn't have throws RangeError. */
+/** The zones whose names Intl gives in the case IANA writes them, by the name in lower case. */
+let zoneNames = null;
+
+/** Whether a text is a zone's name as IANA writes one: `UTC`, or an area, a `/` and a place, each part starting
+ * with a capital letter. An offset such as `+01:00`, an abbreviation such as `EST`, and a name in another case are
+ * not. Intl takes all of those and tells none apart from a name, so this is asked first. A name Intl lists is held
+ * to the case it is listed in. One it knows only as another name for a zone, such as `Asia/Kolkata`, is held to its
+ * capitals alone. */
+function isZoneName(zone) {
+  if (zone === "UTC") return true;
+  const parts = zone.split("/");
+  if (parts.length < 2) return false;
+  for (const part of parts) {
+    const first = part.charCodeAt(0);
+    if (!(first >= 65 && first <= 90)) return false;
+  }
+  if (zoneNames === null) zoneNames = new Map(Intl.supportedValuesOf("timeZone").map((name) => [lower(name), name]));
+  const listed = zoneNames.get(lower(zone));
+  return listed === undefined || listed === zone;
+}
+
+/** How many seconds a zone's clocks are ahead of UTC at a moment, which is seconds from 1970. What isn't a zone's
+ * name, and a zone the system's data doesn't have, throws RangeError. */
 function offsetAt(zone, seconds) {
   let format = ZONE_FORMATS.get(zone);
   if (format === undefined) {
+    if (!isZoneName(zone)) throw new RangeError("not a zone's name");
     format = new Intl.DateTimeFormat("en-US", {
       timeZone: zone, calendar: "iso8601", numberingSystem: "latn", hourCycle: "h23",
       year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric",
@@ -1995,7 +2148,7 @@ function offsetAt(zone, seconds) {
   const probe = seconds < EARLIEST_PROBE ? EARLIEST_PROBE : seconds;
   const found = {};
   for (const part of format.formatToParts(new Date(probe * 1000))) {
-    if (/^-?[0-9]+$/.test(part.value)) found[part.type] = BigInt(part.value);
+    if (/^-?[0-9]{1,9}$/.test(part.value)) found[part.type] = BigInt(part.value);
   }
   const local = daysOf(found.year, found.month, found.day) * 86400n + found.hour * 3600n + found.minute * 60n + found.second;
   return Number(local) - probe;
@@ -2173,8 +2326,12 @@ const FIXED_LITERALS = huffman([...new Array(144).fill(8), ...new Array(112).fil
 const FIXED_DISTANCES = huffman(new Array(30).fill(5));
 const CODE_ORDER = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
 
-/** compress.inflate: the bytes one whole raw DEFLATE stream holds, or null for bytes that aren't one. */
-export function inflate(data) {
+/** The most bytes `inflate` gives: 64 MiB. A few bytes of a stream can ask for any number. */
+export const INFLATE_LIMIT = 64 * 1024 * 1024;
+
+/** compress.inflate: the bytes one whole raw DEFLATE stream holds, or null for bytes that aren't one. A stream that
+ * holds more than `limit` bytes has no answer: NoAnswer is thrown, and a run rests there. */
+export function inflate(data, limit = INFLATE_LIMIT) {
   let at = 0;
   let held = 0;
   let count = 0;
@@ -2207,7 +2364,18 @@ export function inflate(data) {
     }
     throw new NotDeflate();
   };
-  const out = [];
+  let out = new Uint8Array(Math.min(limit, Math.max(1024, data.length * 4)));
+  let size = 0;
+  const put = (byte) => {
+    if (size === out.length) {
+      if (size >= limit) throw new NoAnswer("compress.inflate", [data]);
+      const grown = new Uint8Array(Math.min(limit, Math.max(1024, size * 2)));
+      grown.set(out);
+      out = grown;
+    }
+    out[size] = byte;
+    size += 1;
+  };
   try {
     for (let last = false; !last; ) {
       last = bits(1) === 1;
@@ -2219,7 +2387,7 @@ export function inflate(data) {
         if ((data[at + 2] | (data[at + 3] << 8)) !== (~length & 0xffff)) throw new NotDeflate();
         at += 4;
         if (at + length > data.length) throw new NotDeflate();
-        for (let step = 0; step < length; step += 1) out.push(data[at + step]);
+        for (let step = 0; step < length; step += 1) put(data[at + step]);
         at += length;
         continue;
       }
@@ -2260,7 +2428,7 @@ export function inflate(data) {
         if (symbol === undefined) throw new NotDeflate();
         if (symbol === 256) break;
         if (symbol < 256) {
-          out.push(symbol);
+          put(symbol);
           continue;
         }
         if (symbol > 285) throw new NotDeflate();
@@ -2268,8 +2436,8 @@ export function inflate(data) {
         const code = decode(distances);
         if (code === undefined || code > 29) throw new NotDeflate();
         const distance = DISTANCE_BASE[code] + bits(DISTANCE_EXTRA[code]);
-        if (distance > out.length) throw new NotDeflate();
-        for (let step = 0; step < length; step += 1) out.push(out[out.length - distance]);
+        if (distance > size) throw new NotDeflate();
+        for (let step = 0; step < length; step += 1) put(out[size - distance]);
       }
     }
   } catch (fault) {
@@ -2277,7 +2445,7 @@ export function inflate(data) {
     throw fault;
   }
   // Nothing may follow the stream but the bits that fill its last byte.
-  return at === data.length ? Uint8Array.from(out) : null;
+  return at === data.length ? out.slice(0, size) : null;
 }
 
 // A run. A flow's module gives its graph as a table: each node with its cases, and each case with the edges that
@@ -2303,12 +2471,45 @@ export function keeps(node, input, output, provided) {
   return node.out().is(output) && node.ensures(input, output, provided);
 }
 
+const CHECKED = new WeakSet();
+
+/** A provided whose every answer is looked at before the flow has it. A provided interface answers at once, in the
+ * middle of an expression, so a promise is no answer: an `async` method would else be read as a true Bool, or go
+ * on into a record. It is a TypeError, as is an interface the provided has no method for. */
+function checked(provided) {
+  if (CHECKED.has(provided)) return provided;
+  const methods = new Map();
+  // Over an object of its own: a provided may be frozen, and nothing may stand in for a frozen object's own method.
+  const out = new Proxy({}, {
+    get(_, name) {
+      if (typeof name !== "string") return provided[name];
+      let method = methods.get(name);
+      if (method === undefined) {
+        method = (...given) => {
+          if (typeof provided[name] !== "function") throw new TypeError(`the provided has no method ${name}: a flow calls it`);
+          const answer = provided[name](...given);
+          if (answer !== null && typeof answer === "object" && typeof answer.then === "function") {
+            throw new TypeError(`the provided interface ${name} gave a promise: a provided interface answers at once, so its method can't be async`);
+          }
+          return answer;
+        };
+        methods.set(name, method);
+      }
+      return method;
+    },
+  });
+  CHECKED.add(out);
+  return out;
+}
+
 /** Runs a flow from its start until the run rests. `given.supplied` answers for each effect and relation node, and
  * without it the body files do. `given.provided` answers each provided interface, and without it the package's
- * standard answers do, where it has them. */
+ * standard answers do, where it has them. A body gives one of its node's cases, or `null` for no answer, and may be
+ * async. One that gives `undefined` is a TypeError: a function that forgot to return isn't a body with no answer.
+ * A body nobody has written throws NoBody, which is let through. */
 export async function run(flow, input, given = {}) {
   const supplied = given.supplied ?? flow.bodies();
-  const provided = given.provided ?? flow.standard();
+  const provided = checked(given.provided ?? flow.standard());
   const budget = new Map(flow.bounds);
   let name = flow.start;
   let held = input;
@@ -2322,7 +2523,8 @@ export async function run(flow, input, given = {}) {
       output = node.cases.get(rest.case).make(rest.value);
     } else if (node.kind !== "function") {
       output = await supplied[node.key](held);
-      if (output === null || output === undefined) return new Unanswered(flow.name, name, held);
+      if (output === undefined) throw new TypeError(`the body of ${name} of ${flow.name} gave undefined: give one of the node's cases, or null for no answer`);
+      if (output === null) return new Unanswered(flow.name, name, held);
     }
     try {
       if (node.kind === "function") output = node.run(held, provided);

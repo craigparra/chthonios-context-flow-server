@@ -2,8 +2,8 @@
 // corpus-check: the flow corpus-check as a JavaScript library.
 
 export {
-  ContractBroken, Decimal, Duration, Ended, HandedOff, Instant, Json, NoAnswer, NoEdge, PlainDate, PlainTime, Refused, Some,
-  Unanswered, UnansweredCall, Waiting,
+  ContractBroken, Decimal, Duration, Ended, HandedOff, Instant, Json, NoAnswer, NoBody, NoEdge, PlainDate, PlainTime, Refused,
+  Some, Unanswered, UnansweredCall, Waiting,
 } from "./runtime.js";
 export * from "./types.js";
 export * as codec from "./codec.js";

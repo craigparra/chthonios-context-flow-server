@@ -4,7 +4,11 @@ import { standard } from "./provided.js";
 import * as $ from "./runtime.js";
 import * as T from "./types.js";
 
-/** The function node a of inner. */
+/**
+ * The function node a of inner.
+ * @param {T.AInput} input
+ * @returns {T.AOutput}
+ */
 export function a(input) {
   return new T.Done(input.n);
 }
@@ -36,9 +40,14 @@ export const flow = {
   ]),
 };
 
-/** Runs inner from its start, a, until the run rests, and gives how it rests.
+/**
+ * Runs inner from its start, a, until the run rests, and gives how it rests.
  * `given.supplied` answers for each effect and relation node, and without it the body files do. `given.provided`
- * answers each provided interface, and without it the package's own answers do, where it has them. */
+ * answers each provided interface, and without it the package's own answers do, where it has them.
+ * @param {T.AInput} input
+ * @param {{ supplied?: object, provided?: object }} [given]
+ * @returns {Promise<$.Rest>}
+ */
 export function run(input, given = {}) {
   return $.run(flow, input, given);
 }

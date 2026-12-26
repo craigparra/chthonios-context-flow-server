@@ -4,8 +4,12 @@ import * as T from "../../types.js";
 
 /**
  * The effect node ask of ask-inner. Give one of new T.Yes(), new T.No(),
- * or nothing when there is no answer. The function may be async.
+ * or null when there is no answer. The function may be async. Until it is written it throws $.NoBody, so that
+ * a body nobody has written is never taken for a body with no answer.
+ *
+ * @param {T.AskInput} input
+ * @returns {T.AskOutput | null | Promise<T.AskOutput | null>}
  */
 export function ask(input) {
-  return undefined; // ask has no body yet
+  throw new $.NoBody("ask", "ask-inner");
 }

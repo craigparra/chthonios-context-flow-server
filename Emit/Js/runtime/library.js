@@ -118,11 +118,33 @@ const ZONE_FORMATS = new Map();
 // Before this, the year 1000, every zone keeps the offset it had then: its local mean time.
 const EARLIEST_PROBE = -30610224000;
 
-/** How many seconds a zone's clocks are ahead of UTC at a moment, which is seconds from 1970. A zone the system's
- * data doesn't have throws RangeError. */
+/** The zones whose names Intl gives in the case IANA writes them, by the name in lower case. */
+let zoneNames = null;
+
+/** Whether a text is a zone's name as IANA writes one: `UTC`, or an area, a `/` and a place, each part starting
+ * with a capital letter. An offset such as `+01:00`, an abbreviation such as `EST`, and a name in another case are
+ * not. Intl takes all of those and tells none apart from a name, so this is asked first. A name Intl lists is held
+ * to the case it is listed in. One it knows only as another name for a zone, such as `Asia/Kolkata`, is held to its
+ * capitals alone. */
+function isZoneName(zone) {
+  if (zone === "UTC") return true;
+  const parts = zone.split("/");
+  if (parts.length < 2) return false;
+  for (const part of parts) {
+    const first = part.charCodeAt(0);
+    if (!(first >= 65 && first <= 90)) return false;
+  }
+  if (zoneNames === null) zoneNames = new Map(Intl.supportedValuesOf("timeZone").map((name) => [lower(name), name]));
+  const listed = zoneNames.get(lower(zone));
+  return listed === undefined || listed === zone;
+}
+
+/** How many seconds a zone's clocks are ahead of UTC at a moment, which is seconds from 1970. What isn't a zone's
+ * name, and a zone the system's data doesn't have, throws RangeError. */
 function offsetAt(zone, seconds) {
   let format = ZONE_FORMATS.get(zone);
   if (format === undefined) {
+    if (!isZoneName(zone)) throw new RangeError("not a zone's name");
     format = new Intl.DateTimeFormat("en-US", {
       timeZone: zone, calendar: "iso8601", numberingSystem: "latn", hourCycle: "h23",
       year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric",
@@ -132,7 +154,7 @@ function offsetAt(zone, seconds) {
   const probe = seconds < EARLIEST_PROBE ? EARLIEST_PROBE : seconds;
   const found = {};
   for (const part of format.formatToParts(new Date(probe * 1000))) {
-    if (/^-?[0-9]+$/.test(part.value)) found[part.type] = BigInt(part.value);
+    if (/^-?[0-9]{1,9}$/.test(part.value)) found[part.type] = BigInt(part.value);
   }
   const local = daysOf(found.year, found.month, found.day) * 86400n + found.hour * 3600n + found.minute * 60n + found.second;
   return Number(local) - probe;
@@ -310,8 +332,12 @@ const FIXED_LITERALS = huffman([...new Array(144).fill(8), ...new Array(112).fil
 const FIXED_DISTANCES = huffman(new Array(30).fill(5));
 const CODE_ORDER = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
 
-/** compress.inflate: the bytes one whole raw DEFLATE stream holds, or null for bytes that aren't one. */
-export function inflate(data) {
+/** The most bytes `inflate` gives: 64 MiB. A few bytes of a stream can ask for any number. */
+export const INFLATE_LIMIT = 64 * 1024 * 1024;
+
+/** compress.inflate: the bytes one whole raw DEFLATE stream holds, or null for bytes that aren't one. A stream that
+ * holds more than `limit` bytes has no answer: NoAnswer is thrown, and a run rests there. */
+export function inflate(data, limit = INFLATE_LIMIT) {
   let at = 0;
   let held = 0;
   let count = 0;
@@ -344,7 +370,18 @@ export function inflate(data) {
     }
     throw new NotDeflate();
   };
-  const out = [];
+  let out = new Uint8Array(Math.min(limit, Math.max(1024, data.length * 4)));
+  let size = 0;
+  const put = (byte) => {
+    if (size === out.length) {
+      if (size >= limit) throw new NoAnswer("compress.inflate", [data]);
+      const grown = new Uint8Array(Math.min(limit, Math.max(1024, size * 2)));
+      grown.set(out);
+      out = grown;
+    }
+    out[size] = byte;
+    size += 1;
+  };
   try {
     for (let last = false; !last; ) {
       last = bits(1) === 1;
@@ -356,7 +393,7 @@ export function inflate(data) {
         if ((data[at + 2] | (data[at + 3] << 8)) !== (~length & 0xffff)) throw new NotDeflate();
         at += 4;
         if (at + length > data.length) throw new NotDeflate();
-        for (let step = 0; step < length; step += 1) out.push(data[at + step]);
+        for (let step = 0; step < length; step += 1) put(data[at + step]);
         at += length;
         continue;
       }
@@ -397,7 +434,7 @@ export function inflate(data) {
         if (symbol === undefined) throw new NotDeflate();
         if (symbol === 256) break;
         if (symbol < 256) {
-          out.push(symbol);
+          put(symbol);
           continue;
         }
         if (symbol > 285) throw new NotDeflate();
@@ -405,8 +442,8 @@ export function inflate(data) {
         const code = decode(distances);
         if (code === undefined || code > 29) throw new NotDeflate();
         const distance = DISTANCE_BASE[code] + bits(DISTANCE_EXTRA[code]);
-        if (distance > out.length) throw new NotDeflate();
-        for (let step = 0; step < length; step += 1) out.push(out[out.length - distance]);
+        if (distance > size) throw new NotDeflate();
+        for (let step = 0; step < length; step += 1) put(out[size - distance]);
       }
     }
   } catch (fault) {
@@ -414,5 +451,5 @@ export function inflate(data) {
     throw fault;
   }
   // Nothing may follow the stream but the bits that fill its last byte.
-  return at === data.length ? Uint8Array.from(out) : null;
+  return at === data.length ? out.slice(0, size) : null;
 }

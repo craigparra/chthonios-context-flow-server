@@ -1,6 +1,7 @@
 import Flow.Graph
 import Flow.Typing
 import Emit.Js.Text
+import Emit.Js.Scalars
 /-!
 The names of a package's types.
 
@@ -14,12 +15,14 @@ open Flow
 structure Named where
   /-- Every name taken among the classes, and every name they may not take. -/
   used : List String := ["Ended", "HandedOff", "NoEdge", "Waiting", "Unanswered", "UnansweredCall", "ContractBroken",
-    "NoAnswer", "Refused", "Some", "Num", "Json", "Decimal", "PlainDate", "PlainTime", "Instant", "Duration"] ++ globalNames
+    "NoAnswer", "NoBody", "Refused", "Rest", "Some", "Num", "Json", "Decimal", "PlainDate", "PlainTime", "Instant", "Duration"] ++ globalNames
   /-- The scalar types the package holds, in the order they were met. -/
   scalars : List Scalar := []
   records : List (Fields × String) := []
   /-- A case and what it carries, to its class. -/
   cases : List ((String × Ty) × String) := []
+  /-- A union, to the name its cases go by together in a comment. -/
+  unions : List (Ty × String) := []
   /-- The text of each class, in the order they were named. -/
   classes : List (List String) := []
 
@@ -67,8 +70,12 @@ partial def nameTy (hint : String) (t : Ty) : M Unit := do
     | some inner => nameTy hint inner
     | none => do
       if cs.toList.isEmpty then refuse "a union with no cases"
-      for (c, ct) in cs.toList do
-        let _ ← caseClass c ct
+      let cases ← cs.toList.mapM (fun (c, ct) => caseClass c ct)
+      if ((← get).unions.lookup t).isNone then
+        let name ← fresh (if hint.isEmpty then "Union" else camel hint)
+        let told := "/** @typedef {" ++ " | ".intercalate cases ++ "} " ++ name ++ " One of its cases. */"
+        modify (fun nm => { nm with unions := nm.unions ++ [(t, name)] })
+        modify (fun nm => { nm with classes := nm.classes ++ [[told]] })
   | .scalar s => modify (fun nm => if nm.scalars.contains s then nm else { nm with scalars := nm.scalars ++ [s] })
 /-- The class of a record type, named after `hint` when it is new. -/
 partial def classOf (hint : String) (fs : Fields) : M String := do
@@ -83,8 +90,15 @@ partial def classOf (hint : String) (fs : Fields) : M String := do
       if ft.optOf?.isSome then s!"this.{js} = fields.{js} ?? null;" else s!"this.{js} = fields.{js};")
     let told := ", ".intercalate ((jsFields fs).map (·.2))
     let doc := if fs.toList.isEmpty then "/** A record with no fields. */" else s!"/** A record: {told}. */"
+    -- Each field with its type. One that is optional may be left out, and is then null.
+    let typed ← (fs.toList.zip (jsFields fs)).mapM (fun ((_, ft), (_, js)) => do
+      pure s!"{js}{if ft.optOf?.isSome then "?" else ""}: {← jsType "import(\"./runtime.js\")." "" ft}")
+    let short := "/** @param {{ " ++ ", ".intercalate typed ++ " }} fields */"
+    let takes := if fs.toList.isEmpty then ["constructor() {"]
+      else if short.length <= 116 then [short, "constructor(fields) {"]
+      else ["/**", " * @param {{"] ++ typed.map (fun l => s!" *   {l},") ++ [" * }} fields", " */", "constructor(fields) {"]
     modify (fun nm => { nm with classes := nm.classes ++ [[doc, s!"export class {name} " ++ "{"]
-      ++ indent ([if fs.toList.isEmpty then "constructor() {" else "constructor(fields) {"] ++ indent (sets ++ ["Object.freeze(this);"]) ++ ["}"]) ++ ["}"]] })
+      ++ indent (takes ++ indent (sets ++ ["Object.freeze(this);"]) ++ ["}"]) ++ ["}"]] })
     pure name
 /-- The class of a case that carries `ct`. -/
 partial def caseClass (c : String) (ct : Ty) : M String := do
@@ -94,12 +108,40 @@ partial def caseClass (c : String) (ct : Ty) : M String := do
     let name ← fresh (camel c)
     modify (fun nm => { nm with cases := nm.cases ++ [((c, ct), name)] })
     if ct != Ty.unit then nameTy (name ++ "Value") ct
-    let body := if ct == Ty.unit then ["constructor() {", "  Object.freeze(this);", "}"]
-      else ["constructor(value) {", "  this.value = value;", "  Object.freeze(this);", "}"]
+    let body ← if ct == Ty.unit then pure ["constructor() {", "  Object.freeze(this);", "}"]
+      else do pure ["/** @param {" ++ (← jsType "import(\"./runtime.js\")." "" ct) ++ "} value */",
+        "constructor(value) {", "  this.value = value;", "  Object.freeze(this);", "}"]
     let doc := if ct == Ty.unit then s!"/** The case {commentText c}, which carries nothing. */"
       else s!"/** The case {commentText c}: what it carries is its value. */"
     modify (fun nm => { nm with classes := nm.classes ++ [[doc, s!"export class {name} " ++ "{"] ++ indent body ++ ["}"]] })
     pure name
+/-- A type as a JSDoc comment writes it. `rt` goes before a class of the runtime, and `own` before a class of the
+package: `$.` and `T.` in a module that imports both, and an import and nothing in `types.js` itself. A whole number
+is a `bigint`, and an optional is the value or `null`. -/
+partial def jsType (rt own : String) (t : Ty) : M String := do
+  match t with
+  | .bool => pure "boolean"
+  | .int => pure "bigint"
+  | .text => pure "string"
+  | .opaque => pure s!"{rt}Json"
+  | .scalar s =>
+    let holds := ((scalarTable.lookup s).map (·.holds)).getD "unknown"
+    pure (if holds.startsWith "$." then rt ++ (holds.drop 2).toString else holds)
+  | .list et => do
+    let inner ← jsType rt own et
+    pure (if (inner.splitOn " | ").length > 1 then s!"({inner})[]" else s!"{inner}[]")
+  | .set et => do pure s!"Set<{← jsType rt own et}>"
+  | .map k v => do pure s!"Map<{← jsType rt own k}, {← jsType rt own v}>"
+  | .record fs => do pure s!"{own}{← classOf "Record" fs}"
+  | .union cs =>
+    match t.optOf? with
+    | some inner => if nullable inner then pure s!"{rt}Some | null" else do pure s!"{← jsType rt own inner} | null"
+    | none =>
+      match (← get).unions.lookup t with
+      | some name => pure s!"{own}{name}"
+      | none => do
+        let names ← cs.toList.mapM (fun (c, ct) => do pure s!"{own}{← caseClass c ct}")
+        pure (" | ".intercalate names)
 end
 
 def inputHint (n : Node) : String := camel n.name ++ "Input"
@@ -129,7 +171,8 @@ def Named.typeNames (nm : Named) : List String := nm.records.map (·.2) ++ nm.ca
 /-- The text of `types.js`, without its header. -/
 def Named.typesModule (nm : Named) : String :=
   let lead := "// The classes of the package's records and cases. Each makes a frozen object. A whole number is a bigint, a list\n"
-    ++ "// an Array, an optional the value or null, and every other type is told in runtime.js.\n"
+    ++ "// an Array, an optional the value or null, and every other type is told in runtime.js. The types are in the\n"
+    ++ "// comments, as JSDoc writes them: a class says what it is made from, and a union has a name for its cases.\n"
   if nm.classes.isEmpty then lead ++ "\nexport {};\n"
   else lead ++ "\n" ++ "\n\n".intercalate (nm.classes.map (fun c => "\n".intercalate c)) ++ "\n"
 

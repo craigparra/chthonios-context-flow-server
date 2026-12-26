@@ -4,7 +4,12 @@ import { standard } from "./provided.js";
 import * as $ from "./runtime.js";
 import * as T from "./types.js";
 
-/** The function node to-instant of zones. */
+/**
+ * The function node to-instant of zones.
+ * @param {T.ToInstantInput} input
+ * @param {ReturnType<typeof standard>} provided what answers each provided interface the node calls
+ * @returns {T.ToInstantOutput}
+ */
 export function toInstant(input, provided) {
   return new T.Told(new T.ToldValue({ moment: provided.zoneToInstant(input.day, input.time, input.zone) }));
 }
@@ -36,9 +41,14 @@ export const flow = {
   ]),
 };
 
-/** Runs zones from its start, to-instant, until the run rests, and gives how it rests.
+/**
+ * Runs zones from its start, to-instant, until the run rests, and gives how it rests.
  * `given.supplied` answers for each effect and relation node, and without it the body files do. `given.provided`
- * answers each provided interface, and without it the package's own answers do, where it has them. */
+ * answers each provided interface, and without it the package's own answers do, where it has them.
+ * @param {T.ToInstantInput} input
+ * @param {{ supplied?: object, provided?: object }} [given]
+ * @returns {Promise<$.Rest>}
+ */
 export function run(input, given = {}) {
   return $.run(flow, input, given);
 }

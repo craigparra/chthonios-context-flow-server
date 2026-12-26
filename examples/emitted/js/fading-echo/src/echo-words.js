@@ -3,14 +3,32 @@ import * as codec from "./codec.js";
 import * as $ from "./runtime.js";
 import * as T from "./types.js";
 
-/** The function node fade of echo-words. */
+/**
+ * The function node fade of echo-words.
+ * @param {T.FadeInput} input
+ * @returns {T.FadeOutput}
+ */
 export function fade(input) {
-  return new T.Echoed(input.words.reduce((acc, w) => ((full) => new T.EchoedValue({ full: full, seen: (acc.seen + 1n), lines: (($.sizeText(w) === 0n) ? acc.lines : [...[full], ...acc.lines]) }))(((acc.seen === 0n) ? w : ((acc.full + input.joiner) + w))), new T.EchoedValue({ full: "", seen: 0n, lines: [] })));
+  return new T.Echoed(input.words.reduce((acc, w) => (() => {
+    const full = ((acc.seen === 0n) ? w : ((acc.full + input.joiner) + w));
+    return new T.EchoedValue({
+      full: full,
+      seen: (acc.seen + 1n),
+      lines: (($.sizeText(w) === 0n) ? acc.lines : [...[full], ...acc.lines]),
+    });
+  })(), new T.EchoedValue({ full: "", seen: 0n, lines: [] })));
 }
 
-/** The function node join of echo-words. */
+/**
+ * The function node join of echo-words.
+ * @param {T.JoinInput} input
+ * @returns {T.JoinOutput}
+ */
 export function join(input) {
-  return new T.Spoken(input.lines.reduce((acc, l) => new T.SpokenValue({ text: ((acc.lines === 0n) ? l : ((acc.text + input.separator) + l)), lines: (acc.lines + 1n) }), new T.SpokenValue({ text: "", lines: 0n })));
+  return new T.Spoken(input.lines.reduce((acc, l) => new T.SpokenValue({
+    text: ((acc.lines === 0n) ? l : ((acc.text + input.separator) + l)),
+    lines: (acc.lines + 1n),
+  }), new T.SpokenValue({ text: "", lines: 0n })));
 }
 
 /** The graph of echo-words: each node, its cases, and the edges that leave on each. */
@@ -76,9 +94,14 @@ export const flow = {
   ]),
 };
 
-/** Runs echo-words from its start, fade, until the run rests, and gives how it rests.
+/**
+ * Runs echo-words from its start, fade, until the run rests, and gives how it rests.
  * `given.supplied` answers for each effect and relation node, and without it the body files do. `given.provided`
- * answers each provided interface, and without it the package's own answers do, where it has them. */
+ * answers each provided interface, and without it the package's own answers do, where it has them.
+ * @param {T.FadeInput} input
+ * @param {{ supplied?: object, provided?: object }} [given]
+ * @returns {Promise<$.Rest>}
+ */
 export function run(input, given = {}) {
   return $.run(flow, input, given);
 }

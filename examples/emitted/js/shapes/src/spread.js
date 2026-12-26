@@ -5,12 +5,20 @@ import * as $ from "./runtime.js";
 import * as T from "./types.js";
 import * as sub_loop from "./loop.js";
 
-/** The function node st of spread. */
+/**
+ * The function node st of spread.
+ * @param {T.SpreadInput} input
+ * @returns {T.StOutput}
+ */
 export function st(input) {
   return new T.Go2(input);
 }
 
-/** The function node g of spread. */
+/**
+ * The function node g of spread.
+ * @param {T.GInput} input
+ * @returns {T.GOutput}
+ */
 export function g(input) {
   return (input.results.some((r) => $.equal(r, null)) ? new T.Wait() : new T.Sum(new T.SumValue({ k: BigInt(input.results.length) })));
 }
@@ -83,9 +91,14 @@ export const flow = {
   ]),
 };
 
-/** Runs spread from its start, st, until the run rests, and gives how it rests.
+/**
+ * Runs spread from its start, st, until the run rests, and gives how it rests.
  * `given.supplied` answers for each effect and relation node, and without it the body files do. `given.provided`
- * answers each provided interface, and without it the package's own answers do, where it has them. */
+ * answers each provided interface, and without it the package's own answers do, where it has them.
+ * @param {T.SpreadInput} input
+ * @param {{ supplied?: object, provided?: object }} [given]
+ * @returns {Promise<$.Rest>}
+ */
 export function run(input, given = {}) {
   return $.run(flow, input, given);
 }

@@ -46,7 +46,7 @@ function suppliedFrom(flow, answers) {
       ]);
       out[node.key] = (input) => {
         for (const [given, output] of pairs) if ($.equal(given, input)) return output;
-        return undefined;
+        return null;
       };
     }
     if (node.kind === "flow") out[node.key] = suppliedFrom(node.sub(), answers);
@@ -112,6 +112,21 @@ export function runs(module, entry = module.run, label = module.flow.name) {
   const flow = module.flow;
   const ins = codec.inputs.get(`${flow.name}/${flow.start}`);
   const file = fixture(`${flow.name}/run.json`);
+  // With nothing given, the package's own answers and body files are what a run has: it rests, or it stops at a
+  // body nobody has written.
+  for (const held of file.get("cases").slice(0, 3)) {
+    test(`${label}, run with the package's own answers and bodies: ${held.get("name")}`, async () => {
+      let rest;
+      try {
+        rest = await entry(ins.read(held.get("in")));
+      } catch (fault) {
+        if (!(fault instanceof $.NoBody)) throw fault;
+        return;
+      }
+      assert.ok([$.Ended, $.HandedOff, $.NoEdge, $.Waiting, $.Unanswered, $.UnansweredCall].some((kind) => rest instanceof kind), "the run gave no rest");
+      $.restToJson(codec, rest);
+    });
+  }
   for (const held of file.get("cases")) {
     test(`${label}, run: ${held.get("name")}`, async () => {
       const given = {
@@ -222,8 +237,9 @@ export function providedInterface(module, name, hasDefault, later = false) {
   }
 }
 
-/** The body of a node, held to the node's types and its ensures on the node's fixture inputs. A body that isn't
- * written yet gives no answer, and so does one that has none. */
+/** The body of a node, held to the node's types and its ensures on the node's fixture inputs. A body nobody has
+ * written yet throws NoBody and is skipped. One that is written gives a case, or null for no answer: undefined is a
+ * fault, since a function that forgot to return isn't a body with no answer. */
 export function body(module, name, loses) {
   const flow = module.flow;
   const node = flow.nodes.get(name);
@@ -231,8 +247,16 @@ export function body(module, name, loses) {
   for (const held of fixture(`${flow.name}/nodes/${name}.json`).get("cases")) {
     test(`${flow.name}, the body of ${name}: ${held.get("name")}`, async (t) => {
       const input = ins.read(held.get("in"));
-      const output = await flow.bodies()[node.key](input);
-      if (output === null || output === undefined) return; // no answer
+      let output;
+      try {
+        output = await flow.bodies()[node.key](input);
+      } catch (fault) {
+        if (!(fault instanceof $.NoBody)) throw fault;
+        t.skip("the body isn't written yet");
+        return;
+      }
+      assert.notEqual(output, undefined, `the body of ${name} gave undefined: give one of the node's cases, or null for no answer`);
+      if (output === null) return; // no answer
       assert.ok(outs.is(output), "the output isn't one of the node's cases");
       if (loses) same(outs.write(outs.read(outs.write(output))), outs.write(output));
       else assert.ok($.equal(outs.read(outs.write(output)), output), "the output doesn't read back from its JSON");
