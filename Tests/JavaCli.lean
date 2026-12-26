@@ -116,6 +116,9 @@ def run : IO Unit := do
     (has stest "new Refusal(\"--json with other arguments\", List.of(\"--json\", \"--label\", \"x\"), none, 2)"
       && has stest "new Refusal(\"a switch that is needed, left out\", List.of(\"--loud\"), none, 2)"
       && has stest "new Refusal(\"a flag given a value\", List.of(\"--loud=true\"), none, 2)")
+  check "the command's test reads the neutral refusals, and fails where there is none"
+    (has cliTest "return refused(\"cli/fading-echo.json\", flows.fadingecho.cli.Cli::fadingEcho);"
+      && has cliTest "file.at(\"refusals\")" && has cliTest "holds no refusal")
   check "what every command does is tested in the package's cli"
     (has (text files (test ++ "cli/InvocationTest.java")) "package flows.fadingecho.cli;")
   -- A flow with a node that has no transform: the neutral module derives no case for its command.
@@ -126,6 +129,8 @@ def run : IO Unit := do
   check s!"the corpus check is emitted with its command ({match cgot with | .ok _ => "" | .error e => e})" (cgot.isOk && !ctest.isEmpty)
   check "a command with no case has no test of its cases, which would pass with nothing run"
     (!ctest.isEmpty && !has ctest "cases(\"cli/corpus-check.json\"")
+  check "a command with no case is still held to the neutral refusals"
+    (has ctest "return refused(\"cli/corpus-check.json\", flows.corpuscheck.cli.Cli::corpusCheck);")
   check "and is held to the library instead: where a run reaches a node with no body, the command says which, with exit 5"
     (has ctest "Stream<DynamicTest> corpusCheckWithoutABody()" && has ctest "assertEquals(5, done.code()")
   expectEq "the test of what every command does is held as its source file"

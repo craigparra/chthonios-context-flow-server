@@ -194,6 +194,7 @@ an argument is text.
 The command refuses JSON that holds a number of more than 100,000 digits, with exit 3, before it reads the number.
 The library itself reads a number of any length, and the time it takes grows with the square of the length. A number
 given as text, such as a `Decimal` in quotes, isn't bounded: only the flow's types say whether text is a number.
+1,000,000 digits in quotes take about 15 seconds. [The API](#the-api) has the measurements.
 
 ## The API
 
@@ -283,7 +284,24 @@ with `x-generated` and the graph's digest. Add `--flows.fadingecho.base-path=/v1
 
 The package bounds neither the size of a body nor the time a run takes. The application and its servlet container
 do: set Tomcat's and Spring's own limits. It refuses a number of more than 4,300 digits before it reads it, as
-Python's API does. A number given as text isn't bounded.
+Python's API does.
+
+**Set a body limit where a flow has an `Int` or a `Decimal` field.** The codec reads a long `Int` and any `Decimal`
+from text in quotes, and the package can't tell that text from a `Text` field of digits, so it doesn't bound it. The
+library reads it exactly, in time that grows with the square of its length. Measured in the Maven image, for one
+request or one run of the command with one such field:
+
+| Digits in quotes | Through the API | Through the command |
+|---|---|---|
+| 10,000 | 0.02 s | 0.2 s |
+| 100,000 | 0.25 s | 0.6 s |
+| 300,000 | 2 s | 2 to 3 s |
+| 1,000,000 | 14 to 15 s | 14 to 15 s |
+
+A body of one megabyte holds a worker for about 15 seconds, and the application reads a body of that size as it comes:
+the request above was served with no setting changed. So a deployment that serves such a flow must refuse a body
+above a size it chooses, in the proxy in front of the application or in a filter of the application's own. A limit
+of 100 kilobytes keeps a request to about a quarter of a second.
 
 These requests get the application's own replies, not the package's:
 
@@ -346,6 +364,8 @@ Never edit another file of a package. Change the flow or the binding, and emit a
   package, with a command and an operation of their own. A change to what every command or every route does needs a
   test there. `CliTest` and `ApiTest` hold what the binding decides. A command or an API with no case has no test of
   cases: where its flow has a node with no transform, a test holds it to the library with no body written.
+- Each fixture file of a command and of an API has `refusals`, which every language's layer is held to. `CliTest` and
+  `ApiTest` read them, and fail on a file that has none.
 - The generator holds those files as text. Lake doesn't see a change to one, so `tools/emit_golden_java.sh` builds
   `Emit.Java.Package`, `Emit.Java.Cli` and `Emit.Java.Api` again each time. `lake test` fails while the held text differs from a file.
 - A scalar type is a row in `Emit/Java/Scalars.lean`. An operation is a row in `Emit/Java/Ops.lean`. A default is a
