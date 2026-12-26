@@ -2,6 +2,7 @@ import Emit.Boundary
 import Emit.Graph
 import Emit.Write
 import Emit.Py.Package
+import Emit.Js.Package
 import Emit.File
 /-!
 What writes a package in each language. This is the second of the two places a language registers: it adds its own
@@ -24,8 +25,7 @@ def emitters : List Emitter := [
   { language := Py.vocabulary.language, once := Py.isBody,
     package := fun file flows flowName b verdict =>
       (Py.package file flows flowName b verdict).map (·.map (fun f => { path := f.path, content := f.content, once := f.once })) },
-  { language := "flow-bind-js:node-22", once := fun _ => false,
-    package := fun _ _ flowName _ _ => throw s!"flow {flowName}: the JavaScript emitter isn't written yet" }]
+  { language := Js.vocabulary.language, once := Js.isBody, package := Js.package }]
 
 /-- The emitter of the binding's language. -/
 def emitterOf (b : Binding) : Option Emitter := emitters.find? (·.language == b.profile.language.term)

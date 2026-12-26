@@ -21,6 +21,7 @@ import Tests.Cli
 import Tests.OpenApi
 import Tests.Api
 import Tests.JsVocabulary
+import Tests.JsEmit
 open Tests
 
 unsafe def main : IO UInt32 := do
@@ -73,4 +74,5 @@ unsafe def main : IO UInt32 := do
   Tests.OpenApi.run
   Tests.Api.run
   Tests.JsVocabulary.run
+  Tests.JsEmit.run
   finish
