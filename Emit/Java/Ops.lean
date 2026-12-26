@@ -42,7 +42,7 @@ def javaOne (f : Code → Code) : JavaOp := .inline (fun
   | _ => { expr := "" })
 
 /-- The operations that have Java. `Tests/JavaEmit.lean` fails when one of the flow language's is missing. -/
-def ops : List Op := [.default, .size, .split, .join]
+def ops : List Op := Op.all
 
 /-- The Java for `op` on arguments of the types `ts`, or `none` when there is none. -/
 def Op.java (op : Op) (ts : List Ty) : Option JavaOp :=
@@ -106,8 +106,8 @@ def Op.java (op : Op) (ts : List Ty) : Option JavaOp :=
   | .addDuration, _ => some (.runtime "addDuration")
   | .seconds, _ => some (.runtime "seconds")
   | .nanoseconds, _ => some (.runtime "nanoseconds")
-  | .toSeconds, _ => some (javaMethod "seconds")
-  | .toNanoseconds, _ => some (javaMethod "nanos")
+  | .toSeconds, _ => some (.runtime "toSeconds")
+  | .toNanoseconds, _ => some (.runtime "toNanoseconds")
   | .parseDate, _ => some (.inline (fun cs => { expr := s!"Scalars.parseDate({", ".intercalate (cs.map (·.expr))})" }))
   | .parseTime, _ => some (.inline (fun cs => { expr := s!"Scalars.parseTime({", ".intercalate (cs.map (·.expr))})" }))
   | .parseInstant, _ => some (.inline (fun cs => { expr := s!"Scalars.parseInstant({", ".intercalate (cs.map (·.expr))})" }))

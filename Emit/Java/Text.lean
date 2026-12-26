@@ -117,6 +117,14 @@ def docText (s : String) : String :=
       | [] => [[c]]) [[]]).reverse.map List.reverse |>.filter (!·.isEmpty)
   " ".intercalate (words.map (fun w => String.join (w.map one)))
 
+/-- A direction's prose as it can stand inside a comment, on one line. It is kept as it was written, but for what
+would end the comment, or start an escape that Java reads even there: `*/` and a backslash before `u` are each parted
+by a space, and a character a reader can't see is a space. -/
+def docProse (s : String) : String :=
+  let seen := String.ofList (s.toList.map (fun c => if c.toNat < 32 || c.toNat == 127 then ' ' else c))
+  let words := (seen.splitOn " ").filter (!·.isEmpty)
+  ((" ".intercalate words).replace "*/" "* /").replace "\\u" "\\ u"
+
 /-- The words of a text: each run of letters, digits and `_`. -/
 def wordsIn (text : String) : List String :=
   let step (acc : List (List Char)) (c : Char) : List (List Char) :=

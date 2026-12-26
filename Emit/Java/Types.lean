@@ -53,7 +53,9 @@ def refuse (what : String) : M α :=
 /-- A name nothing else has: the one wanted, or that with a number after it. -/
 def fresh (wanted : String) : M String := do
   let nm ← get
-  let pick := (([wanted] ++ (List.range 1000).map (fun i => s!"{wanted}{i + 2}")).find? (fun c => !nm.used.contains c)).getD wanted
+  -- Two classes are two files, and some disks hold `Echo.java` and `echo.java` as one.
+  let pick := (([wanted] ++ (List.range 1000).map (fun i => s!"{wanted}{i + 2}")).find?
+    (fun c => !nm.used.any (·.toLower == c.toLower))).getD wanted
   set { nm with used := pick :: nm.used }
   pure pick
 
@@ -189,7 +191,9 @@ def flowClass (nm : Named) (f : Flow) : String := (nm.flows.lookup f.name).getD 
 order. -/
 def nameAll (flows : List Flow) : M Unit := do
   for f in flows do
-    let cls ← fresh (classCase f.name)
+    -- A flow named as a class of Java's or of the runtime's, such as `json`, is `JsonFlow`.
+    let wanted := classCase f.name
+    let cls ← fresh (if (← get).used.any (·.toLower == wanted.toLower) then wanted ++ "Flow" else wanted)
     modify (fun nm => { nm with flows := nm.flows ++ [(f.name, cls)] })
   modify (fun nm => { nm with segments := (flows.map (·.name)).zip (apart (flows.map (fun f => segmentCase f.name))) })
   for f in flows do

@@ -41,7 +41,21 @@ private def floatLiteral (boxed parse : String) (suffix : String) (t : String) :
   else s!"Scalars.{parse}({javaString t})"
 
 /-- A row for each scalar type. `Tests/JavaEmit.lean` fails when one is missing. -/
-def scalars : List ScalarRow := []
+def scalars : List ScalarRow :=
+  [.int8, .int16, .int32, .int64, .uint8, .uint16, .uint32, .uint64].map sizedRow ++ [
+  { scalar := .decimal, type := "BigDecimal", component := "BigDecimal", wire := "Wire.DECIMAL",
+    literal := fun t => s!"new BigDecimal({javaString t})" },
+  { scalar := .float32, type := "Float", component := "float", wire := "Wire.FLOAT32", literal := floatLiteral "Float" "float32" "f" },
+  { scalar := .float64, type := "Double", component := "double", wire := "Wire.FLOAT64", literal := floatLiteral "Double" "float64" "" },
+  { scalar := .bytes, type := "Bytes", component := "Bytes", wire := "Wire.BYTES", literal := fun t => s!"Bytes.ofHex({javaString t})" },
+  { scalar := .date, type := "LocalDate", component := "LocalDate", wire := "Wire.DATE", literal := fun t => s!"Scalars.date({javaString t})" },
+  { scalar := .time, type := "LocalTime", component := "LocalTime", wire := "Wire.TIME", literal := fun t => s!"Scalars.time({javaString t})" },
+  { scalar := .instant, type := "Instant", component := "Instant", wire := "Wire.INSTANT",
+    literal := fun t => s!"Scalars.instant({javaString t})" },
+  { scalar := .duration, type := "Duration", component := "Duration", wire := "Wire.DURATION",
+    literal := fun t => s!"Scalars.duration({javaString t})" },
+  { scalar := .uuid, type := "UUID", component := "UUID", wire := "Wire.UUID", literal := fun t => s!"Scalars.uuid({javaString t})" },
+  { scalar := .uri, type := "Uri", component := "Uri", wire := "Wire.URI", literal := fun t => s!"Scalars.uri({javaString t})" }]
 
 def scalarRow? (s : Scalar) : Option ScalarRow := scalars.find? (·.scalar == s)
 

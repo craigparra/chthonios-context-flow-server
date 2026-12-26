@@ -1,0 +1,58 @@
+{"provided": [],
+ "profile": "java-library",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "35cdc2471cc9da429fac8983e6d07fec99d4077b67a63eb9eb16d7201779a1fb",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "digest": "b11986461c9841378951299c71d87d6d58a66b65e2c761a95bfd973f88397b8f",
+ "bodies":
+ [{"node": "check-claim",
+   "kind": "effect",
+   "flow": "check-item",
+   "file":
+   "src/main/java/flows/corpuscheck/bodies/checkitem/CheckClaimBody.java",
+   "directions":
+   [{"term": "flow-bind-java:standard-library-only",
+     "label": "standard library only",
+     "comment":
+     "Write the body with the JDK's own library alone. Use nothing that has to be added as a dependency."},
+    {"term": "flow-bind-java:no-network",
+     "label": "no network",
+     "comment":
+     "The body opens no network connection of any kind and looks up no host name. Whatever it needs from outside arrives in its input."}]},
+  {"node": "check-unit",
+   "kind": "effect",
+   "flow": "check-item",
+   "file":
+   "src/main/java/flows/corpuscheck/bodies/checkitem/CheckUnitBody.java",
+   "directions":
+   [{"term": "flow-bind-java:standard-library-only",
+     "label": "standard library only",
+     "comment":
+     "Write the body with the JDK's own library alone. Use nothing that has to be added as a dependency."}]},
+  {"node": "check-corpus",
+   "kind": "effect",
+   "flow": "corpus-check",
+   "file":
+   "src/main/java/flows/corpuscheck/bodies/corpuscheck/CheckCorpusBody.java",
+   "directions":
+   [{"term": "flow-bind-java:standard-library-only",
+     "label": "standard library only",
+     "comment":
+     "Write the body with the JDK's own library alone. Use nothing that has to be added as a dependency."}]},
+  {"node": "summarise-check",
+   "kind": "effect",
+   "flow": "corpus-check",
+   "file":
+   "src/main/java/flows/corpuscheck/bodies/corpuscheck/SummariseCheckBody.java",
+   "directions":
+   [{"term": "flow-bind-java:standard-library-only",
+     "label": "standard library only",
+     "comment":
+     "Write the body with the JDK's own library alone. Use nothing that has to be added as a dependency."},
+    {"term": "flow-bind-java:idempotent",
+     "label": "idempotent",
+     "comment":
+     "Running the body twice with one input leaves the world as running it once does, and gives the same output both times."}]}],
+ "binding": "corpus-check-java"}

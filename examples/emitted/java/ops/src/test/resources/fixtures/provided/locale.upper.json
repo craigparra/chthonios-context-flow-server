@@ -1,0 +1,10 @@
+{"interface": "locale.upper",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "672086c54908b0d6c341a935014b875e078612fcdd3385e9d402f1e8a872d8b4",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "cases":
+ [{"name": "boundary-0", "in": {"text": "", "locale": ""}},
+  {"name": "boundary-1", "in": {"text": "a", "locale": ""}},
+  {"name": "boundary-2", "in": {"text": "é ☃", "locale": ""}}]}

@@ -1,0 +1,10 @@
+{"provided": [],
+ "profile": "java-library",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "3f616d549825660efb7c63ca3b5bef196e2e83653d5fed143d3383adb1e873fc",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "digest": "4bdc8196232ca95a484973e7da2fd8f3ca09ff22b7201fb686abcd4e9ae38642",
+ "bodies": [],
+ "binding": "label-java"}

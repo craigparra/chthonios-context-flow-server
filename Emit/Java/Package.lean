@@ -1,4 +1,4 @@
-import Emit.Java.Run
+import Emit.Java.Provided
 import Emit.Fixtures
 import Emit.Digest
 import Emit.Binding
@@ -83,8 +83,199 @@ def factory (doc name path : String) (body : List String) : List String :=
   [s!"/** {doc} */", "@TestFactory", s!"Stream<DynamicTest> {name}() " ++ "{",
    s!"    return Fixtures.tests({javaString path}, (file, fixture) -> " ++ "{"] ++ indent (indent body) ++ ["    });", "}"]
 
+/-- The method of `Given` that makes each flow's `Supplied` from a fixture's answers. -/
+def givenFns (nm : Named) (flows : List Flow) : List (String × String) :=
+  (flows.map (·.name)).zip (apart (flows.map (fun f => safe (memberCase (flowClass nm f)))) ["answer", "call", "provided"])
+
+/-- The path of a node's body file, and the name of its package. -/
+def bodyPackage (b : Binding) (nm : Named) (f : Flow) : String := s!"{b.package}.bodies.{flowSegment nm f}"
+def bodyPath (b : Binding) (nm : Named) (f : Flow) (n : Node) : String :=
+  s!"src/main/java/{packagePath (bodyPackage b nm f)}/{bodyClass nm f n}.java"
+
+/-- A node's body file: made once, with a method that gives no answer yet. -/
+def bodyFile (b : Binding) (nm : Named) (top : String) (f : Flow) (n : Node) : Except String File := do
+  let inT ← javaTypeOf nm n.inTy
+  let outT ← javaTypeOf nm (.union n.outW)
+  let kind := if n.kind == .relation then "relation" else "effect"
+  let sig := s!"    public static Optional<{outT}> {nodeFn f n}({inT} input) " ++ "{"
+  let told := match b.bodyDirections top f.name n.name with
+    | [] => []
+    | told => [" *", s!" * Directions, from the binding {docProse b.name}:"] ++ told.map (fun t => s!" * - {t.term}: {docProse t.comment}")
+  let cls := bodyClass nm f n
+  let text := ["/**", s!" * The {kind} node {docText n.name} of {docText f.name}. Give an empty Optional when there is no answer: the run then rests",
+    " * at this node, unanswered."] ++ told ++ [" */", s!"public final class {cls} " ++ "{", s!"    private {cls}() " ++ "{}", "", sig,
+    "        return Optional.empty();", "    }", "}"]
+  let types := sortedNames ((nm.typeNames.filter (wordsIn sig).contains).map (fun t => s!"{b.package}.{t}"))
+  let imports := importsFor b.package sig types
+  pure { path := bodyPath b nm f n, once := true,
+         content := "\n".intercalate ([s!"// Made once by flow emit, and never written again. This file is yours: write the body of {docText n.name} here.",
+           s!"package {bodyPackage b nm f};", ""] ++ imports ++ [""] ++ text) ++ "\n" }
+
+/-- `Given.java`: what a test supplies to a run, from the answers a fixture carries. -/
+def givenClass (nm : Named) (flows : List Flow) (emitted : List Flow) (ds : List Provided) : Except String (List String) := do
+  let fns := givenFns nm emitted
+  let fnOf := fun (f : Flow) => (fns.lookup f.name).getD "given"
+  let mut blocks : List (List String) := []
+  let withSupplied := emitted.filter (fun f => (flowNeeds flows f).supplied)
+  if !withSupplied.isEmpty then
+    blocks := blocks ++ [[
+      "/** What a fixture's answers hold for a node and an input, or nothing. */",
+      "static <I, O> Optional<O> answer(Json answers, String flow, String node, Wire<I> in, Wire<O> out, I input) {",
+      "    List<Json> held = answers.get(flow).flatMap(nodes -> nodes.get(node)).flatMap(Json::asList).orElse(List.of());",
+      "    for (Json answer : held) {",
+      "        if (in.read(answer.at(\"in\")).equals(input)) {",
+      "            return Optional.of(out.read(answer.at(\"out\")));",
+      "        }",
+      "    }",
+      "    return Optional.empty();",
+      "}"]]
+  for f in withSupplied do
+    let main := flowClass nm f
+    let mut methods : List String := []
+    for (name, x) in suppliedFields flows f do
+      match x with
+      | .inl n =>
+        let inT ← javaTypeOf nm n.inTy
+        let outT ← javaTypeOf nm (.union n.outW)
+        methods := methods ++ (if methods.isEmpty then [] else [""]) ++ ["@Override", s!"public Optional<{outT}> {name}({inT} input) " ++ "{",
+          s!"    return Given.answer(answers, {javaString f.name}, {javaString n.name}, {← wireFor nm n.inTy}, {← wireFor nm (.union n.outW)}, input);", "}"]
+      | .inr g =>
+        methods := methods ++ (if methods.isEmpty then [] else [""]) ++ ["@Override", s!"public {flowClass nm g}.Supplied {name}() " ++ "{",
+          s!"    return Given.{(fns.lookup g.name).getD "given"}(answers);", "}"]
+    blocks := blocks ++ [[s!"/** The Supplied of {docText f.name}, each node answering what `answers` holds for it, and nothing otherwise. */",
+      s!"static {main}.Supplied {fnOf f}(Json answers) " ++ "{", s!"    return new {main}.Supplied() " ++ "{"] ++ indent (indent methods) ++ ["    };", "}"]]
+  if !ds.isEmpty then
+    let mut methods : List String := []
+    for d in ds do
+      let (names, _) := providedParams d
+      let ps ← d.params.toList.mapM (fun (_, t) => do pure (componentOf t (← javaTypeOf nm t)))
+      let resBoxed ← javaTypeOf nm d.res
+      let resT := componentOf d.res resBoxed
+      methods := methods ++ (if methods.isEmpty then [] else [""]) ++ ["@Override",
+        s!"public {resT} {providedFn d.name}({", ".intercalate ((names.zip ps).map (fun (n, t) => s!"{t} {n}"))}) " ++ "{",
+        s!"    return ({resBoxed}) Given.call(answers, {", ".intercalate ([javaString d.name] ++ names)});", "}"]
+    blocks := blocks ++ [[
+      "/** What a fixture's answers hold for a call of an interface, or no answer. */",
+      "static Object call(Json answers, String name, Object... arguments) {",
+      "    Map<String, Wire<?>> parameters = Codec.providedIn(name);",
+      "    List<String> written = new ArrayList<>();",
+      "    int at = 0;",
+      "    for (Wire<?> wire : parameters.values()) {",
+      "        written.add(wire.writeAny(arguments[at++]).text());",
+      "    }",
+      "    for (Json answer : answers.get(name).flatMap(Json::asList).orElse(List.of())) {",
+      "        List<String> given = new ArrayList<>();",
+      "        for (String parameter : parameters.keySet()) {",
+      "            given.add(answer.at(\"in\").at(parameter).text());",
+      "        }",
+      "        if (given.equals(written)) {",
+      "            return Codec.providedOut(name).read(answer.at(\"out\"));",
+      "        }",
+      "    }",
+      "    throw new NoAnswer(name, arguments);",
+      "}"],
+      ["/** A Provided that answers what `answers` holds, by each interface's name, and nothing else. */",
+       "static Provided provided(Json answers) {", "    return new Provided() {"] ++ indent (indent methods) ++ ["    };", "}"]]
+  pure (["/** What a test supplies to a run: the answers its fixture carries, and no others. */", "@SuppressWarnings(\"unchecked\")",
+    "final class Given {", "    private Given() {}"] ++ (blocks.flatMap (fun bl => [""] ++ indent bl)) ++ ["}"])
+
+/-- `ProvidedTest.java`: each default of `Standard`, held to its interface's type and contract, and each interface
+without one, held to having no answer. The second of the pair is what else the file imports. -/
+def providedTestClass (nm : Named) (b : Binding) (ds : List Provided) : Except String (List String × List String) := do
+  let fns := apart (ds.map (fun d => providedFn d.name)) classMembers
+  let mut blocks : List (List String) := []
+  let mut zoned := false
+  for (d, fn) in ds.zip fns do
+    let (names, _) := providedParams d
+    let locals := apart names ["file", "fixture", "tried", "result", "written", "lacking", "comes", "place", "found", "wall", "before",
+      "step", "held", "unknown", "none"]
+    let ps ← d.params.toList.mapM (fun (p, t) => do pure (p, componentOf t (← javaTypeOf nm t), ← wireFor nm t))
+    let resT := componentOf d.res (← javaTypeOf nm d.res)
+    let resW ← wireFor nm d.res
+    let reads := (ps.zip locals).map (fun ((p, t, w), l) => s!"{t} {l} = {w}.read(fixture.at(\"in\").at({javaString p}));")
+    let args := ", ".intercalate locals
+    let keeps := if d.ensures.isSome then [
+        "for (Json tried : fixture.at(\"keeps\").asList().orElseThrow()) {",
+        s!"    assertEquals(Fixtures.flag(tried, \"holds\"), Contracts.{contractFn d}({args}{if locals.isEmpty then "" else ", "}{resW}.read(tried.at(\"out\"))), tried.text());",
+        "}"] else []
+    let call := s!"new Standard().{providedFn d.name}({args})"
+    match defaultOf b d.name with
+    | none =>
+      blocks := blocks ++ [factory s!"{docText d.name} has no default: Standard has no answer for it." fn s!"provided/{d.name}.json"
+        (reads ++ [s!"NoAnswer lacking = assertThrows(NoAnswer.class, () -> {call});",
+          s!"assertEquals({javaString d.name}, lacking.interfaceName());",
+          s!"assertEquals(List.<Object>of({args}), lacking.arguments());"] ++ keeps)]
+    | some _ =>
+      let later := (b.answers d.name).term == "flow-bind-java:later-instant"
+      let zone := if d.name == "zone.to_instant" then
+          let zoneLocal := (((d.params.names.zip locals).lookup "zone")).getD "zone"
+          ["if (fixture.get(\"comes\").isPresent()) {",
+           "    String comes = Fixtures.text(fixture, \"comes\");",
+           "    ZoneId place;",
+           "    try {",
+           s!"        place = ZoneId.of({zoneLocal});",
+           "    } catch (DateTimeException unknown) {",
+           "        Assumptions.assumeTrue(false, \"the JDK has no data for this time zone\");",
+           "        return;",
+           "    }",
+           "    assertEquals(comes.equals(\"never\"), result.isEmpty(), String.valueOf(result));",
+           "    if (comes.equals(\"twice\")) {",
+           s!"        // The direction {(b.answers d.name).term}: of the two instants, the {if later then "later" else "earlier"}.",
+           "        Instant found = result.orElseThrow();",
+           "        LocalDateTime wall = LocalDateTime.ofInstant(found, place);",
+           "        List<Boolean> before = new ArrayList<>();",
+           "        for (long step : new long[] {-7200, -3600, -1800, 1800, 3600, 7200}) {",
+           "            if (LocalDateTime.ofInstant(found.plusSeconds(step), place).equals(wall)) {",
+           "                before.add(step < 0);",
+           "            }",
+           "        }",
+           s!"        assertEquals(List.of({if later then "true" else "false"}), before, found.toString());",
+           "    }",
+           "}"]
+        else []
+      if d.name == "zone.to_instant" then zoned := true
+      blocks := blocks ++ [factory (s!"The default for {docText d.name}: a result is of the interface's type"
+          ++ (if d.ensures.isSome then ", keeps its contract, which is checked as Lean checks it" else "")
+          ++ (if d.name == "hash.sha256" then ", is the digest Lean computes" else "") ++ ", and is the same when asked again.")
+        fn s!"provided/{d.name}.json"
+        (reads ++ keeps ++ [s!"{resT} result;", "try {", s!"    result = {call};", "} catch (NoAnswer none) {",
+          "    return; // a default may have no answer for some arguments", "}",
+          s!"assertTrue({resW}.holds(result), String.valueOf(result));"]
+          ++ (if d.ensures.isSome then [s!"assertTrue(Contracts.{contractFn d}({args}{if locals.isEmpty then "" else ", "}result), String.valueOf(result));"] else [])
+          ++ zone ++ [s!"Json written = {resW}.write(result);",
+          "if (fixture.get(\"out\").isPresent()) {", "    Fixtures.same(written, fixture.at(\"out\"));", "}",
+          s!"Fixtures.same({resW}.write({call}), written);"])]
+  pure (["/** Standard, apart from the flows: no fixture of theirs ever calls it. */", "class ProvidedTest {"]
+    ++ ((blocks.map indent).intersperse [""] |>.flatten) ++ ["}"],
+    if zoned then ["java.time.DateTimeException", "java.time.LocalDateTime", "java.time.ZoneId"] else [])
+
+/-- `BodiesTest.java`: each body, held to its node's types and `ensures` on the node's fixture inputs. -/
+def bodiesTestClass (nm : Named) (b : Binding) (written : List (Flow × Node)) : Except String (List String) := do
+  let fns := apart (written.map (fun (f, n) => memberCase (flowClass nm f) ++ (nodeFn f n).capitalize)) classMembers
+  let mut blocks : List (List String) := []
+  for ((f, n), fn) in written.zip fns do
+    let inT ← javaTypeOf nm n.inTy
+    let outT ← javaTypeOf nm (.union n.outW)
+    let inW ← wireFor nm n.inTy
+    let outW ← wireFor nm (.union n.outW)
+    let main := flowClass nm f
+    blocks := blocks ++ [factory s!"The body of {docText n.name} in {docText f.name}, held to the node's types and its ensures."
+      fn s!"{f.name}/nodes/{n.name}.json"
+      ([s!"{inT} input = {inW}.read(fixture.at(\"in\"));",
+        s!"Optional<{outT}> answer = {bodyPackage b nm f}.{bodyClass nm f n}.{nodeFn f n}(input);",
+        "if (answer.isEmpty()) {", "    return; // no answer", "}",
+        s!"{outT} output = answer.get();",
+        (if jsonLoses (.union n.outW) then s!"Fixtures.same({outW}.write({outW}.read({outW}.write(output))), {outW}.write(output));"
+         else s!"assertEquals(output, {outW}.read({outW}.write(output)));")]
+       ++ (if callsAny n.ensures.toList then [
+        "boolean kept;", "try {", s!"    kept = {main}.{ensuresFn f n}(input, output, new Standard());", "} catch (NoAnswer none) {",
+        "    Assumptions.assumeTrue(false, \"a provided interface has no default\");", "    return;", "}", "assertTrue(kept);"]
+        else [s!"assertTrue({main}.{ensuresFn f n}(input, output));"]))]
+  pure (["/** Each body, held to its node's types and its ensures on the inputs of the node's fixtures. An unwritten body gives no answer. */",
+    "class BodiesTest {"] ++ ((blocks.map indent).intersperse [""] |>.flatten) ++ ["}"])
+
 /-- A flow's test class, after its package and imports: a test for each fixture of each node, and of whole runs. -/
-def testClass (nm : Named) (flows : List Flow) (f : Flow) (cls : String) (nodes : List Node) : Except String (List String) := do
+def testClass (nm : Named) (flows emitted : List Flow) (f : Flow) (cls : String) (nodes : List Node) : Except String (List String) := do
   let fn := flowNeeds flows f
   let main := flowClass nm f
   let names := apart (nodes.map (nodeFn f)) (classMembers ++ ["Entry"])
@@ -132,7 +323,8 @@ def testClass (nm : Named) (flows : List Flow) (f : Flow) (cls : String) (nodes 
   let inT ← javaTypeOf nm start.inTy
   let inW ← wireFor nm start.inTy
   let params := (if fn.supplied then [s!"{main}.Supplied supplied"] else []) ++ (if fn.provided then ["Provided provided"] else [])
-  let given := (if fn.supplied then [s!"Given.{memberCase main}(fixture.at(\"answers\"))"] else []) ++ (if fn.provided then ["provided"] else [])
+  let given := (if fn.supplied then [s!"Given.{((givenFns nm emitted).lookup f.name).getD "given"}(fixture.get(\"answers\").orElse(Json.object(Map.of())))"] else [])
+    ++ (if fn.provided then ["provided"] else [])
   let call := s!"entry.run({", ".intercalate (["input"] ++ given)})"
   let runBody := [s!"{inT} input = {inW}.read(fixture.at(\"in\"));"]
     ++ (if fn.provided then
@@ -278,20 +470,23 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     throw "the binding: interfaces: flow emit writes a Java library alone for now, so a binding with a Java profile has no interfaces"
   let digest := digestOf file
   let emitted := flowsFor flows top
-  for f in emitted do
-    let fn := flowNeeds flows f
-    if fn.supplied then throw s!"flow {f.name}: flow emit has no Java for an effect or relation node yet"
-    if fn.provided then throw s!"flow {f.name}: flow emit has no Java for a call of a provided interface yet"
-  let ((classes, inputs), nm) ← (do
+  let ds ← calledProvided emitted
+  let ((classes, inputs, providedText), nm) ← (do
       nameAll emitted
+      nameProvided ds
       let classes ← emitted.mapM (fun f => do pure (f, ← flowClassText b.package flows f))
+      let providedText ← if ds.isEmpty then pure none else do pure (some (← providedClasses b ds))
       -- The class of each flow's input, for a name that stands for several flows.
       let inputs ← emitted.mapM (fun f => do
         match f.node? f.start with
         | some n => pure (f.name, n.inTy, ← tyName (inputHint n) n.inTy)
         | none => pure (f.name, Ty.bool, ""))
-      pure (classes, inputs) : M _).run {}
-  let codec ← codecClass nm emitted
+      pure (classes, inputs, providedText) : M _).run {}
+  let wires ← ds.mapM (fun d => do
+    pure (d.name, ← d.params.toList.mapM (fun (p, t) => do pure (p, ← wireFor nm t)), ← wireFor nm d.res))
+  let codec ← codecClass nm emitted wires
+  let written := emitted.flatMap (fun f => (f.nodes.filter isSupplied).map (fun n => (f, n)))
+  let bodies ← written.mapM (fun (f, n) => bodyFile b nm top.name f n)
   let exports ← checkExports b emitted inputs
   let main := s!"src/main/java/{packagePath b.package}"
   let test := s!"src/test/java/{packagePath b.package}"
@@ -306,6 +501,19 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     { path := s!"{test}/ReadsTest.java", content := ownSource digest b.package readsTestSource }]
     ++ runtimeSources.map (fun (name, source) => { path := s!"{main}/runtime/{name}.java", content := ownSource digest b.package source })
     ++ nm.defs.map (fun d => { path := s!"{main}/{d.name}.java", content := java "" (nm.classText d) })
+    ++ bodies
+  if let some pt := providedText then
+    let (providedTests, more) ← providedTestClass nm b ds
+    files := files ++ [{ path := s!"{main}/Provided.java", content := java "" pt.provided },
+      { path := s!"{main}/Standard.java", content := javaFile digest b.package "" pt.standard pt.standardImports },
+      { path := s!"{main}/Contracts.java", content := java "" pt.contracts },
+      { path := s!"{test}/ProvidedTest.java",
+        content := javaFile digest b.package "" providedTests (testImports ("\n".intercalate providedTests) ++ more) }]
+      ++ ds.map (fun d => { path := s!"{fixtures}/provided/{d.name}.json", content := jsonFile digest (providedFixtures (defaultOf b d.name).isSome d) })
+  if !written.isEmpty || !ds.isEmpty then
+    files := files ++ [{ path := s!"{test}/Given.java", content := java "" (← givenClass nm flows emitted ds) }]
+  if !written.isEmpty then
+    files := files ++ [{ path := s!"{test}/BodiesTest.java", content := javaTest (← bodiesTestClass nm b written) }]
   if !exports.isEmpty then
     let text := exportsTestClass testNames exports
     files := files ++ [{ path := s!"{main}/Exports.java", content := java "" (exportsClass nm flows b exports) },
@@ -329,7 +537,7 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     missing := missing ++ ms
     if isCut then cut := cut ++ [path]
     let cls := (testNames.lookup f.name).getD "FlowTest"
-    let tests ← testClass nm flows f cls nodes
+    let tests ← testClass nm flows emitted f cls nodes
     files := files ++ [{ path := s!"{test}/{cls}.java", content := javaTest tests }]
   if !nm.scalars.isEmpty then
     files := files ++ [{ path := s!"{fixtures}/scalars.json", content := jsonFile digest (scalarFixtures nm.scalars) },
@@ -337,9 +545,15 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   files := files ++ [{ path := s!"{fixtures}/reads.json", content := jsonFile digest (readFixtures emitted) }]
   -- What whoever writes the rest is told: each node with no transform and each interface with no default, with its
   -- directions. It is prose for a reader, and decides no byte of the code.
+  let toldJson := fun (ts : List Term) => Json.arr (ts.map (fun t =>
+    Json.mkObj [("term", .str t.term), ("label", .str t.label), ("comment", .str t.comment)])).toArray
   let directions := Json.mkObj [
     ("generated", generatedJson digest), ("binding", .str b.name), ("profile", .str b.profile.name), ("digest", .str b.digest),
-    ("bodies", .arr #[]), ("provided", .arr #[])]
+    ("bodies", .arr (written.map (fun (f, n) => Json.mkObj [("flow", .str f.name), ("node", .str n.name),
+      ("kind", .str (if n.kind == .relation then "relation" else "effect")), ("file", .str (bodyPath b nm f n)),
+      ("directions", toldJson (b.bodyDirections top.name f.name n.name))])).toArray),
+    ("provided", .arr ((ds.filter (fun d => (defaultOf b d.name).isNone)).map (fun d => Json.mkObj [("interface", .str d.name),
+      ("directions", toldJson [b.answers d.name])])).toArray)]
   files := files ++ [{ path := "flow-directions.json", content := directions.pretty ++ "\n" }]
   let sorted := (files.toArray.qsort (fun a b => a.path < b.path)).toList
   -- Two files at one path would be one file, and the other's tests would be gone without a word.
@@ -349,10 +563,11 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     ("generated", generatedJson digest), ("generator", .str version), ("digest", .str digest),
     ("flow", .str top.name), ("flows", .arr (emitted.map (fun f => Json.str f.name)).toArray),
     ("binding", b.words), ("bound", b.toJson), ("bindingDigest", .str b.digest), ("verdict", .str verdict),
-    ("bodies", .arr #[]),
+    ("bodies", .arr (written.map (fun (f, n) => Json.mkObj [("path", .str (bodyPath b nm f n)), ("flow", .str f.name), ("node", .str n.name),
+      ("directions", .arr ((b.bodyDirections top.name f.name n.name).map (fun t => Json.str t.term)).toArray)])).toArray),
     ("files", .arr (sorted.map (fun f => Json.mkObj ([("path", .str f.path), ("sha256", .str (sha256Text f.content))]
       ++ (if f.once then [("once", .bool true)] else [])))).toArray),
-    ("provided", .arr #[]),
+    ("provided", providedManifest b ds),
     ("missing", .arr (missing.map Missing.toJson).toArray),
     ("cut", .arr (cut.map Json.str).toArray)]
   let manifestFile : File := { path := "flow-manifest.json", content := manifest.pretty ++ "\n" }

@@ -1,0 +1,51 @@
+{"provided":
+ [{"interface": "shapes.weight",
+   "directions":
+   [{"term": "flow-bind:supplied",
+     "label": "supplied",
+     "comment":
+     "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]},
+  {"interface": "shapes.even",
+   "directions":
+   [{"term": "flow-bind:supplied",
+     "label": "supplied",
+     "comment":
+     "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]}],
+ "profile": "java-library",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "b68bb01ee9813bf0f74addb1b516fbd035c6284c43908493e340bec0fb727226",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "digest": "9422b9540d3e016ab8fe19ce4aae5868a84efc8f597059872ae217af8272ea96",
+ "bodies":
+ [{"node": "pick",
+   "kind": "relation",
+   "flow": "choose",
+   "file": "src/main/java/flows/shapes/bodies/choose/PickBody.java",
+   "directions":
+   [{"term": "flow-bind-example:awkward-text",
+     "label": "awkward \"text\"",
+     "comment":
+     "Text that is hard to carry: a \"quote\", a \\ backslash, three quotes \"\"\" in a row,\na second line, é ☃ 😀,\u0009and a tab."}]},
+  {"node": "ask",
+   "kind": "effect",
+   "flow": "ask-inner",
+   "file": "src/main/java/flows/shapes/bodies/askinner/AskBody.java",
+   "directions": []},
+  {"node": "ask",
+   "kind": "effect",
+   "flow": "ask-top",
+   "file": "src/main/java/flows/shapes/bodies/asktop/AskBody2.java",
+   "directions": []},
+  {"node": "ask-inner",
+   "kind": "relation",
+   "flow": "ask-top",
+   "file": "src/main/java/flows/shapes/bodies/asktop/AskInnerBody.java",
+   "directions": []},
+  {"node": "image",
+   "kind": "relation",
+   "flow": "called",
+   "file": "src/main/java/flows/shapes/bodies/called/ImageBody.java",
+   "directions": []}],
+ "binding": "shapes-java"}

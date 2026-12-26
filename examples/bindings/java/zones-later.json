@@ -1,0 +1,53 @@
+{
+ "binding": "zones-later-java",
+ "flow": "zones",
+ "package": "flows.zones",
+ "profile": {
+  "name": "java-library",
+  "language": {
+   "term": "flow-bind-java:java-21",
+   "slot": "language",
+   "mode": "determined",
+   "label": "Java 21",
+   "comment": "The package is written for Java 21 or later. It uses nothing that an earlier version lacks and nothing that a later one removes."
+  },
+  "component": {
+   "term": "flow-bind:library",
+   "slot": "component",
+   "mode": "determined",
+   "label": "library",
+   "comment": "The flow is emitted as a library: a package that other code imports and calls. An interface, where the binding has one, is a thin layer over it."
+  },
+  "naming": {
+   "term": "flow-bind-java:java-conventions",
+   "slot": "naming",
+   "mode": "determined",
+   "label": "Java conventions",
+   "comment": "Names follow Java's conventions: packages are in lower case, classes are in capitalised words, methods and fields start in lower case with each later word capitalised, and constants are in upper case with underscores. A name that Java reserves gains a trailing underscore."
+  },
+  "layout": {
+   "term": "flow-bind-java:maven",
+   "slot": "layout",
+   "mode": "determined",
+   "label": "Maven",
+   "comment": "The package is a Maven project. Its description is a file named pom.xml, its classes are under src/main/java, its tests are under src/test/java, and the fixtures the tests read are under src/test/resources."
+  },
+  "tests": {
+   "term": "flow-bind-java:junit-5",
+   "slot": "tests",
+   "mode": "determined",
+   "label": "JUnit 5",
+   "comment": "The tests are written for JUnit 5 and are run by Maven's Surefire. Each fixture is a test of its own, made when the tests run, and named after its case. JUnit is needed only to run the tests, and the library depends on nothing."
+  },
+  "provides": {
+   "zone.to_instant": {
+    "term": "flow-bind-java:later-instant",
+    "slot": "provides",
+    "mode": "determined",
+    "label": "later instant",
+    "comment": "Where a zone's clocks go back and a local time comes twice, the answer is the later of the two instants. A local time that the clocks skip has no answer.",
+    "interface": "zone.to_instant"
+   }
+  }
+ }
+}

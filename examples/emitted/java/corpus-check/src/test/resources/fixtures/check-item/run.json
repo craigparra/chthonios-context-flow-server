@@ -1,0 +1,76 @@
+{"generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "35cdc2471cc9da429fac8983e6d07fec99d4077b67a63eb9eb16d7201779a1fb",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "flow": "check-item",
+ "cut": false,
+ "cases":
+ [{"rest": {"unanswered": "check-claim", "input": {"id": ""}},
+   "name": "boundary-0",
+   "in": {"value": {"id": ""}, "tag": "Claim"},
+   "answers": {}},
+  {"rest": {"unanswered": "check-unit", "input": {"id": ""}},
+   "name": "boundary-1",
+   "in": {"value": {"id": ""}, "tag": "Unit"},
+   "answers": {}},
+  {"rest": {"unanswered": "check-claim", "input": {"id": "a"}},
+   "name": "boundary-2",
+   "in": {"value": {"id": "a"}, "tag": "Claim"},
+   "answers": {}},
+  {"rest": {"unanswered": "check-claim", "input": {"id": "é ☃"}},
+   "name": "boundary-3",
+   "in": {"value": {"id": "é ☃"}, "tag": "Claim"},
+   "answers": {}},
+  {"rest": {"unanswered": "check-unit", "input": {"id": "a"}},
+   "name": "boundary-4",
+   "in": {"value": {"id": "a"}, "tag": "Unit"},
+   "answers": {}},
+  {"rest": {"unanswered": "check-unit", "input": {"id": "é ☃"}},
+   "name": "boundary-5",
+   "in": {"value": {"id": "é ☃"}, "tag": "Unit"},
+   "answers": {}},
+  {"rest":
+   {"value": {"verdict": {"tag": "Passed"}},
+    "ended": "check-claim",
+    "case": "Judged"},
+   "name": "prefer-check-claim-Judged",
+   "in": {"value": {"id": ""}, "tag": "Claim"},
+   "answers":
+   {"check-item":
+    {"check-claim":
+     [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+       "in": {"id": ""}}]}}},
+  {"rest": {"value": {"reason": ""}, "ended": "check-claim", "case": "Failed"},
+   "name": "prefer-check-claim-Failed",
+   "in": {"value": {"id": ""}, "tag": "Claim"},
+   "answers":
+   {"check-item":
+    {"check-claim":
+     [{"out": {"value": {"reason": ""}, "tag": "Failed"}, "in": {"id": ""}}]}}},
+  {"rest":
+   {"value": {"verdict": {"tag": "Passed"}},
+    "ended": "check-unit",
+    "case": "Judged"},
+   "name": "prefer-check-unit-Judged",
+   "in": {"value": {"id": ""}, "tag": "Unit"},
+   "answers":
+   {"check-item":
+    {"check-unit":
+     [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+       "in": {"id": ""}}]}}},
+  {"rest": {"value": {"reason": ""}, "ended": "check-unit", "case": "Failed"},
+   "name": "prefer-check-unit-Failed",
+   "in": {"value": {"id": ""}, "tag": "Unit"},
+   "answers":
+   {"check-item":
+    {"check-unit":
+     [{"out": {"value": {"reason": ""}, "tag": "Failed"}, "in": {"id": ""}}]}}},
+  {"rest": {"unanswered": "check-claim", "input": {"id": ""}},
+   "name": "silent-check-claim",
+   "in": {"value": {"id": ""}, "tag": "Claim"},
+   "answers": {}},
+  {"rest": {"unanswered": "check-unit", "input": {"id": ""}},
+   "name": "silent-check-unit",
+   "in": {"value": {"id": ""}, "tag": "Unit"},
+   "answers": {}}]}
