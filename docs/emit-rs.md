@@ -3,8 +3,8 @@
 `flow emit` writes a Rust package when its binding's profile names `flow-bind-rs:rust-2021`. The generator is
 `Emit/Rs/`. Read [Emit a flow in another language](emit-a-language.md) first: it gives the rule every generator keeps.
 
-A Rust package is a library. A binding that names a command adds [a command](#a-command) over it. A binding of Rust
-with an API is refused.
+A Rust package is a library. A binding that names a command adds [a command](#a-command) over it, and one that names
+an API adds [an API](#an-api). Each is a thin layer: the library names neither, and builds without them.
 
 ## Emit and test
 
@@ -48,6 +48,7 @@ change to one of those files. A test says so, and this builds the module again:
 |---|---|
 | `Cargo.toml` | The package, its library and its crates, each with an exact version |
 | `src/lib.rs` | The modules, and `#![forbid(unsafe_code)]` |
+| `src/cli.rs`, `src/bin/`, `src/api.rs`, `src/openapi.json` | [A command](#a-command) and [an API](#an-api), where the binding names one |
 | `src/types.rs` | A struct for each record and an enum for each union |
 | `src/codec.rs` | Each type's JSON, and `from_text` and `to_text` |
 | `src/flows/<flow>.rs` | A function for each node and each edge, and `run` |
@@ -123,6 +124,8 @@ A binding takes the standard profile's directions unless it names others.
 | `flow-bind-rs:rust-api-guidelines` | naming | Modules, functions and fields in `snake_case`, types and variants in `CamelCase` |
 | `flow-bind-rs:cargo` | layout | A Cargo library, with `num-bigint` at `=0.5.1` |
 | `flow-bind-rs:cargo-test` | tests | Tests for Cargo's own runner, with no crate added |
+| `flow-bind-rs:clap` | command | A command line with `clap` at `=4.6.10`, behind the feature `cli` |
+| `flow-bind-rs:axum` | api | A router with `axum` at `=0.8.9` and `tokio` at `=1.55.0`, behind the feature `api`. Its tests add `tower` at `=0.5.3` and `http-body-util` at `=0.1.5` |
 | `flow-bind-rs:standard-library` | provides | Answers `float.*` with `f64` |
 | `flow-bind-rs:regex-crate` | provides | Answers `regex.*` with `regex` at `=1.13.2` |
 | `flow-bind-rs:sha2-crate` | provides | Answers `hash.sha256` with `sha2` at `=0.11.3` |
@@ -233,18 +236,120 @@ It prints:
 hello there world, hello there, hello
 ```
 
-### Features
-
-clap is behind the package's feature `cli`. The feature is on by default when the binding names a command. Build the
-library alone with `cargo build --lib --no-default-features`: it then builds no clap and no binary.
-
 clap is built with its features `error-context`, `help`, `std` and `usage` only, so it writes no colour.
 
-### A binary and no Cargo.lock
+## An API
 
-A package has no `Cargo.lock`, and a binary built from it takes whatever versions Cargo chooses that day for the crates
-clap depends on. Two builds of one package can then hold different code. Whoever ships the binary commits a
-`Cargo.lock` beside their own build, or builds with `cargo build --locked` from one they keep.
+A profile that takes `flow-bind-rs:axum` for `api` lets its binding name an API. The API is a function that gives an
+axum `Router`. It binds no port: whoever calls it serves the router.
+
+| Path | Holds |
+|---|---|
+| `src/api.rs` | `router`, a function for each operation, and `OPENAPI` |
+| `src/openapi.json` | The description, which the generator writes from the flows' types |
+| `tests/api.rs` | The API's tests. They call the router in their own process and bind no port |
+| `tests/fixtures/api/<package>.json` | Lean's cases: the request, the status and the body |
+
+```rust
+pub fn router<P, S>(provided: P, supplied: S) -> Router
+where
+    P: Provided + Send + Sync + 'static,
+    S: Supplied + Send + Sync + 'static,
+```
+
+`provided` answers the provided interfaces, and `supplied` answers for the effect and relation nodes. Pass the
+library's `Standard`, where the package has one, and `Bodies`, or your own. The router keeps both, and each request's
+run borrows them as its `Context`.
+
+The routes are `POST /<flow>` for each operation and `GET /openapi.json`. A request and a reply are as
+[Python's API](../README.md#an-api) has them:
+
+| Status | Means |
+|---|---|
+| 200 | The flow ended. The body is the rest as JSON, or an ending's plain field as `text/plain` |
+| 202 | The run rests without ending: it waits, or it handed off |
+| 204 | A quiet handoff. There is no body |
+| 400 | The flow ended in a case the binding lists under `fails` |
+| 404, 405 | No such path, or a method the path doesn't take |
+| 413 | The body is larger than the router takes |
+| 415 | The content type isn't one the operation takes |
+| 422 | The body or a query parameter isn't the flow's input. `detail` says which and why |
+| 500 | The run panicked, as a body someone wrote might. The server goes on |
+| 501 | The run rests where nothing answers, or reached a body that isn't written. The message names the node |
+
+A handler takes the request's bytes and reads them with the package's own reader of JSON. It never uses axum's `Json`
+or `Query`, and the package's own code uses no `serde`. axum itself brings `serde_core`.
+
+A run is computed on tokio's blocking pool, so a body that waits holds none of the server's own threads. The router
+must be served on a tokio runtime.
+
+### Serve it
+
+The package names axum without its default features, so a binary that serves the router adds `tokio` and `http1` to
+axum, and `net` to tokio:
+
+```toml
+[dependencies]
+fading-echo = { path = "../fading-echo", default-features = false, features = ["api"] }
+axum = { version = "=0.8.9", default-features = false, features = ["tokio", "http1"] }
+tokio = { version = "=1.55.0", features = ["rt", "net"] }
+```
+
+```rust
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_io().build()?;
+    runtime.block_on(async {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:3000").await?;
+        axum::serve(listener, fading_echo::api::router(fading_echo::Standard, fading_echo::Bodies)).await?;
+        Ok(())
+    })
+}
+```
+
+Served so in the image, with `curl` in the same container:
+
+```text
+$ curl -X POST 'http://127.0.0.1:3000/echo-text?separator=%2C+' -H 'content-type: text/plain' --data-binary 'hello there world'
+200 text/plain; charset=utf-8
+hello there world, hello there, hello
+$ curl -X POST http://127.0.0.1:3000/echo-text -H 'content-type: application/json' -d '{"text":5}'
+422 application/json
+{"detail":[{"loc":["body"],"msg":"field text: expected Text, got 5","type":"value_error"}]}
+```
+
+### What a deployment may set
+
+- **The size of a body.** The router takes up to 2 MiB, which is axum's default. Add
+  `axum::extract::DefaultBodyLimit::max(bytes)` as a layer to change it.
+- **Everything about serving.** The address, TLS, timeouts, logging and how many requests run at once belong to the
+  binary that serves the router. Add them as tower layers. The package sets none: a run has no time limit of its own.
+- **The answers.** Pass `router` your own `Provided` and `Supplied`.
+
+A deployment can't change a route, a status or a body's shape. Change the binding and emit again.
+
+### Where it differs from Python's
+
+- `router` is a function, and Python's `app` is a value. Python builds its own answers, and Rust is given them.
+- There is no `/docs` page. `GET /openapi.json` serves the description.
+- A path with a slash after it is 404. FastAPI redirects it.
+- A body over 2 MiB is 413. FastAPI sets no limit of its own.
+- The package's codec is the only reader of a body. A value of the wrong type is 422 with `loc` `["body"]`, and
+  the message names the field. Python's models give the field in `loc`.
+- A number is read within [the reader's own limits](#types), which aren't Python's.
+- The description names its schemas with Rust's types. A case's value has the name of its struct.
+- The query is read by the module's own code. `&` separates, `+` is a space, and the last of a name is taken.
+
+## Features
+
+Each layer's crates are behind a feature: `cli` for the command and `api` for the API. A feature is on by default
+when the binding names its layer. Build the library alone with `cargo build --lib --no-default-features`: it then
+builds no clap, no axum, no tokio and no binary. `cargo test --no-default-features` runs the library's tests.
+
+## A binary and no Cargo.lock
+
+A package has no `Cargo.lock`. A binary built from it takes whatever versions Cargo chooses that day for the crates
+that clap, axum and tokio depend on, so two builds of one package can hold different code. Whoever ships a binary
+keeps a `Cargo.lock` with their own build and builds with `cargo build --locked`.
 
 ## What a reader may edit
 
