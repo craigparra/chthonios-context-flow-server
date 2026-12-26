@@ -123,18 +123,43 @@ def run : IO Unit := do
     ["echo-python", "echo-text", "echo-words"]
   check "and of the flow that is asked for, it is, whatever the case"
     ((Emit.package file echo "Echo-Text" ((read (binding [("exports", .null), ("bodies", .null)])).toOption.getD { package := "p" }) "sound").isOk)
+  -- What every language's package is held to, whoever writes it
+  let bound := (read (binding [("exports", .null), ("bodies", .null)])).toOption.getD { package := "p" }
+  let fake : List Emit.File → Emit.Emitter := fun files =>
+    { language := "x", once := fun _ => false, package := fun _ _ _ _ _ => pure files }
+  let listing : List (String × Bool) → Emit.File := fun entries =>
+    ⟨"flow-manifest.json", (Json.mkObj [("files", .arr (entries.map (fun (p, o) =>
+      Json.mkObj ([("path", .str p)] ++ (if o then [("once", .bool true)] else [])))).toArray)]).pretty, false⟩
+  let a : Emit.File := ⟨"a.txt", "a", false⟩
+  let body : Emit.File := ⟨"b/body.txt", "b", true⟩
+  let held := fun (files : List Emit.File) => Emit.packageWith (fake files) file echo "echo-text" bound "sound"
+  check "a package whose manifest lists its files, in order of path, is taken"
+    ((held [a, body, listing [("a.txt", false), ("b/body.txt", true)]]).isOk)
+  expectError "a binding of another flow is refused before its language is asked"
+    (Emit.packageWith (fake []) file echo "echo-words" bound "sound") ["echo-python", "echo-text", "echo-words"]
+  expectError "a package with no manifest is refused" (held [a, body]) ["flow-manifest.json"]
+  expectError "and one whose manifest leaves a file out" (held [a, body, listing [("a.txt", false)]]) ["flow-manifest.json", "b/body.txt"]
+  expectError "and one whose manifest lists a file it doesn't have"
+    (held [a, listing [("a.txt", false), ("b/body.txt", true)]]) ["flow-manifest.json", "b/body.txt"]
+  expectError "and one whose manifest doesn't say a body is made once"
+    (held [a, body, listing [("a.txt", false), ("b/body.txt", false)]]) ["b/body.txt", "once"]
+  expectError "a path outside the folder is refused"
+    (held [⟨"../a.txt", "a", false⟩, listing [("../a.txt", false)]]) ["../a.txt"]
+  expectError "two files at one path are refused" (held [a, a, listing [("a.txt", false)]]) ["a.txt"]
+  expectError "files out of order of path are refused" (held [body, a, listing [("a.txt", false), ("b/body.txt", true)]]) ["order"]
   -- The rows, which tools/test_directions.py holds to the pack's vocabulary
   let rows ← IO.FS.readFile "examples/bindings/rows.json"
   expectEq "examples/bindings/rows.json is what the generator follows" rows (Emit.rowsJson.pretty ++ "\n")
-  expectEq "a row for each determined direction: the core's, then each language's" (Emit.rows.map (·.term))
+  expectEq "a row for each determined direction: the core's, then Python's" ((Emit.rows.map (·.term)).take 10)
     ["flow-bind:library", "flow-bind-py:argparse", "flow-bind-py:earlier-instant", "flow-bind-py:fastapi", "flow-bind-py:later-instant", "flow-bind-py:pep-8", "flow-bind-py:python-3-12",
-     "flow-bind-py:src-layout", "flow-bind-py:standard-library", "flow-bind-py:unittest",
-     "flow-bind-js:node-22", "flow-bind-java:java-21", "flow-bind-rs:rust-2021"]
+     "flow-bind-py:src-layout", "flow-bind-py:standard-library", "flow-bind-py:unittest"]
+  expectEq "then each other language's, in the order of the vocabularies" ((Emit.rows.map (·.term)).drop 10)
+    ((Emit.vocabularies.drop 1).flatMap (fun v => v.rows.map (·.term)))
   -- A language is a row
   let other := fun (language : String) (more : List (String × Json)) =>
     binding [] (profile ([("language", term language "language" "determined"), ("naming", .null), ("layout", .null),
       ("tests", .null), ("provides", .null), ("bodies", .null)] ++ more))
-  for language in ["flow-bind-js:node-22", "flow-bind-java:java-21", "flow-bind-rs:rust-2021"] do
+  for language in (Emit.vocabularies.filter (·.standard.isNone)).map (·.language) do
     expectError s!"a language with no emitter yet is refused by name: {language}" (read (other language []))
       [s!"the binding: flow emit has no emitter for {language} yet"]
   expectError "a profile takes its directions from its language's vocabulary and the core's"
@@ -147,14 +172,14 @@ def run : IO Unit := do
   expectError "a direction that isn't a language's can't stand as one"
     (read (other "flow-bind-py:pep-8" [])) ["flow-bind-py:pep-8", "naming", "language"]
   expectEq "a package's name is held to its language's rule: Python's own modules, for Python"
-    ((Emit.vocabularies.map (fun v => (v.group, (v.refusesPackage "json").isSome, (v.refusesPackage "Fading-Echo").isSome))))
-    [("flow-bind-py", true, true), ("flow-bind-js", false, false), ("flow-bind-java", false, false), ("flow-bind-rs", false, false)]
+    ((Emit.Py.vocabulary.refusesPackage "json").isSome, (Emit.Py.vocabulary.refusesPackage "Fading-Echo").isSome,
+      (Emit.Py.vocabulary.refusesPackage "fading_echo").isSome) (true, true, false)
   expectEq "each vocabulary's word for its language, as an emit's record has it" (Emit.vocabularies.map (·.word)) ["python", "javascript", "java", "rust"]
   expectEq "a binding's vocabulary is its language's" (b.map (fun b => b.vocabulary.group)) (some "flow-bind-py")
   expectEq "what each library answers, by vocabulary, for rows.json"
-    ((Emit.rowsJson.getObjVal? "answered").toOption.map (fun a => ["flow-bind-py", "flow-bind-js", "flow-bind-java", "flow-bind-rs"].map (fun g =>
-      ((a.getObjValAs? (Array String) g).toOption.map (·.size)))))
-    (some [some Emit.Py.vocabulary.libraryAnswers.length, some 0, some 0, some 0])
+    ((Emit.rowsJson.getObjVal? "answered").toOption.map (fun a => Emit.vocabularies.map (fun v =>
+      ((a.getObjValAs? (Array String) v.group).toOption.map (·.size)))))
+    (some (Emit.vocabularies.map (fun v => some v.libraryAnswers.length)))
   for eg in ["corpus-check", "fading-echo", "label", "loan-approval", "ops", "order", "shapes", "zones", "zones-later"] do
     let j ← Tests.Emit.readFile s!"examples/bindings/{eg}.json"
     expectEq s!"the binding of {eg} is Python's" ((read j).toOption.map (fun b => (b.words.getObjValAs? String "language").toOption)) (some (some "python"))

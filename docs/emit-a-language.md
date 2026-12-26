@@ -40,7 +40,11 @@ A language adds its own lines in these places, and changes nothing else in them.
 | `Tests/Main.lean` | Its tests' `run` |
 | `lakefile.toml` | Nothing, unless a new root is needed |
 
-`examples/bindings/rows.json` is what `flow directions` prints. Write it again with that command, never by hand.
+`examples/bindings/rows.json` is what `flow directions` prints. Write it again with that command, never by hand. When
+languages are merged, whoever merges them writes it once more.
+
+`Emit/<Language>/Vocabulary.lean`, and whatever it imports, can't import `Emit.Binding`: the binding's reader imports
+every vocabulary, and Lean refuses the cycle.
 
 ## What it never edits
 
@@ -62,14 +66,16 @@ language's imports another's.
 | `Emit/Binding.lean` | The binding, read and checked: `Binding`, `Profile`, `Interface`, `Operation`, `Binding.answers`, `Binding.bodyDirections`, `Binding.digest`, `Binding.words` |
 | `Emit/Words.lean` | `nameWords`, `snake`, `camel`, `distinct` |
 | `Emit/Graph.lean` | `flowsFor`, `flowNeeds`, `flowCalls`, `nodeExprs`, `edgesOn`, `guardsOf`, `callsAny` |
-| `Emit/Boundary.lean`, `Answers.lean`, `Fixtures.lean` | The fixtures: `nodeFixtures`, `suppliedFixtures`, `runFixtures`, `readFixtures`, `scalarFixtures`, and `isSupplied` |
+| `Emit/Boundary.lean`, `Answers.lean`, `Fixtures.lean` | The fixtures: `nodeFixtures`, `suppliedFixtures`, `runFixtures`, `readFixtures`, `scalarFixtures`, `providedFixtures`, and `isSupplied`. `jsonFile` writes one with its stamp, and `generatedJson` is the stamp |
 | `Emit/Interface.lean` | `checkOperation`: an interface's words held to the flow |
 | `Emit/Command.lean` | `Command`, `checkCommands`, `switchName`, `switchKind`, `cliFixtures` |
 | `Emit/OpenApi.lean` | `Api`, `checkApi`, `openApi`, `apiFixtures`. It takes the language's `TypeNames`, so a schema is named as its type is in the code |
 | `Emit/Digest.lean`, `Sha256.lean` | `version`, `digestOf`, `sha256Text` |
-| `Emit/File.lean`, `Write.lean`, `Languages.lean` | `File`, `writeOut`, `Emitter`, `package`, `reply` |
+| `Emit/File.lean`, `Write.lean`, `Languages.lean` | `File`, `writeOut`, `Emitter`, `package`, `checkPackage`, `reply` |
 
 `checkCommands` and `checkApi` take a function that names each command's or route's function in your language.
+`checkCommands` keeps `--json`, `--input` and `--help` for the command itself. A command library that adds a switch
+of its own, such as `--version`, has it turned off or checks for it itself.
 
 ## A vocabulary
 
@@ -93,6 +99,11 @@ An `Emitter` has `language`, `once` and `package`.
   the package in order of path, or says why it can't.
 - `once` says which paths are a reader's own: a body file, made once and never written again.
 - The same flow, binding and generator version give the same bytes, every time.
+- Before a generator is asked, `Emit.package` refuses a binding of another flow, a flow or node whose name can't be
+  part of a path, and a body for a node that has none. So a generator doesn't.
+- After, `checkPackage` holds what it gave: `flow-manifest.json` is there and lists every other file, with
+  `"once": true` for exactly the files marked once; every path stays inside the folder; none comes twice; and the
+  files are in order of path. The writer, the toolkit and the emit record read those keys.
 
 A package holds what Python's does, in the language's own layout:
 
@@ -135,8 +146,10 @@ export FLOW_LAKE=flow-lake-<language>
 ./dev.sh lake test
 tools/emit_golden_<language>.sh
 tools/test_emitted_<language>.sh
-.venv/bin/python -I -m unittest discover -s tools -p 'test_*.py'
+../chthonios-context/.venv/bin/python -I -m unittest discover -s tools -p 'test_*.py'
 ```
+
+A worktree has no `.venv`. Use the one in the main checkout of `chthonios-context`, by its full path.
 
 `tools/lang-images.env` names the image that holds each language's tools. `tools/test_emitted_<language>.sh` runs the
 packages' tests in it. The service's image holds no language's tools, because an emit only prints text.

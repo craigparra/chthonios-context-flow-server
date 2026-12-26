@@ -534,5 +534,10 @@ def runLanguages : IO Unit := do
     ((Emit.vocabularies.map (·.group)).eraseDups.length == Emit.vocabularies.length && (Emit.rows.map (·.term)).eraseDups.length == Emit.rows.length)
   check "every row of a vocabulary is of its group"
     (Emit.vocabularies.all (fun v => v.rows.all (fun r => r.term.startsWith (v.group ++ ":"))))
+  -- What every language's tests read is built once, by no language
+  let _ : Bool → Flow.Provided → Lean.Json := Emit.providedFixtures
+  expectEq "the local times Lean knows something of are every language's" (Emit.zoneCases.map (·.1)) ["comes-twice", "comes-never", "in-utc"]
+  check "and so is the stamp of a generated JSON file"
+    (((Emit.jsonFile "abc" (Lean.Json.mkObj [])).splitOn "\"graph\": \"abc\"").length == 2)
 
 end Tests.Emit

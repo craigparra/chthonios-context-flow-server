@@ -1,3 +1,4 @@
+import Emit.Digest
 import Flow.Command
 import Flow.Report
 import Flow.Enumerate
@@ -434,5 +435,62 @@ def runFixtures (flows : List Flow) (f : Flow) : Json × Bool × List Missing :=
     | none => pure ()  -- no run from the start makes a call: the nodes that call are tested by their own fixtures
   let cut := all.length > 2 * fixtureCap || ps.length > 2 * fixtureCap + 1
   (fixtureJson calls table [("flow", .str f.name), ("cut", .bool cut), ("cases", .arr cases.toArray)], cut, missing)
+
+/-- What a generated JSON file says of itself. -/
+def generatedJson (digest : String) : Json :=
+  Json.mkObj [("by", .str "flow emit"), ("generator", .str version), ("graph", .str digest),
+    ("note", .str "Change the flow or the binding, and emit again.")]
+
+def jsonFile (digest : String) (j : Json) : String := (j.setObjVal! "generated" (generatedJson digest)).pretty ++ "\n"
+
+/-- The arguments a default is tried on: those at the edges of the parameters' types, and for each text parameter,
+texts the interface reads in its own way. -/
+def providedArguments (d : Provided) : List Value :=
+  let special := if d.name.startsWith "regex." then ["a+", "(a)|(b)", "(", "\\1", "[.](png|jpg)$"]
+    else if d.name.startsWith "zone." then ["UTC", "Europe/Paris", "America/New_York", "Asia/Kathmandu"] else []
+  let base := boundary [] (.record d.params)
+  let texts := d.params.toList.mapIdx (fun i (_, t) => if t == .text then some i else none) |>.filterMap id
+  let more := match base.head? with
+    | some (.record _) => base.take 3 |>.flatMap (fun b =>
+        match d.params.toList.zip (d.params.names.filterMap (fun p => match b with
+          | .record fs => fs.find? p
+          | _ => none)) with
+        | pairs => texts.flatMap (fun i => special.map (fun t => withField (pairs.map (fun ((p, _), v) => (p, v))) i (.text t))))
+    | _ => []
+  (base ++ more).eraseDups.take (2 * fixtureCap)
+
+/-- Local times that Lean knows something of, for `zone.to_instant`: one that comes twice and one that never comes,
+where New York's clocks went back and forward in 2021, and one in UTC, whose instant is arithmetic. Days are from
+1970, and a time is nanoseconds from midnight. -/
+def zoneCases : List (String × String × Int × Int × String × Option Int) := [
+  ("comes-twice", "twice", 18938, 5400000000000, "America/New_York", none),
+  ("comes-never", "never", 18700, 9000000000000, "America/New_York", none),
+  ("in-utc", "once", 18779, 43200000000000, "UTC", some (18779 * 86400000000000 + 43200000000000))]
+
+/-- A provided interface's fixture: arguments to try a default on, all of them when the package has a default for
+it, `hasDefault`, and three when it doesn't. `hash.sha256` has the digest too, and
+`zone.to_instant` has local times whose place in their zone's year Lean says. -/
+def providedFixtures (hasDefault : Bool) (d : Provided) : Json :=
+  let tried := if hasDefault then providedArguments d else (providedArguments d).take 3
+  let cases := tried.mapIdx (fun i v =>
+    let arguments := match v with
+      | .record fs => d.params.names.filterMap fs.find?
+      | _ => []
+    let out := match madeUp [] (d.name, d.params, d.res, arguments) with
+      | some o => if d.name == "hash.sha256" then [("out", o.toJson d.res)] else []
+      | none => []
+    -- Results at the edges of the type, each with whether Lean says it keeps the contract.
+    let keeps := match d.contract? with
+      | some c => [("keeps", Json.arr (((boundary [] d.res).take 4).map (fun o => Json.mkObj [("out", o.toJson d.res),
+          ("holds", .bool (givesTrue World.none (("out", o) :: bindParams c.params arguments) c.ens))])).toArray)]
+      | none => []
+    Json.mkObj ([("name", .str s!"boundary-{i}"), ("in", v.toJson (.record d.params))] ++ out ++ keeps))
+  let zones := if d.name == "zone.to_instant" && d.params.names == ["date", "time", "zone"] && hasDefault then
+      zoneCases.map (fun (name, comes, date, time, zone, instant) =>
+        Json.mkObj ([("name", .str name), ("comes", .str comes),
+          ("in", (Value.recordOf [("date", .int date), ("time", .int time), ("zone", .text zone)]).toJson (.record d.params))]
+          ++ (instant.map (fun at_ => [("out", (Value.some (.int at_)).toJson d.res)])).getD []))
+    else []
+  Json.mkObj [("interface", .str d.name), ("cases", .arr (cases ++ zones).toArray)]
 
 end Emit
