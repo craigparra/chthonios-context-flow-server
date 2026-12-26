@@ -1,12 +1,12 @@
-import Emit.PyProvided
+import Emit.Vocabularies
 import Emit.Digest
 /-!
 The binding: what a flow is emitted as.
 
 A binding names a package and what it exports, and follows a profile's directions. A direction is a term of the
-vocabulary `flow-bind` or of a language's, `flow-bind-py` here. A determined direction is a row below, and the
-generator follows it. An instructed one is prose for whoever writes what the generator can't, and decides no byte of
-the code. Nothing here is text in Python.
+vocabulary `flow-bind` or of a language's, such as `flow-bind-py`. A determined direction is a row of its vocabulary,
+and the generator follows it. An instructed one is prose for whoever writes what the generator can't, and decides no byte of
+the code. Nothing here is text in a language.
 
 `flow emit --binding` reads the exported binding: the names, and each direction with its term, slot, mode and text.
 The flow service writes that file from stored resources and decides nothing in it.
@@ -14,69 +14,20 @@ The flow service writes that file from stored resources and decides nothing in i
 namespace Emit
 open Lean (Json)
 
-/-- A direction, as the exported binding gives it. `comment` is the instruction. -/
-structure Term where
-  term : String
-  slot : String
-  mode : String := "determined"
-  label : String := ""
-  comment : String := ""
-  interface : Option String := none
-  deriving Repr, BEq
-
-/-- A determined direction the generator follows: its term, its slot, and the one interface it answers. -/
-structure Row where
-  term : String
-  slot : String
-  interface : Option String := none
-  deriving Repr, BEq
-
-/-- Every determined direction. The vocabularies in `chthonios-context` name the same ones, and
-`tools/test_directions.py` fails when they differ. -/
-def rows : List Row := [
-  ⟨"flow-bind:library", "component", none⟩,
-  ⟨"flow-bind-py:argparse", "command", none⟩,
-  ⟨"flow-bind-py:earlier-instant", "provides", some "zone.to_instant"⟩,
-  ⟨"flow-bind-py:fastapi", "api", none⟩,
-  ⟨"flow-bind-py:later-instant", "provides", some "zone.to_instant"⟩,
-  ⟨"flow-bind-py:pep-8", "naming", none⟩,
-  ⟨"flow-bind-py:python-3-12", "language", none⟩,
-  ⟨"flow-bind-py:src-layout", "layout", none⟩,
-  ⟨"flow-bind-py:standard-library", "provides", none⟩,
-  ⟨"flow-bind-py:unittest", "tests", none⟩]
-
-/-- The interfaces Python's library answers. -/
-def libraryAnswers : List String :=
-  ["compress.deflate", "compress.inflate", "float.add", "float.div", "float.mul", "float.of_decimal", "float.sqrt",
-   "float.sub", "float.to_decimal", "hash.sha256", "regex.matches", "regex.replace", "zone.to_instant", "zone.to_local"]
-
-private def determined (term slot : String) (interface : Option String := none) : Term := { term, slot, interface }
-
-/-- The core's direction for an interface the package doesn't answer, with the vocabulary's own words. -/
-def suppliedTerm : Term :=
-  { term := "flow-bind:supplied", slot := "provides", mode := "instructed", label := "supplied",
-    comment := "The package gives no answer of its own for this interface. Whoever uses or completes the package "
-      ++ "supplies one, and the package's tests hold it to the interface's contract." }
-
-/-- What an interface takes when a profile doesn't list it. -/
-def standardAnswer (interface : String) : Term :=
-  if interface == "zone.to_instant" then determined "flow-bind-py:earlier-instant" "provides" (some interface)
-  else if libraryAnswers.contains interface then determined "flow-bind-py:standard-library" "provides"
-  else suppliedTerm
-
-/-- A set of directions that many bindings share. The defaults are Python's standard ones. -/
+/-- A set of directions that many bindings share. The defaults are those of the language a flow is emitted in when no
+binding names one. -/
 structure Profile where
   name : String := "standard"
-  language : Term := determined "flow-bind-py:python-3-12" "language"
+  language : Term := determined fallback.language "language"
   component : Term := determined "flow-bind:library" "component"
-  naming : Term := determined "flow-bind-py:pep-8" "naming"
-  layout : Term := determined "flow-bind-py:src-layout" "layout"
-  tests : Term := determined "flow-bind-py:unittest" "tests"
+  naming : Term := fallbackStandard.naming
+  layout : Term := fallbackStandard.layout
+  tests : Term := fallbackStandard.tests
   /-- How a command line is built. Without it, a binding has none. -/
   command : Option Term := none
   /-- How an API is built. Without it, a binding has none. -/
   api : Option Term := none
-  /-- By the interface's name. One that isn't here takes `standardAnswer`. -/
+  /-- By the interface's name. One that isn't here takes its vocabulary's `standardAnswer`. -/
   provides : List (String × Term) := []
   /-- For the author of every node the generator can't write. -/
   bodies : List Term := []
@@ -108,7 +59,7 @@ structure Interface where
   operations : List Operation
   deriving Repr, BEq
 
-/-- What a flow is emitted as. With a package alone it follows Python's standard profile. -/
+/-- What a flow is emitted as. With a package alone it follows the standard profile of `fallback`. -/
 structure Binding where
   package : String
   name : String := ""
@@ -120,9 +71,12 @@ structure Binding where
   profile : Profile := {}
   deriving Repr, BEq
 
+/-- The vocabulary of the binding's language. -/
+def Binding.vocabulary (b : Binding) : Vocabulary := (vocabularyOf b.profile.language.term).getD fallback
+
 /-- What answers a provided interface. -/
 def Binding.answers (b : Binding) (interface : String) : Term :=
-  ((b.profile.provides.find? (·.1 == interface)).map (·.2)).getD (standardAnswer interface)
+  ((b.profile.provides.find? (·.1 == interface)).map (·.2)).getD (b.vocabulary.standardAnswer interface)
 
 /-- The directions for the author of a node's body: the profile's, then the binding's for that node, each once. The
 binding names a node of the flow it binds, `top`, by its name alone, and a node of a flow that one runs as
@@ -132,17 +86,9 @@ def Binding.bodyDirections (b : Binding) (top flow node : String) : List Term :=
     (k.toLower == node.toLower && flow.toLower == top.toLower) || k.toLower == s!"{flow}/{node}".toLower)).flatMap (·.2)
   (b.profile.bodies ++ own).foldl (fun seen t => if seen.any (·.term == t.term) then seen else seen ++ [t]) []
 
-/-- What the package answers an interface with, or none where the direction leaves it to whoever uses the package.
-Each determined `provides` row has its Python here. -/
-def Binding.default (b : Binding) (interface : String) : Option Default :=
-  let t := b.answers interface
-  if t.mode != "determined" then none
-  else if t.term == "flow-bind-py:later-instant" then some (zoneInstantDefault true)
-  else standardDefault interface
-
 /-- Language, component and package, as the record of an emit holds them. -/
 def Binding.words (b : Binding) : Json :=
-  Json.mkObj [("language", .str "python"), ("component", .str "library"), ("package", .str b.package)]
+  Json.mkObj [("language", .str b.vocabulary.word), ("component", .str "library"), ("package", .str b.package)]
 
 private def Term.toJson (t : Term) : Json :=
   if t.mode == "determined" then Json.mkObj [("term", .str t.term)]
@@ -161,7 +107,7 @@ def Binding.toJson (b : Binding) : Json :=
   -- In the order of their kinds and names, so that the order they were written in changes no byte.
   let interfaces := (b.interfaces.toArray.qsort (fun x y => x.kind < y.kind || (x.kind == y.kind && x.name < y.name))).toList.map (fun i =>
     Json.mkObj [("kind", .str i.kind), ("name", .str i.name), ("operations", .arr (i.operations.map operation).toArray)])
-  let provides := p.provides.filter (fun (i, t) => t.toJson != (standardAnswer i).toJson)
+  let provides := p.provides.filter (fun (i, t) => t.toJson != (b.vocabulary.standardAnswer i).toJson)
   Json.mkObj ([("binding", .str b.name), ("package", .str b.package),
     ("exports", .arr ((b.exports.toArray.qsort (fun x y => x.name < y.name)).map (fun e =>
       Json.mkObj [("name", .str e.name), ("flows", .arr (e.flows.map Json.str).toArray)]))),
@@ -179,18 +125,15 @@ def Binding.toJson (b : Binding) : Json :=
 /-- The digest of the binding: the SHA-256 of what it says, whatever the order it was written in. -/
 def Binding.digest (b : Binding) : String := sha256Text b.toJson.compress
 
-/-- The rows, the interfaces Python's library answers and the core's `supplied`, for `examples/bindings/rows.json`. -/
+/-- The rows, the interfaces each language's library answers and the core's `supplied`, for
+`examples/bindings/rows.json`. -/
 def rowsJson : Json :=
   Json.mkObj [
     ("rows", .arr (rows.map (fun r => Json.mkObj ([("term", .str r.term), ("slot", .str r.slot)]
       ++ (r.interface.map (fun i => [("interface", Json.str i)])).getD []))).toArray),
-    ("answered", .arr (libraryAnswers.map Json.str).toArray),
+    ("answered", Json.mkObj (vocabularies.map (fun v => (v.group, Json.arr (v.libraryAnswers.map Json.str).toArray)))),
     ("supplied", Json.mkObj [("term", .str suppliedTerm.term), ("slot", .str suppliedTerm.slot), ("mode", .str suppliedTerm.mode),
       ("label", .str suppliedTerm.label), ("comment", .str suppliedTerm.comment)])]
-
-def isPackageName (s : String) : Bool :=
-  !s.isEmpty && s.toList.all (fun c => c.isLower || c.isDigit || c == '_') && !(s.toList.head?.map Char.isDigit).getD true
-    && !pyKeywords.contains s
 
 /-- A provided interface's name: two words of small letters, digits and `_`, with a dot between. -/
 def isInterfaceName (s : String) : Bool :=
@@ -243,8 +186,9 @@ private def readTerm (what : String) (j : Json) : Except String Term := do
   pure { term, slot := ← textOf what fields "slot", mode, label := ← textOf what fields "label" (some ""),
          comment := ← textOf what fields "comment" (some ""), interface }
 
-/-- Whether the direction may stand in `slot`: a determined one has a row there, and an instructed one says something. -/
-private def checkTerm (what slot : String) (t : Term) : Except String Unit := do
+/-- Whether the direction may stand in `slot`, among `rows`: a determined one has a row there, and an instructed one
+says something. -/
+private def checkRows (rows : List Row) (what slot : String) (t : Term) : Except String Unit := do
   match rows.find? (·.term == t.term) with
   | some row =>
     if t.mode != "determined" then
@@ -262,16 +206,25 @@ private def checkTerm (what slot : String) (t : Term) : Except String Unit := do
       throw s!"{what}: the direction {t.term} has no comment, and the comment is the instruction"
   if t.slot != slot then throw s!"{what}: {t.term} is a direction for {t.slot}, not for {slot}"
 
-private def readSlot (what slot : String) (fields : List (String × Json)) (otherwise : Option Term) : Except String Term := do
+/-- Whether the direction may stand in `slot` of a profile in the language of `voc`: it is of that vocabulary or the
+core's, and never of another language's. -/
+private def checkTerm (voc : Vocabulary) (what slot : String) (t : Term) : Except String Unit := do
+  let group := (t.term.splitOn ":").headD ""
+  if group != voc.group && vocabularies.any (·.group == group) then
+    throw (s!"{what}: {t.term} is a direction of {group}, and the profile's language, {voc.language}, is of {voc.group}. "
+      ++ s!"A profile takes its directions from {voc.group} and from flow-bind")
+  checkRows (coreRows ++ voc.rows) what slot t
+
+private def readSlot (voc : Vocabulary) (what slot : String) (fields : List (String × Json)) (otherwise : Option Term) : Except String Term := do
   match fields.lookup slot, otherwise with
   | none, some d => pure d
   | none, none => throw s!"{what}: it needs a {slot}"
   | some j, _ => do
     let t ← readTerm s!"{what}: {slot}" j
-    checkTerm s!"{what}: {slot}" slot t
+    checkTerm voc s!"{what}: {slot}" slot t
     pure t
 
-private def readProvides (what : String) (j : Json) : Except String (List (String × Term)) := do
+private def readProvides (voc : Vocabulary) (what : String) (j : Json) : Except String (List (String × Term)) := do
   let fields ← match j with
     | .obj kvs => pure kvs.toList
     | _ => throw s!"{what}: provides: expected an object, from an interface's name to a direction"
@@ -279,53 +232,62 @@ private def readProvides (what : String) (j : Json) : Except String (List (Strin
     if !isInterfaceName i then throw s!"{what}: provides: {i} isn't a provided interface's name"
     let here := s!"{what}: provides: {i}"
     let t ← readTerm here tj
-    checkTerm here "provides" t
+    checkTerm voc here "provides" t
     match t.interface with
     | some other => if other != i then throw s!"{here}: {t.term} answers {other}, not {i}"
     | none => pure ()
     -- The row says which interface a determined direction answers, whatever the file says.
-    match (rows.find? (·.term == t.term)).bind (·.interface) with
+    match (voc.rows.find? (·.term == t.term)).bind (·.interface) with
     | some only => if only != i then throw s!"{here}: {t.term} answers {only}, not {i}"
     | none => pure ()
-    if t.term == "flow-bind-py:standard-library" then
-      if i == "zone.to_instant" then
-        throw s!"{here}: {t.term} doesn't say which instant a local time that comes twice gives. Use flow-bind-py:earlier-instant or flow-bind-py:later-instant"
-      if !libraryAnswers.contains i then
-        throw s!"{here}: Python's library has no answer for it, so {t.term} can't be its direction. Use flow-bind:supplied"
+    if let some why := voc.refusesAnswer i t then throw s!"{here}: {why}"
     pure (i, t))
 
-private def readBodies (what : String) (j : Json) : Except String (List Term) :=
+private def readBodies (voc : Vocabulary) (what : String) (j : Json) : Except String (List Term) :=
   match j with
   | .arr ts => ts.toList.mapM (fun tj => do
       let t ← readTerm what tj
-      checkTerm what "body" t
+      checkTerm voc what "body" t
       pure t)
   | _ => throw s!"{what}: expected a list of directions"
 
 private def readProfile (j : Json) : Except String Profile := do
   let what := "the profile"
   let fields ← fieldsOf what ["name", "language", "component", "naming", "layout", "tests", "command", "api", "provides", "bodies"] j
-  let standard : Profile := {}
-  let name ← textOf what fields "name" (some standard.name)
+  let name ← textOf what fields "name" (some "standard")
   if !isPlainName name then
     throw s!"{what}: its name, {(name.take 80).toString.quote}, must be of letters, digits, -, _ and ."
-  pure { name,
-         language := ← readSlot what "language" fields none, component := ← readSlot what "component" fields none,
-         naming := ← readSlot what "naming" fields (some standard.naming),
-         layout := ← readSlot what "layout" fields (some standard.layout),
-         tests := ← readSlot what "tests" fields (some standard.tests),
-         command := ← (match fields.lookup "command" with
-           | none => pure none
-           | some _ => some <$> readSlot what "command" fields none),
-         api := ← (match fields.lookup "api" with
-           | none => pure none
-           | some _ => some <$> readSlot what "api" fields none),
-         provides := ← (match fields.lookup "provides" with
-           | none => pure []
-           | some p => readProvides what p),
-         bodies := ← (match fields.lookup "bodies" with
-           | none => pure []
-           | some bs => readBodies s!"{what}: bodies" bs) }
+  -- The language first: it says which vocabulary the rest are of.
+  let language ← match fields.lookup "language" with
+    | none => throw s!"{what}: it needs a language"
+    | some j => do
+      let t ← readTerm s!"{what}: language" j
+      checkRows rows s!"{what}: language" "language" t
+      pure t
+  let voc ← match vocabularyOf language.term with
+    | some v => pure v
+    | none => throw s!"{what}: language: {language.term} is no language's direction"
+  let given := fun (slot : String) => (match fields.lookup slot with
+    | none => pure none
+    | some _ => some <$> readSlot voc what slot fields none : Except String (Option Term))
+  let component ← readSlot voc what "component" fields none
+  let naming ← given "naming"
+  let layout ← given "layout"
+  let tests ← given "tests"
+  let command ← given "command"
+  let api ← given "api"
+  let provides ← match fields.lookup "provides" with
+    | none => pure []
+    | some p => readProvides voc what p
+  let bodies ← match fields.lookup "bodies" with
+    | none => pure []
+    | some bs => readBodies voc s!"{what}: bodies" bs
+  -- What the profile leaves out is the language's standard, which a language has once it has an emitter.
+  let standard ← match voc.standard with
+    | some s => pure s
+    | none => throw s!"the binding: flow emit has no emitter for {voc.language} yet"
+  pure { name, language, component, naming := naming.getD standard.naming, layout := layout.getD standard.layout,
+         tests := tests.getD standard.tests, command, api, provides, bodies }
 
 private def readExports (j : Json) : Except String (List Export) :=
   match j with
@@ -440,7 +402,7 @@ private def readInterfaces (profile : Profile) (j : Json) : Except String (List 
 def Binding.read (fileName : String) (j : Option Json) : Except String Binding := do
   let stem := ((fileName.splitOn "/").getLastD fileName).splitOn "." |>.headD fileName
   let b ← match j with
-    | none => pure { package := snake stem : Binding }
+    | none => pure { package := fallback.packageFor stem : Binding }
     | some j =>
       if (j.getObjVal? "profile").isOk then do
         let what := "the binding"
@@ -449,7 +411,7 @@ def Binding.read (fileName : String) (j : Option Json) : Except String Binding :
         let bodies ← match fields.lookup "bodies" with
           | none => pure []
           | some (.obj kvs) => kvs.toList.mapM (fun (node, ts) => do
-              pure (node, ← readBodies s!"{what}: the body of {node}" ts))
+              pure (node, ← readBodies ((vocabularyOf profile.language.term).getD fallback) s!"{what}: the body of {node}" ts))
           | some _ => throw s!"{what}: bodies: expected an object, from a node's name to its directions"
         let name ← textOf what fields "binding" (some "")
         if !name.isEmpty && !isPlainName name then
@@ -471,10 +433,7 @@ def Binding.read (fileName : String) (j : Option Json) : Except String Binding :
                  | some is => readInterfaces profile is) }
       else throw ("the binding: it has no profile, so it isn't an exported binding. An exported binding has binding, flow, "
         ++ "package, exports, bodies, interfaces and profile, and examples/bindings has one for each example")
-  if !isPackageName b.package then
-    throw s!"the binding: {b.package} can't be a Python package. Use small letters, digits and _, starting with a letter"
-  if stdlibModules.contains b.package then
-    throw s!"the binding: {b.package} is a module of Python's own library, which a package of that name would hide. Name another with package"
+  if let some why := b.vocabulary.refusesPackage b.package then throw s!"the binding: {why}"
   pure b
 
 end Emit

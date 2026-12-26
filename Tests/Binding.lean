@@ -66,8 +66,8 @@ def run : IO Unit := do
     (read (withProvides [("locale.compare", py "standard-library" "provides")])) ["locale.compare", "flow-bind-py:standard-library", "flow-bind:supplied"]
   expectError "the standard library on zone.to_instant, which doesn't say which instant"
     (read (withProvides [("zone.to_instant", py "standard-library" "provides")])) ["zone.to_instant", "flow-bind-py:earlier-instant"]
-  expectError "another language's direction"
-    (read (binding [] (profile [("language", term "flow-bind-js:node-22" "language" "determined")]))) ["flow-bind-js:node-22", "flow-bind-py:python-3-12"]
+  expectError "another language, with Python's directions"
+    (read (binding [] (profile [("language", term "flow-bind-js:node-22" "language" "determined")]))) ["flow-bind-js:node-22", "flow-bind-py:pep-8"]
   expectError "a row's direction called instructed"
     (read (binding [] (profile [("naming", term "flow-bind-py:pep-8" "naming" "instructed")]))) ["flow-bind-py:pep-8", "determined"]
   expectError "a body direction called determined"
@@ -114,7 +114,7 @@ def run : IO Unit := do
   check "and when an exported name does"
     (digest binding != digest (binding [("exports", .arr #[Json.mkObj [("name", .str "speak"), ("flows", .arr #[.str "echo-text"])]])]))
   expectEq "each interface Python's library answers has a default, and no other has"
-    ((Emit.libraryAnswers ++ ["locale.compare", "my.thing"]).filter (fun i => (Emit.standardDefault i).isNone)) ["locale.compare", "my.thing"]
+    ((Emit.Py.vocabulary.libraryAnswers ++ ["locale.compare", "my.thing"]).filter (fun i => (Emit.standardDefault i).isNone)) ["locale.compare", "my.thing"]
   -- A binding is of one flow
   let echo ← Tests.Review.flowsOf "examples/fading-echo.json"
   let file ← Tests.Emit.readFile "examples/fading-echo.json"
@@ -126,9 +126,38 @@ def run : IO Unit := do
   -- The rows, which tools/test_directions.py holds to the pack's vocabulary
   let rows ← IO.FS.readFile "examples/bindings/rows.json"
   expectEq "examples/bindings/rows.json is what the generator follows" rows (Emit.rowsJson.pretty ++ "\n")
-  expectEq "a row for each determined direction of Python's and the core's" (Emit.rows.map (·.term))
+  expectEq "a row for each determined direction: the core's, then each language's" (Emit.rows.map (·.term))
     ["flow-bind:library", "flow-bind-py:argparse", "flow-bind-py:earlier-instant", "flow-bind-py:fastapi", "flow-bind-py:later-instant", "flow-bind-py:pep-8", "flow-bind-py:python-3-12",
-     "flow-bind-py:src-layout", "flow-bind-py:standard-library", "flow-bind-py:unittest"]
+     "flow-bind-py:src-layout", "flow-bind-py:standard-library", "flow-bind-py:unittest",
+     "flow-bind-js:node-22", "flow-bind-java:java-21", "flow-bind-rs:rust-2021"]
+  -- A language is a row
+  let other := fun (language : String) (more : List (String × Json)) =>
+    binding [] (profile ([("language", term language "language" "determined"), ("naming", .null), ("layout", .null),
+      ("tests", .null), ("provides", .null), ("bodies", .null)] ++ more))
+  for language in ["flow-bind-js:node-22", "flow-bind-java:java-21", "flow-bind-rs:rust-2021"] do
+    expectError s!"a language with no emitter yet is refused by name: {language}" (read (other language []))
+      [s!"the binding: flow emit has no emitter for {language} yet"]
+  expectError "a profile takes its directions from its language's vocabulary and the core's"
+    (read (other "flow-bind-js:node-22" [("naming", py "pep-8" "naming")])) ["flow-bind-js:node-22", "flow-bind-py:pep-8", "flow-bind-js", "flow-bind-py"]
+  expectError "and so does what answers an interface"
+    (read (other "flow-bind-js:node-22" [("provides", Json.mkObj [("regex.matches", py "standard-library" "provides")])]))
+    ["flow-bind-js:node-22", "flow-bind-py:standard-library"]
+  expectError "a language no vocabulary has is no direction"
+    (read (other "flow-bind-xx:nothing" [])) ["flow emit has no direction flow-bind-xx:nothing", "flow-bind-py:python-3-12", "flow-bind-js:node-22"]
+  expectError "a direction that isn't a language's can't stand as one"
+    (read (other "flow-bind-py:pep-8" [])) ["flow-bind-py:pep-8", "naming", "language"]
+  expectEq "a package's name is held to its language's rule: Python's own modules, for Python"
+    ((Emit.vocabularies.map (fun v => (v.group, (v.refusesPackage "json").isSome, (v.refusesPackage "Fading-Echo").isSome))))
+    [("flow-bind-py", true, true), ("flow-bind-js", false, false), ("flow-bind-java", false, false), ("flow-bind-rs", false, false)]
+  expectEq "each vocabulary's word for its language, as an emit's record has it" (Emit.vocabularies.map (·.word)) ["python", "javascript", "java", "rust"]
+  expectEq "a binding's vocabulary is its language's" (b.map (fun b => b.vocabulary.group)) (some "flow-bind-py")
+  expectEq "what each library answers, by vocabulary, for rows.json"
+    ((Emit.rowsJson.getObjVal? "answered").toOption.map (fun a => ["flow-bind-py", "flow-bind-js", "flow-bind-java", "flow-bind-rs"].map (fun g =>
+      ((a.getObjValAs? (Array String) g).toOption.map (·.size)))))
+    (some [some Emit.Py.vocabulary.libraryAnswers.length, some 0, some 0, some 0])
+  for eg in ["corpus-check", "fading-echo", "label", "loan-approval", "ops", "order", "shapes", "zones", "zones-later"] do
+    let j ← Tests.Emit.readFile s!"examples/bindings/{eg}.json"
+    expectEq s!"the binding of {eg} is Python's" ((read j).toOption.map (fun b => (b.words.getObjValAs? String "language").toOption)) (some (some "python"))
 
 def opsWith (provides : List (String × Json)) : IO (List Emit.File) := do
   let flows ← Tests.Review.flowsOf "examples/emitted/ops.json"

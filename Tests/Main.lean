@@ -48,6 +48,7 @@ unsafe def main : IO UInt32 := do
   Tests.Emit.runPackage
   Tests.Emit.runWrite
   Tests.Emit.runReview
+  Tests.Emit.runLanguages
   Tests.EmitRest.runLoop
   Tests.EmitRest.runSupplied
   Tests.EmitRest.runAnswers

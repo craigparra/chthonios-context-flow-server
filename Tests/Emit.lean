@@ -524,4 +524,15 @@ def golden (name : String) (files : List Emit.File) : IO Unit := do
   expectEq s!"{name}: the golden package is what flow emit gives. Run tools/emit_golden.sh after a change to the generator" differs none
   expectEq s!"{name}: and holds no other file" (← filesUnder dir) (files.map (·.path))
 
+/-- A language is in two places, and they agree. -/
+def runLanguages : IO Unit := do
+  expectEq "every language with a standard profile has an emitter, and no other has"
+    (Emit.emitters.map (·.language)) ((Emit.vocabularies.filter (·.standard.isSome)).map (·.language))
+  expectEq "each vocabulary has its language's row, and each language one vocabulary"
+    (Emit.vocabularies.map (fun v => (v.rows.filter (·.slot == "language")).map (·.term))) (Emit.vocabularies.map (fun v => [v.language]))
+  check "no two vocabularies share a group or a row"
+    ((Emit.vocabularies.map (·.group)).eraseDups.length == Emit.vocabularies.length && (Emit.rows.map (·.term)).eraseDups.length == Emit.rows.length)
+  check "every row of a vocabulary is of its group"
+    (Emit.vocabularies.all (fun v => v.rows.all (fun r => r.term.startsWith (v.group ++ ":"))))
+
 end Tests.Emit

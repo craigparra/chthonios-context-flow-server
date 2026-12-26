@@ -3,7 +3,7 @@
     .venv/bin/python -I -m unittest discover -s tools -p 'test_*.py'
 
 examples/bindings/rows.json is what `flow directions` prints, and lake test holds it to the generator. This holds it to
-the vocabularies flow-bind and flow-bind-py in chthonios-context. It needs PyYAML and that repository beside this one,
+the vocabularies flow-bind and each language's, flow-bind-py and its like, in chthonios-context. It needs PyYAML and that repository beside this one,
 and is skipped without either.
 """
 import json
@@ -13,6 +13,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PACK = ROOT.parent / "chthonios-context"
 ROWS = ROOT / "examples" / "bindings" / "rows.json"
+
+# The core, then each language's vocabulary the pack has.
+VOCABS = ["flow-bind"] + sorted(p.name for p in PACK.glob("flow-bind-*") if (p / "instances.yaml").exists())
+# Folders under examples/emitted that hold a language's packages, and so aren't one of Python's.
+LANGUAGES = ("js", "java", "rs")
 
 try:
     import yaml
@@ -32,7 +37,7 @@ class DirectionsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.rows = json.loads(ROWS.read_text())
-        cls.terms = {**directions("flow-bind"), **directions("flow-bind-py")}
+        cls.terms = {t: spec for vocab in VOCABS for t, spec in directions(vocab).items()}
 
     def test_every_determined_direction_has_a_row_and_every_row_a_direction(self):
         determined = {t for t, spec in self.terms.items() if spec["flow-bind"]["mode"] == "determined"}
@@ -52,9 +57,13 @@ class DirectionsTest(unittest.TestCase):
         self.assertEqual((s["slot"], s["mode"], s["label"], s["comment"]),
                          (spec["flow-bind"]["slot"], spec["flow-bind"]["mode"], spec["rdfs"]["label"], spec["rdfs"]["comment"]))
 
-    def test_the_profiles_schema_lists_the_interfaces_pythons_library_answers(self):
-        shape = yaml.safe_load((PACK / "flow-bind-py" / "shape.yaml").read_text())
-        self.assertEqual(sorted(shape["Profile"]["properties"]["provides"]["properties"]), sorted(self.rows["answered"]))
+    def test_each_profiles_schema_lists_the_interfaces_its_languages_library_answers(self):
+        self.assertEqual(sorted(self.rows["answered"]), sorted(VOCABS[1:]))
+        for vocab, answered in self.rows["answered"].items():
+            with self.subTest(vocab):
+                shape = yaml.safe_load((PACK / vocab / "shape.yaml").read_text())
+                listed = shape["Profile"]["properties"].get("provides", {}).get("properties", {})
+                self.assertEqual(sorted(listed), sorted(answered))
 
 
 if __name__ == "__main__":
@@ -74,7 +83,7 @@ class StoredBindingsTest(unittest.TestCase):
         from flow_service import resources
         cls.resources = resources
         cls.pack = {}
-        for vocab in ("flow-bind", "flow-bind-py"):
+        for vocab in VOCABS:
             for d in yaml.safe_load_all((PACK / vocab / "instances.yaml").read_text()):
                 if d and d["kind"] == "Direction":
                     cls.pack[vocab, d["metadata"]["name"].lower()] = d
@@ -85,11 +94,11 @@ class StoredBindingsTest(unittest.TestCase):
         profile, binding = self.resources.binding_resources(file, "examples")
         # A direction of no vocabulary, which only an example has, comes from the file itself.
         own = {(d["metadata"]["namespace"], d["metadata"]["name"]): d for d in self.resources.direction_resources(file)
-               if d["metadata"]["namespace"] not in ("flow-bind", "flow-bind-py")}
+               if d["metadata"]["namespace"] not in VOCABS}
         return file, profile, binding, own
 
     def test_there_is_a_binding_for_each_checked_in_package(self):
-        self.assertEqual(sorted(p.stem for p in self.files), sorted(p.name for p in (ROOT / "examples" / "emitted").iterdir() if p.is_dir()))
+        self.assertEqual(sorted(p.stem for p in self.files), sorted(p.name for p in (ROOT / "examples" / "emitted").iterdir() if p.is_dir() and p.name not in LANGUAGES))
 
     def test_each_exports_to_its_file_with_the_vocabulary_s_words(self):
         for path in self.files:

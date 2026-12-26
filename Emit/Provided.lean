@@ -10,6 +10,14 @@ the tests hold each default to.
 namespace Emit
 open Flow
 
+/-- What the package answers an interface with, or none where the direction leaves it to whoever uses the package.
+Each determined `provides` row has its Python here. -/
+def Binding.default (b : Binding) (interface : String) : Option Default :=
+  let t := b.answers interface
+  if t.mode != "determined" then none
+  else if t.term == "flow-bind-py:later-instant" then some (zoneInstantDefault true)
+  else standardDefault interface
+
 /-- The provided interfaces the flows' emitted code calls, each once: the standard ones in their own order, then the
 flows' own. Two that would share a method are refused by name. -/
 def calledProvided (flows : List Flow) : Except String (List Provided) := do

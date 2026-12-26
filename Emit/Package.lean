@@ -715,7 +715,7 @@ def exportsTestModule (b : Binding) (exports : List Exported) : String :=
 
 /-- Every file of the package for `flowName`, in order of path, with the manifest. `verdict` is what the check found:
 `sound` or `open`. -/
-def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) (verdict : String) :
+def pyPackage (file : Json) (flows : List Flow) (flowName : String) (b : Binding) (verdict : String) :
     Except String (List File) := do
   let top ← match findFlow flows flowName.toLower with
     | some f => pure f
