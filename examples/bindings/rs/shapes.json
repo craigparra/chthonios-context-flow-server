@@ -1,0 +1,54 @@
+{
+ "binding": "shapes-rust",
+ "flow": "json",
+ "package": "shapes",
+ "profile": {
+  "name": "rust-library",
+  "language": {
+   "term": "flow-bind-rs:rust-2021",
+   "slot": "language",
+   "mode": "determined",
+   "label": "Rust 2021",
+   "comment": "The package is written for the 2021 edition of Rust, and builds with the stable compiler. It uses nothing that needs a nightly one, and has no unsafe code."
+  },
+  "component": {
+   "term": "flow-bind:library",
+   "slot": "component",
+   "mode": "determined",
+   "label": "library",
+   "comment": "The flow is emitted as a library: a package that other code imports and calls. An interface, where the binding has one, is a thin layer over it."
+  },
+  "naming": {
+   "term": "flow-bind-rs:rust-api-guidelines",
+   "slot": "naming",
+   "mode": "determined",
+   "label": "Rust API Guidelines",
+   "comment": "Names follow the Rust API Guidelines: modules, functions and fields are in lower case with underscores, types and variants are in capitalised words, and constants are in upper case. A name that Rust reserves is written as a raw identifier, and the four that can't be gain a trailing underscore."
+  },
+  "layout": {
+   "term": "flow-bind-rs:cargo",
+   "slot": "layout",
+   "mode": "determined",
+   "label": "Cargo",
+   "comment": "The package is a Cargo library. Its manifest names every crate it uses with an exact version, and always the crate num-bigint, version 0.5.1, which holds its whole numbers. Its modules are in a folder named src, with one for each flow, and its tests are in a folder named tests with their fixtures beside them."
+  },
+  "tests": {
+   "term": "flow-bind-rs:cargo-test",
+   "slot": "tests",
+   "mode": "determined",
+   "label": "cargo test",
+   "comment": "The tests are written for Cargo's own test runner. They read their fixtures with the package's own reader of JSON, so no crate is added to run them."
+  }
+ },
+ "bodies": {
+  "choose/pick": [
+   {
+    "term": "flow-bind-example:awkward-text",
+    "slot": "body",
+    "mode": "instructed",
+    "label": "awkward \"text\"",
+    "comment": "Text that is hard to carry: a \"quote\", a \\ backslash, three quotes \"\"\" in a row,\na second line, é ☃ 😀,\tand a tab."
+   }
+  ]
+ }
+}

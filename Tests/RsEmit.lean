@@ -136,7 +136,34 @@ def runNames : IO Unit := do
     check "a name bound with a reserved word is a name of its own" (has flow "let v_impl = ")
     check "and each node has its fixture file" (paths.contains "tests/fixtures/loop/nodes/a-b.json" && paths.contains "tests/fixtures/loop/nodes/a_b.json")
 
+/-- A new scalar type or operation fails here until Rust has it. -/
+def runTables : IO Unit := do
+  expectEq "every scalar type of the flow language has its Rust type"
+    ((Scalar.all.filter (fun s => (Emit.Rs.scalarRows.lookup s).isNone)).map (·.name)) []
+  expectEq "and a literal of it" ((Scalar.all.filter (fun s => (Emit.Rs.scalarLiteral s s.fallback).isNone)).map (·.name)) []
+  expectEq "every operation of the flow language has its Rust function"
+    ((Op.all.filter (fun op => !Emit.Rs.ops.any (·.1 == op))).map (·.name)) []
+  expectEq "and no operation has two rows" (Emit.Rs.ops.map (·.1.name)).eraseDups.length Emit.Rs.ops.length
+
+/-- Every type and scalar, and every operation, each with its package. -/
+def runShapes : IO Unit := do
+  let shapes ← emitted "shapes" "examples/emitted/shapes.json" "json" "open"
+  golden "shapes" shapes
+  check "a flow named as a module of the runtime has its own module" ((shapes.map (·.path)).contains "src/flows/json.rs")
+  check "a whole number is num-bigint's, whatever its size" (has (text shapes "src/rt.rs") "pub use num_bigint::BigInt;")
+  check "a package holds no serde" (shapes.all (fun f => !has f.content "serde"))
+  let ops ← emitted "ops" "examples/emitted/ops.json" "ops" "sound"
+  golden "ops" ops
+  check "a package with a scalar type has the scalars' fixtures and their test, and one without has neither"
+    ((ops.map (·.path)).contains "tests/fixtures/scalars.json" && (ops.map (·.path)).contains "tests/scalars.rs"
+      && !(shapes.map (·.path)).contains "tests/scalars.rs")
+  check "ops has a fixture file for each node"
+    (((← flowsOf "examples/emitted/ops.json").flatMap (fun f => f.nodes.filter (fun n => n.kind != .handoff && n.kind != .flow) |>.map (fun n => s!"tests/fixtures/{f.name}/nodes/{n.name}.json"))).all
+      (ops.map (·.path)).contains)
+
 def run : IO Unit := do
+  runShapes
+  runTables
   runNames
   runPackage
 

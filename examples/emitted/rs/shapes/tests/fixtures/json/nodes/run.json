@@ -1,0 +1,33 @@
+{"node": "run",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "b68bb01ee9813bf0f74addb1b516fbd035c6284c43908493e340bec0fb727226",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "flow": "json",
+ "cut": false,
+ "cases":
+ [{"why": "boundary",
+   "out":
+   {"value": {"value": 3, "class_": 1, "class": 0, "__x": 2}, "tag": "Go"},
+   "next":
+   {"node": "split", "input": {"value": 3, "class_": 1, "class": 0, "__x": 2}},
+   "name": "boundary-0",
+   "in": "",
+   "edge": "to-split"},
+  {"why": "boundary",
+   "out":
+   {"value": {"value": 3, "class_": 1, "class": 1, "__x": 2}, "tag": "Go"},
+   "next":
+   {"node": "split", "input": {"value": 3, "class_": 1, "class": 1, "__x": 2}},
+   "name": "boundary-1",
+   "in": "a",
+   "edge": "to-split"},
+  {"why": "boundary",
+   "out":
+   {"value": {"value": 3, "class_": 1, "class": 3, "__x": 2}, "tag": "Go"},
+   "next":
+   {"node": "split", "input": {"value": 3, "class_": 1, "class": 3, "__x": 2}},
+   "name": "boundary-2",
+   "in": "é ☃",
+   "edge": "to-split"}]}

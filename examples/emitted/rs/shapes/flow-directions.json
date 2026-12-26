@@ -1,0 +1,54 @@
+{"provided":
+ [{"interface": "regex.matches",
+   "directions":
+   [{"term": "flow-bind-rs:regex-crate", "label": "", "comment": ""}]},
+  {"interface": "shapes.weight",
+   "directions":
+   [{"term": "flow-bind:supplied",
+     "label": "supplied",
+     "comment":
+     "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]},
+  {"interface": "shapes.even",
+   "directions":
+   [{"term": "flow-bind:supplied",
+     "label": "supplied",
+     "comment":
+     "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]}],
+ "profile": "rust-library",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "b68bb01ee9813bf0f74addb1b516fbd035c6284c43908493e340bec0fb727226",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "digest": "adbdb72d64c390c71fdc0928ecbf3d6439d86ccd022da49d7cc59ce4f3aede3d",
+ "bodies":
+ [{"node": "pick",
+   "kind": "relation",
+   "flow": "choose",
+   "file": "src/bodies/choose/pick.rs",
+   "directions":
+   [{"term": "flow-bind-example:awkward-text",
+     "label": "awkward \"text\"",
+     "comment":
+     "Text that is hard to carry: a \"quote\", a \\ backslash, three quotes \"\"\" in a row,\na second line, é ☃ 😀,\u0009and a tab."}]},
+  {"node": "ask",
+   "kind": "effect",
+   "flow": "ask-inner",
+   "file": "src/bodies/ask_inner/ask.rs",
+   "directions": []},
+  {"node": "ask",
+   "kind": "effect",
+   "flow": "ask-top",
+   "file": "src/bodies/ask_top/ask.rs",
+   "directions": []},
+  {"node": "ask-inner",
+   "kind": "relation",
+   "flow": "ask-top",
+   "file": "src/bodies/ask_top/ask_inner.rs",
+   "directions": []},
+  {"node": "image",
+   "kind": "relation",
+   "flow": "called",
+   "file": "src/bodies/called/image.rs",
+   "directions": []}],
+ "binding": "shapes-rust"}
