@@ -41,6 +41,8 @@
    "slot": "provides",
    "interface": "zone.to_instant"},
   {"term": "flow-bind-java:maven", "slot": "layout"},
+  {"term": "flow-bind-java:picocli", "slot": "command"},
+  {"term": "flow-bind-java:spring-boot", "slot": "api"},
   {"term": "flow-bind-java:standard-library", "slot": "provides"},
   {"term": "flow-bind-rs:cargo", "slot": "layout"},
   {"term": "flow-bind-rs:cargo-test", "slot": "tests"},
