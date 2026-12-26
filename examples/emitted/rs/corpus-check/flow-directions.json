@@ -1,0 +1,54 @@
+{"provided": [],
+ "profile": "rust-careful",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "35cdc2471cc9da429fac8983e6d07fec99d4077b67a63eb9eb16d7201779a1fb",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "digest": "7d4faa125030c9144381df8bc27b8c043ecbc97b330f98c2820e0ec9c8a9cb4c",
+ "bodies":
+ [{"node": "check-claim",
+   "kind": "effect",
+   "flow": "check-item",
+   "file": "src/bodies/check_item/check_claim.rs",
+   "directions":
+   [{"term": "flow-bind-rs:no-unsafe",
+     "label": "no unsafe",
+     "comment":
+     "Write the body in safe Rust alone. It has no unsafe block, and it returns a failure where it can't answer and never panics."},
+    {"term": "flow-bind-rs:no-network",
+     "label": "no network",
+     "comment":
+     "The body opens no network connection of any kind and looks up no host name. Whatever it needs from outside arrives in its input."}]},
+  {"node": "check-unit",
+   "kind": "effect",
+   "flow": "check-item",
+   "file": "src/bodies/check_item/check_unit.rs",
+   "directions":
+   [{"term": "flow-bind-rs:no-unsafe",
+     "label": "no unsafe",
+     "comment":
+     "Write the body in safe Rust alone. It has no unsafe block, and it returns a failure where it can't answer and never panics."}]},
+  {"node": "check-corpus",
+   "kind": "effect",
+   "flow": "corpus-check",
+   "file": "src/bodies/corpus_check/check_corpus.rs",
+   "directions":
+   [{"term": "flow-bind-rs:no-unsafe",
+     "label": "no unsafe",
+     "comment":
+     "Write the body in safe Rust alone. It has no unsafe block, and it returns a failure where it can't answer and never panics."}]},
+  {"node": "summarise-check",
+   "kind": "effect",
+   "flow": "corpus-check",
+   "file": "src/bodies/corpus_check/summarise_check.rs",
+   "directions":
+   [{"term": "flow-bind-rs:no-unsafe",
+     "label": "no unsafe",
+     "comment":
+     "Write the body in safe Rust alone. It has no unsafe block, and it returns a failure where it can't answer and never panics."},
+    {"term": "flow-bind-rs:idempotent",
+     "label": "idempotent",
+     "comment":
+     "Running the body twice with one input leaves the world as running it once does, and gives the same output both times."}]}],
+ "binding": "corpus-check-rust"}

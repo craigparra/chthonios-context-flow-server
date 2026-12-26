@@ -1,8 +1,5 @@
 {"provided":
- [{"interface": "regex.matches",
-   "directions":
-   [{"term": "flow-bind-rs:regex-crate", "label": "", "comment": ""}]},
-  {"interface": "shapes.weight",
+ [{"interface": "shapes.weight",
    "directions":
    [{"term": "flow-bind:supplied",
      "label": "supplied",

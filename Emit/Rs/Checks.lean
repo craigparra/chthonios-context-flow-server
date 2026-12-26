@@ -24,9 +24,11 @@ def testUses (lib : String) : List String :=
    s!"use {lib}::supplied::Supplied;", s!"use {lib}::" ++ "{json, rt, types};"]
 
 /-- `tests/common/mod.rs`, without its header: what every test file uses, and what answers from a fixture. -/
-def commonModule (lib : String) (flows : List Flow) (ds : List Provided) : M String := do
+def commonModule (lib : String) (flows : List Flow) (ds : List Provided) (defaultOf : String → Option Default) : M String := do
   let mut provided : List (List String) := []
+  let mut lacking : List (List String) := []
   for d in ds do
+    if (defaultOf d.name).isNone then lacking := lacking ++ [[(← providedSig d) ++ " {", "    None", "}"]]
     let names := providedParams d
     let given := (d.params.names.zip names).map (fun (p, n) => s!"({rsString p}, {n}.to_json())")
     provided := provided ++ [[(← providedSig d) ++ " {",
@@ -43,7 +45,9 @@ def commonModule (lib : String) (flows : List Flow) (ds : List Provided) : M Str
     if blocks.isEmpty then head ++ " {}" else head ++ " {\n" ++ between blocks ++ "\n}"
   pure ("\n".intercalate (["//! What every test file uses: a fixture file's cases, JSON compared as text, and what answers from a fixture.",
       testAllowed, ""] ++ testUses lib) ++ "\n\n" ++ commonSource ++ "\n"
-    ++ impl "impl Provided for Answers" provided ++ "\n\n" ++ impl "impl Supplied for Given" supplied ++ "\n")
+    ++ impl "impl Provided for Answers" provided ++ "\n\n" ++ impl "impl Supplied for Given" supplied ++ "\n\n"
+    ++ "/// The package's own answer for each provided interface that has one, and no answer for the others.\npub struct Defaults;\n\n"
+    ++ impl "impl Provided for Defaults" lacking ++ "\n")
 
 /-- The lines that hold a node's edges and what the edge taken gives to a case. `input`, `output` and `cx` are bound. -/
 def edgeLines (f : Flow) (n : Node) : M (List String) := do
@@ -110,6 +114,113 @@ def flowTestModule (lib : String) (mods : List (String × String)) (f : Flow) (n
     ["common::check_run(file, case, &|input, cx| flow::run(input, cx))"]]
   let head := [s!"//! The flow {docText f.name}, held to Lean's fixtures.", testAllowed, "", "mod common;", "",
     "use common::{each, part, same};", s!"use {lib}::flows::{ident (flowMod mods f.name)} as flow;"] ++ testUses lib
+  pure ("\n\n".intercalate ((head :: tests).map (fun b => "\n".intercalate b)) ++ "\n")
+
+/-- `tests/provided.rs`, without its header: each interface's contract as Lean checks it, and each default held to its
+type, its contract, and what Lean knows of its answer. `later` is which instant the binding's direction gives. -/
+def providedTestModule (lib : String) (ds : List Provided) (defaultOf : String → Option Default) (later : Bool) : M String := do
+  let mut tests : List (List String) := []
+  let names := distinctBy "_" (ds.map (fun d => snake d.name))
+  for (name, d) in names.zip ds do
+    let (types, resT) ← providedTypes d
+    let params := providedParams d
+    let vars := params.map (fun n => "v_" ++ n.replace "r#" "")
+    let reads := (d.params.names.zip (vars.zip types)).map (fun (p, v, t) =>
+      s!"let {v} = <{t} as Wire>::from_json(part(part(case, \"in\"), {rsString p}))?;")
+    let args := ", ".intercalate (vars.map ("&" ++ ·))
+    let cx := ["let defaults = common::Defaults;", s!"let bodies = {lib}::supplied::Bodies;", "let cx = Context::new(&defaults, &bodies);"]
+    let keeps := if d.ensures.isNone then [] else [
+      "for tried in part(case, \"keeps\").as_array().cloned().unwrap_or_default().iter() {",
+      s!"    let out = <{resT} as Wire>::from_json(part(tried, \"out\"))?;",
+      s!"    let holds = {lib}::provided::{contractFn d}({args}, &out, &cx).map_err(common::lacking)?;",
+      "    if Some(holds) != part(tried, \"holds\").as_bool() {",
+      "        return Err(format!(\"the contract is {} for {}, and Lean says otherwise\", holds, part(tried, \"out\").text()));",
+      "    }", "}"]
+    let fn := providedFn d.name
+    let body := match defaultOf d.name with
+      | none => cx ++ reads ++ keeps ++ ["Ok(())"]
+      | some _ =>
+        cx ++ reads ++ keeps ++ [
+        s!"let result: {resT} = match defaults.{fn}({args}) " ++ "{",
+        "    Some(result) => result,",
+        "    None => return Ok(()), // a default may have no answer for some arguments",
+        "};",
+        "let written = result.to_json();",
+        s!"let read = <{resT} as Wire>::from_json(&written)?;",
+        "same(\"the answer read and written again\", &read.to_json(), &written)?;"]
+        ++ (if d.ensures.isSome then [
+        s!"if !{lib}::provided::{contractFn d}({args}, &result, &cx).map_err(common::lacking)? " ++ "{",
+        "    return Err(format!(\"the default breaks the contract: {}\", written.text()));", "}"] else [])
+        ++ (if d.name == "zone.to_instant" && d.params.names == ["date", "time", "zone"] then [
+        "match part(case, \"comes\").as_str() {",
+        "    Some(\"never\") => {",
+        "        if result.is_some() {",
+        "            return Err(format!(\"a local time that never comes has the instant {}\", written.text()));",
+        "        }",
+        "    }",
+        "    Some(_) => {",
+        "        if result.is_none() {",
+        "            return Err(\"a local time that comes has no instant\".to_string());",
+        "        }",
+        "    }",
+        "    None => {}",
+        "}",
+        "if part(case, \"comes\").as_str() == Some(\"twice\") {",
+        "    use chrono::{Offset, TimeZone};",
+        s!"    // The binding's direction: of the two instants, the {if later then "later" else "earlier"}.",
+        "    let zone: chrono_tz::Tz = v_zone.parse().map_err(|_| \"the crate has no data for this time zone\".to_string())?;",
+        "    let found: i128 = result.map(|instant| instant.nanos()).unwrap_or(0);",
+        "    let wall = |nanos: i128| -> Option<i128> {",
+        "        let moment = chrono::DateTime::from_timestamp(i64::try_from(nanos.div_euclid(1_000_000_000)).ok()?, 0)?.naive_utc();",
+        "        Some(nanos + zone.offset_from_utc_datetime(&moment).fix().local_minus_utc() as i128 * 1_000_000_000)",
+        "    };",
+        "    let steps: [i128; 6] = [-7200, -3600, -1800, 1800, 3600, 7200];",
+        "    let other: Vec<bool> = steps.iter().filter(|step| wall(found + **step * 1_000_000_000) == wall(found)).map(|step| *step < 0).collect();",
+        s!"    if other != [{later}] " ++ "{",
+        s!"        return Err(format!(\"of the two instants, {"{}"} isn't the {if later then "later" else "earlier"}\", written.text()));",
+        "    }",
+        "}"] else [])
+        ++ ["if case.get(\"out\").is_some() {", "    same(\"the answer\", &written, part(case, \"out\"))?;", "}",
+        s!"match defaults.{fn}({args}) " ++ "{",
+        "    Some(again) => same(\"the answer when asked again\", &again.to_json(), &written),",
+        "    None => Err(\"no answer when asked again\".to_string()),", "}"]
+    let doc := match defaultOf d.name with
+      | none => s!"{d.name} has no default" ++ (if d.ensures.isSome then ": its contract is checked as Lean checks it." else ": its arguments are read.")
+      | some _ => s!"The default for {d.name}: a result is of the interface's type"
+        ++ (if d.ensures.isSome then ", keeps its contract, which is checked as Lean checks it" else "")
+        ++ (if d.name == "hash.sha256" then ", is the digest Lean computes" else "") ++ ", and is the same when asked again."
+    tests := tests ++ [fileTest name doc s!"provided/{d.name}.json" body]
+  let head := ["//! The provided interfaces: each contract, and each default the binding's directions give.", testAllowed, "", "mod common;", "",
+    "use common::{each, part, same};"] ++ testUses lib
+  pure ("\n\n".intercalate ((head :: tests).map (fun b => "\n".intercalate b)) ++ "\n")
+
+/-- `tests/bodies.rs`, without its header: each body, held to its node's types and `ensures` on the node's fixture
+inputs. A body that has no answer yet passes. -/
+def bodiesTestModule (lib : String) (mods : List (String × String)) (flows : List Flow) : M String := do
+  let mut tests : List (List String) := []
+  let written := flows.flatMap (fun f => (f.nodes.filter isSupplied).map (fun n => (f, n)))
+  let names := distinctBy "_" (written.map (fun (f, n) => s!"{flowMod mods f.name}_{nodeName f n}"))
+  for (name, f, n) in names.zip written do
+    let inT ← tyName (inputHint n) n.inTy
+    let outT ← tyName (outputHint n) (.union n.outW)
+    let flowPath := s!"{lib}::flows::{ident (flowMod mods f.name)}"
+    tests := tests ++ [fileTest name s!"The body of {n.name} in {f.name}, held to the node's types and its ensures." s!"{f.name}/nodes/{n.name}.json"
+      ([s!"let input = <{inT} as Wire>::from_json(part(case, \"in\"))?;",
+        s!"let output: {outT} = match {lib}::bodies::{ident (flowMod mods f.name)}::{ident (nodeName f n)}::body(&input) " ++ "{",
+        "    Some(output) => output,",
+        "    None => return Ok(()), // no answer, or no body yet",
+        "};",
+        "let written = output.to_json();",
+        s!"let read = <{outT} as Wire>::from_json(&written)?;",
+        "same(\"the output read and written again\", &read.to_json(), &written)?;",
+        "let defaults = common::Defaults;", s!"let bodies = {lib}::supplied::Bodies;", "let cx = Context::new(&defaults, &bodies);",
+        s!"match {flowPath}::{ensuresFn f n}(&input, &output, &cx) " ++ "{",
+        "    Ok(true) => Ok(()),",
+        "    Ok(false) => Err(format!(\"the body's output breaks the node's ensures: {}\", written.text())),",
+        "    Err(_) => Ok(()), // a provided interface has no default",
+        "}"])]
+  let head := ["//! The bodies, each held to its node's types and its ensures.", testAllowed, "", "mod common;", "",
+    "use common::{each, part, same};"] ++ testUses lib
   pure ("\n\n".intercalate ((head :: tests).map (fun b => "\n".intercalate b)) ++ "\n")
 
 /-- `tests/reads.rs`, without its header. -/

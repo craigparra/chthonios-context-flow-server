@@ -161,7 +161,132 @@ def runShapes : IO Unit := do
     (((← flowsOf "examples/emitted/ops.json").flatMap (fun f => f.nodes.filter (fun n => n.kind != .handoff && n.kind != .flow) |>.map (fun n => s!"tests/fixtures/{f.name}/nodes/{n.name}.json"))).all
       (ops.map (·.path)).contains)
 
+/-- A package of ops with the binding's `provides` replaced. -/
+def opsWith (provides : List (String × Emit.Term)) : IO (List Emit.File) := do
+  let flows ← flowsOf "examples/emitted/ops.json"
+  let file ← readFile "examples/emitted/ops.json"
+  match (Emit.Binding.read "ops" (some (← readFile "examples/bindings/rs/ops.json"))).bind (fun b =>
+      Emit.package file flows "ops" { b with profile := { b.profile with provides } } "sound") with
+  | .ok files => pure files
+  | .error e =>
+    check s!"ops is emitted as Rust ({e})" false
+    pure []
+
+def manifestEntry (fs : List Emit.File) (interface : String) : Option String :=
+  let manifest := (Json.parse (text fs "flow-manifest.json")).toOption.getD .null
+  (((manifest.getObjValAs? (Array Json) "provided").toOption.getD #[]).toList.find? (fun e =>
+    (e.getObjValAs? String "interface").toOption == some interface)).map (·.compress)
+
+/-- Provided interfaces and bodies: what the binding's directions do to the package. -/
+def runProvided : IO Unit := do
+  let ops ← emitted "ops" "examples/emitted/ops.json" "ops" "sound"
+  let mixed ← opsWith [("hash.sha256", Emit.suppliedTerm)]
+  let provided := fun (fs : List Emit.File) => text fs "src/provided.rs"
+  check "an interface a direction answers has the answer as its method's default, which a caller can replace"
+    (has (provided ops) "    fn hash_sha256(&self, data: &rt::Bytes) -> Option<rt::Bytes> {\n        use sha2::Digest;")
+  let zones ← emitted "zones" "examples/zones.json" "zones" "sound"
+  check "and when every interface is answered, the package has Standard and a context made of it"
+    (has (provided zones) "pub struct Standard;\n\nimpl Provided for Standard {}" && has (text zones "src/rest.rs") "pub fn standard() -> Context<'static>"
+      && !has (provided ops) "pub struct Standard")
+  check "a supplied interface is a method with no default, so whoever runs the flow must give it"
+    (has (provided mixed) "    fn hash_sha256(&self, data: &rt::Bytes) -> Option<rt::Bytes>;")
+  check "and the package then has no Standard, and no context without a caller's answers"
+    (!has (provided mixed) "pub struct Standard" && !has (text mixed "src/rest.rs") "pub fn standard()" && !has (text mixed "src/lib.rs") "Standard")
+  check "a run takes its answers as a parameter" (has (text mixed "src/flows/ops.rs") "pub fn run(input: &rt::Unit, cx: &Context) -> Result<Rest, Fault>"
+    && has (text mixed "src/rest.rs") "pub fn new(provided: &'a dyn Provided, supplied: &'a dyn Supplied) -> Context<'a>")
+  check "Cargo.toml names a crate only when the binding takes its direction"
+    (has (text ops "Cargo.toml") "sha2 = \"=0.11.3\"" && has (text ops "Cargo.toml") "regex = \"=1.13.2\"" && has (text ops "Cargo.toml") "flate2 = \"=1.1.11\""
+      && !has (text mixed "Cargo.toml") "sha2" && has (text mixed "Cargo.toml") "regex = \"=1.13.2\"")
+  expectEq "the manifest says which direction answered, and what holds the answer" (manifestEntry ops "hash.sha256", manifestEntry mixed "hash.sha256")
+    (some "{\"default\":\"the crate sha2\",\"direction\":\"flow-bind-rs:sha2-crate\",\"held\":\"tests/provided.rs: its type, its contract, and digests Lean computes\",\"interface\":\"hash.sha256\"}",
+     some "{\"default\":null,\"direction\":\"flow-bind:supplied\",\"held\":null,\"interface\":\"hash.sha256\"}")
+  check "the directions file tells whoever supplies an interface what it is told"
+    (has (text mixed "flow-directions.json") "\"interface\": \"hash.sha256\"" && !has (text ops "flow-directions.json") "hash.sha256")
+  check "a contract is a check, which the tests hold a default to"
+    (has (provided ops) "pub fn keeps_hash_sha256(v_data: &rt::Bytes, v_out: &rt::Bytes, cx: &Context) -> Result<bool, NoAnswer>"
+      && has (text ops "tests/provided.rs") "ops::provided::keeps_hash_sha256(&v_data, &result, &cx)")
+  let bound ← readFile "examples/bindings/rs/ops.json"
+  let withProvides := fun (i term : String) =>
+    let profile := (bound.getObjVal? "profile").toOption.getD .null
+    (Emit.Binding.read "x.json" (some (bound.setObjVal! "profile" (profile.setObjVal! "provides"
+      (Json.mkObj [(i, Json.mkObj [("term", term), ("slot", "provides"), ("mode", "determined"), ("label", "x"), ("comment", "x")])]))))).map (·.name)
+  expectError "a direction that can't answer an interface is refused, with what to use instead"
+    (withProvides "hash.sha256" "flow-bind-rs:regex-crate") ["flow-bind-rs:regex-crate doesn't answer hash.sha256", "flow-bind-rs:sha2-crate", "flow-bind:supplied"]
+  expectError "and so is one for an interface no direction of Rust's answers"
+    (withProvides "locale.upper" "flow-bind-rs:standard-library") ["locale.upper", "Use flow-bind:supplied"]
+  -- Bodies
+  let corpus ← emitted "corpus-check" "examples/corpus-check.json" "corpus-check" "sound"
+  let body := "src/bodies/check_item/check_claim.rs"
+  check "a node with no transform has its body file, made once" ((corpus.find? (·.path == body)).map (·.once) == some true)
+  check "isBody is true of the body files, and of no other"
+    (corpus.all (fun f => Emit.Rs.isBody f.path == f.once) && (corpus.filter (·.once)).length == 4 && !Emit.Rs.isBody "src/bodies.rs"
+      && !Emit.Rs.isBody "src/flows/check_item.rs" && !Emit.Rs.isBody "tests/bodies.rs")
+  check "the body file names its node, its types and its instructed directions, in a comment"
+    (has (text corpus body) "// The effect node check-claim of check-item. It takes types::ClaimValue and gives types::CheckClaimOutput."
+      && has (text corpus body) "// - flow-bind-rs:no-network: The body opens no network connection"
+      && has (text corpus body) "pub fn body(input: &types::ClaimValue) -> Option<types::CheckClaimOutput> {\n    None\n}")
+  check "and holds no Rust that a direction's comment gave" ((text corpus body).splitOn "\n" |>.all (fun l => l.startsWith "//" || !has l "flow-bind"))
+  check "the body is what answers for its node, unless a caller answers another way"
+    (has (text corpus "src/supplied.rs") "crate::bodies::check_item::check_claim::body(input)")
+  check "the manifest lists the body with its directions" (has (text corpus "flow-manifest.json") "\"path\": \"src/bodies/check_item/check_claim.rs\"")
+  check "the bodies have their test" ((corpus.map (·.path)).contains "tests/bodies.rs")
+  golden "corpus-check" corpus
+  for (name, path, flow) in [("order", "examples/order.json", "order-total"), ("loan-approval", "examples/loan-approval.json", "loan-approval"),
+      ("label", "examples/label.json", "label-file")] do
+    golden name (← emitted name path flow "sound")
+
+/-- The two packages of zones: the direction decides which instant, and nothing else. -/
+def runZones : IO Unit := do
+  let earlier ← emitted "zones" "examples/zones.json" "zones" "sound"
+  let later ← emitted "zones-later" "examples/zones.json" "zones" "sound"
+  golden "zones" earlier
+  golden "zones-later" later
+  let provided := fun (fs : List Emit.File) => text fs "src/provided.rs"
+  check "zone.to_instant gives the earlier instant when the profile names no direction"
+    (has (provided earlier) "this gives the earlier." && has (provided earlier) "chrono::LocalResult::Ambiguous(earlier, later) => earlier,")
+  check "the later direction gives the later"
+    (has (provided later) "this gives the later." && has (provided later) "chrono::LocalResult::Ambiguous(earlier, later) => later,")
+  expectEq "the manifest says which direction answered" (manifestEntry earlier "zone.to_instant", manifestEntry later "zone.to_instant")
+    (some "{\"default\":\"the crate chrono-tz\",\"direction\":\"flow-bind-rs:chrono-tz-earlier-instant\",\"held\":\"tests/provided.rs: its type, and which instant a local time that comes twice gives\",\"interface\":\"zone.to_instant\"}",
+     some "{\"default\":\"the crate chrono-tz\",\"direction\":\"flow-bind-rs:chrono-tz-later-instant\",\"held\":\"tests/provided.rs: its type, and which instant a local time that comes twice gives\",\"interface\":\"zone.to_instant\"}")
+  check "the two packages differ only where the direction decides"
+    (!earlier.isEmpty && earlier.length == later.length && (earlier.zip later).all (fun (x, y) => x.path == y.path && (x.content == y.content
+      || ["src/provided.rs", "tests/provided.rs", "flow-manifest.json", "flow-directions.json"].contains x.path)))
+  check "and in those, only in the lines that say which instant"
+    (["src/provided.rs", "tests/provided.rs"].all (fun p =>
+      let a := (text earlier p).splitOn "\n"
+      let b := (text later p).splitOn "\n"
+      a.length == b.length && ((a.zip b).filter (fun (x, y) => x != y)).all (fun (x, y) =>
+        (has x "earlier" && has y "later") || (has x "if other != [false]" && has y "if other != [true]"))))
+  check "the crates of time zones are named with exact versions"
+    (has (text earlier "Cargo.toml") "chrono = \"=0.4.46\"\nchrono-tz = \"=0.10.4\"\nnum-bigint = \"=0.5.1\"\n")
+  -- Lean makes the arguments, and says what it knows of each
+  let fx := (Json.parse (text later "tests/fixtures/provided/zone.to_instant.json")).toOption.getD .null
+  let cases := ((fx.getObjValAs? (Array Json) "cases").toOption.getD #[]).toList
+  let named := fun (n : String) => ((cases.find? (fun c => (c.getObjValAs? String "name").toOption == some n)).map (·.compress)).getD ""
+  expectEq "a local time that comes twice is a fixture" (named "comes-twice")
+    "{\"comes\":\"twice\",\"in\":{\"date\":\"2021-11-07\",\"time\":\"01:30:00\",\"zone\":\"America/New_York\"},\"name\":\"comes-twice\"}"
+  expectEq "and one that never comes" (named "comes-never")
+    "{\"comes\":\"never\",\"in\":{\"date\":\"2021-03-14\",\"time\":\"02:30:00\",\"zone\":\"America/New_York\"},\"name\":\"comes-never\"}"
+  expectEq "and one in UTC, whose instant Lean computes" (named "in-utc")
+    "{\"comes\":\"once\",\"in\":{\"date\":\"2021-06-01\",\"time\":\"12:00:00\",\"zone\":\"UTC\"},\"name\":\"in-utc\",\"out\":\"2021-06-01T12:00:00Z\"}"
+  let tests := fun (fs : List Emit.File) => text fs "tests/provided.rs"
+  check "the tests hold the default to each: never, once with Lean's instant, and twice with the direction's"
+    (has (tests earlier) "a local time that never comes has the instant" && has (tests earlier) "same(\"the answer\", &written, part(case, \"out\"))?"
+      && has (tests earlier) "if other != [false] {" && has (tests later) "if other != [true] {")
+  check "a zone the crate doesn't have gives no instant, and no failure"
+    (has (provided earlier) "let found: chrono_tz::Tz = match zone.parse() {\n            Ok(found) => found,\n            Err(_) => return Some(None),")
+  let bound ← readFile "examples/bindings/rs/zones.json"
+  let profile := (bound.getObjVal? "profile").toOption.getD .null
+  let withTerm := fun (term : String) => (Emit.Binding.read "x.json" (some (bound.setObjVal! "profile" (profile.setObjVal! "provides"
+    (Json.mkObj [("zone.to_instant", Json.mkObj [("term", term), ("slot", "provides"), ("mode", "determined"), ("label", "x"), ("comment", "x")])]))))).map (·.name)
+  expectError "a direction that doesn't say which instant is refused for zone.to_instant, with the two that do"
+    (withTerm "flow-bind-rs:standard-library")
+    ["flow-bind-rs:standard-library doesn't say which instant a local time that comes twice gives", "flow-bind-rs:chrono-tz-earlier-instant or flow-bind-rs:chrono-tz-later-instant"]
+
 def run : IO Unit := do
+  runProvided
+  runZones
   runShapes
   runTables
   runNames

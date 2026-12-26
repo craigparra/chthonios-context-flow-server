@@ -1,77 +1,5 @@
 {"provided":
- [{"interface": "regex.matches",
-   "directions":
-   [{"term": "flow-bind:supplied",
-     "label": "supplied",
-     "comment":
-     "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]},
-  {"interface": "regex.replace",
-   "directions":
-   [{"term": "flow-bind:supplied",
-     "label": "supplied",
-     "comment":
-     "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]},
-  {"interface": "float.add",
-   "directions":
-   [{"term": "flow-bind:supplied",
-     "label": "supplied",
-     "comment":
-     "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]},
-  {"interface": "float.sub",
-   "directions":
-   [{"term": "flow-bind:supplied",
-     "label": "supplied",
-     "comment":
-     "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]},
-  {"interface": "float.mul",
-   "directions":
-   [{"term": "flow-bind:supplied",
-     "label": "supplied",
-     "comment":
-     "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]},
-  {"interface": "float.div",
-   "directions":
-   [{"term": "flow-bind:supplied",
-     "label": "supplied",
-     "comment":
-     "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]},
-  {"interface": "float.sqrt",
-   "directions":
-   [{"term": "flow-bind:supplied",
-     "label": "supplied",
-     "comment":
-     "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]},
-  {"interface": "float.of_decimal",
-   "directions":
-   [{"term": "flow-bind:supplied",
-     "label": "supplied",
-     "comment":
-     "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]},
-  {"interface": "float.to_decimal",
-   "directions":
-   [{"term": "flow-bind:supplied",
-     "label": "supplied",
-     "comment":
-     "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]},
-  {"interface": "hash.sha256",
-   "directions":
-   [{"term": "flow-bind:supplied",
-     "label": "supplied",
-     "comment":
-     "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]},
-  {"interface": "zone.to_local",
-   "directions":
-   [{"term": "flow-bind:supplied",
-     "label": "supplied",
-     "comment":
-     "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]},
-  {"interface": "zone.to_instant",
-   "directions":
-   [{"term": "flow-bind:supplied",
-     "label": "supplied",
-     "comment":
-     "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]},
-  {"interface": "locale.upper",
+ [{"interface": "locale.upper",
    "directions":
    [{"term": "flow-bind:supplied",
      "label": "supplied",
@@ -89,18 +17,6 @@
      "label": "supplied",
      "comment":
      "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]},
-  {"interface": "compress.deflate",
-   "directions":
-   [{"term": "flow-bind:supplied",
-     "label": "supplied",
-     "comment":
-     "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]},
-  {"interface": "compress.inflate",
-   "directions":
-   [{"term": "flow-bind:supplied",
-     "label": "supplied",
-     "comment":
-     "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]},
   {"interface": "ops.even",
    "directions":
    [{"term": "flow-bind:supplied",
@@ -113,12 +29,12 @@
      "label": "supplied",
      "comment":
      "The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract."}]}],
- "profile": "rust-supplied",
+ "profile": "rust-library",
  "generated":
  {"note": "Change the flow or the binding, and emit again.",
   "graph": "672086c54908b0d6c341a935014b875e078612fcdd3385e9d402f1e8a872d8b4",
   "generator": "0.3.0",
   "by": "flow emit"},
- "digest": "63ad41ec1233d2e1ece676adf741c81e0fd07da4edd42df6367458b9782d653b",
+ "digest": "91da6ec6e426befd80b756fabdd47d1744e4a4f1950a9726e00f1e6e63d0e2f7",
  "bodies": [],
  "binding": "ops-rust"}

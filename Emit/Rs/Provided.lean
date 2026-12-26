@@ -55,7 +55,7 @@ def nameProvided (ds : List Provided) : M Unit := do
 
 /-- What holds a default: the tests of `tests/provided.rs`. -/
 def heldBy (d : Provided) : String :=
-  "tests/provided.rs: its contract" ++ (if d.ensures.isSome then "" else ", where it states one")
+  "tests/provided.rs: its type" ++ (if d.ensures.isSome then ", its contract" else "")
     ++ (if d.name == "hash.sha256" then ", and digests Lean computes" else "")
     ++ (if d.name == "zone.to_instant" then ", and which instant a local time that comes twice gives" else "")
 
@@ -84,7 +84,11 @@ def providedModule (b : Binding) (defaultOf : String → Option Default) (ds : L
     let sig ← providedSig d
     match defaultOf d.name with
     | some dflt =>
-      methods := methods ++ [[s!"/// {docText d.name}, by {docText dflt.uses}: the binding's choice. `None` is no answer.", sig ++ " {"] ++ indent dflt.source ++ ["}"]]
+      let (_, resT) ← providedTypes d
+      let inner := if resT.startsWith "Option<" then ((resT.drop 7).dropRight 1).toString else resT
+      let told := b.answers d.name
+      methods := methods ++ [[s!"/// {docText d.name}, by {docText dflt.uses}: the binding's choice, {docText told.term}. `None` is no answer.",
+        sig ++ " {"] ++ indent (dflt.source.map (·.replace "RESULT" inner)) ++ ["}"]]
     | none =>
       let told := b.answers d.name
       methods := methods ++ [[s!"/// {docText d.name} has no default: whoever implements the trait answers it. `None` is no answer.",

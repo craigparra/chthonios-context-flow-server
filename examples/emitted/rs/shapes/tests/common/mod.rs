@@ -143,3 +143,16 @@ impl Supplied for Given {
         self.answer("called", "image", input)
     }
 }
+
+/// The package's own answer for each provided interface that has one, and no answer for the others.
+pub struct Defaults;
+
+impl Provided for Defaults {
+    fn shapes_weight(&self, name: &String) -> Option<rt::BigInt> {
+        None
+    }
+
+    fn shapes_even(&self, n: &rt::BigInt) -> Option<bool> {
+        None
+    }
+}

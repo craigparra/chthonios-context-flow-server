@@ -460,6 +460,41 @@ impl Float64 {
     pub fn bits(&self) -> u64 {
         self.0.to_bits()
     }
+
+    /// The float nearest a decimal, ties to even. Past the greatest float, an infinity.
+    pub fn of_decimal(d: &Decimal) -> Float64 {
+        let size = nearest(true, &abs(&d.unscaled), -(d.scale as i64));
+        if negative(&d.unscaled) {
+            Float64::from_bits(size | 0x8000_0000_0000_0000)
+        } else {
+            Float64::from_bits(size)
+        }
+    }
+
+    /// The float's exact value at `scale` places, rounded as `how` says. Nothing for NaN and the infinities.
+    pub fn to_decimal(&self, scale: &BigInt, how: Rounding) -> Option<Decimal> {
+        if !self.0.is_finite() {
+            return None;
+        }
+        let bits = self.0.to_bits();
+        let exponent = ((bits >> 52) & 0x7ff) as u32;
+        let fraction = bits & 0x000f_ffff_ffff_ffff;
+        // The value is `whole × 2 ^ (power - 1075)`.
+        let (whole, power) = if exponent == 0 { (fraction, 1u32) } else { (fraction | (1u64 << 52), exponent) };
+        let two = BigInt::from(2u8);
+        let mut num = BigInt::from(whole);
+        if bits >> 63 == 1 {
+            num = -num;
+        }
+        let mut den = BigInt::from(1u8);
+        if power >= 1075 {
+            num = num * two.pow(power - 1075);
+        } else {
+            den = two.pow(1075 - power);
+        }
+        let s = places(scale);
+        Some(Decimal { unscaled: round_div(&(num * pow10(s)), &den, how), scale: s })
+    }
 }
 
 impl PartialEq for Float64 {

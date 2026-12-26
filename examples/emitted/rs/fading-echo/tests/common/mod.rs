@@ -111,3 +111,8 @@ pub fn check_run<I: Wire>(file: &json::Value, case: &json::Value, entry: &dyn Fn
 impl Provided for Answers {}
 
 impl Supplied for Given {}
+
+/// The package's own answer for each provided interface that has one, and no answer for the others.
+pub struct Defaults;
+
+impl Provided for Defaults {}

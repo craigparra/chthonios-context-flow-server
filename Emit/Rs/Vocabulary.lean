@@ -74,6 +74,8 @@ def vocabulary : Vocabulary :=
     libraryAnswers, standardAnswer, standard := some standard,
     refusesAnswer := fun i t =>
       if !t.term.startsWith "flow-bind-rs:" || answersWith i t.term then none
+      else if i == "zone.to_instant" then
+        some s!"{t.term} doesn't say which instant a local time that comes twice gives. Use flow-bind-rs:chrono-tz-earlier-instant or flow-bind-rs:chrono-tz-later-instant"
       else
         let use := (standardAnswer i).term
         if use == suppliedTerm.term then

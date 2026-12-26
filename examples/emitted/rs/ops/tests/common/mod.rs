@@ -187,3 +187,28 @@ impl Provided for Answers {
 }
 
 impl Supplied for Given {}
+
+/// The package's own answer for each provided interface that has one, and no answer for the others.
+pub struct Defaults;
+
+impl Provided for Defaults {
+    fn locale_upper(&self, text: &String, locale: &String) -> Option<String> {
+        None
+    }
+
+    fn locale_lower(&self, text: &String, locale: &String) -> Option<String> {
+        None
+    }
+
+    fn locale_compare(&self, a: &String, b: &String, locale: &String) -> Option<rt::BigInt> {
+        None
+    }
+
+    fn ops_even(&self, n: &rt::BigInt) -> Option<bool> {
+        None
+    }
+
+    fn ops_next(&self, n: &rt::BigInt) -> Option<rt::BigInt> {
+        None
+    }
+}

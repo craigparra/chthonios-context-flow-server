@@ -8,53 +8,115 @@ use crate::{ops, rt, types};
 /// What answers the provided interfaces the flows call. Each is a function of its arguments alone: the same
 /// arguments always give the same answer. One gives `None` where it has no answer, and the run rests there.
 pub trait Provided {
-    /// regex.matches has no default: whoever implements the trait answers it. `None` is no answer.
-    /// flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract.
-    fn regex_matches(&self, pattern: &String, text: &String) -> Option<bool>;
+    /// regex.matches, by the crate regex: the binding's choice, flow-bind-rs:regex-crate. `None` is no answer.
+    fn regex_matches(&self, pattern: &String, text: &String) -> Option<bool> {
+        match regex::Regex::new(pattern) {
+            Ok(found) => Some(found.is_match(text)),
+            // A pattern the crate can't read, or one too large for it, has no answer.
+            Err(_) => None,
+        }
+    }
 
-    /// regex.replace has no default: whoever implements the trait answers it. `None` is no answer.
-    /// flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract.
-    fn regex_replace(&self, pattern: &String, text: &String, replacement: &String) -> Option<String>;
+    /// regex.replace, by the crate regex: the binding's choice, flow-bind-rs:regex-crate. `None` is no answer.
+    fn regex_replace(&self, pattern: &String, text: &String, replacement: &String) -> Option<String> {
+        match regex::Regex::new(pattern) {
+            Ok(found) => Some(found.replace_all(text, replacement.as_str()).into_owned()),
+            // A pattern the crate can't read, or one too large for it, has no answer.
+            Err(_) => None,
+        }
+    }
 
-    /// float.add has no default: whoever implements the trait answers it. `None` is no answer.
-    /// flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract.
-    fn float_add(&self, a: &rt::Float64, b: &rt::Float64) -> Option<rt::Float64>;
+    /// float.add, by f64: the binding's choice, flow-bind-rs:standard-library. `None` is no answer.
+    fn float_add(&self, a: &rt::Float64, b: &rt::Float64) -> Option<rt::Float64> {
+        Some(rt::Float64::of(a.value() + b.value()))
+    }
 
-    /// float.sub has no default: whoever implements the trait answers it. `None` is no answer.
-    /// flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract.
-    fn float_sub(&self, a: &rt::Float64, b: &rt::Float64) -> Option<rt::Float64>;
+    /// float.sub, by f64: the binding's choice, flow-bind-rs:standard-library. `None` is no answer.
+    fn float_sub(&self, a: &rt::Float64, b: &rt::Float64) -> Option<rt::Float64> {
+        Some(rt::Float64::of(a.value() - b.value()))
+    }
 
-    /// float.mul has no default: whoever implements the trait answers it. `None` is no answer.
-    /// flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract.
-    fn float_mul(&self, a: &rt::Float64, b: &rt::Float64) -> Option<rt::Float64>;
+    /// float.mul, by f64: the binding's choice, flow-bind-rs:standard-library. `None` is no answer.
+    fn float_mul(&self, a: &rt::Float64, b: &rt::Float64) -> Option<rt::Float64> {
+        Some(rt::Float64::of(a.value() * b.value()))
+    }
 
-    /// float.div has no default: whoever implements the trait answers it. `None` is no answer.
-    /// flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract.
-    fn float_div(&self, a: &rt::Float64, b: &rt::Float64) -> Option<rt::Float64>;
+    /// float.div, by f64: the binding's choice, flow-bind-rs:standard-library. `None` is no answer.
+    fn float_div(&self, a: &rt::Float64, b: &rt::Float64) -> Option<rt::Float64> {
+        // IEEE 754: a number over zero is an infinity, and zero over zero is NaN.
+        Some(rt::Float64::of(a.value() / b.value()))
+    }
 
-    /// float.sqrt has no default: whoever implements the trait answers it. `None` is no answer.
-    /// flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract.
-    fn float_sqrt(&self, x: &rt::Float64) -> Option<rt::Float64>;
+    /// float.sqrt, by f64: the binding's choice, flow-bind-rs:standard-library. `None` is no answer.
+    fn float_sqrt(&self, x: &rt::Float64) -> Option<rt::Float64> {
+        // IEEE 754: the root of a negative number is NaN, and the root of -0.0 is -0.0.
+        Some(rt::Float64::of(x.value().sqrt()))
+    }
 
-    /// float.of_decimal has no default: whoever implements the trait answers it. `None` is no answer.
-    /// flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract.
-    fn float_of_decimal(&self, d: &rt::Decimal) -> Option<rt::Float64>;
+    /// float.of_decimal, by f64: the binding's choice, flow-bind-rs:standard-library. `None` is no answer.
+    fn float_of_decimal(&self, d: &rt::Decimal) -> Option<rt::Float64> {
+        // The nearest float, ties to even. One past the greatest is an infinity.
+        Some(rt::Float64::of_decimal(d))
+    }
 
-    /// float.to_decimal has no default: whoever implements the trait answers it. `None` is no answer.
-    /// flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract.
-    fn float_to_decimal(&self, x: &rt::Float64, scale: &rt::BigInt, mode: &rt::Rounding) -> Option<Option<rt::Decimal>>;
+    /// float.to_decimal, by f64: the binding's choice, flow-bind-rs:standard-library. `None` is no answer.
+    fn float_to_decimal(&self, x: &rt::Float64, scale: &rt::BigInt, mode: &rt::Rounding) -> Option<Option<rt::Decimal>> {
+        // The float's exact value, rounded at the scale. None for NaN and the infinities.
+        Some(x.to_decimal(scale, *mode))
+    }
 
-    /// hash.sha256 has no default: whoever implements the trait answers it. `None` is no answer.
-    /// flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract.
-    fn hash_sha256(&self, data: &rt::Bytes) -> Option<rt::Bytes>;
+    /// hash.sha256, by the crate sha2: the binding's choice, flow-bind-rs:sha2-crate. `None` is no answer.
+    fn hash_sha256(&self, data: &rt::Bytes) -> Option<rt::Bytes> {
+        use sha2::Digest;
+        Some(rt::Bytes(sha2::Sha256::digest(&data.0).to_vec()))
+    }
 
-    /// zone.to_local has no default: whoever implements the trait answers it. `None` is no answer.
-    /// flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract.
-    fn zone_to_local(&self, at: &rt::Instant, zone: &String) -> Option<Option<types::ZonesCalledValueLocal>>;
+    /// zone.to_local, by the crate chrono-tz: the binding's choice, flow-bind-rs:chrono-tz-earlier-instant. `None` is no answer.
+    fn zone_to_local(&self, at: &rt::Instant, zone: &String) -> Option<Option<types::ZonesCalledValueLocal>> {
+        // A zone the crate's data doesn't have, and a local day outside years 1 to 9999, give none.
+        use chrono::{Offset, TimeZone};
+        let found: chrono_tz::Tz = match zone.parse() {
+            Ok(found) => found,
+            Err(_) => return Some(None),
+        };
+        let seconds = at.nanos().div_euclid(1_000_000_000);
+        let moment = match i64::try_from(seconds).ok().and_then(|s| chrono::DateTime::from_timestamp(s, 0)) {
+            Some(moment) => moment.naive_utc(),
+            None => return Some(None),
+        };
+        let ahead = found.offset_from_utc_datetime(&moment).fix().local_minus_utc() as i128;
+        let local = at.nanos() + ahead * 1_000_000_000;
+        let days = i64::try_from(local.div_euclid(86_400_000_000_000)).ok().and_then(rt::Date::of_days);
+        let nanos = i64::try_from(local.rem_euclid(86_400_000_000_000)).ok().and_then(rt::Time::of_nanos);
+        match (days, nanos) {
+            (Some(date), Some(time)) => Some(Some(types::ZonesCalledValueLocal { date, time })),
+            _ => Some(None),
+        }
+    }
 
-    /// zone.to_instant has no default: whoever implements the trait answers it. `None` is no answer.
-    /// flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract.
-    fn zone_to_instant(&self, date: &rt::Date, time: &rt::Time, zone: &String) -> Option<Option<rt::Instant>>;
+    /// zone.to_instant, by the crate chrono-tz: the binding's choice, flow-bind-rs:chrono-tz-earlier-instant. `None` is no answer.
+    fn zone_to_instant(&self, date: &rt::Date, time: &rt::Time, zone: &String) -> Option<Option<rt::Instant>> {
+        // Where a zone's clocks go back, a local time comes twice, and this gives the earlier. Where they go forward,
+        // a local time is skipped, and this gives none, as it does for a zone the crate's data doesn't have.
+        use chrono::{Offset, TimeZone};
+        let found: chrono_tz::Tz = match zone.parse() {
+            Ok(found) => found,
+            Err(_) => return Some(None),
+        };
+        let seconds = date.days() as i128 * 86_400 + (time.nanos() / 1_000_000_000) as i128;
+        let wall = match i64::try_from(seconds).ok().and_then(|s| chrono::DateTime::from_timestamp(s, 0)) {
+            Some(moment) => moment.naive_utc(),
+            None => return Some(None),
+        };
+        let offset = match found.offset_from_local_datetime(&wall) {
+            chrono::LocalResult::Single(only) => only,
+            chrono::LocalResult::Ambiguous(earlier, later) => earlier,
+            chrono::LocalResult::None => return Some(None),
+        };
+        let ahead = offset.fix().local_minus_utc() as i128;
+        let day = date.days() as i128 * 86_400_000_000_000;
+        Some(rt::Instant::of_nanos(day - ahead * 1_000_000_000 + time.nanos() as i128))
+    }
 
     /// locale.upper has no default: whoever implements the trait answers it. `None` is no answer.
     /// flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract.
@@ -68,13 +130,41 @@ pub trait Provided {
     /// flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract.
     fn locale_compare(&self, a: &String, b: &String, locale: &String) -> Option<rt::BigInt>;
 
-    /// compress.deflate has no default: whoever implements the trait answers it. `None` is no answer.
-    /// flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract.
-    fn compress_deflate(&self, data: &rt::Bytes) -> Option<rt::Bytes>;
+    /// compress.deflate, by the crate flate2: the binding's choice, flow-bind-rs:flate2-crate. `None` is no answer.
+    fn compress_deflate(&self, data: &rt::Bytes) -> Option<rt::Bytes> {
+        // Raw DEFLATE, RFC 1951, with no header.
+        let mut squeezer = flate2::Compress::new(flate2::Compression::best(), false);
+        let mut found: Vec<u8> = Vec::with_capacity(data.0.len() / 2 + 64);
+        loop {
+            let taken = usize::try_from(squeezer.total_in()).unwrap_or(usize::MAX);
+            let left: &[u8] = data.0.get(taken..).unwrap_or(&[]);
+            match squeezer.compress_vec(left, &mut found, flate2::FlushCompress::Finish) {
+                Ok(flate2::Status::StreamEnd) => return Some(rt::Bytes(found)),
+                Ok(_) => found.reserve(found.capacity().max(64)),
+                Err(_) => return None,
+            }
+        }
+    }
 
-    /// compress.inflate has no default: whoever implements the trait answers it. `None` is no answer.
-    /// flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract.
-    fn compress_inflate(&self, data: &rt::Bytes) -> Option<Option<rt::Bytes>>;
+    /// compress.inflate, by the crate flate2: the binding's choice, flow-bind-rs:flate2-crate. `None` is no answer.
+    fn compress_inflate(&self, data: &rt::Bytes) -> Option<Option<rt::Bytes>> {
+        // Raw DEFLATE, RFC 1951. None for bytes that aren't one whole stream of it.
+        let mut puffer = flate2::Decompress::new(false);
+        let mut found: Vec<u8> = Vec::with_capacity(data.0.len().saturating_mul(4).max(64));
+        loop {
+            let taken = usize::try_from(puffer.total_in()).unwrap_or(usize::MAX);
+            let left: &[u8] = data.0.get(taken..).unwrap_or(&[]);
+            match puffer.decompress_vec(left, &mut found, flate2::FlushDecompress::Finish) {
+                Ok(flate2::Status::StreamEnd) => {
+                    let whole = usize::try_from(puffer.total_in()).ok() == Some(data.0.len());
+                    return Some(if whole { Some(rt::Bytes(found)) } else { None });
+                }
+                // The stream wants more room, or it ends before it is whole.
+                Ok(_) if found.len() == found.capacity() => found.reserve(found.capacity().max(64)),
+                _ => return Some(None),
+            }
+        }
+    }
 
     /// ops.even has no default: whoever implements the trait answers it. `None` is no answer.
     /// flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract.

@@ -1,0 +1,10 @@
+{"provided": [],
+ "profile": "rust-later",
+ "generated":
+ {"note": "Change the flow or the binding, and emit again.",
+  "graph": "30ca458fd0635c48d26cf8b2d0dc4d22c00963025b336fbb2b638fbce378d187",
+  "generator": "0.3.0",
+  "by": "flow emit"},
+ "digest": "b59c2ad4f447a6903270791846533b78b5058d801fe4975677a8c271349ff927",
+ "bodies": [],
+ "binding": "zones-rust-later"}

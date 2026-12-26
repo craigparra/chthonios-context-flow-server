@@ -8,9 +8,14 @@ use crate::{ops, rt, types};
 /// What answers the provided interfaces the flows call. Each is a function of its arguments alone: the same
 /// arguments always give the same answer. One gives `None` where it has no answer, and the run rests there.
 pub trait Provided {
-    /// regex.matches has no default: whoever implements the trait answers it. `None` is no answer.
-    /// flow-bind-rs:regex-crate: 
-    fn regex_matches(&self, pattern: &String, text: &String) -> Option<bool>;
+    /// regex.matches, by the crate regex: the binding's choice, flow-bind-rs:regex-crate. `None` is no answer.
+    fn regex_matches(&self, pattern: &String, text: &String) -> Option<bool> {
+        match regex::Regex::new(pattern) {
+            Ok(found) => Some(found.is_match(text)),
+            // A pattern the crate can't read, or one too large for it, has no answer.
+            Err(_) => None,
+        }
+    }
 
     /// shapes.weight has no default: whoever implements the trait answers it. `None` is no answer.
     /// flow-bind:supplied: The package gives no answer of its own for this interface. Whoever uses or completes the package supplies one, and the package's tests hold it to the interface's contract.

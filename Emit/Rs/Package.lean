@@ -5,6 +5,7 @@ import Emit.Fixtures
 import Emit.Sha256
 import Emit.Rs.Vocabulary
 import Emit.Rs.Checks
+import Emit.Rs.Library
 /-!
 A whole Rust package for a flow: `Cargo.toml`, the library, its tests and their fixtures, and a manifest that lists
 every file with its SHA-256.
@@ -20,7 +21,7 @@ def isBody (path : String) : Bool :=
   | _ => false
 
 /-- What the package answers an interface with, or none where the direction leaves it to whoever uses the package. -/
-def defaultOf (_b : Binding) (_interface : String) : Option Default := none
+def defaultOf (b : Binding) (interface : String) : Option Default := libraryDefault (b.answers interface).term interface
 
 def bodyPath (mods : List (String × String)) (f : Flow) (n : Node) : String :=
   s!"src/bodies/{flowMod mods f.name}/{nodeName f n}.rs"
@@ -136,8 +137,12 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   let mods := flowMods emitted
   let lib := libName b.package
   let ds ← calledProvided emitted
+  -- A default is written for the standard set's own signature, so a flow's own interface of that name has none.
+  let defaultOf := fun (_ : Binding) (name : String) =>
+    if ds.all (fun d => d.name != name || standardProvided.contains d) then defaultOf b name else none
+  let later := (b.answers "zone.to_instant").term == "flow-bind-rs:chrono-tz-later-instant"
   let written := emitted.flatMap (fun f => (f.nodes.filter isSupplied).map (fun n => (f, n)))
-  let ((modules, bodies, providedText, suppliedText, inputs, common, flowTests, readsTest), nm) ← (do
+  let ((modules, bodies, providedText, suppliedText, inputs, common, flowTests, readsTest, providedTest, bodiesTest), nm) ← (do
       nameAll emitted
       nameProvided ds
       let modules ← emitted.mapM (fun f => do pure (f, ← flowModule flows mods f))
@@ -150,11 +155,13 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
         match f.node? f.start with
         | some n => pure (f.name, n.inTy, ← tyName (inputHint n) n.inTy)
         | none => pure (f.name, Ty.bool, "bool"))
-      let common ← commonModule lib emitted ds
+      let common ← commonModule lib emitted ds (defaultOf b)
       let flowTests ← emitted.mapM (fun f => do
         pure (f, ← flowTestModule lib mods f (f.nodes.filter (fun n => n.kind == .function || isSupplied n))))
       let readsTest ← readsTestModule lib emitted
-      pure (modules, bodies, providedText, suppliedText, inputs, common, flowTests, readsTest) : M _).run {}
+      let providedTest ← providedTestModule lib ds (defaultOf b) later
+      let bodiesTest ← bodiesTestModule lib mods emitted
+      pure (modules, bodies, providedText, suppliedText, inputs, common, flowTests, readsTest, providedTest, bodiesTest) : M _).run {}
   let exports ← checkExports b emitted inputs
   let standard := ds.all (fun d => (defaultOf b d.name).isSome)
   let rs := fun (text : String) => headerLine digest ++ "\n" ++ text
@@ -186,7 +193,9 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     ⟨"src/supplied.rs", rs suppliedText, false⟩,
     ⟨"tests/common/mod.rs", rs common, false⟩,
     ⟨"tests/reads.rs", rs readsTest, false⟩] ++ bodies
-    ++ (if written.isEmpty then [] else [⟨"src/bodies.rs", rs (bodiesModule mods emitted), false⟩])
+    ++ (if written.isEmpty then [] else [⟨"src/bodies.rs", rs (bodiesModule mods emitted), false⟩, ⟨"tests/bodies.rs", rs bodiesTest, false⟩])
+    ++ (if ds.isEmpty then [] else [⟨"tests/provided.rs", rs providedTest, false⟩])
+    ++ ds.map (fun d => ⟨s!"tests/fixtures/provided/{d.name}.json", jsonFile digest (providedFixtures (defaultOf b d.name).isSome d), false⟩)
     ++ (if exports.isEmpty then [] else [⟨"src/exports.rs", rs (exportsModule mods b exports), false⟩,
       ⟨"tests/exports.rs", rs (exportsTestModule lib mods exports), false⟩])
   let mut missing : List Missing := []
