@@ -35,6 +35,9 @@ function run(folder, name, env = {}) {
   } catch {
     // no result
   }
+  // The notes are what a judge shows, and the same are told on standard error.
+  for (const note of said?.notes ?? []) assert.ok(done.stderr.includes(note), note);
+  if (said !== null) delete said.notes;
   return { status: done.status, stdout: done.stdout, stderr: done.stderr, said };
 }
 
@@ -58,20 +61,20 @@ const broken = (from, to) => {
 test("a body nobody has written fails each example, and the rest still run", (t) => {
   const done = run(packageWith(t), "examples");
   assert.equal(done.status, 1);
-  assert.deepEqual(done.said, { passed: 0, of: 8, failed: names });
+  assert.deepEqual(done.said, { passed: 0, of: 8, failed: names, contract: [] });
   assert.match(done.stderr, /check-item\/check-claim\/passed: NoBody: check-claim of check-item has no body yet/);
 });
 
 test("the body of examples/bodies/js passes every example", (t) => {
   const done = run(packageWith(t, written), "examples");
-  assert.deepEqual([done.status, done.said, done.stderr], [0, { passed: 8, of: 8, failed: [] }, ""]);
-  assert.equal(done.stdout.trimEnd().split("\n").length, 1);
+  assert.deepEqual([done.status, done.said, done.stderr], [0, { passed: 8, of: 8, failed: [], contract: [] }, ""]);
+  assert.equal(done.stdout.trim().split("\n").length, 1);
 });
 
 test("a broken body fails the examples it breaks, and what a hidden example asks for is never printed", (t) => {
   const done = run(packageWith(t, broken('"not a claim: " + input.id', '"no claim: " + input.id').replace("rest === 1n", "rest === 4n")), "examples");
   assert.equal(done.status, 1);
-  assert.deepEqual(done.said, { passed: 5, of: 8, failed: [names[0], names[4], names[7]] });
+  assert.deepEqual(done.said, { passed: 5, of: 8, failed: [names[0], names[4], names[7]], contract: [] });
   // A shown example says what it got and what it wanted. A hidden one is named, and no more.
   assert.match(done.stderr, /check-item\/check-claim\/passed: it gave \{"tag":"Judged","value":\{"verdict":\{"tag":"Unsure"\}\}\}, not \{"tag":"Judged","value":\{"verdict":\{"tag":"Passed"\}\}\}/);
   assert.match(done.stderr, /^check-item\/check-claim\/not-a-claim: failed$/m);
@@ -97,7 +100,7 @@ export function checkClaim(input) {
   const done = run(packageWith(t, body), "examples");
   assert.equal(done.status, 1);
   // The sixth leaves a timer running, and the run still ends. The last is written as the example asks, and is no JudgedValue.
-  assert.deepEqual(done.said, { passed: 1, of: 8, failed: names.filter((name) => name !== names[5]) });
+  assert.deepEqual(done.said, { passed: 1, of: 8, failed: names.filter((name) => name !== names[5]), contract: [] });
   assert.match(done.stderr, /passed: Error: thrown late/);
   assert.match(done.stderr, /failed: it gave undefined/);
   assert.doesNotMatch(done.stderr, /a text|later$/m);
@@ -107,7 +110,7 @@ test("a body that can't be read fails each of its examples", (t) => {
   for (const body of ["export function checkClaim(input) { return ;", "export const other = 1;\n", "await new Promise(() => {});\nexport function checkClaim() { return null; }\n"]) {
     const done = run(packageWith(t, body), "examples");
     assert.equal(done.status, 1);
-    assert.deepEqual(done.said, { passed: 0, of: 8, failed: names });
+    assert.deepEqual(done.said, { passed: 0, of: 8, failed: names, contract: [] });
     assert.match(done.stderr, /check-item\/check-claim: the body can't be read: /);
     assert.match(done.stderr, /^check-item\/check-claim\/passed: the body can't be read$/m);
   }
@@ -134,7 +137,7 @@ test("two weak examples leave survivors, each in the body's file", (t) => {
   const fixture = JSON.parse(readFileSync(join(folder, FIXTURE), "utf8"));
   fixture.examples = fixture.examples.slice(0, 2);
   writeFileSync(join(folder, FIXTURE), JSON.stringify(fixture));
-  assert.deepEqual(run(folder, "examples").said, { passed: 2, of: 2, failed: [] });
+  assert.deepEqual(run(folder, "examples").said, { passed: 2, of: 2, failed: [], contract: [] });
   const done = run(folder, "mutation");
   assert.equal(done.status, 0, done.stderr);
   assert.ok(done.said.survivors.length >= 2 && done.said.survivors.length < done.said.breaks, JSON.stringify(done.said));

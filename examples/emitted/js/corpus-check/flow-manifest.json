@@ -28,7 +28,7 @@
    "path": "flow-directions.json"},
   {"sha256": "86c12936294608fcd24fb5c4db37be59c166dcb93f5dbc1860e6ff589a7edb6d",
    "path": "package.json"},
-  {"sha256": "445910eb4cc9a5fb717a954e76b4fad47525554059f480eda596f2515a3edae2",
+  {"sha256": "457d2e1661de37fbf7695ccf359c20fdc76157de50633a07808f25df915df441",
    "path": "scripts/examples.js"},
   {"sha256": "02f74dc320b0d821d667b68f50ac67c801a3f056242340375684c9ef5f926d28",
    "path": "scripts/mutation.js"},

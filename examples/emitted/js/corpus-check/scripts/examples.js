@@ -99,7 +99,7 @@ const whole = process.argv[2] !== "examples";
 for (const [flow, node, , , of] of whole ? BODIES : []) {
   let held;
   try {
-    held = (await import(of)).flow;
+    held = (await answered(import(of))).flow;
   } catch {
     continue; // a body that can't be read, which its examples say below
   }
