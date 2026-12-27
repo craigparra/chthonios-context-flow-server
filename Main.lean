@@ -10,6 +10,7 @@ def usage : String :=
        flow prove <file.json> <flow> <obligation> <tactics.lean>
        flow run <file.json> <flow> <input.json> [--answers <answers.json>]
        flow outline <file.json> <flow>
+       flow trace <file.json> <flow> <input.json> [--answers <answers.json>]
        flow step <file.json> <flow> <node> <input.json> [--answers <answers.json>]
        flow judge <file.json> <flow> <node> <input.json> <output.json> [--answers <answers.json>]
        flow emit <file.json> <flow> [--binding <binding.json>] [--proofs <proofs.json>] [--allow-open] [--out <dir>]
@@ -60,6 +61,13 @@ def outlineCommand (file flow : String) : IO UInt32 := do
   let json ← readJson file
   let flows ← readFlows file
   answer (do outlineRequest (← flows) (Emit.digestOf (← json)) flow)
+
+def traceCommand (file flow inputFile : String) (answersFile : Option String) : IO UInt32 := do
+  let json ← readJson file
+  let flows ← readFlows file
+  let input ← readJson inputFile
+  let answers ← readAnswersFile answersFile
+  answer (do traceRequest (← flows) (Emit.digestOf (← json)) flow (← input) (← answers))
 
 def stepCommand (file flow node inputFile : String) (answersFile : Option String) : IO UInt32 := do
   let flows ← readFlows file
@@ -260,6 +268,8 @@ unsafe def main (args : List String) : IO UInt32 := do
   | ["run", file, flow, input] => runCommand file flow input none
   | ["run", file, flow, input, "--answers", answers] => runCommand file flow input (some answers)
   | ["outline", file, flow] => outlineCommand file flow
+  | ["trace", file, flow, input] => traceCommand file flow input none
+  | ["trace", file, flow, input, "--answers", answers] => traceCommand file flow input (some answers)
   | ["step", file, flow, node, input] => stepCommand file flow node input none
   | ["step", file, flow, node, input, "--answers", answers] => stepCommand file flow node input (some answers)
   | ["judge", file, flow, node, input, output] => judgeCommand file flow node input output none

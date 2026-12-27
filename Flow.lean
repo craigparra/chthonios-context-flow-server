@@ -22,6 +22,7 @@ import Flow.Goal
 import Flow.Obligations
 import Flow.Command
 import Flow.Outline
+import Flow.TraceReport
 import Flow.Proofs.Decimal
 import Flow.Proofs.Lemmas
 import Flow.Proofs.Tactics

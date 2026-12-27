@@ -50,6 +50,7 @@ unsafe def suites : List (String × IO Unit) := [
   ("Command.run", Tests.Command.run),
   ("Outline.run", Tests.Outline.run),
   ("Trace.run", Tests.Trace.run),
+  ("Trace.runReport", Tests.Trace.runReport),
   ("Goal.run", Tests.Goal.run),
   ("Prove.run", Tests.Prove.run),
   ("Prove.runStored", Tests.Prove.runStored),
