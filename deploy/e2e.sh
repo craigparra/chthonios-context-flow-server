@@ -588,7 +588,7 @@ print(json.dumps({"apiVersion": "iac.chthonios.org/v1", "kind": "Event",
     python3 -I - "$work/$chosen.result.json" <<'PY' || fail "the candidates: $(said "$chosen" context.output.candidates)"
 import json, sys
 found = json.load(open(sys.argv[1]))["spec"]["context"]["output"]["candidates"]
-sys.exit([(c["n"], c["verdict"], c.get("passed"), c.get("of")) for c in found] != [(1, "refused", 5, 8), (2, "accepted", 8, 8), (3, "refused", None, None)])
+sys.exit([(c["n"], c["verdict"], c.get("passed"), c.get("of")) for c in found] != [(1, "refused", 5, 8), (2, "accepted", 8, 8), (3, "error", None, None)])
 PY
     [ "$(head_of "$own/1")" != absent ] && [ "$(head_of "$own/2")" != absent ] && [ "$(head_of "$own/3")" = absent ] || fail "the candidates' branches aren't those of the two that gave a file"
     at=src/corpus_check/bodies/check_item/check_claim.py
