@@ -153,4 +153,35 @@ def run : IO Unit := do
   | .error e => check s!"judge: with the answer, an output that breaks it ({e})" false
   expectError "judge: without the answer, nothing is judged, and the call is named" (txt (judge 6 none)) ["my.twice", "{\"n\":3}"]
 
+  -- An answer that names its flow
+  let corpus ← flowsOf "examples/corpus-check.json"
+  let listing := "\"check-corpus\":[{\"in\":{\"corpus\":\"x\"},\"out\":{\"tag\":\"Listed\",\"value\":{\"check\":\"c\",\"items\":[{\"tag\":\"Claim\",\"value\":{\"id\":\"a\"}}]}}}]"
+  let claim := fun (key out : String) => "\"" ++ key ++ "\":[{\"in\":{\"id\":\"a\"},\"out\":" ++ out ++ "}]"
+  let judged := "{\"tag\":\"Judged\",\"value\":{\"verdict\":{\"tag\":\"Passed\"}}}"
+  let failed := "{\"tag\":\"Failed\",\"value\":{\"reason\":\"no\"}}"
+  let given := fun (more : List String) => runRequest corpus "corpus-check" (parse "{\"corpus\":\"x\"}") (some (parse ("{" ++ ",".intercalate (listing :: more) ++ "}")))
+  let gave := fun (r : Except String Lean.Json) => (txt r).toOption.getD ""
+  check "a node's answer under its flow's name and its own" (has (gave (given [claim "check-item/check-claim" judged])) ("\"node\":\"check-claim\",\"out\":" ++ (parse judged).compress))
+  check "the names ignore case" (has (gave (given [claim "Check-Item/Check-Claim" judged])) (parse judged).compress)
+  let both := [claim "check-claim" failed, claim "check-item/check-claim" judged]
+  check "the one that names its flow counts, over one that doesn't"
+    ([both, both.reverse].all (fun m => has (gave (given m)) (parse judged).compress && !has (gave (given m)) "\"no\""))
+  expectError "a flow that isn't there" (txt (given [claim "nope/check-claim" judged])) ["nope/check-claim", "no flow is called nope"]
+  expectError "a node its flow hasn't" (txt (given [claim "corpus-check/check-claim" judged])) ["corpus-check/check-claim", "no node is called check-claim"]
+  expectError "an answer that breaks the node's type, by the name it was given" (txt (given [claim "check-item/check-claim" "{\"tag\":\"Nope\"}"]))
+    ["check-item/check-claim", "answer 0", "Nope"]
+  -- An answer that waits for a call
+  match readAnswersSo flows (parse ("{" ++ said 6 ++ "}")) with
+  | .error e => check s!"an answer that waits isn't refused ({e})" false
+  | .ok (g, lacking) =>
+    expectEq "an answer that waits is set aside with its call" (lacking.map (fun l => (l.flow, l.node, l.interface, l.arguments)))
+      [("in-ensures", "ask", "my.twice", [.int 3])]
+    expectEq "and is no answer yet" (g.answers "in-ensures" "ask" (Value.recordOf [("n", .int 3)])) none
+  match readAnswersSo flows (parse ("{" ++ said 6 ++ ",\"my.twice\":[" ++ t3 ++ "]}")) with
+  | .error e => check s!"with the call answered it is an answer ({e})" false
+  | .ok (g, lacking) =>
+    expectEq "with the call answered it is an answer" (lacking.length, (g.answers "in-ensures" "ask" (Value.recordOf [("n", .int 3)])).isSome) (0, true)
+  expectError "one that breaks the ensures is refused all the same" ((readAnswersSo flows (parse ("{" ++ said 7 ++ ",\"my.twice\":[" ++ t3 ++ "]}"))).map (·.2.length))
+    ["ask", "answer 0", "ensures"]
+
 end Tests.Answers

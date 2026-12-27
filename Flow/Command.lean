@@ -12,17 +12,31 @@ structure Given where
 def lacksJson (node interface : String) (params : Fields) (arguments : List Value) : Json :=
   (Rest.unansweredCall node interface params arguments).toJson [] ""
 
-/-- One answer, read by a node's types. It must keep the node's `ensures`, in the world the file's answers make. -/
-def readAnswer (wd : World) (n : Node) (pair : Json) : Except String (Value × Value) := do
+/-- An answer that can't be judged yet: its node's `ensures` calls an interface that has no answer. -/
+structure Lacking where
+  flow : String
+  node : String
+  input : Value
+  output : Value
+  interface : String
+  params : Fields
+  arguments : List Value
+  /-- Why a run refuses it. -/
+  why : String
+
+/-- One answer, read by a node's types. It must keep the node's `ensures`, in the world the file's answers make. When
+that takes a call the world has no answer for, the answer is `Lacking`. -/
+def readAnswer (wd : World) (flow : String) (n : Node) (pair : Json) : Except String (Value × Value ⊕ Lacking) := do
   let ij ← (pair.getObjVal? "in").mapError (fun _ => "in is missing")
   let oj ← (pair.getObjVal? "out").mapError (fun _ => "out is missing")
   let i ← (Value.fromJson n.inTy ij).mapError (fun e => s!"in: {e}")
   let o ← (Value.fromJson (.union n.out) oj).mapError (fun e => s!"out: {e}")
-  if ensuresHolds wd n i o then pure (i, o)
+  if ensuresHolds wd n i o then pure (.inl (i, o))
   else
     match n.ensures.bind (firstUnanswered wd [("out", o), ("in", i)]) with
     | some (interface, params, arguments) =>
-      throw s!"the node's ensures calls {interface}, and the answers have none for it: {(lacksJson n.name interface params arguments).compress}"
+      let why := s!"the node's ensures calls {interface}, and the answers have none for it: {(lacksJson n.name interface params arguments).compress}"
+      pure (.inr { flow, node := n.name, input := i, output := o, interface, params, arguments, why })
     | none => throw "it breaks the node's ensures"
 
 /-- One answer of a provided interface, read by its signature: the arguments, in the parameters' order, and the
@@ -41,15 +55,27 @@ def readCall (d : Provided) (pair : Json) : Except String (List Value × Value) 
     else throw s!"it breaks the interface's contract: {d.ensuresText}"
   | none => pure (arguments, o)
 
+/-- The nodes an answers file's name is for: each called that, or the one of the flow it names, as `<flow>/<node>`. -/
+def nodesNamed (flows : List Flow) (key : String) : Except String (List (Flow × Node)) :=
+  match key.splitOn "/" with
+  | flow :: node@(_ :: _) => do
+    let node := ("/".intercalate node).toLower
+    let f ← (findFlow flows flow.toLower).elim (throw s!"the answers for {key}: no flow is called {flow}") pure
+    let n ← (f.node? node).elim (throw s!"the answers for {key}: no node is called {node} in the flow {f.name}") pure
+    pure [(f, n)]
+  | _ => pure (flows.filterMap (fun f => (f.node? key.toLower).map (fun n => (f, n))))
+
 /-- Answers from a file: an object from a name to a list of `in` and `out` pairs. The name is a node's, or a
-provided interface's, whose `in` is an object from each parameter's name to its argument. Every answer must be for
+provided interface's, whose `in` is an object from each parameter's name to its argument. A node's name may say its
+flow, as `<flow>/<node>`, and such an answer counts before one that doesn't. Every answer must be for
 a node or an interface that exists, be of its types, and keep the node's `ensures` or the interface's contract. Two
-answers of an interface for the same arguments must agree. A mistake is refused, not passed over. -/
-def readAnswers (flows : List Flow) (j : Json) : Except String Given := do
+answers of an interface for the same arguments must agree. A mistake is refused, not passed over.
+
+An answer whose node's `ensures` needs a call that has no answer is no mistake. It is given apart, and answers nothing. -/
+def readAnswersSo (flows : List Flow) (j : Json) : Except String (Given × List Lacking) := do
   let entries ← match j with
     | .obj kvs => pure kvs.toList
     | _ => throw "the answers: expected an object from a node's name to a list of answers"
-  let nodesOf := fun (key : String) => flows.filterMap (fun f => (f.node? key.toLower).map (fun n => (f, n)))
   -- One name may have a signature in each flow, so an answer is read by each that it fits.
   let callsOf := fun (key : String) =>
     (flows.flatMap (fun f => f.provided.filter (·.name == key))).foldl
@@ -62,7 +88,7 @@ def readAnswers (flows : List Flow) (j : Json) : Except String Given := do
   for (key, val) in entries do
     let decls := callsOf key
     if !decls.isEmpty then
-      if !(nodesOf key).isEmpty then
+      if !(← nodesNamed flows key).isEmpty then
         throw s!"the answers: {key} is both a node and a provided interface, so its answers could be for either"
       let mut i := 0
       for pair in ← listOf key val do
@@ -79,27 +105,39 @@ def readAnswers (flows : List Flow) (j : Json) : Except String Given := do
         calls := calls ++ oks
         i := i + 1
   let wd := World.ofTable calls
-  let mut table : List (String × String × Value × Value) := []
+  let mut plain : List (String × String × Value × Value) := []
+  let mut exact : List (String × String × Value × Value) := []
+  let mut lacking : List Lacking := []
   for (key, val) in entries do
     if (callsOf key).isEmpty then
-      let name := key.toLower
-      let homes := nodesOf key
+      let homes ← nodesNamed flows key
       if homes.isEmpty then throw s!"the answers: no node or provided interface is called {key}"
+      let name := key.toLower
       let mut i := 0
       for pair in ← listOf name val do
-        let reads : List (Except String (String × String × Value × Value)) :=
-          homes.map (fun (home : Flow × Node) => (readAnswer wd home.2 pair).map (fun io => (home.1.name, name, io.1, io.2)))
-        let oks := reads.filterMap (·.toOption)
-        if oks.isEmpty then
+        let reads := homes.map (fun (f, n) => (readAnswer wd f.name n pair).map (fun r => (f.name, n.name, r)))
+        let fits := reads.filterMap (·.toOption)
+        let oks := fits.filterMap (fun (f, n, r) => r.getLeft?.map (fun io => (f, n, io.1, io.2)))
+        let waits := fits.filterMap (fun (_, _, r) => r.getRight?)
+        if fits.isEmpty then
           let why := match reads.head? with
             | some (.error e) => e
             | _ => "it fits no node"
           throw s!"the answers for {name}, answer {i}: {why}"
-        table := table ++ oks
+        if oks.isEmpty then
+          lacking := lacking ++ waits.map (fun l => { l with why := s!"the answers for {name}, answer {i}: {l.why}" })
+        if key.contains '/' then exact := exact ++ oks else plain := plain ++ oks
         i := i + 1
-  let found := table
-  pure ⟨wd, fun flow node input =>
-    found.findSome? (fun (f, n, i, o) => if f == flow && n == node && i == input then some o else none)⟩
+  let found := exact ++ plain
+  pure (⟨wd, fun flow node input =>
+    found.findSome? (fun (f, n, i, o) => if f == flow && n == node && i == input then some o else none)⟩, lacking)
+
+/-- `readAnswersSo`, for a run: an answer that waits for a call is refused, with the call to add. -/
+def readAnswers (flows : List Flow) (j : Json) : Except String Given := do
+  let (given, lacking) ← readAnswersSo flows j
+  match lacking with
+  | [] => pure given
+  | l :: _ => throw l.why
 
 /-- What a request is given: the answers in a file, or none. -/
 def givenOf (flows : List Flow) (answers : Option Json) (otherwise : Answers) : Except String Given :=
