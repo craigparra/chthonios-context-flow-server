@@ -36,68 +36,81 @@ import Tests.RsCli
 import Tests.RsApi
 open Tests
 
-unsafe def main : IO UInt32 := do
-  Tests.Values.run
-  Tests.Parse.run
-  Tests.Eval.run
-  Tests.Structure.run
-  Tests.Exec.run
-  Tests.Check.run
-  Tests.Review.run
-  Tests.Command.run
-  Tests.Goal.run
-  Tests.Prove.run
-  Tests.Ops.run
-  Tests.Types.run
-  Tests.Provided.run
-  Tests.Provided.runParse
-  Tests.Provided.runProve
-  Tests.Answers.run
-  Tests.Emit.runDigest
-  Tests.Emit.runNames
-  Tests.Emit.runExpr
-  Tests.Emit.runRun
-  Tests.Emit.runCodec
-  Tests.Emit.runFixtureTests
-  Tests.Emit.runPackage
-  Tests.Emit.runWrite
-  Tests.Emit.runReview
-  Tests.Emit.runLanguages
-  Tests.EmitRest.runLoop
-  Tests.EmitRest.runSupplied
-  Tests.EmitRest.runAnswers
-  Tests.EmitRest.runEach
-  Tests.EmitRest.runMidReview
-  Tests.EmitRest.runScalars
-  Tests.EmitRest.runCollections
-  Tests.EmitRest.runOps
-  Tests.EmitRest.runProvided
-  Tests.EmitRest.runNothingRefused
-  Tests.EmitRest.runReply
-  Tests.Binding.run
-  Tests.Examples.run
-  Tests.Judge.run
-  Tests.Judge.rust
-  Tests.Binding.runProvided
-  Tests.Binding.runExports
-  Tests.Binding.runDirections
-  Tests.Binding.runInterfaces
-  Tests.Binding.runGolden
-  Tests.Binding.runReview
-  Tests.Cli.run
-  Tests.Cli.runCases
-  Tests.OpenApi.run
-  Tests.Api.run
-  Tests.JavaVocabulary.run
-  Tests.JavaEmit.run
-  Tests.JavaCli.run
-  Tests.JavaApi.run
-  Tests.JsVocabulary.run
-  Tests.JsEmit.run
-  Tests.JsCli.run
-  Tests.JsApi.run
-  Tests.RsVocabulary.run
-  Tests.RsEmit.run
-  Tests.RsCli.run
-  Tests.RsApi.run
+/-- Every test, by name, in the order they run. -/
+unsafe def suites : List (String × IO Unit) := [
+  ("Values.run", Tests.Values.run),
+  ("Parse.run", Tests.Parse.run),
+  ("Eval.run", Tests.Eval.run),
+  ("Structure.run", Tests.Structure.run),
+  ("Exec.run", Tests.Exec.run),
+  ("Check.run", Tests.Check.run),
+  ("Review.run", Tests.Review.run),
+  ("Command.run", Tests.Command.run),
+  ("Goal.run", Tests.Goal.run),
+  ("Prove.run", Tests.Prove.run),
+  ("Ops.run", Tests.Ops.run),
+  ("Types.run", Tests.Types.run),
+  ("Provided.run", Tests.Provided.run),
+  ("Provided.runParse", Tests.Provided.runParse),
+  ("Provided.runProve", Tests.Provided.runProve),
+  ("Answers.run", Tests.Answers.run),
+  ("Emit.runDigest", Tests.Emit.runDigest),
+  ("Emit.runNames", Tests.Emit.runNames),
+  ("Emit.runExpr", Tests.Emit.runExpr),
+  ("Emit.runRun", Tests.Emit.runRun),
+  ("Emit.runCodec", Tests.Emit.runCodec),
+  ("Emit.runFixtureTests", Tests.Emit.runFixtureTests),
+  ("Emit.runPackage", Tests.Emit.runPackage),
+  ("Emit.runWrite", Tests.Emit.runWrite),
+  ("Emit.runReview", Tests.Emit.runReview),
+  ("Emit.runLanguages", Tests.Emit.runLanguages),
+  ("EmitRest.runLoop", Tests.EmitRest.runLoop),
+  ("EmitRest.runSupplied", Tests.EmitRest.runSupplied),
+  ("EmitRest.runAnswers", Tests.EmitRest.runAnswers),
+  ("EmitRest.runEach", Tests.EmitRest.runEach),
+  ("EmitRest.runMidReview", Tests.EmitRest.runMidReview),
+  ("EmitRest.runScalars", Tests.EmitRest.runScalars),
+  ("EmitRest.runCollections", Tests.EmitRest.runCollections),
+  ("EmitRest.runOps", Tests.EmitRest.runOps),
+  ("EmitRest.runProvided", Tests.EmitRest.runProvided),
+  ("EmitRest.runNothingRefused", Tests.EmitRest.runNothingRefused),
+  ("EmitRest.runReply", Tests.EmitRest.runReply),
+  ("Binding.run", Tests.Binding.run),
+  ("Examples.run", Tests.Examples.run),
+  ("Judge.run", Tests.Judge.run),
+  ("Judge.rust", Tests.Judge.rust),
+  ("Binding.runProvided", Tests.Binding.runProvided),
+  ("Binding.runExports", Tests.Binding.runExports),
+  ("Binding.runDirections", Tests.Binding.runDirections),
+  ("Binding.runInterfaces", Tests.Binding.runInterfaces),
+  ("Binding.runGolden", Tests.Binding.runGolden),
+  ("Binding.runReview", Tests.Binding.runReview),
+  ("Cli.run", Tests.Cli.run),
+  ("Cli.runCases", Tests.Cli.runCases),
+  ("OpenApi.run", Tests.OpenApi.run),
+  ("Api.run", Tests.Api.run),
+  ("JavaVocabulary.run", Tests.JavaVocabulary.run),
+  ("JavaEmit.run", Tests.JavaEmit.run),
+  ("JavaCli.run", Tests.JavaCli.run),
+  ("JavaApi.run", Tests.JavaApi.run),
+  ("JsVocabulary.run", Tests.JsVocabulary.run),
+  ("JsEmit.run", Tests.JsEmit.run),
+  ("JsCli.run", Tests.JsCli.run),
+  ("JsApi.run", Tests.JsApi.run),
+  ("RsVocabulary.run", Tests.RsVocabulary.run),
+  ("RsEmit.run", Tests.RsEmit.run),
+  ("RsCli.run", Tests.RsCli.run),
+  ("RsApi.run", Tests.RsApi.run)]
+
+/-- Runs every test, or only those named: `Emit` names each `Emit.run…`, and `-Emit` leaves them out. -/
+unsafe def main (args : List String) : IO UInt32 := do
+  let names := fun (arg name : String) => name == arg || name.startsWith (arg ++ ".")
+  let (without, only) := args.partition (·.startsWith "-")
+  let without := without.map (fun a => (a.drop 1).toString)
+  for arg in only ++ without do
+    if !suites.any (fun (name, _) => names arg name) then
+      IO.println s!"no test is called {arg}"
+      return 1
+  for (name, run) in suites do
+    if (only.isEmpty || only.any (names · name)) && !without.any (names · name) then run
   finish
