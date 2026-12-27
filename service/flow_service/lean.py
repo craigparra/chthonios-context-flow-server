@@ -78,6 +78,14 @@ class Lean:
     def run(self, flows: dict, flow: str, input: Any, answers: dict | None = None) -> dict:
         return self._given("run", [flow], {"flows.json": flows, "input.json": input}, answers)
 
+    def outline(self, flows: dict, flow: str) -> dict:
+        """What a player draws the flow from, and the schema of each form."""
+        return self._call("outline", [flow], {"flows.json": flows}, [])
+
+    def trace(self, flows: dict, flow: str, input: Any, answers: dict | None = None) -> dict:
+        """A run to watch: each visit's place, and every answer it waits for."""
+        return self._given("trace", [flow], {"flows.json": flows, "input.json": input}, answers)
+
     def judge(self, flows: dict, flow: str, node: str, input: Any, output: Any, answers: dict | None = None) -> dict:
         files = {"flows.json": flows, "input.json": input, "output.json": output}
         return self._given("judge", [flow, node], files, answers)

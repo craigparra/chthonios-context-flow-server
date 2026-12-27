@@ -1,5 +1,5 @@
 """The flow service's HTTP front: POST /events (from the Route flow-events-forward), POST /verbs (the Flow kind's check,
-step, run, judge and emit, and the Binding kind's check, from the Route flow-verbs) and GET /health. Only the Chthonios server calls it.
+step, run, judge, emit, outline and trace, and the Binding kind's check, from the Route flow-verbs) and GET /health. Only the Chthonios server calls it.
 
 Run with: uvicorn flow_service.app:build --factory --host 0.0.0.0 --port 8000
 Environment: CHTHONIOS_BASE (default http://chthonios:8080/iac), FLOW_DEBOUNCE_SECONDS (default 2), FLOW_BOUND (how large
@@ -29,7 +29,7 @@ log = logging.getLogger("flow")
 
 # The fields each verb needs. The Chthonios server has already checked the body against the verb's schema, in
 # flow/verbs.yaml of chthonios-context.
-NEEDS = {"check": (), "step": ("node", "input"), "run": ("input",), "judge": ("node", "input", "output"), "emit": ("binding",)}
+NEEDS = {"check": (), "step": ("node", "input"), "run": ("input",), "outline": (), "trace": ("input",), "judge": ("node", "input", "output"), "emit": ("binding",)}
 # A Binding has one verb, in flow-bind/verbs.yaml.
 BINDING_VERBS = ("check",)
 
@@ -69,6 +69,10 @@ def create_app(checker: Checker, debouncer: Debouncer) -> FastAPI:
             return lean.step(flows, flow, body["node"], body["input"], body.get("answers"))
         if verb == "run":
             return lean.run(flows, flow, body["input"], body.get("answers"))
+        if verb == "outline":
+            return lean.outline(flows, flow)
+        if verb == "trace":
+            return lean.trace(flows, flow, body["input"], body.get("answers"))
         return lean.judge(flows, flow, body["node"], body["input"], body["output"], body.get("answers"))
 
     @app.post("/verbs")

@@ -223,6 +223,20 @@ def test_answers_that_break_a_contract_are_refused():
         Lean().run(CALLS, "twice", {"n": 3}, {"my.twice": [{"in": {"n": 3}, "out": 7}]})
 
 
+@real
+def test_outline_and_trace_name_the_graph_as_a_check_does(example):
+    assert Lean().outline(example, "corpus-check")["graph"] == Lean().digest(example)
+    traced = Lean().trace(example, "corpus-check", {"corpus": "handbook"})
+    assert (traced["graph"], traced["pending"][0]["key"]) == (Lean().digest(example), "corpus-check/check-corpus")
+
+
+@real
+def test_trace_with_and_without_a_provided_interfaces_answers():
+    assert Lean().trace(CALLS, "twice", {"n": 3})["pending"][0]["key"] == "my.twice"
+    traced = Lean().trace(CALLS, "twice", {"n": 3}, TWICE)
+    assert (traced["pending"], traced["rest"]["ended"]) == ([], "t")
+
+
 def test_answers_are_a_file_that_isnt_an_argument_before_the_option(tmp_path):
     program = fake(tmp_path, """printf '['; for a in "$@"; do printf '"%s", ' "$a"; done; printf '"end"]'""")
     assert program.step({}, "f", "n", 1, {"a": []}) == [

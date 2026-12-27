@@ -29,6 +29,12 @@ class VerbLean(FakeLean):
     def run(self, flows, flow, input, answers=None):
         return self._answer("run", flows, flow, input, answers)
 
+    def outline(self, flows, flow):
+        return self._answer("outline", flows, flow)
+
+    def trace(self, flows, flow, input, answers=None):
+        return self._answer("trace", flows, flow, input, answers)
+
     def judge(self, flows, flow, node, input, output, answers=None):
         return self._answer("judge", flows, flow, node, input, output, answers)
 
@@ -91,6 +97,20 @@ def test_run_with_and_without_answers(world):
     assert server.applied == []
 
 
+def test_outline(world):
+    _, lean, _, client = world
+    r = verb(client, "outline", {})
+    assert (r.status_code, r.json()) == (200, {"answered": "outline", "results": [None]})
+    assert lean.calls == [("outline", BOTH, "corpus-check")]
+
+
+def test_trace_with_and_without_answers(world):
+    _, lean, _, client = world
+    assert verb(client, "trace", {"input": {"corpus": "handbook"}}).status_code == 200
+    assert verb(client, "trace", {"input": 1, "answers": {"n": []}}).json() == {"answered": "trace", "results": [None]}
+    assert lean.calls == [("trace", BOTH, "corpus-check", {"corpus": "handbook"}, None), ("trace", BOTH, "corpus-check", 1, {"n": []})]
+
+
 def test_judge(world):
     _, lean, _, client = world
     assert verb(client, "judge", {"node": "summarise-check", "input": 1, "output": None}).status_code == 200
@@ -103,7 +123,7 @@ def test_judge_passes_a_provided_interfaces_answers(world):
     assert lean.calls == [("judge", BOTH, "corpus-check", "n", 1, 2, ANSWERS)]
 
 
-@pytest.mark.parametrize("name,body", [("check", {}), ("step", {"node": "n", "input": 1}), ("run", {"input": 1}),
+@pytest.mark.parametrize("name,body", [("check", {}), ("step", {"node": "n", "input": 1}), ("run", {"input": 1}), ("outline", {}), ("trace", {"input": 1}),
                                        ("judge", {"node": "n", "input": 1, "output": 1})])
 def test_a_flow_that_isnt_stored_is_a_404(world, name, body):
     r = verb(world[3], name, body, flow="ghost")
@@ -124,7 +144,7 @@ def test_a_graph_that_cant_be_exported_is_a_400_with_the_reason(world):
     assert r.status_code == 400 and "listing-failed" in r.json()["error"]
 
 
-@pytest.mark.parametrize("name,body,missing", [("step", {"input": 1}, "node"), ("step", {"node": "n"}, "input"), ("run", {}, "input"),
+@pytest.mark.parametrize("name,body,missing", [("step", {"input": 1}, "node"), ("step", {"node": "n"}, "input"), ("run", {}, "input"), ("trace", {}, "input"),
                                                ("judge", {"node": "n", "input": 1}, "output")])
 def test_a_body_without_a_field_it_needs_is_a_400(world, name, body, missing):
     r = verb(world[3], name, body)
