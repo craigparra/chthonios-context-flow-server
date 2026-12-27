@@ -1,4 +1,5 @@
 {"verdict": "sound",
+ "tests": {"tests": ["cargo", "test", "--quiet"], "image": "rust:1.100.1-slim"},
  "provided": [],
  "missing": [],
  "generator": "0.3.0",

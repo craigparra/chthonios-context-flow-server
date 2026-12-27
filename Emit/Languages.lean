@@ -104,6 +104,14 @@ def packageWith (e : Emitter) (file : Json) (flows : List Flow) (flowName : Stri
   checkExamples emitted top b
   let files ← e.package file flows flowName b verdict
   checkPackage files
+  -- A package says how it is tested, and carries each judged node's examples as they are here.
+  let manifest := ((files.find? (·.path == "flow-manifest.json")).bind (fun m => (Json.parse m.content).toOption)).getD .null
+  if b.vocabulary.testing.image.isEmpty || ((manifest.getObjVal? "tests").toOption.map (·.compress)) != some (testsJson emitted top b).compress then
+    throw s!"the package: flow-manifest.json doesn't say how the package is tested, as {b.vocabulary.word}'s vocabulary gives it"
+  for x in ← examplesFiles (digestOf file) emitted top b do
+    match files.find? (·.path == x.path) with
+    | none => throw s!"the package: it has no {x.path}, the examples the binding names, so {b.vocabulary.word} can't judge a body by them yet"
+    | some had => if had.content != x.content then throw s!"the package: {x.path} isn't the examples the binding names"
   pure files
 
 /-- Every file of the package for `flowName`, written by the emitter of the binding's language. -/

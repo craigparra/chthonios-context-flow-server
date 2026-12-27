@@ -1,4 +1,7 @@
 {"verdict": "sound",
+ "tests":
+ {"tests": ["mvn", "-q", "-B", "test"],
+  "image": "maven:3.9.16-eclipse-temurin-21"},
  "provided":
  [{"interface": "regex.matches",
    "held": "ProvidedTest: its type",

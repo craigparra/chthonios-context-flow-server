@@ -197,7 +197,7 @@ BIND = "flow-bind"
 # Every field a Binding and a Profile may have. Anything else is refused, so a misspelt field isn't dropped.
 BINDING_FIELDS = ["binds", "profile", "package", "exports", "bodies", "judgedBy", "interfaces"]
 EXAMPLES_FIELDS = ["flow", "node", "cases", "survivors"]
-PROFILE_SLOTS = ["language", "component", "naming", "layout", "tests", "command", "api"]
+PROFILE_SLOTS = ["language", "component", "naming", "layout", "tests", "command", "api", "mutation"]
 INTERFACE_FIELDS = ["kind", "name", "operations"]
 OPERATION_FIELDS = ["flow", "content", "plain", "fails", "quiet"]
 PROFILE_FIELDS = PROFILE_SLOTS + ["provides", "bodies"]

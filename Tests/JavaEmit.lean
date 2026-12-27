@@ -118,7 +118,7 @@ def runPackage : IO Unit := do
       | .obj kvs => kvs.toList.map (·.1)
       | _ => [])
     ["binding", "bindingDigest", "bodies", "bound", "cut", "digest", "files", "flow", "flows", "generated", "generator",
-     "missing", "provided", "verdict"]
+     "missing", "provided", "tests", "verdict"]
   expectEq "and so does flow-directions.json"
     (match (Json.parse (text files "flow-directions.json")).toOption.getD .null with
       | .obj kvs => kvs.toList.map (·.1)

@@ -1,4 +1,5 @@
 {"verdict": "sound",
+ "tests": {"tests": ["node", "--test"], "image": "node:22.24.0-slim"},
  "provided":
  [{"interface": "regex.matches",
    "held": "test/provided.test.js: its type",

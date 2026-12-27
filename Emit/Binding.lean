@@ -27,6 +27,8 @@ structure Profile where
   command : Option Term := none
   /-- How an API is built. Without it, a binding has none. -/
   api : Option Term := none
+  /-- How a body is broken to try its examples. Without it, none is. -/
+  mutation : Option Term := none
   /-- By the interface's name. One that isn't here takes its vocabulary's `standardAnswer`. -/
   provides : List (String × Term) := []
   /-- For the author of every node the generator can't write. -/
@@ -145,7 +147,8 @@ def Binding.toJson (b : Binding) : Json :=
       ("provides", Json.mkObj (provides.map (fun (i, t) => (i, t.toJson)))),
       ("bodies", .arr (p.bodies.map Term.toJson).toArray)]
       ++ (p.command.map (fun t => [("command", t.toJson)])).getD []
-      ++ (p.api.map (fun t => [("api", t.toJson)])).getD []))]
+      ++ (p.api.map (fun t => [("api", t.toJson)])).getD []
+      ++ (p.mutation.map (fun t => [("mutation", t.toJson)])).getD []))]
     ++ (b.flow.map (fun f => [("flow", Json.str f.toLower)])).getD []
     -- A binding with no interface says what it said before there were any, and has the digest it had.
     ++ (if interfaces.isEmpty then [] else [("interfaces", Json.arr interfaces.toArray)])
@@ -283,7 +286,7 @@ private def readBodies (voc : Vocabulary) (what : String) (j : Json) : Except St
 
 private def readProfile (j : Json) : Except String Profile := do
   let what := "the profile"
-  let fields ← fieldsOf what ["name", "language", "component", "naming", "layout", "tests", "command", "api", "provides", "bodies"] j
+  let fields ← fieldsOf what ["name", "language", "component", "naming", "layout", "tests", "command", "api", "mutation", "provides", "bodies"] j
   let name ← textOf what fields "name" (some "standard")
   if !isPlainName name then
     throw s!"{what}: its name, {(name.take 80).toString.quote}, must be of letters, digits, -, _ and ."
@@ -306,6 +309,7 @@ private def readProfile (j : Json) : Except String Profile := do
   let tests ← given "tests"
   let command ← given "command"
   let api ← given "api"
+  let mutation ← given "mutation"
   let provides ← match fields.lookup "provides" with
     | none => pure []
     | some p => readProvides voc what p
@@ -317,7 +321,7 @@ private def readProfile (j : Json) : Except String Profile := do
     | some s => pure s
     | none => throw s!"the binding: flow emit has no emitter for {voc.language} yet"
   pure { name, language, component, naming := naming.getD standard.naming, layout := layout.getD standard.layout,
-         tests := tests.getD standard.tests, command, api, provides, bodies }
+         tests := tests.getD standard.tests, command, api, mutation, provides, bodies }
 
 private def readExports (j : Json) : Except String (List Export) :=
   match j with

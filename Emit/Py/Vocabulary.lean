@@ -47,6 +47,8 @@ def vocabulary : Vocabulary :=
       else if stdlibModules.contains p then
         some s!"{p} is a module of Python's own library, which a package of that name would hide. Name another with package"
       else none,
-    packageFor := snake }
+    packageFor := snake,
+    testing := { image := "python:3.12-slim", tests := ["python", "-I", "-B", "-m", "unittest", "discover", "-s", "tests"],
+                 examples := ["python", "-I", "-B", "tests/examples.py"], fixtures := "tests/fixtures" } }
 
 end Emit.Py

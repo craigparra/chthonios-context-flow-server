@@ -1,4 +1,7 @@
 {"verdict": "sound",
+ "tests":
+ {"tests": ["python", "-I", "-B", "-m", "unittest", "discover", "-s", "tests"],
+  "image": "python:3.12-slim"},
  "provided": [],
  "missing": [],
  "generator": "0.3.0",

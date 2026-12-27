@@ -63,6 +63,8 @@ def vocabulary : Vocabulary :=
       if !isPackageName p then
         some s!"{(p.take 80).toString.quote} can't be a Java package. Use two segments or more with a dot between, such as flows.fadingecho, each of small letters and digits, starting with a letter, and none a word Java keeps, nor bodies or runtime, which the package has folders of"
       else none,
-    packageFor }
+    packageFor,
+    testing := { image := "maven:3.9.16-eclipse-temurin-21", tests := ["mvn", "-q", "-B", "test"],
+                 examples := ["mvn", "-q", "-B", "test", "-Dtest=ExamplesCheck"], fixtures := "src/test/resources/fixtures" } }
 
 end Emit.Java

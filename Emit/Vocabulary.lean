@@ -15,6 +15,20 @@ structure Standard where
   tests : Term
   deriving Repr, BEq
 
+/-- How a package of a language is tested: the image that holds the language's tools, and each command as its
+arguments, run in the package's folder. The examples command prints, as its last line, `{"passed", "of", "failed"}`,
+and a mutation command `{"breaks", "survivors"}`. -/
+structure Testing where
+  image : String := ""
+  /-- Runs the generated tests. -/
+  tests : List String := []
+  /-- Runs each node's body on its examples. -/
+  examples : List String := []
+  /-- By the mutation direction's term: breaks each judged body in small ways and runs the examples on each. -/
+  mutation : List (String × List String) := []
+  /-- The folder of the package's fixtures. A node's examples are at `examples/<flow>/<node>.json` in it. -/
+  fixtures : String := ""
+
 structure Vocabulary where
   /-- Its language direction, such as `flow-bind-py:python-3-12`. -/
   language : String
@@ -36,5 +50,7 @@ structure Vocabulary where
   refusesPackage : String → Option String := fun _ => none
   /-- A package's name for a flow file's, when no binding gives one. -/
   packageFor : String → String := id
+  /-- How its packages are tested. -/
+  testing : Testing := {}
 
 end Emit

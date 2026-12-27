@@ -1,6 +1,8 @@
 import Emit.Answers
 import Emit.Binding
 import Emit.Graph
+import Emit.Fixtures
+import Emit.File
 /-!
 What a node's body must do, held to the node: the examples a binding names for a node are of the node's types, and
 an output they ask for keeps the node's contract. A package is not written from examples that don't.
@@ -63,10 +65,41 @@ def readExamplesOf (f : Flow) (n : Node) (key : String) (e : Examples) : Except 
       throw s!"{what}: the examples {x.name} and {y.name} have the same input. A body gives one output for an input"
   pure read
 
+/-- Each judged node with its examples as read, in the binding's order. -/
+def judgedNodes (emitted : List Flow) (top : Flow) (b : Binding) : Except String (List (Flow × Node × Examples × List ReadExample)) :=
+  b.examples.mapM (fun (key, e) => do
+    let (f, n) ← exampleNode emitted top key
+    pure (f, n, e, ← readExamplesOf f n key e))
+
 /-- Every node's examples, held to its node. -/
 def checkExamples (emitted : List Flow) (top : Flow) (b : Binding) : Except String Unit := do
-  for (key, e) in b.examples do
-    let (f, n) ← exampleNode emitted top key
-    let _ ← readExamplesOf f n key e
+  let _ ← judgedNodes emitted top b
+
+/-- The examples of one node as a package carries them: what a judge gives the node's body, and what it must get. -/
+def examplesFixture (digest : String) (f : Flow) (n : Node) (xs : List ReadExample) : Json :=
+  (Json.mkObj [("flow", .str f.name), ("node", .str n.name), ("examples", .arr (xs.map (fun x =>
+    Json.mkObj [("name", .str x.name), ("in", x.input.toJson n.inTy), ("out", (x.out.map (·.toJson (.union n.outW))).getD .null),
+      ("shown", .bool x.shown)])).toArray)]).setObjVal! "generated" (generatedJson digest)
+
+/-- Where a package of the binding's language holds a node's examples. -/
+def examplesPath (b : Binding) (f : Flow) (n : Node) : String :=
+  s!"{b.vocabulary.testing.fixtures}/examples/{f.name}/{n.name}.json"
+
+/-- The examples fixture of each judged node, which every language's package holds as it is here. -/
+def examplesFiles (digest : String) (emitted : List Flow) (top : Flow) (b : Binding) : Except String (List File) := do
+  pure ((← judgedNodes emitted top b).map (fun (f, n, _, xs) => ({ path := examplesPath b f n, content := (examplesFixture digest f n xs).pretty ++ "\n" } : File)))
+
+/-- How the package is tested, as its manifest says it: the image, the command of the generated tests, and with
+examples, their command, the survivors each node's allow, and the mutation command of the profile's direction. -/
+def testsJson (emitted : List Flow) (top : Flow) (b : Binding) : Json :=
+  let t := b.vocabulary.testing
+  let judged := (judgedNodes emitted top b).toOption.getD []
+  let allowed := judged.filterMap (fun (f, n, e, _) => e.survivors.map (fun k => (s!"{f.name}/{n.name}", Json.num k)))
+  let mutation := b.profile.mutation.bind (fun m => t.mutation.lookup m.term)
+  Json.mkObj ([("image", .str t.image), ("tests", .arr (t.tests.map Json.str).toArray)]
+    ++ (if judged.isEmpty then [] else
+      [("examples", Json.arr (t.examples.map Json.str).toArray)]
+      ++ (if allowed.isEmpty then [] else [("survivors", Json.mkObj allowed)])
+      ++ (mutation.map (fun m => [("mutation", Json.arr (m.map Json.str).toArray)])).getD []))
 
 end Emit

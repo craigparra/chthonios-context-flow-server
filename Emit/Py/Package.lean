@@ -3,6 +3,7 @@ import Emit.Fixtures
 import Emit.Py.Api
 import Emit.Digest
 import Emit.Binding
+import Emit.Examples
 /-!
 The package: every file `flow emit` writes for a flow, and the manifest that lists them.
 
@@ -786,6 +787,8 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     ("provided", .arr ((ds.filter (fun d => (defaultOf b d.name).isNone)).map (fun d => Json.mkObj [("interface", .str d.name),
       ("directions", toldJson [b.answers d.name])])).toArray)]
   files := files ++ [⟨"flow-directions.json", directions.pretty ++ "\n"⟩]
+  -- What each judged body must do, for a judge.
+  files := files ++ (← examplesFiles digest emitted top b).map (fun x => ⟨x.path, x.content⟩)
   let sorted := (files.toArray.qsort (fun a b => a.path < b.path)).toList
   -- Two files at one path would be one file, and the other's tests would be gone without a word.
   if let some twice := (sorted.zip (sorted.drop 1)).find? (fun (a, b) => a.path == b.path) then
@@ -793,7 +796,7 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   let manifest := Json.mkObj [
     ("generated", generatedJson digest), ("generator", .str version), ("digest", .str digest),
     ("flow", .str top.name), ("flows", .arr (emitted.map (fun f => Json.str f.name)).toArray),
-    ("binding", b.words), ("bound", b.toJson), ("bindingDigest", .str b.digest), ("verdict", .str verdict),
+    ("binding", b.words), ("bound", b.toJson), ("bindingDigest", .str b.digest), ("verdict", .str verdict), ("tests", testsJson emitted top b),
     ("bodies", .arr (written.map (fun (f, n) => Json.mkObj [("path", .str (bodyPath b f n)), ("flow", .str f.name), ("node", .str n.name),
       ("directions", .arr ((b.bodyDirections top.name f.name n.name).map (fun t => Json.str t.term)).toArray)])).toArray),
     ("files", .arr (sorted.map (fun f => Json.mkObj ([("path", .str f.path), ("sha256", .str (sha256Text f.content))]

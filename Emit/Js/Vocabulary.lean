@@ -50,6 +50,7 @@ def vocabulary : Vocabulary :=
       else if nodeModules.contains p then
         some s!"{p} is a module of Node's own, which would hide a package of that name. Name another with package"
       else none,
-    packageFor := kebab }
+    packageFor := kebab,
+    testing := { image := "node:22.24.0-slim", tests := ["node", "--test"], examples := ["node", "test/examples.js"], fixtures := "test/fixtures" } }
 
 end Emit.Js

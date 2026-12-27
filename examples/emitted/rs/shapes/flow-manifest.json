@@ -1,4 +1,5 @@
 {"verdict": "open",
+ "tests": {"tests": ["cargo", "test", "--quiet"], "image": "rust:1.100.1-slim"},
  "provided":
  [{"interface": "regex.matches",
    "held": "tests/provided.rs: its type",

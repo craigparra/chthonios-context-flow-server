@@ -129,7 +129,8 @@ def run : IO Unit := do
     { language := "x", once := fun _ => false, package := fun _ _ _ _ _ => pure files }
   let listing : List (String × Bool) → Emit.File := fun entries =>
     ⟨"flow-manifest.json", (Json.mkObj [("files", .arr (entries.map (fun (p, o) =>
-      Json.mkObj ([("path", .str p)] ++ (if o then [("once", .bool true)] else [])))).toArray)]).pretty, false⟩
+      Json.mkObj ([("path", .str p)] ++ (if o then [("once", .bool true)] else [])))).toArray),
+      ("tests", Emit.testsJson echo (echo.headD { name := "x", start := "x", nodes := [], edges := [] }) bound)]).pretty, false⟩
   let a : Emit.File := ⟨"a.txt", "a", false⟩
   let body : Emit.File := ⟨"b/body.txt", "b", true⟩
   let held := fun (files : List Emit.File) => Emit.packageWith (fake files) file echo "echo-text" bound "sound"
@@ -137,6 +138,8 @@ def run : IO Unit := do
     ((held [a, body, listing [("a.txt", false), ("b/body.txt", true)]]).isOk)
   expectError "a binding of another flow is refused before its language is asked"
     (Emit.packageWith (fake []) file echo "echo-words" bound "sound") ["echo-python", "echo-text", "echo-words"]
+  expectError "a package whose manifest doesn't say how it is tested is refused"
+    (held [a, ⟨"flow-manifest.json", (Json.mkObj [("files", .arr #[Json.mkObj [("path", .str "a.txt")]])]).pretty, false⟩]) ["flow-manifest.json", "tested"]
   expectError "a package with no manifest is refused" (held [a, body]) ["flow-manifest.json"]
   expectError "and one whose manifest leaves a file out" (held [a, body, listing [("a.txt", false)]]) ["flow-manifest.json", "b/body.txt"]
   expectError "and one whose manifest lists a file it doesn't have"
