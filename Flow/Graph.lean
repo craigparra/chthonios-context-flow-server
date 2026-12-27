@@ -54,6 +54,9 @@ structure Edge where
   otherwise : Option String
   /-- `guard` as it was written, for reports. -/
   guardText : String := ""
+  /-- `bind` and `each` as they were written, for a player. -/
+  bindText : String := ""
+  eachText : String := ""
   deriving Repr
 
 structure Flow where
@@ -180,7 +183,8 @@ def loadEdge (provided : List Provided) (j : Json) : Except String Edge := do
         | .error _ => throw "field bound: expected a whole number, zero or more"
     let otherwise := (← optStr j "otherwise").map String.toLower
     pure { name, src, dst, onCase, guard, bind, each, via, bound, otherwise,
-           guardText := (← optStr j "guard").getD "" : Edge }
+           guardText := (← optStr j "guard").getD "",
+           bindText := (← optStr j "bind").getD "", eachText := (← optStr j "each").getD "" : Edge }
   ).mapError (fun e => s!"edge {name}, {e}")
 
 def loadFlow (j : Json) : Except String Flow := do

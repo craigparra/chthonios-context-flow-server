@@ -43,9 +43,4 @@ def nodeExprs (f : Flow) (n : Node) : List Expr :=
   (if n.kind == .function then n.transform.toList else if n.kind == .effect || n.kind == .relation then n.ensures.toList else [])
   ++ (f.edges.filter (·.src == n.name)).flatMap (fun e => e.guard.toList ++ [e.bind] ++ e.each.toList)
 
-/-- The flow and every flow it runs, in the file's order. -/
-def flowsFor (flows : List Flow) (f : Flow) : List Flow :=
-  let names := closure (flowRefs flows) flows.length [f.name]
-  flows.filter (fun g => names.contains g.name)
-
 end Emit

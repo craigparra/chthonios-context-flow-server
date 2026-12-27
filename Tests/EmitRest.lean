@@ -469,7 +469,7 @@ def runNothingRefused : IO Unit := do
         for f in flows do
           -- A flow with faults in its structure isn't one the generator is given.
           if !(Flow.faultsOf flows f).isEmpty then continue
-          if (Emit.flowsFor flows f).any (fun g => !(Flow.faultsOf flows g).isEmpty) then continue
+          if (Flow.flowsFor flows f).any (fun g => !(Flow.faultsOf flows g).isEmpty) then continue
           match Emit.package file flows f.name { package := "p" } "sound" with
           | .ok _ => emitted := emitted + 1
           | .error e => if !nameAlone e then refused := refused ++ [s!"{entry.path}, {f.name}: {e}"]

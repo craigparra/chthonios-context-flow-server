@@ -9,6 +9,7 @@ def usage : String :=
        flow goal <file.json> <flow> <obligation>
        flow prove <file.json> <flow> <obligation> <tactics.lean>
        flow run <file.json> <flow> <input.json> [--answers <answers.json>]
+       flow outline <file.json> <flow>
        flow step <file.json> <flow> <node> <input.json> [--answers <answers.json>]
        flow judge <file.json> <flow> <node> <input.json> <output.json> [--answers <answers.json>]
        flow emit <file.json> <flow> [--binding <binding.json>] [--proofs <proofs.json>] [--allow-open] [--out <dir>]
@@ -54,6 +55,11 @@ def answer (r : Except String Lean.Json) : IO UInt32 := do
   | .ok j =>
     IO.println j.pretty
     return 0
+
+def outlineCommand (file flow : String) : IO UInt32 := do
+  let json ← readJson file
+  let flows ← readFlows file
+  answer (do outlineRequest (← flows) (Emit.digestOf (← json)) flow)
 
 def stepCommand (file flow node inputFile : String) (answersFile : Option String) : IO UInt32 := do
   let flows ← readFlows file
@@ -173,7 +179,7 @@ unsafe def emitCommand (args : List String) : IO UInt32 := do
       | .error e, _ => fail e
       | _, none => fail s!"no flow {flow}"
       | .ok b, some top =>
-        let wanted := (Emit.flowsFor flows top).map (·.name)
+        let wanted := (flowsFor flows top).map (·.name)
         let checks ← match ← library with
           | .error e => return ← fail e
           | .ok env => do pure (← Prove.settle env flows (flows.map (fun f => checkFlow flows f 3 searchCap)) stored {}).1
@@ -253,6 +259,7 @@ unsafe def main (args : List String) : IO UInt32 := do
     | .ok json => IO.println (Emit.digestOf json); return 0
   | ["run", file, flow, input] => runCommand file flow input none
   | ["run", file, flow, input, "--answers", answers] => runCommand file flow input (some answers)
+  | ["outline", file, flow] => outlineCommand file flow
   | ["step", file, flow, node, input] => stepCommand file flow node input none
   | ["step", file, flow, node, input, "--answers", answers] => stepCommand file flow node input (some answers)
   | ["judge", file, flow, node, input, output] => judgeCommand file flow node input output none

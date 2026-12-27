@@ -7,6 +7,7 @@ import Tests.Exec
 import Tests.Check
 import Tests.Review
 import Tests.Command
+import Tests.Outline
 import Tests.Goal
 import Tests.Proofs
 import Tests.Prove
@@ -46,6 +47,7 @@ unsafe def suites : List (String × IO Unit) := [
   ("Check.run", Tests.Check.run),
   ("Review.run", Tests.Review.run),
   ("Command.run", Tests.Command.run),
+  ("Outline.run", Tests.Outline.run),
   ("Goal.run", Tests.Goal.run),
   ("Prove.run", Tests.Prove.run),
   ("Ops.run", Tests.Ops.run),

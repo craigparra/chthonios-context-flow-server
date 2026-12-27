@@ -90,6 +90,11 @@ def flowRefs (flows : List Flow) (name : String) : List String :=
   | some f => refs f
   | none => []
 
+/-- The flow and every flow it runs, in the file's order. -/
+def flowsFor (flows : List Flow) (f : Flow) : List Flow :=
+  let names := closure (flowRefs flows) flows.length [f.name]
+  flows.filter (fun g => names.contains g.name)
+
 def flowRankStep (flows : List Flow) (r : List (String × Nat)) : List (String × Nat) :=
   flows.map (fun f => (f.name,
     (((refs f).filter (fun t => !(closure (flowRefs flows) flows.length [t]).contains f.name)).map
