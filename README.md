@@ -526,7 +526,8 @@ object from each parameter's name to its argument:
 ```
 
 An answer must be of the interface's types and keep its contract. Two answers for the same arguments must agree. A
-name that is both a node and an interface is refused, because its answers could be for either. Where two flows
+name that is both a node and an interface is refused, because its answers could be for either. A name such as
+`check-item/check-claim` is the node of that flow alone, and its answers count before those of a plain name. Where two flows
 declare one name with different signatures, an answer is read by each signature it fits.
 
 A run that needs an answer it wasn't given rests there and says which:
@@ -591,6 +592,60 @@ it wasn't given, nothing is judged: the command exits with 2 and prints the call
 Both commands exit with 0 when they have an answer, and with 2 when they refuse: the file has a fault, there is no
 such flow or node, or the input isn't of the node's type. `step` refuses a node that isn't a `function`, and `judge`
 refuses a handoff.
+
+## Outline a flow
+
+```bash
+docker run --rm chthonios/context-flow-server:local outline /examples/loan-approval.json loan-approval
+```
+
+This prints what a player needs to draw the flow and build its forms, as one JSON object: `graph`, the digest that
+`flow digest` prints; `flow`, its name; and `flows`, the flow and each it runs. A field with nothing to say is left out.
+
+| In a flow | Holds |
+|---|---|
+| `start` | The start node |
+| `nodes` | Each node's `name` and `kind`; the JSON Schema of its `in` and `out`; its `examples`; and its `ends`, `ensures`, the edge it `gathers` and the flow it `runs` |
+| `edges` | Each edge's `name`, `from`, `case` and `to`; its `bound`, `otherwise` and `via`; and its `guard`, `bind` and `each` as they were written |
+| `provided` | Each provided interface it may call: the schema of its parameters as `in`, of its result as `out`, and its `ensures` |
+
+Each schema is whole, with no `$ref`. It is never stricter than what `run` accepts, so an input it takes can still be
+refused.
+
+## Trace a run
+
+```bash
+docker run --rm chthonios/context-flow-server:local trace /examples/corpus-check.json corpus-check /examples/input.json
+```
+
+This runs the flow as [`run`](#run-a-flow) does, and prints what a person needs to watch it. No example is used as an
+answer, so give each with `--answers`. Theorem 7 says that the visits and where they rest are the run's.
+
+| Field | Holds |
+|---|---|
+| `graph` | The digest that `flow digest` prints |
+| `visits` | What `run` prints for each visit, and the fields below |
+| `rest` | What `run` prints |
+| `at` | The `id` of the visit the run rests at |
+| `pending` | Each answer the run waits for |
+
+| In a visit | Holds |
+|---|---|
+| `id` | Its place: `0`, `1` and so on. In the flow that visit `3` runs it is `3/0`, and in the run of element 2 of the edge that visit `3` took, `3#2/0`. A new answer elsewhere doesn't change it |
+| `parent`, `element` | The visit that started the flow it is in, and which element that flow is run for, from 0 |
+| `guards` | Each edge that leaves on the output's case, and whether its guard `holds`: `null` when the guard needs an answer |
+| `bound` | For a bounded edge, the uses `left` before this one, and whether the run went to `otherwise` |
+| `to` | The next node of the same run |
+
+| In an entry of `pending` | Holds |
+|---|---|
+| `key` | The name to give its answer under |
+| `flow`, `node`, `visits` | What waits. Two visits that ask one question are one entry |
+| `interface` | The provided interface, when that is what is asked |
+| `in`, `answer` | What it is asked, and the JSON Schema of the answer |
+| `examples` | The outputs of the node's examples that have this `in` |
+| `given` | The output you gave, when the node's `ensures` needs a call that has no answer |
+| `for` | On that call: the node whose answer waits for it |
 
 ## Emit a flow as software
 
@@ -1090,7 +1145,7 @@ curl -s "$echo_ns/FlowCheck/echo-words-check?apiVersion=flow.chthonios.org/v1" |
 curl -s "$echo_ns/FlowCheck/echo-text-check?apiVersion=flow.chthonios.org/v1" | python3 -m json.tool
 ```
 
-**It answers five verbs on a stored `Flow`,** each through the Chthonios server:
+**It answers seven verbs on a stored `Flow`,** each through the Chthonios server:
 
 ```sh
 flows=http://127.0.0.1:18080/iac/namespaces/context-flows/Flow
@@ -1101,6 +1156,8 @@ ask check-item step '{"node": "route-item", "input": {"tag": "Claim", "value": {
 ask corpus-check run '{"input": {"corpus": "handbook"}}'
 ask corpus-check judge '{"node": "summarise-check", "input": {"name": "c1-final"}, "output": {"tag": "Summary", "value": {"passed": 2, "failed": 0}}}'
 ask corpus-check emit '{"binding": "corpus-check-python"}'
+ask corpus-check outline '{}'
+ask corpus-check trace '{"input": {"corpus": "handbook"}}'
 ```
 
 | Verb | Replies |
@@ -1110,6 +1167,8 @@ ask corpus-check emit '{"binding": "corpus-check-python"}'
 | `run` | What [`flow run`](#run-a-flow) prints. `answers` in the body does what `--answers` does |
 | `judge` | What [`flow judge`](#judge-an-output) prints. `answers` in the body does what `--answers` does |
 | `emit` | What [`flow emit`](#emit-a-flow-as-software) prints without `--out`, and `record`, the name of the `FlowEmit` it kept. `binding` in the body is the name of a stored `Binding` in the flow's namespace. `allowOpen` does what `--allow-open` does |
+| `outline` | What [`flow outline`](#outline-a-flow) prints |
+| `trace` | What [`flow trace`](#trace-a-run) prints. `answers` in the body does what `--answers` does |
 
 A verb is refused with a 400 and the reason when its body doesn't fit the verb's schema, when the flow has a fault, or when
 the program refuses the request. A flow that isn't stored is a 404, and an `emit` that names a binding that isn't stored is a 400 that names it.
@@ -1218,6 +1277,10 @@ interface whose result type has no value.
 
 6. **Joining what `split` gives, gives the text back.** `Text.join_split`: `join(split(t, d), d) == t` for every text
    and every delimiter. `Text.split_ne_nil`: `split` never gives an empty list.
+
+7. **A trace is the run.** `trace_erase`: for every flow, input, world, answers and fuel, what `flow trace` works from,
+   without the fields it adds, is what `flow run` works from: the same visits and the same rest. What each guard gave,
+   the next node and what is pending are worked out from the visits, and are tested and not proved.
 
 "Checked" means that `faultsOf` finds no fault in any flow of the file, which is what `flow check` reports.
 

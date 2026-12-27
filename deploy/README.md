@@ -181,7 +181,7 @@ flow under a good proof. It stores the order, whose types are the scalars and a 
 |---|---|---|
 | `flow-events-topic` | The resource event topic | A queue. It passes writes of a `Flow`, `Node`, `Edge` or `Proof`, and of a Statement whose text refers to a `Flow` |
 | `flow-events-forward` | The queue | `POST /events` on the service |
-| `flow-verbs` | `direct:flow-verbs`, where the `Flow` kind's advice sends `check`, `step`, `run`, `judge` and `emit`, and the `Binding` kind's its `check` | `POST /verbs` on the service |
+| `flow-verbs` | `direct:flow-verbs`, where the `Flow` kind's advice sends `check`, `step`, `run`, `judge`, `emit`, `outline` and `trace`, and the `Binding` kind's its `check` | `POST /verbs` on the service |
 
 - A `FlowCheck` never passes, so the service doesn't hear its own writes.
 - Each Route removes the headers that say who called.
@@ -212,4 +212,4 @@ for r in flow-events-topic flow-events-forward flow-verbs; do
 done
 ```
 
-The five verbs then fail with a 500. Everything else about a flow still works.
+The seven verbs then fail with a 500. Everything else about a flow still works.

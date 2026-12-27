@@ -238,6 +238,23 @@ verb corpus-check run "{\"input\":$(cat examples/input.json)}" 200 '"handedOff":
 verb corpus-check run "{\"input\":$(cat examples/input.json),\"answers\":$(cat examples/answers.json)}" 200 '"handedOff":"report-failure"'
 verb corpus-check judge "{\"node\":\"summarise-check\",\"input\":$(cat examples/requests/summarise-check-in.json),\"output\":$(cat examples/requests/summarise-check-out.json)}" 200 '"ok":true'
 verb corpus-check judge '{"node":"summarise-check","input":{"name":"c1-final"},"output":{"tag":"Summary","value":{"passed":2}}}' 200 'the field failed is missing'
+verb corpus-check outline '{}' 200 '"gathers":"split"'
+verb corpus-check trace "{\"input\":$(cat examples/input.json)}" 200 '"key":"corpus-check/check-corpus"'
+# The example it offers, given back as the answer, leaves one answer pending for each element.
+python3 -I - "$work/reply.txt" > "$work/trace.json" <<'PY'
+import json, sys
+asked = json.load(open(sys.argv[1]))["pending"][0]
+print(json.dumps({"input": asked["in"], "answers": {asked["key"]: [{"in": asked["in"], "out": asked["examples"][0]}]}}))
+PY
+verb corpus-check trace "$(cat "$work/trace.json")" 200 '"rest":{"waiting":"check-completion"}'
+python3 -I - "$work/reply.txt" <<'PY' || fail "the pending answers: $(cat "$work/reply.txt")"
+import json, sys
+found = [(p["key"], p["visits"]) for p in json.load(open(sys.argv[1]))["pending"]]
+sys.exit(found != [("check-item/check-claim", ["0#0/1"]), ("check-item/check-unit", ["0#1/1"])])
+PY
+pass "trace on corpus-check: two answers pending at once"
+verb corpus-check trace '{"input":{}}' 400 'corpus is missing'
+verb corpus-check trace '{}' 400 "required property 'input' not found"
 verb check-item step '{"input":{}}' 400 "required property 'node' not found"
 verb check-item step '{"node":"check-claim","input":{"id":"claim-1"}}' 400 "isn't a function"
 verb check-item step '{"node":"route-item","input":{"tag":"Claim","value":{}}}' 400 'the field id is missing'

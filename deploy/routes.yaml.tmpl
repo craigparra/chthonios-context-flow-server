@@ -1,7 +1,7 @@
 # The flow service's Routes, a template. Render it with deploy/render.sh and an env file.
 #
 # flow-events-topic takes the resource event topic, keeps the writes that can change a flow, and puts them on a queue.
-# flow-events-forward sends the queue to the service. flow-verbs answers the Flow kind's check, step, run, judge and emit,
+# flow-events-forward sends the queue to the service. flow-verbs answers the Flow kind's verbs, check to trace,
 # and the Binding kind's check, whose advice sends them to direct:flow-verbs. No Route passes a write of a Binding, a
 # Profile or a Direction to the service: such a write starts no work.
 #
@@ -86,7 +86,7 @@ spec:
   definition:
     - route:
         id: flow-verbs
-        description: flow - the Flow kind's check, step, run, judge and emit, and the Binding kind's check, from their advice to
+        description: flow - the Flow kind's check, step, run, judge, emit, outline and trace, and the Binding kind's check, from their advice to
           the flow service, which reads x-chth-iac-event-kind and x-chth-iac-event-verb and replies with JSON
         from:
           uri: "direct:flow-verbs"
