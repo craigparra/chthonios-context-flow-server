@@ -16,9 +16,12 @@ structure TypeNames where
   records : List (Fields × String)
   cases : List ((String × Ty) × String)
   unions : List (Fields × String)
+  /-- Whether a record also lists its fields in the order they were declared, as `x-order`. A JSON object keeps none. -/
+  ordered : Bool := false
 
-/-- No names: every schema is written where it is used, with no `$ref`. -/
-def inPlace : TypeNames := { records := [], cases := [], unions := [] }
+/-- No names: every schema is written where it is used, with no `$ref`, and a form can show a record's fields in
+their order. -/
+def inPlace : TypeNames := { records := [], cases := [], unions := [], ordered := true }
 
 def jsObj (kvs : List (String × Json)) : Json := Json.mkObj kvs
 def jsStrs (xs : List String) : Json := .arr (xs.map Json.str).toArray
@@ -57,8 +60,9 @@ partial def caseSchema (nm : TypeNames) (c : String) (ct : Ty) : Json :=
 
 /-- The schema of a record, in full. -/
 partial def recordSchema (nm : TypeNames) (fs : Fields) : Json :=
-  ofType "object" [("properties", jsObj (fs.toList.map (fun (f, ft) => (f, tySchema nm ft)))),
-                  ("required", jsStrs ((fs.toList.filter (fun (_, ft) => ft.optOf?.isNone)).map (·.1)))]
+  ofType "object" ([("properties", jsObj (fs.toList.map (fun (f, ft) => (f, tySchema nm ft)))),
+                   ("required", jsStrs ((fs.toList.filter (fun (_, ft) => ft.optOf?.isNone)).map (·.1)))]
+    ++ (if nm.ordered then [("x-order", jsStrs (fs.toList.map (·.1)))] else []))
 
 /-- The schema of a type as it is used: a record, a case and a union by the name `types.py` gives it. -/
 partial def tySchema (nm : TypeNames) (t : Ty) : Json :=

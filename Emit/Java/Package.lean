@@ -607,7 +607,7 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   if let some a := api then
     let names := apiNames b nm a
     let resources := "src/main/resources"
-    let document := (openApi ⟨nm.records, nm.cases, nm.unions⟩ flows a s!"0.0.0+{(digest.take 12).toString}").setObjVal! "x-generated" (generatedJson digest)
+    let document := (openApi { records := nm.records, cases := nm.cases, unions := nm.unions } flows a s!"0.0.0+{(digest.take 12).toString}").setObjVal! "x-generated" (generatedJson digest)
     let controller ← controllerClass b nm a names
     let configuration := configurationClass b nm flows a names
     let taken := nm.used ++ testNames.map (·.2) ++ ["CliTest"]

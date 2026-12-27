@@ -71,6 +71,15 @@ def alike : String := "{\"flows\": [
     {\"name\": \"meet\", \"kind\": \"function\", \"gathers\": \"fan\", \"in\": \"{ from: { xs: List Int }, results: List (| Seen { n: Int })? }\", \"out\": \"| Done\", \"ends\": [\"Done\"], \"transform\": \"if any(in.results, r => r == none) then Wait else Done\"}],
    \"edges\": [{\"name\": \"fan\", \"from\": \"split\", \"case\": \"Many\", \"to\": \"meet\", \"each\": \"out.xs\", \"via\": \"one\", \"bind\": \"{ n: my.twice(it) }\"}]}]}"
 
+/-- Two elements whose answers wait for one call, and a gathering node that needs it too. -/
+def shared : String := "{\"flows\": [
+  {\"name\": \"child\", \"start\": \"ask\", \"types\": \"provided my.twice(n: Int): Int\", \"nodes\": [
+    {\"name\": \"ask\", \"kind\": \"effect\", \"in\": \"{ n: Int, k: Int }\", \"out\": \"| Said { m: Int } | No\", \"ends\": [\"Said\", \"No\"], \"ensures\": \"match out { Said s => s.m == my.twice(in.k) No => true }\"}], \"edges\": []},
+  {\"name\": \"all\", \"start\": \"split\", \"types\": \"provided my.twice(n: Int): Int\", \"nodes\": [
+    {\"name\": \"split\", \"kind\": \"function\", \"in\": \"{ xs: List Int }\", \"out\": \"| Many { xs: List Int }\", \"transform\": \"Many { xs: in.xs }\"},
+    {\"name\": \"meet\", \"kind\": \"function\", \"gathers\": \"fan\", \"in\": \"{ from: { xs: List Int }, results: List (| Said { m: Int } | No)? }\", \"out\": \"| Done { m: Int }\", \"ends\": [\"Done\"], \"transform\": \"Done { m: my.twice(1) }\"}],
+   \"edges\": [{\"name\": \"fan\", \"from\": \"split\", \"case\": \"Many\", \"to\": \"meet\", \"each\": \"out.xs\", \"via\": \"child\", \"bind\": \"{ n: it, k: 1 }\"}]}]}"
+
 def loanAt (amount : String) : String :=
   "{\"age\":34,\"defaults\":0,\"income\":\"6200.00\",\"expenses\":\"2400.00\",\"commitments\":\"650.00\",\"amount\":\"" ++ amount ++ "\",\"repayment\":\"510.00\"}"
 
@@ -126,9 +135,19 @@ def runReport : IO Unit := do
   expectEq "an answer whose ensures needs a call waits, after the call" (waits waiting) [("\"my.twice\"", "[\"0\"]"), ("\"in-ensures/ask\"", "[\"0\"]")]
   expectEq "the call says what it is for, and the node what it was given"
     (((pendingOf waiting)[0]?.map (at_ · ["for"])), ((pendingOf waiting)[1]?.map (at_ · ["given"])))
-    (some "\"in-ensures/ask\"", some "{\"tag\":\"Said\",\"value\":{\"m\":6}}")
+    (some "[\"in-ensures/ask\"]", some "{\"tag\":\"Said\",\"value\":{\"m\":6}}")
   let done := ask calls "in-ensures" "{\"n\":3}" (some ("{" ++ said 6 ++ "," ++ t3 ++ "}"))
   expectEq "with the call answered it ends" (waits done, at_ (got done) ["rest", "ended"]) ([], "\"ask\"")
+  let saidTo := fun (n : Nat) => "{\"in\":{\"n\":" ++ toString n ++ ",\"k\":1},\"out\":{\"tag\":\"Said\",\"value\":{\"m\":2}}}"
+  let one := ask (loadText shared) "all" "{\"xs\":[7,8]}" (some ("{\"child/ask\":[" ++ saidTo 7 ++ "," ++ saidTo 8 ++ "]}"))
+  expectEq "one call is pending once, for each answer that waits for it and the node it stopped" (waits one)
+    [("\"my.twice\"", "[\"0#0/0\",\"0#1/0\",\"1\"]"), ("\"child/ask\"", "[\"0#0/0\"]"), ("\"child/ask\"", "[\"0#1/0\"]")]
+  expectEq "it says which nodes it is for, each once" ((pendingOf one)[0]?.map (at_ · ["for"])) (some "[\"child/ask\"]")
+  let no := "{\"in\":{\"n\":7,\"k\":1},\"out\":{\"tag\":\"No\"}}"
+  for (name, answers) in [("under a plain name", "{\"ask\":[" ++ no ++ "],\"child/ask\":[" ++ saidTo 7 ++ "]}"), ("later under the same", "{\"child/ask\":[" ++ saidTo 7 ++ "," ++ no ++ "]}")] do
+    let r := ask (loadText shared) "child" "{\"n\":7,\"k\":1}" (some answers)
+    expectEq s!"an answer that waits isn't replaced by another {name}" (waits r, at_ (got r) ["rest", "unanswered"])
+      ([("\"my.twice\"", "[\"0\"]"), ("\"child/ask\"", "[\"0\"]")], "\"ask\"")
   let elsewhere := ask calls "in-ensures" "{\"n\":4}" (some ("{" ++ said 6 ++ "}"))
   expectEq "an answer that waits, for a question this run doesn't ask, is passed over" (waits elsewhere) [("\"in-ensures/ask\"", "[\"0\"]")]
   let stuck := ask (loadText alike) "all" "{\"xs\":[5,6]}" (some "{\"my.twice\":[{\"in\":{\"n\":5},\"out\":10}]}")

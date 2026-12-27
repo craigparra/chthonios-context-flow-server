@@ -23,7 +23,7 @@ def apiNames : List String :=
    "annotations", "json", "resources", "Annotated", "Any", "Depends", "FastAPI", "Request", "Response", "RequestValidationError",
    "ValidationError", "api_models", "codec", "app", "ContractBroken", "Ended", "HandedOff", "Rest", "Waiting", "models"]
 
-instance : Coe Named TypeNames := ⟨fun nm => ⟨nm.records, nm.cases, nm.unions⟩⟩
+instance : Coe Named TypeNames := ⟨fun nm => { records := nm.records, cases := nm.cases, unions := nm.unions }⟩
 
 /-- The binding's API, each operation with its route's function in `api.py`. -/
 def checkApi (b : Binding) (flows emitted : List Flow) : Except String (Option Api) :=

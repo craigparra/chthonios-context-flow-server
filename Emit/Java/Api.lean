@@ -24,7 +24,7 @@ def springBootVersion : String := "3.5.16"
 /-- What every route does, whatever its flow: a class of the package's `api`, held as its source. -/
 def servingSource : String := include_str "api/Serving.java"
 
-instance : Coe Named TypeNames := ⟨fun nm => ⟨nm.records, nm.cases, nm.unions⟩⟩
+instance : Coe Named TypeNames := ⟨fun nm => { records := nm.records, cases := nm.cases, unions := nm.unions }⟩
 
 /-- The names the controller has already, which a route's method can't take. -/
 def apiMembers : List String := objectMethods ++ ["openapi", "described"]

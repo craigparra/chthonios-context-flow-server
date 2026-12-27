@@ -57,13 +57,17 @@ def readCall (d : Provided) (pair : Json) : Except String (List Value × Value) 
 
 /-- The nodes an answers file's name is for: each called that, or the one of the flow it names, as `<flow>/<node>`. -/
 def nodesNamed (flows : List Flow) (key : String) : Except String (List (Flow × Node)) :=
-  match key.splitOn "/" with
-  | flow :: node@(_ :: _) => do
-    let node := ("/".intercalate node).toLower
-    let f ← (findFlow flows flow.toLower).elim (throw s!"the answers for {key}: no flow is called {flow}") pure
-    let n ← (f.node? node).elim (throw s!"the answers for {key}: no node is called {node} in the flow {f.name}") pure
-    pure [(f, n)]
-  | _ => pure (flows.filterMap (fun f => (f.node? key.toLower).map (fun n => (f, n))))
+  let plain := flows.filterMap (fun f => (f.node? key.toLower).map (fun n => (f, n)))
+  let parts := key.splitOn "/"
+  if !plain.isEmpty || parts.length < 2 then pure plain
+  else
+    -- A flow's name, or a node's, may hold a slash too, so each place to split it is tried.
+    let splits := (List.range (parts.length - 1)).map (fun i => ("/".intercalate (parts.take (i + 1)), "/".intercalate (parts.drop (i + 1))))
+    let homes := splits.filterMap (fun (flow, node) => (findFlow flows flow.toLower).map (fun f => (f, node.toLower)))
+    match homes.findSome? (fun (f, node) => (f.node? node).map (fun n => (f, n))), homes with
+    | some home, _ => pure [home]
+    | none, (f, node) :: _ => throw s!"the answers for {key}: no node is called {node} in the flow {f.name}"
+    | none, [] => throw s!"the answers for {key}: no flow is called {parts.headD key}"
 
 /-- Answers from a file: an object from a name to a list of `in` and `out` pairs. The name is a node's, or a
 provided interface's, whose `in` is an object from each parameter's name to its argument. A node's name may say its
@@ -71,7 +75,8 @@ flow, as `<flow>/<node>`, and such an answer counts before one that doesn't. Eve
 a node or an interface that exists, be of its types, and keep the node's `ensures` or the interface's contract. Two
 answers of an interface for the same arguments must agree. A mistake is refused, not passed over.
 
-An answer whose node's `ensures` needs a call that has no answer is no mistake. It is given apart, and answers nothing. -/
+An answer whose node's `ensures` needs a call that has no answer is no mistake. It is given apart, and until
+then its question has no answer: a later one doesn't take its place. -/
 def readAnswersSo (flows : List Flow) (j : Json) : Except String (Given × List Lacking) := do
   let entries ← match j with
     | .obj kvs => pure kvs.toList
@@ -105,8 +110,9 @@ def readAnswersSo (flows : List Flow) (j : Json) : Except String (Given × List 
         calls := calls ++ oks
         i := i + 1
   let wd := World.ofTable calls
-  let mut plain : List (String × String × Value × Value) := []
-  let mut exact : List (String × String × Value × Value) := []
+  -- What each answer says, in order: its output, or nothing yet where it waits.
+  let mut plain : List (String × String × Value × Option Value) := []
+  let mut exact : List (String × String × Value × Option Value) := []
   let mut lacking : List Lacking := []
   for (key, val) in entries do
     if (callsOf key).isEmpty then
@@ -117,7 +123,7 @@ def readAnswersSo (flows : List Flow) (j : Json) : Except String (Given × List 
       for pair in ← listOf name val do
         let reads := homes.map (fun (f, n) => (readAnswer wd f.name n pair).map (fun r => (f.name, n.name, r)))
         let fits := reads.filterMap (·.toOption)
-        let oks := fits.filterMap (fun (f, n, r) => r.getLeft?.map (fun io => (f, n, io.1, io.2)))
+        let oks := fits.filterMap (fun (f, n, r) => r.getLeft?.map (fun io => (f, n, io.1, some io.2)))
         let waits := fits.filterMap (fun (_, _, r) => r.getRight?)
         if fits.isEmpty then
           let why := match reads.head? with
@@ -126,11 +132,13 @@ def readAnswersSo (flows : List Flow) (j : Json) : Except String (Given × List 
           throw s!"the answers for {name}, answer {i}: {why}"
         if oks.isEmpty then
           lacking := lacking ++ waits.map (fun l => { l with why := s!"the answers for {name}, answer {i}: {l.why}" })
-        if key.contains '/' then exact := exact ++ oks else plain := plain ++ oks
+        let rows := if oks.isEmpty then waits.map (fun l => (l.flow, l.node, l.input, none)) else oks
+        -- A name that is a node's as it stands says no flow.
+        if homes.any (fun (_, n) => n.name.toLower == name) then plain := plain ++ rows else exact := exact ++ rows
         i := i + 1
   let found := exact ++ plain
   pure (⟨wd, fun flow node input =>
-    found.findSome? (fun (f, n, i, o) => if f == flow && n == node && i == input then some o else none)⟩, lacking)
+    (found.find? (fun (f, n, i, _) => f == flow && n == node && i == input)).bind (·.2.2.2)⟩, lacking)
 
 /-- `readAnswersSo`, for a run: an answer that waits for a call is refused, with the call to add. -/
 def readAnswers (flows : List Flow) (j : Json) : Except String Given := do

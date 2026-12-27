@@ -183,5 +183,12 @@ def run : IO Unit := do
     expectEq "with the call answered it is an answer" (lacking.length, (g.answers "in-ensures" "ask" (Value.recordOf [("n", .int 3)])).isSome) (0, true)
   expectError "one that breaks the ensures is refused all the same" ((readAnswersSo flows (parse ("{" ++ said 7 ++ ",\"my.twice\":[" ++ t3 ++ "]}"))).map (·.2.length))
     ["ask", "answer 0", "ensures"]
+  -- Names that hold a slash
+  let slashed := fun (flow node : String) => ((Lean.Json.parse ("{\"flows\":[{\"name\":\"" ++ flow ++ "\",\"start\":\"" ++ node ++ "\",\"nodes\":[{\"name\":\"" ++ node
+    ++ "\",\"kind\":\"effect\",\"in\":\"{ n: Int }\",\"out\":\"| Yes\",\"ends\":[\"Yes\"]}],\"edges\":[]}]}")).bind loadFlows).toOption.getD []
+  for (flow, node, key) in [("f", "a/b", "a/b"), ("f", "a/b", "f/a/b"), ("p/q", "k", "p/q/k")] do
+    expectEq s!"the node {node} of the flow {flow}, called {key}"
+      (restOf (runRequest (slashed flow node) flow (parse "{\"n\":1}") (some (parse ("{\"" ++ key ++ "\":[{\"in\":{\"n\":1},\"out\":{\"tag\":\"Yes\"}}]}")))))
+      ("{\"case\":\"Yes\",\"ended\":\"" ++ node ++ "\"}")
 
 end Tests.Answers

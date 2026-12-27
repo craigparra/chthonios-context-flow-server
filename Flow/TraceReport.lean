@@ -64,26 +64,49 @@ def Asked.toJson (a : Asked) (offered : Option Value) : Json :=
       ("examples", .arr ((a.node.examples.filter (·.1 == a.input)).map (fun ex => ex.2.toJson out)).toArray)]
     ++ (offered.map (fun o => ("given", o.toJson out))).toList)
 
-/-- A call no answer was given for. `asks` is the node whose `ensures` needs it, when that is why. -/
-def callJson (flows : List Flow) (flow node interface : String) (params : Fields) (arguments : List Value) (visits : List String)
-    (asks : Option String) : Json :=
-  let res := ((findFlow flows flow).bind (fun f => f.provided.find? (fun d => d.name == interface && d.params == params))).map (·.res)
-  Json.mkObj ([("key", Json.str interface), ("interface", .str interface), ("flow", .str flow), ("node", .str node),
-      ("visits", .arr (visits.map Json.str).toArray), ("in", argumentsJson params arguments)]
-    ++ (res.map (fun t => ("answer", tySchema inPlace t))).toList ++ (asks.map (fun k => ("for", Json.str k))).toList)
+/-- A call no answer was given for, and the visits that need it. `asks` is each node whose `ensures` does. -/
+structure Call where
+  flow : String
+  node : String
+  interface : String
+  params : Fields
+  arguments : List Value
+  visits : List String
+  asks : List String
 
-/-- Every answer the run waits for: each question, after the call its answer waits for, and then the call that stopped
-the run. -/
+def Call.same (a b : Call) : Bool := a.interface == b.interface && a.params == b.params && a.arguments == b.arguments
+
+/-- Two needs of one call. -/
+def Call.join (a b : Call) : Call :=
+  { a with visits := a.visits ++ b.visits.filter (!a.visits.contains ·), asks := a.asks ++ b.asks.filter (!a.asks.contains ·) }
+
+def Call.toJson (flows : List Flow) (c : Call) : Json :=
+  let res := ((findFlow flows c.flow).bind (fun f => f.provided.find? (fun d => d.name == c.interface && d.params == c.params))).map (·.res)
+  Json.mkObj ([("key", Json.str c.interface), ("interface", .str c.interface), ("flow", .str c.flow), ("node", .str c.node),
+      ("visits", .arr (c.visits.map Json.str).toArray), ("in", argumentsJson c.params c.arguments)]
+    ++ (res.map (fun t => ("answer", tySchema inPlace t))).toList
+    ++ (if c.asks.isEmpty then [] else [("for", .arr (c.asks.map Json.str).toArray)]))
+
+/-- Every answer the run waits for, each once: a question after the call its answer waits for, and last the call that
+stopped the run, unless an answer waits for it too. -/
 def pendingIn (flows : List Flow) (t : Trace) (lacking : List Lacking) : List Json :=
-  (askedIn flows t.visits).flatMap (fun a =>
-    match lacking.find? (fun l => l.flow == a.flow && l.node == a.node.name && l.input == a.input) with
-    | some l => [callJson flows a.flow l.node l.interface l.params l.arguments a.visits (some a.key), a.toJson (some l.output)]
-    | none => [a.toJson none])
-  ++ (match t.rest with
-      | .unansweredCall node interface params arguments =>
-        let flow := ((t.visits.find? (·.id == t.at_)).map (·.visit.flow)).getD ""
-        [callJson flows flow node interface params arguments [t.at_] none]
-      | _ => [])
+  let asked := (askedIn flows t.visits).map (fun a =>
+    (a, lacking.find? (fun l => l.flow == a.flow && l.node == a.node.name && l.input == a.input)))
+  let stopped := match t.rest with
+    | .unansweredCall node interface params arguments =>
+      let flow := ((t.visits.find? (·.id == t.at_)).map (·.visit.flow)).getD ""
+      [Call.mk flow node interface params arguments [t.at_] []]
+    | _ => []
+  let needs := asked.filterMap (fun (a, l) => l.map (fun l => Call.mk a.flow l.node l.interface l.params l.arguments a.visits [a.key])) ++ stopped
+  let whole := fun (c : Call) => (needs.filter (c.same ·)).foldl Call.join c
+  let (entries, listed) := asked.foldl (fun (entries, listed) (a, l) =>
+    match l with
+    | none => (entries ++ [a.toJson none], listed)
+    | some l =>
+      let c := Call.mk a.flow l.node l.interface l.params l.arguments a.visits [a.key]
+      if listed.any c.same then (entries ++ [a.toJson (some l.output)], listed)
+      else (entries ++ [(whole c).toJson flows, a.toJson (some l.output)], listed ++ [c])) (([] : List Json), ([] : List Call))
+  entries ++ (stopped.filter (fun c => !listed.any c.same)).map (Call.toJson flows)
 
 /-- Runs the flow called `flowName` on `input`, and gives the run to watch. `graph` is the digest of the file the flows
 were read from. No example is used as an answer. -/

@@ -48,10 +48,10 @@ def checkRoutes (a : Api) : Except String Unit := do
     if o.path == "/openapi.json" then
       throw s!"the binding: the API {a.title}: the flow {o.fronted.flow.name} would have the route of the API's own description. Rename the flow"
 
-instance : Coe Named TypeNames := ⟨fun nm => ⟨nm.records, nm.cases, nm.unions.filterMap (fun (t, name) =>
+instance : Coe Named TypeNames := ⟨fun nm => { records := nm.records, cases := nm.cases, unions := nm.unions.filterMap (fun (t, name) =>
   match t with
   | .union cs => some (cs, name)
-  | _ => none)⟩⟩
+  | _ => none) }⟩
 
 /-- One operation's table: what the fixed text needs to serve it. -/
 def apiTable (emitted : List Flow) (o : ApiOp) : List String :=

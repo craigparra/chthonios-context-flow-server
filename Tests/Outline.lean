@@ -36,6 +36,8 @@ def run : IO Unit := do
   expectEq "what an edge hasn't is left out" (["bound", "otherwise", "each", "via"].map (at_ within [·])) (List.replicate 4 "absent")
   let assess := named f "nodes" "assess"
   check "an input's schema" (has (at_ assess ["in", "properties", "age"]) "integer")
+  expectEq "the order its fields were declared in, for a form" (at_ assess ["in", "x-order"])
+    "[\"age\",\"defaults\",\"income\",\"expenses\",\"commitments\",\"amount\",\"repayment\"]"
   check "an output's" (has (at_ assess ["out", "oneOf"]) "\"const\":\"Declined\"")
   expectEq "the kind, and the cases that end the run" (at_ assess ["kind"], at_ assess ["ends"]) ("\"function\"", "[\"Declined\"]")
   let officer := named f "nodes" "credit-officer"

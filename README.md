@@ -610,7 +610,8 @@ This prints what a player needs to draw the flow and build its forms, as one JSO
 | `provided` | Each provided interface it may call: the schema of its parameters as `in`, of its result as `out`, and its `ensures` |
 
 Each schema is whole, with no `$ref`. It is never stricter than what `run` accepts, so an input it takes can still be
-refused.
+refused. A `format` is a hint and not a test: the language's time `13:05:00` has no offset, which JSON Schema's `time`
+asks for. A record's `x-order` lists its fields in the order they were declared.
 
 ## Trace a run
 
@@ -645,7 +646,7 @@ answer, so give each with `--answers`. Theorem 7 says that the visits and where 
 | `in`, `answer` | What it is asked, and the JSON Schema of the answer |
 | `examples` | The outputs of the node's examples that have this `in` |
 | `given` | The output you gave, when the node's `ensures` needs a call that has no answer |
-| `for` | On that call: the node whose answer waits for it |
+| `for` | On that call: each node whose answer waits for it |
 
 ## Emit a flow as software
 
