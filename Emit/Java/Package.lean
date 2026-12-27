@@ -1,6 +1,7 @@
 import Emit.Java.Provided
 import Emit.Java.Cli
 import Emit.Java.Api
+import Emit.Java.Judge
 import Emit.Fixtures
 import Emit.Digest
 import Emit.Binding
@@ -450,7 +451,7 @@ def exportsTestClass (tests : List (String × String)) (exports : List Exported)
 
 /-- `pom.xml`: the package as a Maven project. The library has no dependency, and JUnit is there for the tests alone.
 A command brings picocli. An API brings Spring Boot's parent, which then gives JUnit its version too. Nothing else changes. -/
-def pom (digest : String) (b : Binding) (top : Flow) (cli : Bool := false) (api : Bool := false) : String :=
+def pom (digest : String) (b : Binding) (top : Flow) (cli : Bool := false) (api : Bool := false) (judged : Bool := false) : String :=
   let segments := b.package.splitOn "."
   let group := ".".intercalate segments.dropLast
   let artifact := segments.getLast?.getD b.package
@@ -472,7 +473,8 @@ def pom (digest : String) (b : Binding) (top : Flow) (cli : Bool := false) (api 
     "  <properties>",
     "    <maven.compiler.release>21</maven.compiler.release>",
     "    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>",
-    "    <project.build.outputTimestamp>1970-01-01T00:00:00Z</project.build.outputTimestamp>",
+    "    <project.build.outputTimestamp>1970-01-01T00:00:00Z</project.build.outputTimestamp>"]
+    ++ (if judged then [s!"    <exec.mainClass>{examplesMain b.package}</exec.mainClass>"] else []) ++ [
     "  </properties>",
     "",
     "  <dependencies>"] ++ (if cli then cliDependency else []) ++ (if api then apiDependency else []) ++ [
@@ -529,6 +531,7 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   -- The interfaces: a layer over the library, which changes no file of it.
   let commands ← checkCommands b flows emitted
   let api ← checkApi b flows emitted
+  let judged := (← judgedNodes emitted top b).map (fun (f, n, _, _) => (f, n))
   let main := s!"src/main/java/{packagePath b.package}"
   let test := s!"src/test/java/{packagePath b.package}"
   let fixtures := "src/test/resources/fixtures"
@@ -536,7 +539,7 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   let javaTest := fun (text : List String) => javaFile digest b.package "" text (testImports ("\n".intercalate text))
   let testNames := (emitted.map (·.name)).zip (apart (emitted.map (fun f => flowClass nm f ++ "Test")) nm.used)
   let mut files : List File := [
-    { path := "pom.xml", content := pom digest b top (!commands.isEmpty) api.isSome },
+    { path := "pom.xml", content := pom digest b top (!commands.isEmpty) api.isSome (!judged.isEmpty) },
     { path := s!"{main}/Codec.java", content := java "" codec },
     { path := s!"{test}/Fixtures.java", content := ownSource digest b.package fixturesSource },
     { path := s!"{test}/ReadsTest.java", content := ownSource digest b.package readsTestSource },
@@ -633,6 +636,23 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     files := files ++ [{ path := s!"{fixtures}/scalars.json", content := jsonFile digest (scalarFixtures nm.scalars) },
       { path := s!"{test}/ScalarsTest.java", content := ownSource digest b.package scalarsTestSource }]
   files := files ++ [{ path := s!"{fixtures}/reads.json", content := jsonFile digest (readFixtures emitted) }]
+  -- What each judged body must do, for a judge, and what the judge runs.
+  files := files ++ (← examplesFiles digest emitted top b).map (fun x => ({ path := x.path, content := x.content } : File))
+  if !judged.isEmpty then
+    let breaks := (b.profile.mutation.bind (fun m => b.vocabulary.testing.mutation.lookup m.term)).isSome
+    let rows ← judged.mapM (fun (f, n) => do
+      pure (f.name, n.name, bodyPath b nm f n, s!"{bodyPackage b nm f}.{bodyClass nm f n}.{nodeFn f n}",
+        ← wireFor nm n.inTy, ← wireFor nm (.union n.outW)))
+    let check := examplesCheckClass b.package rows breaks
+    files := files ++ [
+      { path := s!"{test}/judge/ExamplesCheck.java", content := javaFile digest b.package ".judge" check
+          (["java.util.List"] ++ (if (wordsIn ("\n".intercalate check)).contains "Codec" then [s!"{b.package}.Codec"] else [])) },
+      { path := s!"{test}/judge/Examples.java", content := ownSource digest b.package examplesSource },
+      { path := s!"{test}/judge/ExamplesTest.java", content := ownSource digest b.package examplesTestSource }]
+    if breaks then
+      files := files ++ [
+        { path := s!"{test}/judge/Mutation.java", content := ownSource digest b.package mutationSource },
+        { path := s!"{test}/judge/MutationTest.java", content := ownSource digest b.package mutationTestSource }]
   -- What whoever writes the rest is told: each node with no transform and each interface with no default, with its
   -- directions. It is prose for a reader, and decides no byte of the code.
   let toldJson := fun (ts : List Term) => Json.arr (ts.map (fun t =>

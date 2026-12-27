@@ -33,13 +33,14 @@ def run : IO Unit := do
   let v := Emit.Java.vocabulary
   expectEq "Java's rows are the determined directions of flow-bind-java, each with its slot"
     (v.rows.map (fun r => (r.term, r.slot, r.interface)))
-    [("flow-bind-java:earlier-instant", "provides", some "zone.to_instant"), ("flow-bind-java:java-21", "language", none),
+    [("flow-bind-java:compiler-tree-mutation", "mutation", none),
+     ("flow-bind-java:earlier-instant", "provides", some "zone.to_instant"), ("flow-bind-java:java-21", "language", none),
      ("flow-bind-java:java-conventions", "naming", none), ("flow-bind-java:junit-5", "tests", none),
      ("flow-bind-java:later-instant", "provides", some "zone.to_instant"), ("flow-bind-java:maven", "layout", none),
      ("flow-bind-java:picocli", "command", none), ("flow-bind-java:spring-boot", "api", none),
      ("flow-bind-java:standard-library", "provides", none)]
   expectEq "it is the vocabulary a binding finds by its language"
-    ((Emit.vocabularyOf "flow-bind-java:java-21").map (fun v => (v.group, v.word, v.rows.length))) (some ("flow-bind-java", "java", 9))
+    ((Emit.vocabularyOf "flow-bind-java:java-21").map (fun v => (v.group, v.word, v.rows.length))) (some ("flow-bind-java", "java", 10))
   let b := (read binding).toOption
   expectEq "a profile that names no naming, layout or tests takes Java's standard ones"
     (b.map (fun b => (b.profile.naming.term, b.profile.layout.term, b.profile.tests.term)))
