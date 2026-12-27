@@ -448,7 +448,8 @@ The examples program gives each example's `in` to the body through the codec, an
 `out` as the text the codec writes. A decimal keeps its zeros, so `1.5` isn't `1.50`. Any JSON has its names in
 order and each number in one form. An optional that is absent is `null`, and so is `Ok(None)`. A body that gives a
 fault or panics fails that example, and the rest still run. The last line of standard output is
-`{"passed": 8, "of": 8, "failed": []}`, and the exit code is 0 only when none failed. What a hidden example asks for
+`{"passed": 8, "of": 8, "failed": [], "contract": [], "notes": []}`, and the exit code is 0 only when `failed` and
+`contract` are empty. What a hidden example asks for
 is never printed.
 
 The mutation program copies the package to a temporary folder, without `target`, and builds the copy there. It

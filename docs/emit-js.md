@@ -442,7 +442,7 @@ docker run --rm -v "$PWD/examples/emitted/js/corpus-check":/package:ro -w /packa
 ```
 
 The checked-in corpus check holds a body nobody has written, so this prints
-`{"passed":0,"of":8,"failed":[…]}` and exits with 1. `examples/bodies/js/check-claim.js` is a body that passes all
+`{"passed":0,"of":8,"failed":[…],"contract":[],"notes":[…]}` and exits with 1. `examples/bodies/js/check-claim.js` is a body that passes all
 eight. `tools/test_judged_js.mjs` puts it into a copy and runs both commands.
 
 - **The scripts are under `scripts/`, not `test/`.** `node --test` runs every `.js` file under a folder named `test`,
