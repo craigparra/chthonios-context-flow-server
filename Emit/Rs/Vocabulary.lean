@@ -91,7 +91,7 @@ def vocabulary : Vocabulary :=
         some s!"{p} is a name Rust or one of the package's crates has already. Name another with package"
       else none,
     packageFor,
-    testing := { image := "rust:1.100.1-slim", tests := ["cargo", "test", "--quiet"],
+    testing := { image := "rust:1.100.1-slim", install := ["cargo", "fetch", "--quiet"], tests := ["cargo", "test", "--quiet"],
                  examples := ["cargo", "test", "--quiet", "--test", "examples"], fixtures := "tests/fixtures" } }
 
 end Emit.Rs

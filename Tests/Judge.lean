@@ -53,6 +53,11 @@ def run : IO Unit := do
       check s!"{lang}: with no examples there is no examples command, no mutation and no survivors"
         ((tests.getObjVal? "examples").toOption.isNone && (tests.getObjVal? "mutation").toOption.isNone && (tests.getObjVal? "survivors").toOption.isNone)
       check s!"{lang}: with no examples the package holds no examples fixture" (!files.any (fun f => (f.path.splitOn "/").contains "examples"))
+  let install := fun (path : String) => do
+    pure ((← corpus path (fun j => withoutMutation (bare j))).toOption.bind (fun files =>
+      (((manifestOf files).getObjVal? "tests").toOption.bind (fun t => (t.getObjValAs? (List String) "install").toOption))))
+  check "a language whose packages need libraries says how they are installed, apart from the tests" (← install "examples/bindings/js/corpus-check.json").isSome
+  expectEq "one whose tests need nothing more says nothing" (← install "examples/bindings/corpus-check.json") none
   -- Python, with examples
   match ← corpus "examples/bindings/corpus-check.json" (fun j => withoutMutation (judgedBy j)) with
   | .error e => check s!"the corpus check is emitted with examples ({e})" false

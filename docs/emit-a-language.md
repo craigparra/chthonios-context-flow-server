@@ -143,6 +143,36 @@ its own copy.
 A test fails with the case's name. A package with a body nobody has written still passes: those cases rest
 `unanswered`, as Lean's do.
 
+## How a body is judged
+
+A binding may name examples for a node in `judgedBy`: for this input, exactly this output. A language with a judged
+node's package carries what `chth-ctx flow judge` runs. Its vocabulary's `testing` says how, and `Emit.testsJson` puts
+that into the manifest as `tests`. `packageWith` refuses a package without it.
+
+| Field | Holds |
+| --- | --- |
+| `image` | The image with the language's tools, as `tools/lang-images.env` names it |
+| `install` | Installs what the tests need and the image lacks. A failure is an error, and says nothing of the body |
+| `tests` | Runs the generated tests: the gate. It passes on a body that isn't written |
+| `examples` | Runs each judged body on its examples. It fails on a body that isn't written |
+| `mutation` | By the mutation direction's term: breaks each judged body, and runs the examples on each break |
+| `fixtures` | The folder of the fixtures. `Emit.examplesFiles` gives `examples/<flow>/<node>.json` in it, and a package holds that file as it is |
+
+- **The examples command prints its result as its last line:** `{"passed": 8, "of": 8, "failed": []}`, with each
+  failed example as `<flow>/<node>/<name>`. It exits 0 only when none failed. The package's test command doesn't run
+  it, so that a stub passes the gate.
+- **An output is compared as the codec writes it.** Two outputs are the same when their JSON is the same text. A body
+  that gives no answer gives `null`.
+- **A body that throws, or that isn't written, fails its example.** The rest still run.
+- **What a hidden example asks for is never printed.** One whose `shown` is false is named, and no more.
+- **The mutation command prints** `{"breaks": 24, "survivors": [{"file", "line", "change"}]}` as its last line, and
+  exits 0 whether or not any survived. It works in a copy, breaks only the judged bodies' files, and gives a file's
+  path from the package's folder. A break that doesn't compile or doesn't finish is counted, and hasn't survived.
+  When the examples don't all pass on the body as it is, it exits 2.
+
+Each language's binding of the corpus check names `examples/examples/check-claim.json`, and
+`examples/bodies/<language>/` holds a body that passes it.
+
 ## Build and test
 
 Each worktree keeps its own build cache, so that two builds never share one.

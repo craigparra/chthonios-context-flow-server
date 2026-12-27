@@ -1,5 +1,14 @@
 {"verdict": "sound",
- "tests": {"tests": ["node", "--test"], "image": "node:22.24.0-slim"},
+ "tests":
+ {"tests": ["node", "--test"],
+  "install":
+  ["npm",
+   "install",
+   "--no-audit",
+   "--no-fund",
+   "--no-package-lock",
+   "--loglevel=error"],
+  "image": "node:22.24.0-slim"},
  "provided":
  [{"interface": "zone.to_instant",
    "held":

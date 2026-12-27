@@ -97,6 +97,7 @@ def testsJson (emitted : List Flow) (top : Flow) (b : Binding) : Json :=
   let allowed := judged.filterMap (fun (f, n, e, _) => e.survivors.map (fun k => (s!"{f.name}/{n.name}", Json.num k)))
   let mutation := b.profile.mutation.bind (fun m => t.mutation.lookup m.term)
   Json.mkObj ([("image", .str t.image), ("tests", .arr (t.tests.map Json.str).toArray)]
+    ++ (if t.install.isEmpty then [] else [("install", Json.arr (t.install.map Json.str).toArray)])
     ++ (if judged.isEmpty then [] else
       [("examples", Json.arr (t.examples.map Json.str).toArray)]
       ++ (if allowed.isEmpty then [] else [("survivors", Json.mkObj allowed)])

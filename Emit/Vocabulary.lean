@@ -20,6 +20,9 @@ arguments, run in the package's folder. The examples command prints, as its last
 and a mutation command `{"breaks", "survivors"}`. -/
 structure Testing where
   image : String := ""
+  /-- Installs what the package's tests need and the image lacks. Empty when they need nothing more. One that fails
+  says nothing of a body, where tests that lack a library would seem to. -/
+  install : List String := []
   /-- Runs the generated tests. -/
   tests : List String := []
   /-- Runs each node's body on its examples. -/
