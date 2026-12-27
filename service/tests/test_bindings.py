@@ -26,7 +26,8 @@ def stored(name, ns="here"):
 
 @pytest.mark.parametrize("name", NAMES)
 def test_a_stored_binding_exports_to_the_file_it_was_made_from(name):
-    assert export_binding(*stored(name)) == exported(name)
+    examples = {(None, d["metadata"]["name"]): d for d in examples_resources(exported(name), "here")}
+    assert export_binding(*stored(name), examples) == exported(name)
 
 
 def test_the_stored_binding_refers_and_holds_no_text_of_a_direction():
@@ -64,7 +65,7 @@ def test_a_direction_is_stored_in_its_vocabulary_s_namespace_with_its_words():
 def test_the_refs_are_every_direction_the_two_name_once():
     binding, profile, _ = stored("corpus-check")
     assert direction_refs(binding, profile) == [
-        ("flow-bind", "library"), ("flow-bind-py", "idempotent"), ("flow-bind-py", "no-network"), ("flow-bind-py", "pep-8"),
+        ("flow-bind", "library"), ("flow-bind-py", "ast-mutation"), ("flow-bind-py", "idempotent"), ("flow-bind-py", "no-network"), ("flow-bind-py", "pep-8"),
         ("flow-bind-py", "python-3-12"), ("flow-bind-py", "src-layout"), ("flow-bind-py", "standard-library-only"),
         ("flow-bind-py", "unittest")]
 

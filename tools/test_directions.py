@@ -97,6 +97,9 @@ class StoredBindingsTest(unittest.TestCase):
                if d["metadata"]["namespace"] not in VOCABS}
         return file, profile, binding, own
 
+    def examples(self, file):
+        return {(None, d["metadata"]["name"]): d for d in self.resources.examples_resources(file, "examples")}
+
     def test_there_is_a_binding_for_each_checked_in_package(self):
         self.assertEqual(sorted(p.stem for p in self.files), sorted(p.name for p in (ROOT / "examples" / "emitted").iterdir() if p.is_dir() and p.name not in LANGUAGES))
 
@@ -104,7 +107,7 @@ class StoredBindingsTest(unittest.TestCase):
         for path in self.files:
             file, profile, binding, own = self.stored(path)
             with self.subTest(path.stem):
-                self.assertEqual(self.resources.export_binding(binding, profile, {**self.pack, **own}), file)
+                self.assertEqual(self.resources.export_binding(binding, profile, {**self.pack, **own}, self.examples(file)), file)
 
     def test_only_shapes_has_a_direction_of_no_vocabulary(self):
         self.assertEqual({path.stem: sorted(self.stored(path)[3]) for path in self.files if self.stored(path)[3]},
@@ -120,8 +123,8 @@ class StoredBindingsTest(unittest.TestCase):
             self.skipTest("jsonschema isn't installed: run this with chthonios-context's .venv/bin/python")
         kinds, registry = test_shape.load_schemas()
         for path in self.files:
-            _, profile, binding, own = self.stored(path)
-            for doc in [profile, binding] + list(own.values()):
+            file, profile, binding, own = self.stored(path)
+            for doc in [profile, binding] + list(own.values()) + list(self.examples(file).values()):
                 with self.subTest(f"{path.stem}: {doc['kind']}"):
                     errors = [e.message[:160] for e in Draft202012Validator(kinds[doc["apiVersion"], doc["kind"]], registry=registry).iter_errors(doc)]
                     self.assertEqual(errors, [])

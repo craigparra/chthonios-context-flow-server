@@ -153,10 +153,10 @@ def run : IO Unit := do
   -- The rows, which tools/test_directions.py holds to the pack's vocabulary
   let rows ← IO.FS.readFile "examples/bindings/rows.json"
   expectEq "examples/bindings/rows.json is what the generator follows" rows (Emit.rowsJson.pretty ++ "\n")
-  expectEq "a row for each determined direction: the core's, then Python's" ((Emit.rows.map (·.term)).take 10)
-    ["flow-bind:library", "flow-bind-py:argparse", "flow-bind-py:earlier-instant", "flow-bind-py:fastapi", "flow-bind-py:later-instant", "flow-bind-py:pep-8", "flow-bind-py:python-3-12",
+  expectEq "a row for each determined direction: the core's, then Python's" ((Emit.rows.map (·.term)).take 11)
+    ["flow-bind:library", "flow-bind-py:argparse", "flow-bind-py:ast-mutation", "flow-bind-py:earlier-instant", "flow-bind-py:fastapi", "flow-bind-py:later-instant", "flow-bind-py:pep-8", "flow-bind-py:python-3-12",
      "flow-bind-py:src-layout", "flow-bind-py:standard-library", "flow-bind-py:unittest"]
-  expectEq "then each other language's, in the order of the vocabularies" ((Emit.rows.map (·.term)).drop 10)
+  expectEq "then each other language's, in the order of the vocabularies" ((Emit.rows.map (·.term)).drop 11)
     ((Emit.vocabularies.drop 1).flatMap (fun v => v.rows.map (·.term)))
   -- A language is a row
   let other := fun (language : String) (more : List (String × Json)) =>

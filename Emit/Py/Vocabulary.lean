@@ -26,6 +26,7 @@ def vocabulary : Vocabulary :=
   { language := "flow-bind-py:python-3-12", group := "flow-bind-py", word := "python",
     rows := [
       ⟨"flow-bind-py:argparse", "command", none⟩,
+      ⟨"flow-bind-py:ast-mutation", "mutation", none⟩,
       ⟨"flow-bind-py:earlier-instant", "provides", some "zone.to_instant"⟩,
       ⟨"flow-bind-py:fastapi", "api", none⟩,
       ⟨"flow-bind-py:later-instant", "provides", some "zone.to_instant"⟩,
@@ -49,6 +50,7 @@ def vocabulary : Vocabulary :=
       else none,
     packageFor := snake,
     testing := { image := "python:3.12-slim", tests := ["python", "-I", "-B", "-m", "unittest", "discover", "-s", "tests"],
-                 examples := ["python", "-I", "-B", "tests/examples.py"], fixtures := "tests/fixtures" } }
+                 examples := ["python", "-I", "-B", "tests/examples.py"],
+                 mutation := [("flow-bind-py:ast-mutation", ["python", "-I", "-B", "tests/mutation.py"])], fixtures := "tests/fixtures" } }
 
 end Emit.Py

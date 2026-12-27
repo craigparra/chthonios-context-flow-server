@@ -1,0 +1,110 @@
+{
+ "name": "check-claim-examples",
+ "flow": "check-item",
+ "node": "check-claim",
+ "cases": [
+  {
+   "name": "passed",
+   "in": {
+    "id": "claim-1"
+   },
+   "out": {
+    "tag": "Judged",
+    "value": {
+     "verdict": {
+      "tag": "Passed"
+     }
+    }
+   },
+   "shown": true
+  },
+  {
+   "name": "failed",
+   "in": {
+    "id": "claim-2"
+   },
+   "out": {
+    "tag": "Judged",
+    "value": {
+     "verdict": {
+      "tag": "Failed"
+     }
+    }
+   },
+   "shown": true
+  },
+  {
+   "name": "unsure",
+   "in": {
+    "id": "claim-6"
+   },
+   "out": {
+    "tag": "Judged",
+    "value": {
+     "verdict": {
+      "tag": "Unsure"
+     }
+    }
+   }
+  },
+  {
+   "name": "empty-id",
+   "in": {
+    "id": ""
+   },
+   "out": {
+    "tag": "Failed",
+    "value": {
+     "reason": "no claim id"
+    }
+   }
+  },
+  {
+   "name": "not-a-claim",
+   "in": {
+    "id": "unit-7"
+   },
+   "out": {
+    "tag": "Failed",
+    "value": {
+     "reason": "not a claim: unit-7"
+    }
+   }
+  },
+  {
+   "name": "no-number",
+   "in": {
+    "id": "claim-x"
+   },
+   "out": null
+  },
+  {
+   "name": "long-number",
+   "in": {
+    "id": "claim-1000000000000000000001"
+   },
+   "out": {
+    "tag": "Judged",
+    "value": {
+     "verdict": {
+      "tag": "Failed"
+     }
+    }
+   }
+  },
+  {
+   "name": "leading-zero",
+   "in": {
+    "id": "claim-04"
+   },
+   "out": {
+    "tag": "Judged",
+    "value": {
+     "verdict": {
+      "tag": "Passed"
+     }
+    }
+   }
+  }
+ ]
+}

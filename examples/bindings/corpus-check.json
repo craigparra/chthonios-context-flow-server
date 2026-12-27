@@ -39,6 +39,13 @@
    "label": "unittest",
    "comment": "The tests are written for the standard library's unittest and are found by its discovery. Nothing is installed to run them."
   },
+  "mutation": {
+   "term": "flow-bind-py:ast-mutation",
+   "slot": "mutation",
+   "mode": "determined",
+   "label": "ast mutation",
+   "comment": "Each body that has examples is broken in small ways with Python's own ast module, one change at a time: a comparison turned round, and swapped with or, a constant changed, a condition made its opposite, a return emptied. The examples run on each break in a copy of the package, and a break they all still pass is reported as a survivor. Nothing is installed to do it."
+  },
   "bodies": [
    {
     "term": "flow-bind-py:standard-library-only",
@@ -68,5 +75,117 @@
     "comment": "The body opens no network connection of any kind and looks up no host name. Whatever it needs from outside arrives in its input."
    }
   ]
+ },
+ "judgedBy": {
+  "check-item/check-claim": {
+   "name": "check-claim-examples",
+   "flow": "check-item",
+   "node": "check-claim",
+   "cases": [
+    {
+     "name": "passed",
+     "in": {
+      "id": "claim-1"
+     },
+     "out": {
+      "tag": "Judged",
+      "value": {
+       "verdict": {
+        "tag": "Passed"
+       }
+      }
+     },
+     "shown": true
+    },
+    {
+     "name": "failed",
+     "in": {
+      "id": "claim-2"
+     },
+     "out": {
+      "tag": "Judged",
+      "value": {
+       "verdict": {
+        "tag": "Failed"
+       }
+      }
+     },
+     "shown": true
+    },
+    {
+     "name": "unsure",
+     "in": {
+      "id": "claim-6"
+     },
+     "out": {
+      "tag": "Judged",
+      "value": {
+       "verdict": {
+        "tag": "Unsure"
+       }
+      }
+     }
+    },
+    {
+     "name": "empty-id",
+     "in": {
+      "id": ""
+     },
+     "out": {
+      "tag": "Failed",
+      "value": {
+       "reason": "no claim id"
+      }
+     }
+    },
+    {
+     "name": "not-a-claim",
+     "in": {
+      "id": "unit-7"
+     },
+     "out": {
+      "tag": "Failed",
+      "value": {
+       "reason": "not a claim: unit-7"
+      }
+     }
+    },
+    {
+     "name": "no-number",
+     "in": {
+      "id": "claim-x"
+     },
+     "out": null
+    },
+    {
+     "name": "long-number",
+     "in": {
+      "id": "claim-1000000000000000000001"
+     },
+     "out": {
+      "tag": "Judged",
+      "value": {
+       "verdict": {
+        "tag": "Failed"
+       }
+      }
+     }
+    },
+    {
+     "name": "leading-zero",
+     "in": {
+      "id": "claim-04"
+     },
+     "out": {
+      "tag": "Judged",
+      "value": {
+       "verdict": {
+        "tag": "Passed"
+       }
+      }
+     }
+    }
+   ]
+  }
  }
 }

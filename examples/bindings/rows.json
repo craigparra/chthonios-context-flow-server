@@ -8,6 +8,7 @@
  "rows":
  [{"term": "flow-bind:library", "slot": "component"},
   {"term": "flow-bind-py:argparse", "slot": "command"},
+  {"term": "flow-bind-py:ast-mutation", "slot": "mutation"},
   {"term": "flow-bind-py:earlier-instant",
    "slot": "provides",
    "interface": "zone.to_instant"},

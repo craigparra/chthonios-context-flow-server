@@ -4,6 +4,7 @@ import Emit.Py.Api
 import Emit.Digest
 import Emit.Binding
 import Emit.Examples
+import Emit.Py.Examples
 /-!
 The package: every file `flow emit` writes for a flow, and the manifest that lists them.
 
@@ -789,6 +790,12 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   files := files ++ [⟨"flow-directions.json", directions.pretty ++ "\n"⟩]
   -- What each judged body must do, for a judge.
   files := files ++ (← examplesFiles digest emitted top b).map (fun x => ⟨x.path, x.content⟩)
+  let judgedBodies := (← judgedNodes emitted top b).map (fun (f, n, _, _) => (f, n))
+  if !judgedBodies.isEmpty then
+    files := files ++ [⟨"tests/examples.py", py (examplesScript b.package (judgedBodies.map (fun (f, n) =>
+      (f.name, n.name, s!"{b.package}.bodies.{flowModuleName f}.{nodeFn n}", nodeFn n))))⟩]
+    if (b.profile.mutation.bind (fun m => b.vocabulary.testing.mutation.lookup m.term)).isSome then
+      files := files ++ [⟨"tests/mutation.py", py (mutationScript (judgedBodies.map (fun (f, n) => bodyPath b f n)))⟩]
   let sorted := (files.toArray.qsort (fun a b => a.path < b.path)).toList
   -- Two files at one path would be one file, and the other's tests would be gone without a word.
   if let some twice := (sorted.zip (sorted.drop 1)).find? (fun (a, b) => a.path == b.path) then

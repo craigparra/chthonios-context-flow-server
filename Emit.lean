@@ -10,6 +10,7 @@ import Emit.Boundary
 import Emit.Graph
 import Emit.Answers
 import Emit.Fixtures
+import Emit.Examples
 import Emit.Interface
 import Emit.Command
 import Emit.OpenApi

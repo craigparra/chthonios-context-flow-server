@@ -6,7 +6,7 @@ import json
 import os
 from pathlib import Path
 
-from flow_service.resources import binding_resources, direction_resources, to_resources
+from flow_service.resources import binding_resources, direction_resources, examples_resources, to_resources
 
 FLOW = "flow.chthonios.org/v1"
 CONTEXT = "context.chthonios.org/v1"
@@ -105,7 +105,7 @@ def exported_binding(name):
 
 
 def bound(name, ns=NS):
-    """An example binding as it is stored: its Profile and its Binding in `ns`, and each Direction in its vocabulary's
+    """An example binding as it is stored: its Profile, its Binding and its Examples in `ns`, and each Direction in its vocabulary's
     namespace."""
     file = exported_binding(name)
-    return binding_resources(file, ns) + direction_resources(file)
+    return binding_resources(file, ns) + direction_resources(file) + examples_resources(file, ns)
