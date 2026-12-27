@@ -13,6 +13,7 @@ import Flow.Graph
 import Flow.Schema
 import Flow.Structure
 import Flow.Exec
+import Flow.Trace
 import Flow.Report
 import Flow.Theorems.Structure
 import Flow.Theorems.Termination
@@ -29,3 +30,4 @@ import Flow.Theorems.Refute
 import Flow.Theorems.Ops
 import Flow.Text
 import Flow.Theorems.Text
+import Flow.Theorems.Trace
