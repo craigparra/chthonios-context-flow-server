@@ -1,6 +1,6 @@
 {"verdict": "sound",
  "tests":
- {"tests": ["cargo", "test", "--quiet"],
+ {"tests": ["cargo", "test", "--quiet", "--offline"],
   "install": ["cargo", "fetch", "--quiet"],
   "image": "rust:1.100.1-slim"},
  "provided":
@@ -280,7 +280,7 @@
    "path": "tests/provided.rs"},
   {"sha256": "18c0f18d12a0e4f5e5dd59bb5a496432f0d01dd6c9c903e828c090910bf646e7",
    "path": "tests/reads.rs"},
-  {"sha256": "ed1bfeb7320a3368d62836d552cae9c14e5bfc9f8abc1c06bcd32903b98295bc",
+  {"sha256": "262125e04a57d088cf562be51d1ccfb73b3adac7655e7c7beb2fc8186c244a1c",
    "path": "tests/runtime.rs"},
   {"sha256": "d9821ef169c93951d541851277a20505e42ddee6e29b913a9053c7d4a0a01177",
    "path": "tests/scalars.rs"}],

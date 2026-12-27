@@ -60,6 +60,7 @@ change to one of those files. A test says so, and this builds the module again:
 | `src/json.rs`, `src/rt.rs`, `src/ops.rs` | The runtime: JSON, the scalar types and the operations |
 | `tests/` | A test file for each flow, and for the reads, the scalars, the runtime, the exports, the interfaces and the bodies |
 | `tests/fixtures/` | Lean's fixtures |
+| `tests/judge/` | [What a judge runs](#how-a-body-is-judged), where the binding names examples for a node |
 | `flow-manifest.json`, `flow-directions.json` | Every file with its SHA-256, and what a reader is told |
 
 A flow's module has `node_<node>`, `edges_of_<node>`, `ensures_<node>`, `bind_<edge>`, `each_<edge>` and `run`. Each
@@ -420,6 +421,58 @@ A run that reaches it returns that fault, so an unwritten body is never taken fo
 
 `tests/bodies.rs` holds each body to its node's types and its `ensures`, on the inputs of the node's fixtures. It
 passes a body that is as it was made, and fails any other fault.
+
+### How a body is judged
+
+A binding may name examples for a node in `judgedBy`, and its profile may take `flow-bind-rs:token-mutation` for
+`mutation`. The package then holds what [`chth-ctx flow judge`](emit-a-language.md#how-a-body-is-judged) runs, and
+its manifest's `tests` gives each command:
+
+| Step | Command | Does |
+|---|---|---|
+| `install` | `cargo fetch --quiet` | Fetches every crate the package names and writes `Cargo.lock`. The steps after it are offline, so a crate that can't be had fails here and never looks like a failed test |
+| `tests` | `cargo test --quiet --offline` | The gate. It passes on a body that isn't written, and fails on one that doesn't compile |
+| `examples` | `cargo run --quiet --offline --example examples` | Runs each judged body on its examples |
+| `mutation` | `cargo run --quiet --offline --example mutation` | Breaks each judged body, and runs the examples on each break |
+
+| Path | Holds |
+|---|---|
+| `tests/fixtures/examples/<flow>/<node>.json` | The node's examples, as every language's package holds them |
+| `tests/judge/examples.rs` | The examples program |
+| `tests/judge/mutation.rs` | The mutation program, where the profile has the direction |
+
+Both programs are example targets of the package. `cargo test` builds them and never runs them, so a body that
+isn't written passes the gate and fails every example. They add no crate.
+
+The examples program gives each example's `in` to the body through the codec, and compares what the body gives with
+`out` as the text the codec writes. A decimal keeps its zeros, so `1.5` isn't `1.50`. Any JSON has its names in
+order and each number in one form. An optional that is absent is `null`, and so is `Ok(None)`. A body that gives a
+fault or panics fails that example, and the rest still run. The last line of standard output is
+`{"passed": 8, "of": 8, "failed": []}`, and the exit code is 0 only when none failed. What a hidden example asks for
+is never printed.
+
+The mutation program copies the package to a temporary folder, without `target`, and builds the copy there. It
+changes only the judged bodies' files, one place at a time:
+
+| Break | Example |
+|---|---|
+| A comparison turned round | `==` to `!=`, `<` to `>=` |
+| `&&` and `||` swapped | `&&` to `||` |
+| An arithmetic sign changed | `+` to `-`, `*` to `+`, `/` to `*`, `%` to `/` |
+| A constant changed | `true` to `false`, `3` to `4`, `"text"` to `""`, `'a'` to `'x'`. A macro's format string keeps each place it fills |
+| A condition made its opposite | `if a {` to `if !(a) {`. An `if let` is left |
+| An answer emptied | `Some(…)` to `None`, where it is given and not matched |
+
+It reads a body as tokens, with the standard library alone, and not as Rust. So some breaks don't compile: each is
+counted, and hasn't survived. A `<` or a `>` is broken only with a space on both sides, which is how `rustfmt`
+writes a comparison and not a type. Only what is inside a function is broken. The last line of standard output is
+`{"breaks": 23, "survivors": [{"file", "line", "change"}]}`. It exits 2 when the examples don't all pass on the
+body as it is.
+
+The copy is built once, and each break is compiled in it, one at a time: about a second each for the corpus check.
+No two builds run together. Judging `examples/bodies/rs/check_claim.rs` with nothing built before took 18 seconds on a quiet
+machine of ten cores. Under a limit of 2 GB with four jobs the mutation step took 12 seconds, and the peak of memory
+was 1.1 GB, which the gate's build had reached already. It found 23 breaks, of which one survives. It is `digit - b'0'` to `digit + b'0'`, which gives the same remainder by three.
 
 A module's file has the module's name. A flow or a node named `self`, `super` or `crate` is the module `self_`,
 `super_` or `crate_`.

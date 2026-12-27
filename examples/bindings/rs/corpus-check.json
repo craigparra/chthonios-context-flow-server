@@ -53,6 +53,13 @@
    "label": "axum",
    "comment": "An API is a function that gives a Router of the crate axum, version 0.8.9, with a route for each operation. Whoever calls it serves the router: the package binds no port. A flow is run as blocking work of the crate tokio, version 1.55.0. The router serves the OpenAPI description the generator wrote, takes JSON, takes plain text where the binding names a content field, and its status says how the run rested. Both crates are behind the package's feature api, which is on unless whoever builds the package turns it off, so the library can be built without them. The API's tests call the router in the test's own process, with the crates tower, version 0.5.3, and http-body-util, version 0.1.5."
   },
+  "mutation": {
+   "term": "flow-bind-rs:token-mutation",
+   "slot": "mutation",
+   "mode": "determined",
+   "label": "token mutation",
+   "comment": "Each body that has examples is broken in small ways by a program of the package's own, which reads the body file's tokens and uses Rust's standard library alone: a comparison turned round, and swapped with or, an arithmetic sign changed, a constant changed, a condition made its opposite, an answer emptied. The examples run on each break in a copy of the package, and a break they all still pass is reported as a survivor. A break that doesn't compile is counted, and hasn't survived. Nothing is installed to do it, and the package gains no crate."
+  },
   "bodies": [
    {
     "term": "flow-bind-rs:no-unsafe",
@@ -82,6 +89,118 @@
     "comment": "The body opens no network connection of any kind and looks up no host name. Whatever it needs from outside arrives in its input."
    }
   ]
+ },
+ "judgedBy": {
+  "check-item/check-claim": {
+   "name": "check-claim-examples",
+   "flow": "check-item",
+   "node": "check-claim",
+   "cases": [
+    {
+     "name": "passed",
+     "in": {
+      "id": "claim-1"
+     },
+     "out": {
+      "tag": "Judged",
+      "value": {
+       "verdict": {
+        "tag": "Passed"
+       }
+      }
+     },
+     "shown": true
+    },
+    {
+     "name": "failed",
+     "in": {
+      "id": "claim-2"
+     },
+     "out": {
+      "tag": "Judged",
+      "value": {
+       "verdict": {
+        "tag": "Failed"
+       }
+      }
+     },
+     "shown": true
+    },
+    {
+     "name": "unsure",
+     "in": {
+      "id": "claim-6"
+     },
+     "out": {
+      "tag": "Judged",
+      "value": {
+       "verdict": {
+        "tag": "Unsure"
+       }
+      }
+     }
+    },
+    {
+     "name": "empty-id",
+     "in": {
+      "id": ""
+     },
+     "out": {
+      "tag": "Failed",
+      "value": {
+       "reason": "no claim id"
+      }
+     }
+    },
+    {
+     "name": "not-a-claim",
+     "in": {
+      "id": "unit-7"
+     },
+     "out": {
+      "tag": "Failed",
+      "value": {
+       "reason": "not a claim: unit-7"
+      }
+     }
+    },
+    {
+     "name": "no-number",
+     "in": {
+      "id": "claim-x"
+     },
+     "out": null
+    },
+    {
+     "name": "long-number",
+     "in": {
+      "id": "claim-1000000000000000000001"
+     },
+     "out": {
+      "tag": "Judged",
+      "value": {
+       "verdict": {
+        "tag": "Failed"
+       }
+      }
+     }
+    },
+    {
+     "name": "leading-zero",
+     "in": {
+      "id": "claim-04"
+     },
+     "out": {
+      "tag": "Judged",
+      "value": {
+       "verdict": {
+        "tag": "Passed"
+       }
+      }
+     }
+    }
+   ]
+  }
  },
  "interfaces": [
   {

@@ -77,6 +77,7 @@ unsafe def main : IO UInt32 := do
   Tests.Binding.run
   Tests.Examples.run
   Tests.Judge.run
+  Tests.Judge.rust
   Tests.Binding.runProvided
   Tests.Binding.runExports
   Tests.Binding.runDirections

@@ -13,5 +13,13 @@ for package in $packages; do
   docker run --rm \
     -v flow-cargo-rs:/usr/local/cargo/registry -v flow-target-rs:/target -e "CARGO_TARGET_DIR=/target/$package" \
     -v "$PWD/examples/emitted/rs/$package":/package:ro "$RS_IMAGE" \
-    sh -c 'rm -rf /work && cp -r /package /work && cd /work && cargo test --quiet' || exit 1
+    sh -c 'rm -rf /work && cp -r /package /work && cd /work && cargo test --quiet || exit 1
+      # What a judge runs, where the package has it: the mutation program is held to its own tests, and the examples
+      # fail, every one, on bodies that are not written, which the tests above pass.
+      if [ -f tests/judge/mutation.rs ]; then cargo test --quiet --example mutation || exit 1; fi
+      if [ -f tests/judge/examples.rs ]; then
+        cargo run --quiet --example examples > /tmp/said 2> /dev/null
+        [ "$?" = 1 ] && tail -n 1 /tmp/said | grep -q "^{\"passed\": 0, \"of\": [1-9]" || { echo "the examples do not fail on bodies that are not written"; exit 1; }
+        echo "examples: $(tail -n 1 /tmp/said | cut -c1-24)"
+      fi' || exit 1
 done

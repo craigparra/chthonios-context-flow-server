@@ -1,6 +1,6 @@
 {"verdict": "open",
  "tests":
- {"tests": ["cargo", "test", "--quiet"],
+ {"tests": ["cargo", "test", "--quiet", "--offline"],
   "install": ["cargo", "fetch", "--quiet"],
   "image": "rust:1.100.1-slim"},
  "provided":
@@ -308,7 +308,7 @@
    "path": "tests/provided.rs"},
   {"sha256": "29551700b1782812652b04ded739281a1fd10772d9fc1ba80c312590fc3edf89",
    "path": "tests/reads.rs"},
-  {"sha256": "3793e3537ab31427f4c50b1278d6d6368018ce73ee241295da4facb1484bb3f1",
+  {"sha256": "096002e488b622ced47977404ca5e969dd6b449dce8cd4a6e186c5ae359d0c07",
    "path": "tests/runtime.rs"}],
  "digest": "b68bb01ee9813bf0f74addb1b516fbd035c6284c43908493e340bec0fb727226",
  "cut": [],
