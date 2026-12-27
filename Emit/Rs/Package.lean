@@ -283,8 +283,10 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   let manifest := Json.mkObj [
     ("generated", generatedJson digest), ("generator", .str version), ("digest", .str digest),
     ("flow", .str top.name), ("flows", .arr (emitted.map (fun f => Json.str f.name)).toArray),
-    ("binding", b.words), ("bound", b.toJson), ("bindingDigest", .str b.digest), ("verdict", .str verdict), ("tests", testsJson emitted top b),
-    ("bodies", .arr (written.map (fun (f, n) => Json.mkObj [("path", .str (bodyPath mods f n)), ("flow", .str f.name), ("node", .str n.name),
+    ("binding", b.words), ("bound", boundJson b), ("bindingDigest", .str b.digest), ("verdict", .str verdict), ("tests", testsJson emitted top b),
+    ("bodies", .arr (written.map (fun (f, n) => Json.mkObj [("path", .str (bodyPath mods f n)),
+      -- As it is before it is written, so that a judge can tell a fault of the body from one of the machine.
+      ("stub", .str (((sorted.find? (·.path == bodyPath mods f n)).map (·.content)).getD "")), ("flow", .str f.name), ("node", .str n.name),
       ("directions", .arr ((b.bodyDirections top.name f.name n.name).map (fun t => Json.str t.term)).toArray)])).toArray),
     ("files", .arr (sorted.map (fun f => Json.mkObj ([("path", .str f.path), ("sha256", .str (sha256Text f.content))]
       ++ (if f.once then [("once", .bool true)] else [])))).toArray),

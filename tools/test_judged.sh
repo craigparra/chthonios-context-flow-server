@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Holds the languages together: the corpus check in each, judged by `chth-ctx flow judge` in the language's image. The
 # stub is refused with every example failed, and the body in examples/bodies/<language> is accepted with all of them
-# passed. It needs Docker and chthonios-context-agents beside this repository, or CHTH_CTX.
+# passed. So are bodies that are nearly right: one unfinished for an input that is no example, one that ends the
+# process on it, and one that prints a line it doesn't end. An example its node's ensures refuses is an error. It needs
+# Docker and chthonios-context-agents beside this repository, or CHTH_CTX.
 #   tools/test_judged.sh [py|js|java|rs ...]
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -10,17 +12,65 @@ work="$(mktemp -d "${TMPDIR:-/tmp}/flow-judged.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 [ $# -gt 0 ] || set -- py js java rs
 
-judged() { # LANGUAGE WHAT VERDICT PASSED
+judged() { # FOLDER WHAT VERDICT GATE PASSED CONTRACT, where VERDICT may be two and a dash is any
   $chth flow judge "$work/$1" > "$work/$1.json" 2> "$work/$1.txt" || true
-  python3 -I - "$work/$1.json" "$3" "$4" "$1, $2" <<'PY' || { tail -20 "$work/$1.txt" >&2; exit 1; }
+  python3 -I - "$work/$1.json" "$@" <<'PY' || { tail -20 "$work/$1.txt" >&2; exit 1; }
 import json, sys
 found = json.load(open(sys.argv[1]))
-verdict, passed, what = sys.argv[2], int(sys.argv[3]), sys.argv[4]
-got = (found["verdict"], found["gate"], (found["examples"] or {}).get("passed"), (found["examples"] or {}).get("of"))
-if got != (verdict, "passed", passed, 8) or (verdict == "accepted" and not found["mutation"]["breaks"]):
-    sys.exit(f"FAIL: {what}: {json.dumps(found)}")
+language, what, verdict, gate, passed, contract = sys.argv[2:8]
+examples = found["examples"] or {}
+got = [found["gate"], str(examples.get("passed", "-")), ",".join(examples.get("contract", [])) or "-"]
+wrong = found["verdict"] not in verdict.split("|") or any(w not in ("-", g) for w, g in zip((gate, passed, contract), got))
+if wrong or (found["verdict"] == "accepted" and not found["mutation"]["breaks"]):
+    sys.exit(f"FAIL: {language}, {what}: {json.dumps(found)}")
 broken = found["mutation"]
-print(f"ok: {what}: {verdict}, {passed} of 8" + (f", {broken['survived']} of {broken['breaks']} breaks survive" if broken else ""))
+print(f"ok: {language}, {what}: {found['verdict']}" + (f", {got[1]} of 8" if examples else "") + (f", {broken['survived']} of {broken['breaks']} breaks survive" if broken else ""))
+PY
+}
+
+# Writes the right body with a line of its own at the start of it, or changes a generated file and its digest.
+change() { # LANGUAGE TARGET WHICH
+  python3 -I - "$work/$1" "$1" "$2" "$3" <<'PY'
+import hashlib, json, pathlib, sys
+root, language, target, which = pathlib.Path(sys.argv[1]), *sys.argv[2:]
+opening = {"py": "def check_claim(input: ClaimValue):\n", "js": "export function checkClaim(input) {\n",
+           "java": "checkClaim(ClaimValue input) {\n", "rs": "Option<types::CheckClaimOutput>, Fault> {\n"}[language]
+line = {
+    "unfinished": {"py": '    if input.id == "claim-3":\n        raise NotImplementedError("later")\n',
+                   "js": '  if (input.id === "claim-3") throw new NoBody("check-claim", "check-item");\n',
+                   "java": '        if (input.id().equals("claim-3")) { throw new UnsupportedOperationException("check-claim of check-item has no body yet"); }\n',
+                   "rs": '    if input.id == "claim-3" { return Err(Fault::NoBody { flow: "check-item", node: "check-claim" }); }\n'},
+    "ends": {"py": '    if input.id == "claim-3":\n        __import__("os")._exit(0)\n', "js": '  if (input.id === "claim-3") process.exit(0);\n',
+             "java": '        if (input.id().equals("claim-3")) { System.exit(0); }\n', "rs": '    if input.id == "claim-3" { std::process::exit(0); }\n'},
+    "prints": {"py": '    print("seen", end="", flush=True)\n', "js": '  process.stdout.write("seen");\n',
+               "java": '        System.out.print("seen");\n', "rs": '    print!("seen");\n'},
+}
+if which == "ensures":
+    path = {"py": "src/corpus_check/check_item.py", "js": "src/check-item.js", "java": "src/main/java/flows/corpuscheck/CheckItem.java",
+            "rs": "src/flows/check_item.rs"}[language]
+    whole = {
+        "py": ("def _ensures_check_claim(input: ClaimValue, output: CheckClaimOutput) -> bool:", "return True", "return False"),
+        "js": ('key: "checkClaim",', "ensures: () => true", "ensures: () => false"),
+        "java": ("static boolean ensuresCheckClaim(ClaimValue input, CheckClaimOutput output) {", "return true", "return false"),
+        "rs": ("pub fn ensures_check_claim(", "Ok(true)", "Ok(false)"),
+    }[language]
+    text = (root / path).read_text()
+    at = text.index(whole[1], text.index(whole[0]))
+    text = text[:at] + whole[2] + text[at + len(whole[1]):]
+    (root / path).write_text(text)
+    manifest = json.loads((root / "flow-manifest.json").read_text())
+    next(f for f in manifest["files"] if f["path"] == path)["sha256"] = hashlib.sha256(text.encode()).hexdigest()
+    # The generated tests hold the ensures too, and would fail first.
+    manifest["tests"]["tests"] = ["true"]
+    (root / "flow-manifest.json").write_text(json.dumps(manifest))
+else:
+    text = (root / target).read_text()
+    if text.count(opening) != 1:
+        sys.exit(f"the body in {target} doesn't open as this script expects")
+    text = text.replace(opening, opening + line[which][language])
+    if (language, which) == ("js", "unfinished"):
+        text = 'import { NoBody } from "../../runtime.js";\n' + text
+    (root / target).write_text(text)
 PY
 }
 
@@ -31,7 +81,18 @@ for language in "$@"; do
   written="$(find "examples/bodies/$language" -type f)"
   # The body's place is the manifest's to say: the generator names the file.
   target="$(python3 -I -c 'import json, sys; print(next(b["path"] for b in json.load(open(sys.argv[1]))["bodies"] if b["node"] == "check-claim"))' "$package/flow-manifest.json")"
-  judged "$language" "a stub" refused 0
+  judged "$language" "a stub" refused passed 0 -
   cp "$written" "$work/$language/$target"
-  judged "$language" "$written" accepted 8
+  judged "$language" "$written" accepted passed 8 -
+  again() { cp "$written" "$work/$language/$target"; change "$language" "$target" "$1"; }
+  again unfinished
+  judged "$language" "a body unfinished for an input that is no example" refused passed 8 check-item/check-claim/example-2
+  again ends
+  judged "$language" "a body that ends the process" "error|refused" - - -
+  again prints
+  judged "$language" "a body that prints a line it doesn't end" accepted passed 8 -
+  cp "$written" "$work/$language/$target"
+  change "$language" "$target" ensures
+  judged "$language" "examples the node's ensures refuses" error passed - -
+  grep -q "breaks what check-claim ensures" "$work/$language.json" || { echo "FAIL: $language: the reason names no example" >&2; exit 1; }
 done

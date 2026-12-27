@@ -10,11 +10,12 @@ open Flow
 def examplesText : String := include_str "runtime/examples.py"
 def mutationText : String := include_str "runtime/mutation.py"
 
-/-- `tests/examples.py`. `bodies` is each judged node's flow, name, body module and function. -/
-def examplesScript (package : String) (bodies : List (String × String × String × String)) : String :=
+/-- `tests/examples.py`. `bodies` is each judged node's flow, name, body module and function, then its
+flow's module, the function that holds an output to its ensures, and whether that asks a provided interface. -/
+def examplesScript (package : String) (bodies : List (String × String × String × String × String × String × Bool)) : String :=
   (examplesText.replace "__PACKAGE__" package).replace "__BODIES__"
-    ("\n".intercalate (bodies.map (fun (flow, node, module, function) =>
-      s!"    ({pyString flow}, {pyString node}): ({pyString module}, {pyString function}),")))
+    ("\n".intercalate (bodies.map (fun (flow, node, module, function, flowModule, ensures, asks) =>
+      s!"    ({pyString flow}, {pyString node}): ({pyString module}, {pyString function}, {pyString flowModule}, {pyString ensures}, {if asks then "True" else "False"}),")))
 
 /-- `tests/mutation.py`, which breaks only the files at `paths`. -/
 def mutationScript (paths : List String) : String :=

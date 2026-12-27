@@ -158,9 +158,21 @@ that into the manifest as `tests`. `packageWith` refuses a package without it.
 | `mutation` | By the mutation direction's term: breaks each judged body, and runs the examples on each break |
 | `fixtures` | The folder of the fixtures. `Emit.examplesFiles` gives `examples/<flow>/<node>.json` in it, and a package holds that file as it is |
 
-- **The examples command prints its result as its last line:** `{"passed": 8, "of": 8, "failed": []}`, with each
-  failed example as `<flow>/<node>/<name>`. It exits 0 only when none failed. The package's test command doesn't run
-  it, so that a stub passes the gate.
+- **The examples command prints its result as its last line:**
+  `{"passed": 8, "of": 8, "failed": [], "contract": [], "notes": []}`. `failed` names each failed example as
+  `<flow>/<node>/<name>`. It exits 0 only when `failed` and `contract` are empty. It starts a new line first, because a
+  body may have printed one it didn't end. The package's test command doesn't run it, so that a stub passes the gate.
+- **`contract` holds a body to its node on inputs that are no example.** When every example passes, the command runs
+  each judged body on the cases of `<flow>/nodes/<node>.json`, and names those where it throws, or breaks the node's
+  types or its `ensures`. The generated tests skip a body that says it isn't written, and this doesn't.
+- **An example no body may satisfy is `{"error": "…"}`,** with exit 2. The command holds each example's own output to
+  the node's `ensures` first, with the package's defaults for the provided interfaces, which Lean can't ask.
+- **`notes` is all a reader is shown.** A judge never shows what the command prints beside its result, because a body
+  may print its input, and that may be a hidden example's.
+- **Given the argument `examples`, it runs the examples alone.** The mutation command calls it so.
+- **The manifest's `bodies` hold each body as `stub`,** as it is before it is written. When the gate fails, the judge
+  runs it again on the stubs, and a gate that fails then too says nothing of the body.
+- **The manifest's `bound` names a hidden example and leaves its values out.** The examples fixture alone holds them.
 - **An output is compared as the codec writes it.** Two outputs are the same when their JSON is the same text. A body
   that gives no answer gives `null`.
 - **A body that throws, or that isn't written, fails its example.** The rest still run.

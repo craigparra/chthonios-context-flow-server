@@ -302,13 +302,21 @@ tests or examples holds them. -/
 def examplesProgramPath : String := "tests/judge/examples.rs"
 def mutationProgramPath : String := "tests/judge/mutation.rs"
 
-/-- `tests/judge/examples.rs`, without its header: each judged node's body, run on the node's examples. -/
+/-- `tests/judge/examples.rs`, without its header: each judged node's body, run on the node's examples, and what
+holds its output to the node's ensures. -/
 def examplesProgram (lib : String) (mods : List (String × String)) (judged : List (Flow × Node)) : M String := do
   let rows ← judged.mapM (fun (f, n) => do
     let inT ← tyName (inputHint n) n.inTy
+    let outT ← tyName (outputHint n) (.union n.outW)
     pure ("\n".intercalate [s!"        ({rsString f.name}, {rsString n.name}, &|j| " ++ "{",
       s!"            let input = <{inT} as Wire>::from_json(j)?;",
       s!"            Ok(::{lib}::bodies::{ident (flowMod mods f.name)}::{ident (nodeName f n)}::body(&input).map_err(|fault| fault.to_string())?.map(|output| output.to_json()))",
+      "        }, &|i, o| {",
+      s!"            let input = <{inT} as Wire>::from_json(i)?;",
+      s!"            let output = <{outT} as Wire>::from_json(o)?;",
+      s!"            let (defaults, bodies) = (common::Defaults, ::{lib}::supplied::Bodies);",
+      "            let cx = Context::new(&defaults, &bodies);",
+      s!"            Ok(::{lib}::flows::{ident (flowMod mods f.name)}::{ensuresFn f n}(&input, &output, &cx).unwrap_or(true))",
       "        }),"]))
   pure (((examplesSource.replace "__LIB__" lib).replace "__COUNT__" (toString judged.length)).replace "__BODIES__" ("\n".intercalate rows))
 

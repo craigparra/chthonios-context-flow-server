@@ -8,7 +8,7 @@ import java.util.List;
 /**
  * What a judge runs in flows.corpuscheck: each body that has examples, held to them. Maven's `test` doesn't run this, so a
  * body that isn't written fails here and not there. The last line it prints is the result, and its exit says
- * whether every example passed. Given `mutation`, it breaks each body and runs the examples on each break.
+ * whether every example passed and every body kept its contract. Given `examples`, it runs the examples alone. Given `mutation`, it breaks each body and runs the examples on each break.
  */
 public final class ExamplesCheck {
     private ExamplesCheck() {}
@@ -18,13 +18,13 @@ public final class ExamplesCheck {
         new Examples.Judged("check-item", "check-claim", "src/main/java/flows/corpuscheck/bodies/checkitem/CheckClaimBody.java", in -> {
             var answer = flows.corpuscheck.bodies.checkitem.CheckClaimBody.checkClaim(Codec.CLAIM_VALUE.read(in));
             return answer.isEmpty() ? Json.NULL : Codec.CHECK_CLAIM_OUTPUT.write(answer.get());
-        }));
+        }, flows.corpuscheck.JudgedContracts::ofCheckItemCheckClaim));
 
     public static void main(String[] args) {
         if (args.length == 1 && args[0].equals("mutation")) {
             Mutation.report(BODIES, ExamplesCheck.class);
             return;
         }
-        Examples.report(BODIES);
+        Examples.report(BODIES, args.length == 1 && args[0].equals("examples"));
     }
 }

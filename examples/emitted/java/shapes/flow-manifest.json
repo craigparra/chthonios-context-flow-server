@@ -507,23 +507,33 @@
      "Text that is hard to carry: a \"quote\", a \\ backslash, three quotes \"\"\" in a row,\na second line, é ☃ 😀,\u0009and a tab."}]},
   "binding": "shapes-java"},
  "bodies":
- [{"path": "src/main/java/flows/shapes/bodies/choose/PickBody.java",
+ [{"stub":
+   "// Made once by flow emit, and never written again. This file is yours: write the body of pick here.\npackage flows.shapes.bodies.choose;\n\nimport flows.shapes.CountInput;\nimport flows.shapes.Picked;\nimport java.util.Optional;\n\n/**\n * The relation node pick of choose. Give an empty Optional when there is no answer: the run then rests\n * at this node, unanswered. Until the body is written it throws, and so does a run that reaches it.\n *\n * Directions, from the binding shapes-java:\n * - flow-bind-example:awkward-text: Text that is hard to carry: a \"quote\", a \\ backslash, three quotes \"\"\" in a row, a second line, é ☃ 😀, and a tab.\n */\npublic final class PickBody {\n    private PickBody() {}\n\n    public static Optional<Picked> pick(CountInput input) {\n        throw new UnsupportedOperationException(\"pick of choose has no body yet\");\n    }\n}\n",
+   "path": "src/main/java/flows/shapes/bodies/choose/PickBody.java",
    "node": "pick",
    "flow": "choose",
    "directions": ["flow-bind-example:awkward-text"]},
-  {"path": "src/main/java/flows/shapes/bodies/askinner/AskBody.java",
+  {"stub":
+   "// Made once by flow emit, and never written again. This file is yours: write the body of ask here.\npackage flows.shapes.bodies.askinner;\n\nimport flows.shapes.AskInput;\nimport flows.shapes.AskOutput;\nimport java.util.Optional;\n\n/**\n * The effect node ask of ask-inner. Give an empty Optional when there is no answer: the run then rests\n * at this node, unanswered. Until the body is written it throws, and so does a run that reaches it.\n */\npublic final class AskBody {\n    private AskBody() {}\n\n    public static Optional<AskOutput> ask(AskInput input) {\n        throw new UnsupportedOperationException(\"ask of ask-inner has no body yet\");\n    }\n}\n",
+   "path": "src/main/java/flows/shapes/bodies/askinner/AskBody.java",
    "node": "ask",
    "flow": "ask-inner",
    "directions": []},
-  {"path": "src/main/java/flows/shapes/bodies/asktop/AskBody2.java",
+  {"stub":
+   "// Made once by flow emit, and never written again. This file is yours: write the body of ask here.\npackage flows.shapes.bodies.asktop;\n\nimport flows.shapes.AskInput;\nimport flows.shapes.AskOutput;\nimport java.util.Optional;\n\n/**\n * The effect node ask of ask-top. Give an empty Optional when there is no answer: the run then rests\n * at this node, unanswered. Until the body is written it throws, and so does a run that reaches it.\n */\npublic final class AskBody2 {\n    private AskBody2() {}\n\n    public static Optional<AskOutput> ask(AskInput input) {\n        throw new UnsupportedOperationException(\"ask of ask-top has no body yet\");\n    }\n}\n",
+   "path": "src/main/java/flows/shapes/bodies/asktop/AskBody2.java",
    "node": "ask",
    "flow": "ask-top",
    "directions": []},
-  {"path": "src/main/java/flows/shapes/bodies/asktop/AskInnerBody.java",
+  {"stub":
+   "// Made once by flow emit, and never written again. This file is yours: write the body of ask-inner here.\npackage flows.shapes.bodies.asktop;\n\nimport flows.shapes.AskInput;\nimport flows.shapes.Go;\nimport java.util.Optional;\n\n/**\n * The relation node ask-inner of ask-top. Give an empty Optional when there is no answer: the run then rests\n * at this node, unanswered. Until the body is written it throws, and so does a run that reaches it.\n */\npublic final class AskInnerBody {\n    private AskInnerBody() {}\n\n    public static Optional<Go> askInner(AskInput input) {\n        throw new UnsupportedOperationException(\"ask-inner of ask-top has no body yet\");\n    }\n}\n",
+   "path": "src/main/java/flows/shapes/bodies/asktop/AskInnerBody.java",
    "node": "ask-inner",
    "flow": "ask-top",
    "directions": []},
-  {"path": "src/main/java/flows/shapes/bodies/called/ImageBody.java",
+  {"stub":
+   "// Made once by flow emit, and never written again. This file is yours: write the body of image here.\npackage flows.shapes.bodies.called;\n\nimport flows.shapes.ImageInput;\nimport flows.shapes.Named;\nimport java.util.Optional;\n\n/**\n * The relation node image of called. Give an empty Optional when there is no answer: the run then rests\n * at this node, unanswered. Until the body is written it throws, and so does a run that reaches it.\n */\npublic final class ImageBody {\n    private ImageBody() {}\n\n    public static Optional<Named> image(ImageInput input) {\n        throw new UnsupportedOperationException(\"image of called has no body yet\");\n    }\n}\n",
+   "path": "src/main/java/flows/shapes/bodies/called/ImageBody.java",
    "node": "image",
    "flow": "called",
    "directions": []}],

@@ -1,7 +1,13 @@
 // Runs each judged body on its examples: for this input, exactly this output.
 //
-// The last line it prints is {"passed", "of", "failed"}, for a judge. It exits 0 when every example passes. What a
-// hidden example asks for is never printed. It is outside the folder `node --test` looks in, so a body nobody has
+// Then, when every example passes, it runs each body on the inputs of its node's own fixtures, and holds what it gives
+// to the node's types and its ensures. A body that isn't written for one of them fails here, where the generated tests
+// skip it.
+//
+// The last line it prints is {"passed", "of", "failed", "contract", "notes"}, for a judge: `failed` names the
+// examples, and `contract` the fixtures' inputs. It exits 0 when neither names any. An example no body may satisfy is
+// {"error"}, and exits 2. What a hidden example asks for is never printed. Given `examples`, it runs the examples
+// alone. It is outside the folder `node --test` looks in, so a body nobody has
 // written fails here and not in the generated tests.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -10,15 +16,32 @@ import { fileURLToPath } from "node:url";
 import * as codec from "../src/codec.js";
 import * as $ from "../src/runtime.js";
 
-// A judged node: its flow, its name, its body's module and the function in it.
+// A judged node: its flow, its name, its body's module and the function in it, and its flow's module.
 const BODIES = [
 __BODIES__
 ];
 
-/** A node's examples, read as Lean wrote them: no number passes through a JavaScript number. */
-function examplesOf(flow, node) {
-  const path = join(fileURLToPath(new URL("..", import.meta.url)), "test", "fixtures", "examples", flow, `${node}.json`);
-  return $.parseJson(readFileSync(path, "utf8")).get("examples");
+/** A fixture, read as Lean wrote it: no number passes through a JavaScript number. */
+function fixture(...path) {
+  return $.parseJson(readFileSync(join(fileURLToPath(new URL("..", import.meta.url)), "test", "fixtures", ...path), "utf8"));
+}
+const examplesOf = (flow, node) => fixture("examples", flow, `${node}.json`).get("examples");
+
+/** Whether an output keeps what the node ensures. An interface with no answer here can't say no. */
+function keeps(flow, node, input, output) {
+  try {
+    return flow.nodes.get(node).ensures(input, output, flow.standard());
+  } catch (fault) {
+    if (fault instanceof $.NoAnswer) return true;
+    throw fault;
+  }
+}
+
+/** Prints the last line and ends the process: a body may leave a timer running. It may also have printed a line it
+ * didn't end. */
+function end(result, code) {
+  process.stdout.write(`\n${JSON.stringify(result)}\n`, () => process.exit(code));
+  return new Promise(() => {});
 }
 
 const say = (fault) => (fault instanceof Error ? `${fault.name}: ${fault.message}` : `it threw ${String(fault)}`);
@@ -71,6 +94,21 @@ async function tried(body, ins, outs, example) {
   }
 }
 
+const whole = process.argv[2] !== "examples";
+for (const [flow, node, , , of] of whole ? BODIES : []) {
+  let held;
+  try {
+    held = (await import(of)).flow;
+  } catch {
+    continue; // a body that can't be read, which its examples say below
+  }
+  const [ins, outs] = [codec.inputs.get(`${flow}/${node}`), codec.outputs.get(`${flow}/${node}`)];
+  for (const example of examplesOf(flow, node)) {
+    if (example.get("out") === null || keeps(held, node, ins.read(example.get("in")), outs.read(example.get("out")))) continue;
+    await end({ error: `the example ${flow}/${node}/${example.get("name")} asks for an output that breaks what ${node} ensures, so no body may give it` }, 2);
+  }
+}
+
 for (const [flow, node, module, name] of BODIES) {
   const key = `${flow}/${node}`;
   let body = null;
@@ -92,7 +130,41 @@ for (const [flow, node, module, name] of BODIES) {
 }
 
 const failed = results.filter((result) => result.why !== null);
-for (const result of failed) console.error(result.shown ? `${result.name}: ${result.why}` : `${result.name}: failed`);
-const line = JSON.stringify({ passed: results.length - failed.length, of: results.length, failed: failed.map((result) => result.name) });
-// A body may leave a timer running, so the process is ended here, once the line is written.
-process.stdout.write(`${line}\n`, () => process.exit(failed.length === 0 ? 0 : 1));
+const notes = failed.map((result) => (result.shown ? `${result.name}: ${result.why}` : `${result.name}: failed`));
+const passed = results.length - failed.length;
+
+/** Why the body doesn't keep its node's types and ensures on an input of the node's own fixtures, or null. */
+async function broke(body, flow, node, ins, outs, given) {
+  try {
+    const output = await answered((async () => body(ins.read(given)))());
+    if (output === undefined) return "it gave undefined: give one of the node's cases, or null for no answer";
+    if (output === null) return null;
+    if (!outs.is(output)) return "what it gave isn't one of the node's cases";
+    const written = $.writeJson(outs.write(output));
+    if ($.writeJson(outs.write(outs.read(outs.write(output)))) !== written) return "what it gave doesn't read back from its JSON";
+    return keeps(flow, node, ins.read(given), output) ? null : `it gave ${written}, which breaks what ${node} ensures`;
+  } catch (fault) {
+    return say(fault);
+  }
+}
+
+const contract = [];
+if (whole && failed.length === 0) {
+  for (const [flow, node, module, name, of] of BODIES) {
+    const key = `${flow}/${node}`;
+    const body = (await import(module))[name];
+    const held = (await import(of)).flow;
+    for (const one of fixture(flow, "nodes", `${node}.json`).get("cases")) {
+      const result = { name: `${key}/${one.get("name")}`, why: null };
+      results.push(result);
+      const why = await broke(body, held, node, codec.inputs.get(key), codec.outputs.get(key), one.get("in"));
+      if (result.why === null) result.why = why;
+      contract.push(result);
+    }
+  }
+}
+const unkept = contract.filter((result) => result.why !== null);
+for (const result of unkept) notes.push(`${result.name}, an input of the generated tests: ${result.why}`);
+for (const note of notes) console.error(note);
+await end({ passed, of: passed + failed.length, failed: failed.map((result) => result.name), contract: unkept.map((result) => result.name), notes },
+  failed.length + unkept.length === 0 ? 0 : 1);

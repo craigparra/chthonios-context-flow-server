@@ -58,6 +58,18 @@ def run : IO Unit := do
   expectError "a node named twice" ((← corpus [("check-item/check-claim", examples good), ("Check-Item/Check-Claim", examples good)]).map (·.2.length)) ["twice"]
   expectError "an unknown field of an example" ((← at_ [case_ "one" (idOf "a") .null [("code", .str "return 1")]]).map (·.2.length)) ["unknown field code"]
   expectError "survivors that isn't a count" ((← at_ good [("survivors", .num (-1))]).map (·.2.length)) ["survivors"]
+  -- A field the type doesn't have is a slip of the pen, and an optional one misspelt would ask for its absence
+  expectError "an input with a field its type hasn't" ((← at_ [case_ "extra-in" (Json.mkObj [("id", .str "a"), ("idd", .str "b")]) .null]).map (·.2.length))
+    ["claim-examples", "extra-in", "in", "idd"]
+  expectError "an output with one, however deep" ((← at_ [case_ "extra-out" (idOf "a") (Json.mkObj [("tag", .str "Judged"),
+    ("value", Json.mkObj [("verdict", Json.mkObj [("tag", .str "Passed")]), ("noet", .str "x")])])]).map (·.2.length)) ["extra-out", "out", "value.noet"]
+  expectError "a case with more than its tag and value" ((← at_ [case_ "extra-case" (idOf "a") (Json.mkObj [("tag", .str "Judged"),
+    ("value", Json.mkObj [("verdict", Json.mkObj [("tag", .str "Passed"), ("value", .str "why")])])])]).map (·.2.length)) ["extra-case", "value.verdict.value"]
+  let opt : Ty := .union (.cons "none" (.record .nil) (.cons "some" (.record (.cons "a" .int .nil)) .nil))
+  let deep : Ty := .record (.cons "xs" (.list opt) (.cons "m" (.map .text opt) (.cons "j" .opaque .nil)))
+  let j := fun (s : String) => (Json.parse s).toOption.getD .null
+  expectEq "fields are looked for in lists, maps and optionals, and never in a Json"
+    (Emit.unknownFields deep (j "{\"xs\":[null,{\"a\":1,\"b\":2}],\"m\":{\"k\":{\"c\":1}},\"j\":{\"any\":1}}")) ["m.k.c", "xs.1.b"]
   -- An output that breaks the node's contract
   let flows ← Tests.Review.flowsOf "examples/emitted/shapes.json"
   let file ← Tests.Emit.readFile "examples/emitted/shapes.json"

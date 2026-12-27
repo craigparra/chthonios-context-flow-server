@@ -304,7 +304,7 @@ public final class Mutation {
     static Optional<Json> examples(Class<?> main, Path first, String classPath, Path work) throws IOException {
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
         Path out = Files.createTempFile(work, "examples", ".out");
-        Process process = new ProcessBuilder(java, "-cp", first + File.pathSeparator + classPath, main.getName())
+        Process process = new ProcessBuilder(java, "-cp", first + File.pathSeparator + classPath, main.getName(), "examples")
             .redirectOutput(out.toFile()).redirectError(ProcessBuilder.Redirect.DISCARD).redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")))
             .start();
         try {

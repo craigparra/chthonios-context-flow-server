@@ -343,23 +343,33 @@
      "Text that is hard to carry: a \"quote\", a \\ backslash, three quotes \"\"\" in a row,\na second line, é ☃ 😀,\u0009and a tab."}]},
   "binding": "shapes-rust"},
  "bodies":
- [{"path": "src/bodies/choose/pick.rs",
+ [{"stub":
+   "// Made once by flow emit, and never written again. This file is yours: write the body of pick here.\n//\n// The relation node pick of choose. It takes types::CountInput and gives types::PickOutput.\n// Give `Ok(None)` when there is no answer: the run rests there, unanswered. Give a failure to stop the run.\n// Until the body is written it gives the failure below, which says so.\n//\n// Directions, from the binding shapes-rust:\n// - flow-bind-example:awkward-text: Text that is hard to carry: a \"quote\", a \\ backslash, three quotes \"\"\" in a row, a second line,      , and a tab.\n#![allow(unused_imports, unused_variables)]\n\nuse crate::rest::Fault;\nuse crate::{rt, types};\n\npub fn body(input: &types::CountInput) -> Result<Option<types::PickOutput>, Fault> {\n    Err(Fault::NoBody { flow: \"choose\", node: \"pick\" })\n}\n",
+   "path": "src/bodies/choose/pick.rs",
    "node": "pick",
    "flow": "choose",
    "directions": ["flow-bind-example:awkward-text"]},
-  {"path": "src/bodies/ask_inner/ask.rs",
+  {"stub":
+   "// Made once by flow emit, and never written again. This file is yours: write the body of ask here.\n//\n// The effect node ask of ask-inner. It takes types::AskInput and gives types::AskOutput.\n// Give `Ok(None)` when there is no answer: the run rests there, unanswered. Give a failure to stop the run.\n// Until the body is written it gives the failure below, which says so.\n#![allow(unused_imports, unused_variables)]\n\nuse crate::rest::Fault;\nuse crate::{rt, types};\n\npub fn body(input: &types::AskInput) -> Result<Option<types::AskOutput>, Fault> {\n    Err(Fault::NoBody { flow: \"ask-inner\", node: \"ask\" })\n}\n",
+   "path": "src/bodies/ask_inner/ask.rs",
    "node": "ask",
    "flow": "ask-inner",
    "directions": []},
-  {"path": "src/bodies/ask_top/ask.rs",
+  {"stub":
+   "// Made once by flow emit, and never written again. This file is yours: write the body of ask here.\n//\n// The effect node ask of ask-top. It takes types::AskInput and gives types::AskOutput.\n// Give `Ok(None)` when there is no answer: the run rests there, unanswered. Give a failure to stop the run.\n// Until the body is written it gives the failure below, which says so.\n#![allow(unused_imports, unused_variables)]\n\nuse crate::rest::Fault;\nuse crate::{rt, types};\n\npub fn body(input: &types::AskInput) -> Result<Option<types::AskOutput>, Fault> {\n    Err(Fault::NoBody { flow: \"ask-top\", node: \"ask\" })\n}\n",
+   "path": "src/bodies/ask_top/ask.rs",
    "node": "ask",
    "flow": "ask-top",
    "directions": []},
-  {"path": "src/bodies/ask_top/ask_inner.rs",
+  {"stub":
+   "// Made once by flow emit, and never written again. This file is yours: write the body of ask-inner here.\n//\n// The relation node ask-inner of ask-top. It takes types::AskInput and gives types::AskInnerOutput.\n// Give `Ok(None)` when there is no answer: the run rests there, unanswered. Give a failure to stop the run.\n// Until the body is written it gives the failure below, which says so.\n#![allow(unused_imports, unused_variables)]\n\nuse crate::rest::Fault;\nuse crate::{rt, types};\n\npub fn body(input: &types::AskInput) -> Result<Option<types::AskInnerOutput>, Fault> {\n    Err(Fault::NoBody { flow: \"ask-top\", node: \"ask-inner\" })\n}\n",
+   "path": "src/bodies/ask_top/ask_inner.rs",
    "node": "ask-inner",
    "flow": "ask-top",
    "directions": []},
-  {"path": "src/bodies/called/image.rs",
+  {"stub":
+   "// Made once by flow emit, and never written again. This file is yours: write the body of image here.\n//\n// The relation node image of called. It takes types::ImageInput and gives types::ImageOutput.\n// Give `Ok(None)` when there is no answer: the run rests there, unanswered. Give a failure to stop the run.\n// Until the body is written it gives the failure below, which says so.\n#![allow(unused_imports, unused_variables)]\n\nuse crate::rest::Fault;\nuse crate::{rt, types};\n\npub fn body(input: &types::ImageInput) -> Result<Option<types::ImageOutput>, Fault> {\n    Err(Fault::NoBody { flow: \"called\", node: \"image\" })\n}\n",
+   "path": "src/bodies/called/image.rs",
    "node": "image",
    "flow": "called",
    "directions": []}],

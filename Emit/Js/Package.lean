@@ -19,10 +19,11 @@ open Lean (Json)
 /-- The acorn that reads a body to break it, pinned exactly. It has no dependency of its own. -/
 def acornVersion : String := "8.19.2"
 
-/-- `scripts/examples.js`, without its header. `bodies` is each judged node's flow, name, body module and function. -/
-def examplesScript (bodies : List (String × String × String × String)) : String :=
-  examplesText.replace "__BODIES__" ("\n".intercalate (bodies.map (fun (flow, node, module, function) =>
-    s!"  [{jsString flow}, {jsString node}, {jsString module}, {jsString function}],")))
+/-- `scripts/examples.js`, without its header. `bodies` is each judged node's flow, name, body module and
+function, and its flow's module. -/
+def examplesScript (bodies : List (String × String × String × String × String)) : String :=
+  examplesText.replace "__BODIES__" ("\n".intercalate (bodies.map (fun (flow, node, module, function, flowModule) =>
+    s!"  [{jsString flow}, {jsString node}, {jsString module}, {jsString function}, {jsString flowModule}],")))
 
 /-- `scripts/mutation.js`, without its header, which breaks only the files at `paths`. -/
 def mutationScript (paths : List String) : String :=
@@ -301,7 +302,7 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   files := files ++ (← examplesFiles digest emitted top b)
   if !judgedBodies.isEmpty then
     files := files ++ [{ path := "scripts/examples.js", content := js (examplesScript (judgedBodies.map (fun (f, n) =>
-      (f.name, n.name, "../" ++ bodyPath emitted f n, nodeFn f n)))) }]
+      (f.name, n.name, "../" ++ bodyPath emitted f n, nodeFn f n, s!"../src/{flowStem emitted f}.js")))) }]
     if breaks then
       files := files ++ [{ path := "scripts/mutation.js", content := js (mutationScript (judgedBodies.map (fun (f, n) => bodyPath emitted f n))) }]
   let sorted := (files.toArray.qsort (fun a b => a.path < b.path)).toList
@@ -311,8 +312,10 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   let manifest := Json.mkObj [
     ("generated", generatedJson digest), ("generator", .str version), ("digest", .str digest),
     ("flow", .str top.name), ("flows", .arr (emitted.map (fun f => Json.str f.name)).toArray),
-    ("binding", b.words), ("bound", b.toJson), ("bindingDigest", .str b.digest), ("verdict", .str verdict), ("tests", testsJson emitted top b),
-    ("bodies", .arr (written.map (fun (f, n) => Json.mkObj [("path", .str (bodyPath emitted f n)), ("flow", .str f.name), ("node", .str n.name),
+    ("binding", b.words), ("bound", boundJson b), ("bindingDigest", .str b.digest), ("verdict", .str verdict), ("tests", testsJson emitted top b),
+    ("bodies", .arr (written.map (fun (f, n) => Json.mkObj [("path", .str (bodyPath emitted f n)),
+      -- As it is before it is written, so that a judge can tell a fault of the body from one of the machine.
+      ("stub", .str (((sorted.find? (·.path == bodyPath emitted f n)).map (·.content)).getD "")), ("flow", .str f.name), ("node", .str n.name),
       ("directions", .arr ((b.bodyDirections top.name f.name n.name).map (fun t => Json.str t.term)).toArray)])).toArray),
     ("files", .arr (sorted.map (fun f => Json.mkObj ([("path", .str f.path), ("sha256", .str (sha256Text f.content))]
       ++ (if f.once then [("once", .bool true)] else [])))).toArray),

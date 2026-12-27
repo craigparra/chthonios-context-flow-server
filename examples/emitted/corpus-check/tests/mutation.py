@@ -95,7 +95,7 @@ def breaks(source: str) -> list:
 def _examples(folder: Path) -> dict | None:
     """What the examples give in `folder`, or None when they don't finish or print no result."""
     try:
-        done = subprocess.run([sys.executable, "-I", "-B", "tests/examples.py"], cwd=folder, capture_output=True, text=True, timeout=SECONDS)
+        done = subprocess.run([sys.executable, "-I", "-B", "tests/examples.py", "examples"], cwd=folder, capture_output=True, text=True, timeout=SECONDS)
         lines = done.stdout.strip().splitlines()
         return json.loads(lines[-1]) if lines else None
     except (subprocess.TimeoutExpired, ValueError, OSError):

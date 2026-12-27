@@ -339,23 +339,33 @@
      "Text that is hard to carry: a \"quote\", a \\ backslash, three quotes \"\"\" in a row,\na second line, é ☃ 😀,\u0009and a tab."}]},
   "binding": "shapes-javascript"},
  "bodies":
- [{"path": "src/bodies/choose/pick.js",
+ [{"stub":
+   "// Made once by flow emit, and never written again. This file is yours: write the body of pick here.\nimport * as $ from \"../../runtime.js\";\nimport * as T from \"../../types.js\";\n\n/**\n * The relation node pick of choose. Give one of new T.Picked(value),\n * or null when there is no answer. The function may be async. Until it is written it throws $.NoBody, so that\n * a body nobody has written is never taken for a body with no answer.\n *\n * Directions, from the binding shapes-javascript:\n * - flow-bind-example:awkward-text: Text that is hard to carry: a \"quote\", a \\ backslash, three quotes \"\"\" in a row, a second line, é ☃ 😀,\u0009and a tab.\n *\n * @param {T.CountInput} input\n * @returns {T.PickOutput | null | Promise<T.PickOutput | null>}\n */\nexport function pick(input) {\n  throw new $.NoBody(\"pick\", \"choose\");\n}\n",
+   "path": "src/bodies/choose/pick.js",
    "node": "pick",
    "flow": "choose",
    "directions": ["flow-bind-example:awkward-text"]},
-  {"path": "src/bodies/ask-inner/ask.js",
+  {"stub":
+   "// Made once by flow emit, and never written again. This file is yours: write the body of ask here.\nimport * as $ from \"../../runtime.js\";\nimport * as T from \"../../types.js\";\n\n/**\n * The effect node ask of ask-inner. Give one of new T.Yes(), new T.No(),\n * or null when there is no answer. The function may be async. Until it is written it throws $.NoBody, so that\n * a body nobody has written is never taken for a body with no answer.\n *\n * @param {T.AskInput} input\n * @returns {T.AskOutput | null | Promise<T.AskOutput | null>}\n */\nexport function ask(input) {\n  throw new $.NoBody(\"ask\", \"ask-inner\");\n}\n",
+   "path": "src/bodies/ask-inner/ask.js",
    "node": "ask",
    "flow": "ask-inner",
    "directions": []},
-  {"path": "src/bodies/ask-top/ask.js",
+  {"stub":
+   "// Made once by flow emit, and never written again. This file is yours: write the body of ask here.\nimport * as $ from \"../../runtime.js\";\nimport * as T from \"../../types.js\";\n\n/**\n * The effect node ask of ask-top. Give one of new T.Yes(), new T.No(),\n * or null when there is no answer. The function may be async. Until it is written it throws $.NoBody, so that\n * a body nobody has written is never taken for a body with no answer.\n *\n * @param {T.AskInput} input\n * @returns {T.AskOutput | null | Promise<T.AskOutput | null>}\n */\nexport function ask(input) {\n  throw new $.NoBody(\"ask\", \"ask-top\");\n}\n",
+   "path": "src/bodies/ask-top/ask.js",
    "node": "ask",
    "flow": "ask-top",
    "directions": []},
-  {"path": "src/bodies/ask-top/ask-inner.js",
+  {"stub":
+   "// Made once by flow emit, and never written again. This file is yours: write the body of ask-inner here.\nimport * as $ from \"../../runtime.js\";\nimport * as T from \"../../types.js\";\n\n/**\n * The relation node ask-inner of ask-top. Give one of new T.Go(value),\n * or null when there is no answer. The function may be async. Until it is written it throws $.NoBody, so that\n * a body nobody has written is never taken for a body with no answer.\n *\n * @param {T.AskInput} input\n * @returns {T.AskInnerOutput | null | Promise<T.AskInnerOutput | null>}\n */\nexport function askInner(input) {\n  throw new $.NoBody(\"ask-inner\", \"ask-top\");\n}\n",
+   "path": "src/bodies/ask-top/ask-inner.js",
    "node": "ask-inner",
    "flow": "ask-top",
    "directions": []},
-  {"path": "src/bodies/called/image.js",
+  {"stub":
+   "// Made once by flow emit, and never written again. This file is yours: write the body of image here.\nimport * as $ from \"../../runtime.js\";\nimport * as T from \"../../types.js\";\n\n/**\n * The relation node image of called. Give one of new T.Named(value),\n * or null when there is no answer. The function may be async. Until it is written it throws $.NoBody, so that\n * a body nobody has written is never taken for a body with no answer.\n *\n * @param {T.ImageInput} input\n * @returns {T.ImageOutput | null | Promise<T.ImageOutput | null>}\n */\nexport function image(input) {\n  throw new $.NoBody(\"image\", \"called\");\n}\n",
+   "path": "src/bodies/called/image.js",
    "node": "image",
    "flow": "called",
    "directions": []}],

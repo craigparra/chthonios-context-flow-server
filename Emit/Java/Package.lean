@@ -640,11 +640,16 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   files := files ++ (← examplesFiles digest emitted top b).map (fun x => ({ path := x.path, content := x.content } : File))
   if !judged.isEmpty then
     let breaks := (b.profile.mutation.bind (fun m => b.vocabulary.testing.mutation.lookup m.term)).isSome
-    let rows ← judged.mapM (fun (f, n) => do
+    let keeps := apart (judged.map (fun (f, n) => "of" ++ flowClass nm f ++ (nodeFn f n).capitalize)) classMembers
+    let contracts ← (judged.zip keeps).mapM (fun ((f, n), name) => do
+      pure (name, ← javaTypeOf nm n.inTy, ← wireFor nm n.inTy, ← javaTypeOf nm (.union n.outW), ← wireFor nm (.union n.outW),
+        s!"{flowClass nm f}.{ensuresFn f n}", callsAny n.ensures.toList))
+    let rows ← (judged.zip keeps).mapM (fun ((f, n), name) => do
       pure (f.name, n.name, bodyPath b nm f n, s!"{bodyPackage b nm f}.{bodyClass nm f n}.{nodeFn f n}",
-        ← wireFor nm n.inTy, ← wireFor nm (.union n.outW)))
+        ← wireFor nm n.inTy, ← wireFor nm (.union n.outW), name))
     let check := examplesCheckClass b.package rows breaks
     files := files ++ [
+      { path := s!"{test}/JudgedContracts.java", content := javaFile digest b.package "" (contractsClass contracts) },
       { path := s!"{test}/judge/ExamplesCheck.java", content := javaFile digest b.package ".judge" check
           (["java.util.List"] ++ (if (wordsIn ("\n".intercalate check)).contains "Codec" then [s!"{b.package}.Codec"] else [])) },
       { path := s!"{test}/judge/Examples.java", content := ownSource digest b.package examplesSource },
@@ -672,8 +677,10 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
   let manifest := Json.mkObj [
     ("generated", generatedJson digest), ("generator", .str version), ("digest", .str digest),
     ("flow", .str top.name), ("flows", .arr (emitted.map (fun f => Json.str f.name)).toArray),
-    ("binding", b.words), ("bound", b.toJson), ("bindingDigest", .str b.digest), ("verdict", .str verdict), ("tests", testsJson emitted top b),
-    ("bodies", .arr (written.map (fun (f, n) => Json.mkObj [("path", .str (bodyPath b nm f n)), ("flow", .str f.name), ("node", .str n.name),
+    ("binding", b.words), ("bound", boundJson b), ("bindingDigest", .str b.digest), ("verdict", .str verdict), ("tests", testsJson emitted top b),
+    ("bodies", .arr (written.map (fun (f, n) => Json.mkObj [("path", .str (bodyPath b nm f n)),
+      -- As it is before it is written, so that a judge can tell a fault of the body from one of the machine.
+      ("stub", .str (((sorted.find? (·.path == bodyPath b nm f n)).map (·.content)).getD "")), ("flow", .str f.name), ("node", .str n.name),
       ("directions", .arr ((b.bodyDirections top.name f.name n.name).map (fun t => Json.str t.term)).toArray)])).toArray),
     ("files", .arr (sorted.map (fun f => Json.mkObj ([("path", .str f.path), ("sha256", .str (sha256Text f.content))]
       ++ (if f.once then [("once", .bool true)] else [])))).toArray),

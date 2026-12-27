@@ -340,23 +340,33 @@
      "Text that is hard to carry: a \"quote\", a \\ backslash, three quotes \"\"\" in a row,\na second line, é ☃ 😀,\u0009and a tab."}]},
   "binding": "shapes-python"},
  "bodies":
- [{"path": "src/shapes/bodies/choose/pick.py",
+ [{"stub":
+   "# Made once by flow emit, and never written again. This file is yours: write the body of pick here.\nfrom __future__ import annotations\n\nfrom ...types import CountInput, Picked\n\n\ndef pick(input: CountInput) -> Picked | None:\n    \"\"\"The relation node pick of choose. Return None when there is no answer.\n\n    Directions, from the binding shapes-python:\n    - flow-bind-example:awkward-text: Text that is hard to carry: a \\\"quote\\\", a \\\\ backslash, three quotes \\\"\\\"\\\" in a row, a second line, é ☃ 😀, and a tab.\n    \"\"\"\n    raise NotImplementedError(\"pick of choose has no body yet\")\n",
+   "path": "src/shapes/bodies/choose/pick.py",
    "node": "pick",
    "flow": "choose",
    "directions": ["flow-bind-example:awkward-text"]},
-  {"path": "src/shapes/bodies/ask_inner/ask.py",
+  {"stub":
+   "# Made once by flow emit, and never written again. This file is yours: write the body of ask here.\nfrom __future__ import annotations\n\nfrom ...types import AskInput, AskOutput\n\n\ndef ask(input: AskInput) -> AskOutput | None:\n    \"\"\"The effect node ask of ask-inner. Return None when there is no answer.\"\"\"\n    raise NotImplementedError(\"ask of ask-inner has no body yet\")\n",
+   "path": "src/shapes/bodies/ask_inner/ask.py",
    "node": "ask",
    "flow": "ask-inner",
    "directions": []},
-  {"path": "src/shapes/bodies/ask_top/ask.py",
+  {"stub":
+   "# Made once by flow emit, and never written again. This file is yours: write the body of ask here.\nfrom __future__ import annotations\n\nfrom ...types import AskInput, AskOutput\n\n\ndef ask(input: AskInput) -> AskOutput | None:\n    \"\"\"The effect node ask of ask-top. Return None when there is no answer.\"\"\"\n    raise NotImplementedError(\"ask of ask-top has no body yet\")\n",
+   "path": "src/shapes/bodies/ask_top/ask.py",
    "node": "ask",
    "flow": "ask-top",
    "directions": []},
-  {"path": "src/shapes/bodies/ask_top/ask_inner.py",
+  {"stub":
+   "# Made once by flow emit, and never written again. This file is yours: write the body of ask-inner here.\nfrom __future__ import annotations\n\nfrom ...types import AskInput, Go\n\n\ndef ask_inner(input: AskInput) -> Go | None:\n    \"\"\"The relation node ask-inner of ask-top. Return None when there is no answer.\"\"\"\n    raise NotImplementedError(\"ask-inner of ask-top has no body yet\")\n",
+   "path": "src/shapes/bodies/ask_top/ask_inner.py",
    "node": "ask-inner",
    "flow": "ask-top",
    "directions": []},
-  {"path": "src/shapes/bodies/called/image.py",
+  {"stub":
+   "# Made once by flow emit, and never written again. This file is yours: write the body of image here.\nfrom __future__ import annotations\n\nfrom ...types import ImageInput, Named\n\n\ndef image(input: ImageInput) -> Named | None:\n    \"\"\"The relation node image of called. Return None when there is no answer.\"\"\"\n    raise NotImplementedError(\"image of called has no body yet\")\n",
+   "path": "src/shapes/bodies/called/image.py",
    "node": "image",
    "flow": "called",
    "directions": []}],

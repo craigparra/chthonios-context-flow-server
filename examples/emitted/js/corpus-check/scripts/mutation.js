@@ -96,7 +96,7 @@ export function breaks(source) {
 
 /** What the examples give in `folder`, or null when they don't finish or print no result. */
 function examples(folder) {
-  const done = spawnSync(process.execPath, ["scripts/examples.js"], { cwd: folder, encoding: "utf8", timeout: SECONDS * 1000,
+  const done = spawnSync(process.execPath, ["scripts/examples.js", "examples"], { cwd: folder, encoding: "utf8", timeout: SECONDS * 1000,
     killSignal: "SIGKILL", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
   if (done.error !== undefined || typeof done.stdout !== "string") return null;
   try {

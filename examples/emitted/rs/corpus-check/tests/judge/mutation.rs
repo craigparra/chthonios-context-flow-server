@@ -456,7 +456,7 @@ fn examples(folder: &Path, target: &Path, said: &Path, loud: bool) -> Option<u64
     }
     let out = std::fs::File::create(said).ok()?;
     let mut run = Command::new(target.join("debug").join("examples").join("examples"));
-    run.current_dir(folder).stdout(Stdio::from(out)).stderr(if loud { Stdio::inherit() } else { Stdio::null() });
+    run.arg("examples").current_dir(folder).stdout(Stdio::from(out)).stderr(if loud { Stdio::inherit() } else { Stdio::null() });
     if !finished(&mut run, SECONDS) {
         return None;
     }

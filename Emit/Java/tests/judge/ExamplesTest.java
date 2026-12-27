@@ -56,7 +56,7 @@ class ExamplesTest {
     static boolean passes(String want, String gives) {
         Json example = Json.parse("{\"name\":\"one\",\"in\":{},\"out\":" + want + ",\"shown\":true}");
         List<String> failed = new ArrayList<>();
-        int passed = Examples.check(new Examples.Judged("f", "n", "F.java", in -> Json.parse(gives)), List.of(example), failed, new ArrayList<>());
+        int passed = Examples.check(new Examples.Judged("f", "n", "F.java", in -> Json.parse(gives), (in, out) -> true), List.of(example), failed, new ArrayList<>());
         assertEquals(1, passed + failed.size());
         return passed == 1;
     }
@@ -78,8 +78,8 @@ class ExamplesTest {
     static Examples.Result checked(Function<Json, Json> body, Json examples) {
         List<String> failed = new ArrayList<>();
         List<String> notes = new ArrayList<>();
-        int passed = Examples.check(new Examples.Judged("f", "n", "F.java", body), examples.asList().orElseThrow(), failed, notes);
-        return new Examples.Result(passed, failed, notes);
+        int passed = Examples.check(new Examples.Judged("f", "n", "F.java", body, (in, out) -> true), examples.asList().orElseThrow(), failed, notes);
+        return new Examples.Result(passed, failed, List.of(), notes);
     }
 
     @Test
@@ -123,13 +123,39 @@ class ExamplesTest {
         }, asked);
         assertEquals("f/n/hidden: failed", thrown.notes().get(1));
         assertFalse(String.join("\n", thrown.notes()).contains("hidden-"));
-        assertFalse(wrong.line().contains("answer"));
+        assertFalse(wrong.line().contains("hidden-") || wrong.line().contains("unsaid-"));
     }
 
     @Test
     void theResultIsOneLineThatAJudgeReads() {
-        Examples.Result result = new Examples.Result(6, List.of("f/n/a", "f/n/b"), List.of());
-        assertEquals("{\"failed\":[\"f/n/a\",\"f/n/b\"],\"of\":8,\"passed\":6}", result.line());
-        assertEquals("{\"failed\":[],\"of\":0,\"passed\":0}", new Examples.Result(0, List.of(), List.of()).line());
+        Examples.Result result = new Examples.Result(6, List.of("f/n/a", "f/n/b"), List.of(), List.of("f/n/a: failed"));
+        assertEquals("{\"contract\":[],\"failed\":[\"f/n/a\",\"f/n/b\"],\"notes\":[\"f/n/a: failed\"],\"of\":8,\"passed\":6}", result.line());
+        assertFalse(result.good());
+        assertFalse(new Examples.Result(1, List.of(), List.of("f/n/case"), List.of()).good());
+        assertTrue(new Examples.Result(1, List.of(), List.of(), List.of()).good());
+    }
+
+    @Test
+    void anExampleThatBreaksTheNodesEnsuresIsNoBodysFault() {
+        List<Json> asked = examples("{\"name\":\"none\",\"in\":1,\"out\":null}", "{\"name\":\"same\",\"in\":1,\"out\":1}", "{\"name\":\"other\",\"in\":1,\"out\":2}")
+            .asList().orElseThrow();
+        Examples.Judged judged = new Examples.Judged("f", "n", "F.java", in -> in, (in, out) -> in.text().equals(out.text()));
+        assertTrue(Examples.impossible(judged, asked.subList(0, 2)).isEmpty());
+        assertTrue(Examples.impossible(judged, asked).orElseThrow().contains("f/n/other"));
+    }
+
+    @Test
+    void aBodyIsHeldToItsContractOnTheInputsThatAreNoExample() {
+        List<Json> cases = examples("{\"name\":\"a\",\"in\":1}", "{\"name\":\"b\",\"in\":2}", "{\"name\":\"c\",\"in\":3}", "{\"name\":\"d\",\"in\":4}").asList().orElseThrow();
+        List<String> failed = new ArrayList<>();
+        List<String> notes = new ArrayList<>();
+        Examples.contract(new Examples.Judged("f", "n", "F.java", in -> {
+            if (in.text().equals("2")) {
+                throw new UnsupportedOperationException("n of f has no body yet");
+            }
+            return in.text().equals("4") ? null : in;
+        }, (in, out) -> !out.text().equals("3")), cases, failed, notes);
+        assertEquals(List.of("f/n/b", "f/n/c"), failed);
+        assertTrue(notes.get(0).contains("no body yet"));
     }
 }
