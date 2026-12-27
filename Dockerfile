@@ -21,6 +21,8 @@ COPY examples examples
 RUN lake build flow tests
 # A test holds the README's table of operations to the operations there are.
 COPY README.md ./
+# And each language's image to the one its packages name.
+COPY tools/lang-images.env tools/
 RUN lake test
 RUN ./audit.sh
 
