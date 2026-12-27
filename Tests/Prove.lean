@@ -50,7 +50,6 @@ def bys (c : Check) : List (String × String) :=
 unsafe def run : IO Unit := do
   let env ← Prove.loadEnv
   let corpus := "examples/corpus-check.json"
-  let echo := "examples/fading-echo.json"
 
   -- flow_auto
   for (flow, id) in [("corpus-check", "guards:summarise-check:Summary"), ("corpus-check", "gather:check-completion"),
@@ -95,6 +94,10 @@ unsafe def run : IO Unit := do
       | .refused r => check s!"the stored proof proves the loan's {p.obligation} ({r})" false
     | none => check s!"the loan has {p.obligation}" false
 
+/-- The echo's stored proofs. -/
+unsafe def runStored : IO Unit := do
+  let env ← Prove.loadEnv
+  let echo := "examples/fading-echo.json"
   -- Stored proofs
   let stored ← storedIn "examples/fading-echo.proofs.json"
   expectEq "the echo's proofs file names three proofs" (stored.map (fun p => (p.flow, p.name, p.obligation)))
@@ -119,6 +122,10 @@ unsafe def run : IO Unit := do
     expectRefused "a proof stops at the time limit" (← Prove.prove env fade pf.lean { seconds := 0 }) ["second"]
   | _, _, _, _ => check "the echo has its three goals and three proofs" false
 
+/-- What is refused, and why. -/
+unsafe def runRefused : IO Unit := do
+  let env ← Prove.loadEnv
+  let corpus := "examples/corpus-check.json"
   -- What is refused
   match ← goalOf corpus "corpus-check" "guards:summarise-check:Summary" with
   | none => check "the example has the guards goal" false
@@ -150,6 +157,12 @@ unsafe def run : IO Unit := do
     refuse "text that isn't Lean" "this is not a proof" []
     refuse "nothing at all" "" []
 
+/-- How a check is settled. -/
+unsafe def runSettle : IO Unit := do
+  let env ← Prove.loadEnv
+  let corpus := "examples/corpus-check.json"
+  let echo := "examples/fading-echo.json"
+  let stored ← storedIn "examples/fading-echo.proofs.json"
   -- Flows written before the operations check as they did.
   let old ← flowsOf corpus
   let (oldSettled, _) ← Prove.settle env old (old.map (fun f => checkFlow old f 3 10000)) []
@@ -211,6 +224,10 @@ unsafe def run : IO Unit := do
   check "and its proof is reported as unused"
     ((stillBroken.flatMap (·.strays)).any (fun s => s.1 == "hopeful" && has s.2 "refuted"))
 
+/-- An edge that is never taken. -/
+unsafe def runDead : IO Unit := do
+  let env ← Prove.loadEnv
+  let corpus := "examples/corpus-check.json"
   -- An edge that is never taken
   match ← checkText "a dead guard" (twoGuards "{ n: Int }" "out.n < out.n" "out.n <= out.n") with
   | none => pure ()
