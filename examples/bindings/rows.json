@@ -35,6 +35,7 @@
   {"term": "flow-bind-js:package-exports", "slot": "layout"},
   {"term": "flow-bind-js:parse-args", "slot": "command"},
   {"term": "flow-bind-js:runtime", "slot": "provides"},
+  {"term": "flow-bind-java:compiler-tree-mutation", "slot": "mutation"},
   {"term": "flow-bind-java:earlier-instant",
    "slot": "provides",
    "interface": "zone.to_instant"},

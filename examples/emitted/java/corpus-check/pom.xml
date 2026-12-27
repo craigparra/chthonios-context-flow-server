@@ -23,6 +23,7 @@
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.build.outputTimestamp>1970-01-01T00:00:00Z</project.build.outputTimestamp>
+    <exec.mainClass>flows.corpuscheck.judge.ExamplesCheck</exec.mainClass>
   </properties>
 
   <dependencies>

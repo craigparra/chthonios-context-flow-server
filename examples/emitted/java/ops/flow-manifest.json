@@ -1,6 +1,16 @@
 {"verdict": "sound",
  "tests":
  {"tests": ["mvn", "-q", "-B", "test"],
+  "install":
+  ["mvn",
+   "-q",
+   "-B",
+   "test",
+   "org.codehaus.mojo:exec-maven-plugin:3.6.3:help",
+   "-Dtest=RuntimeTest",
+   "-Dsurefire.failIfNoSpecifiedTests=false",
+   "-Dmaven.compiler.failOnError=false",
+   "-Dmaven.test.failure.ignore=true"],
   "image": "maven:3.9.16-eclipse-temurin-21"},
  "provided":
  [{"interface": "regex.matches",

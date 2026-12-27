@@ -354,6 +354,48 @@ command exits 5 and its API replies 501, each naming the node, and its tests hol
 
 Never edit another file of a package. Change the flow or the binding, and emit again.
 
+## How a body is judged
+
+A binding may name examples for a node in `judgedBy`. The package then carries what `chth-ctx flow judge` runs, and
+its manifest's `tests` gives each command. [The guide](emit-a-language.md#how-a-body-is-judged) has the contract.
+
+| Step | Command | Does |
+|---|---|---|
+| `install` | `mvn -q -B test org.codehaus.mojo:exec-maven-plugin:3.6.3:help -Dtest=RuntimeTest -Dsurefire.failIfNoSpecifiedTests=false -Dmaven.compiler.failOnError=false -Dmaven.test.failure.ignore=true` | Fetches the dependencies and every plugin the other steps use. It runs one test of the runtime and loads the exec plugin. A body that doesn't compile and a test that fails don't fail it: they are the gate's to find. With no network it exits 1 |
+| `tests` | `mvn -q -B test` | The gate. It passes on a body that isn't written |
+| `examples` | `mvn -q -B test-compile org.codehaus.mojo:exec-maven-plugin:3.6.3:java -Dexec.classpathScope=test` | Runs `judge/ExamplesCheck`, which the pom names in `exec.mainClass`. Maven's `test` never runs it |
+| `mutation` | The examples command with `-Dexec.args=mutation` | Breaks each judged body, and runs the examples on each break. Only with the direction `flow-bind-java:compiler-tree-mutation` |
+
+Every Java package's manifest has `install` and `tests`. The rest, the classes under `src/test/java/<package>/judge/`,
+the pom's `exec.mainClass` and the examples under `src/test/resources/fixtures/examples/` are only in a package
+whose binding names examples.
+
+`ExamplesCheck` gives each example's `in` to the body through `Codec`, writes the output with `Codec`, and holds its
+JSON text to the text of the example's `out`. A body that returns an empty `Optional` gives `null`. A body that
+throws fails its example, and the rest still run. It prints the result as the last line of standard output and ends
+the process there, so Maven prints nothing after it. `judge/ExamplesTest` holds the comparison to what Python's codec
+writes: a record's fields in another order are the same output, a `Decimal` of `1.10` is not `1.1`, and a field that
+is `null` is not a field that is absent.
+
+The mutation reads a body with the JDK's own compiler tree API, so nothing is installed for it but the exec plugin.
+Each break is one change: a comparison turned round, `&&` and `||` swapped, an arithmetic sign changed, a whole
+number raised by one, a `boolean` or a string changed, a condition made its opposite, or a return made `null`. A
+break is written and compiled in a temporary folder outside the package, and the examples run on it in a process of
+their own, for 30 seconds at most. A break that doesn't compile is counted and hasn't survived: `return null` in a
+method that returns an `int` is one. On the corpus check's body it makes 25 breaks in about 10 seconds.
+
+`examples/bodies/java/CheckClaimBody.java` is a body that passes the examples in
+`examples/examples/check-claim.json`. Try the judge on a copy of the package, never on the checked-in one:
+
+```zsh
+cp -R examples/emitted/java/corpus-check /tmp/corpus-check
+cp examples/bodies/java/CheckClaimBody.java /tmp/corpus-check/src/main/java/flows/corpuscheck/bodies/checkitem/
+chth-ctx flow judge /tmp/corpus-check
+```
+
+It prints `"verdict": "accepted"`, with 8 of 8 examples passed and no survivor of 25 breaks. Without the second
+line the stub fails 8 of 8 and the verdict is `refused`, while the gate passes.
+
 ## Change the generator
 
 - The runtime is real Java in `Emit/Java/runtime/`, and the tests' shared classes are in `Emit/Java/tests/`. Each is
@@ -366,8 +408,10 @@ Never edit another file of a package. Change the flow or the binding, and emit a
   cases: where its flow has a node with no transform, a test holds it to the library with no body written.
 - Each fixture file of a command and of an API has `refusals`, which every language's layer is held to. `CliTest` and
   `ApiTest` read them, and fail on a file that has none.
+- `Emit/Java/tests/judge/` holds the examples check, the mutation and their tests, as real Java too, held by
+  `Emit/Java/Judge.lean`. `Tests/Judge.lean` holds what a package carries for a judge.
 - The generator holds those files as text. Lake doesn't see a change to one, so `tools/emit_golden_java.sh` builds
-  `Emit.Java.Package`, `Emit.Java.Cli` and `Emit.Java.Api` again each time. `lake test` fails while the held text differs from a file.
+  `Emit.Java.Package`, `Emit.Java.Cli`, `Emit.Java.Api` and `Emit.Java.Judge` again each time. `lake test` fails while the held text differs from a file.
 - A scalar type is a row in `Emit/Java/Scalars.lean`. An operation is a row in `Emit/Java/Ops.lean`. A default is a
   row in `Emit/Java/Library.lean`. `Tests/JavaEmit.lean` fails when a scalar or an operation has none.
 - After a change, run `./dev.sh lake test`, `tools/emit_golden_java.sh` and `tools/test_emitted_java.sh`.

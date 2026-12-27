@@ -3,6 +3,21 @@ import Emit.Java.Text
 /-! Java as the binding's reader needs it: the directions of `flow-bind-java`, and Java's rule for a package's name. -/
 namespace Emit.Java
 
+/-- The exec plugin, pinned. It runs a class of the package's tests with the tests' class path, in Maven's own
+process, so the class can print the last line and give the exit code. -/
+def execPlugin : String := "org.codehaus.mojo:exec-maven-plugin:3.6.3"
+
+/-- Fetches what the tests, the examples and the mutation need: it runs one test of the runtime, so Maven resolves the
+package's dependencies and every plugin the tests use, and it loads the exec plugin. A body decides nothing here: a
+source that doesn't compile and a test that fails are both let pass, and are the tests' to find. -/
+def installCommand : List String :=
+  ["mvn", "-q", "-B", "test", s!"{execPlugin}:help", "-Dtest=RuntimeTest", "-Dsurefire.failIfNoSpecifiedTests=false",
+   "-Dmaven.compiler.failOnError=false", "-Dmaven.test.failure.ignore=true"]
+
+/-- Runs the class the pom names in `exec.mainClass`. Maven's `test` doesn't run it. -/
+def examplesCommand : List String := ["mvn", "-q", "-B", "test-compile", s!"{execPlugin}:java", "-Dexec.classpathScope=test"]
+def mutationCommand : List String := examplesCommand ++ ["-Dexec.args=mutation"]
+
 /-- The interfaces Java's library answers, each with the JDK alone. -/
 def libraryAnswers : List String :=
   ["compress.deflate", "compress.inflate", "float.add", "float.div", "float.mul", "float.of_decimal", "float.sqrt",
@@ -42,6 +57,7 @@ def packageFor (stem : String) : String :=
 def vocabulary : Vocabulary :=
   { language := "flow-bind-java:java-21", group := "flow-bind-java", word := "java",
     rows := [
+      ⟨"flow-bind-java:compiler-tree-mutation", "mutation", none⟩,
       ⟨"flow-bind-java:earlier-instant", "provides", some "zone.to_instant"⟩,
       ⟨"flow-bind-java:java-21", "language", none⟩,
       ⟨"flow-bind-java:java-conventions", "naming", none⟩,
@@ -64,7 +80,8 @@ def vocabulary : Vocabulary :=
         some s!"{(p.take 80).toString.quote} can't be a Java package. Use two segments or more with a dot between, such as flows.fadingecho, each of small letters and digits, starting with a letter, and none a word Java keeps, nor bodies or runtime, which the package has folders of"
       else none,
     packageFor,
-    testing := { image := "maven:3.9.16-eclipse-temurin-21", tests := ["mvn", "-q", "-B", "test"],
-                 examples := ["mvn", "-q", "-B", "test", "-Dtest=ExamplesCheck"], fixtures := "src/test/resources/fixtures" } }
+    testing := { image := "maven:3.9.16-eclipse-temurin-21", install := installCommand, tests := ["mvn", "-q", "-B", "test"],
+                 examples := examplesCommand, mutation := [("flow-bind-java:compiler-tree-mutation", mutationCommand)],
+                 fixtures := "src/test/resources/fixtures" } }
 
 end Emit.Java
