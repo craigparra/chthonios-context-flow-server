@@ -109,7 +109,7 @@ python3 -I tools/flow_store.py examples/fading-echo.json --namespace "$ns" --bin
 python3 -I tools/flow_store.py examples/zones.json --namespace "$ns" --binding examples/bindings/zones.json \
   --binding examples/bindings/zones-later.json > "$work/zones.yaml"
 python3 -I tools/flow_store.py examples/corpus-check.json --namespace "$ns" --binding examples/bindings/corpus-check.json \
-  | only Profile Binding > "$work/corpus-binding.yaml"
+  | only Profile Binding Examples > "$work/corpus-binding.yaml"
 # A binding whose profile isn't stored, one with a direction of this script's own, and that direction three ways.
 python3 -I - "$ns" "$directions_ns" "$work" <<'PY'
 import json, sys
@@ -296,8 +296,8 @@ verb corpus-check emit '{"binding":"with-odd"}' 400 'flow-bind-e2e/odd'
 verb check-item emit '{"binding":"corpus-check-python"}' 400 'binds the flow corpus-check'
 verb corpus-check emit '{"binding":"no-such-binding"}' 400 'no Binding is called no-such-binding'
 sleep 5
-[ "$(checks)" = "$before" ] || fail "writes of bindings, profiles and directions started $(( $(checks) - before )) checks"
-pass "writes of bindings, profiles and directions start no check"
+[ "$(checks)" = "$before" ] || fail "writes of bindings, profiles, directions and examples started $(( $(checks) - before )) checks"
+pass "writes of bindings, profiles, directions and examples start no check"
 
 # Proofs. The echo is two flows: echo-text splits a text and runs echo-words. Both are open until their proofs are
 # stored, and a proof counts only while it checks.
@@ -396,6 +396,41 @@ pass "the JavaScript echo's command says the echo, and refuses a switch it hasn'
 [ -f "$work/echo-rust/src/cli.rs" ] && [ -f "$work/echo-rust/src/api.rs" ] && [ -n "$(find "$work/echo-rust" -name openapi.json)" ] \
   || fail "the Rust echo lacks its command, its router or its description: $(find "$work/echo-rust" -type f | head -40)"
 pass "the Java and Rust echoes hold a command, an API and its description"
+
+# The examples a binding names judge what someone writes for a node. The corpus check's binding names eight for
+# check-claim, and `flow judge` runs them in the language's image. A stub is refused, a right body is accepted, and one
+# broken on purpose is refused.
+judges() { # VERDICT EXIT PASSED WHAT
+  local code=0
+  $chth flow judge "$work/judged" > "$work/judge.json" 2> "$work/judge.txt" || code=$?
+  [ "$code" = "$2" ] || fail "flow judge on $4 exited $code: $(cat "$work/judge.json" "$work/judge.txt")"
+  python3 -I - "$work/judge.json" "$1" "$3" <<'PY' || fail "flow judge on $4: $(cat "$work/judge.json")"
+import json, sys
+found, verdict, passed = json.load(open(sys.argv[1])), sys.argv[2], int(sys.argv[3])
+assert found["verdict"] == verdict and found["gate"] == "passed", found
+assert found["examples"]["of"] == 8 and found["examples"]["passed"] == passed, found
+assert (found["mutation"] is not None) == (verdict == "accepted"), found
+assert verdict != "accepted" or found["mutation"]["breaks"] > 0, found
+PY
+  pass "flow judge on $4: $1, $3 of 8 examples"
+}
+$chth flow emit corpus-check --base "$base" --namespace "$ns" --binding corpus-check-python --out "$work/judged" > "$work/emit.json" \
+  || fail "chth-ctx flow emit corpus-check: $(cat "$work/emit.json")"
+body="$work/judged/src/corpus_check/bodies/check_item/check_claim.py"
+judges refused 1 0 "a body that isn't written"
+cp examples/bodies/py/check_claim.py "$body"
+judges accepted 0 8 "a right body"
+sed 's/% 3/% 2/' examples/bodies/py/check_claim.py > "$body"
+judges refused 1 5 "a body broken on purpose"
+# Examples that aren't of the node's type, or aren't there, stop the emit with a sentence that names them.
+only Examples < "$work/corpus-binding.yaml" > "$work/examples.yaml"
+sed 's/"claim-1"/1/' "$work/examples.yaml" > "$work/bad-examples.yaml"
+apply "$work/bad-examples.yaml"
+verb corpus-check emit '{"binding":"corpus-check-python"}' 400 'the example passed'
+delete "$base/namespaces/$ns/Examples/check-claim-examples?$bind_api"
+verb corpus-check emit '{"binding":"corpus-check-python"}' 400 'no Examples is there'
+apply "$work/examples.yaml"
+verb corpus-check emit '{"binding":"corpus-check-python"}' 200 'tests/examples.py'
 
 # Delivery through a request, as the Secretary asks for one: the agent server takes the request, its route names the
 # toolkit's deliver_flow, and the package lands on the binding's branch of the stack's repository. It needs the agent

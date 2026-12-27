@@ -57,6 +57,9 @@ are in `chthonios-session-work`.
   `examples/bindings/<language>/`. `tools/emit_golden_<language>.sh` emits them and `tools/test_emitted_<language>.sh`
   runs their own tests. A language's runtime files under `Emit/<Language>/` are read into the program when it is
   built, and Lake doesn't see a change to one: a Lean test fails until the program is built again.
+- **Examples judge a body, and are in one place for every language:** `examples/examples/`, which each language's
+  binding of that flow holds as it is. A test never prints what a hidden one asks for. Python's scripts under
+  `Emit/Py/runtime/` are read into the program when it is built, and `tools/emit_golden.sh` builds them again.
 - **Each checked-in package has its binding in `examples/bindings/`.** `tools/emit_golden.sh` emits with it, and so does
   the image's build. Never edit a package by hand.
 - **The emit record is in three places:** `checker.py` here, and the Turtle and `shape.yaml` of the `flow` vocabulary.

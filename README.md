@@ -624,6 +624,8 @@ give the same bytes.
 | `tests/fixtures/reads.json`, `scalars.json` | JSON a caller might send, each with what Lean reads it as, or that Lean refuses it |
 | `tests/fixtures/provided/<interface>.json` | Arguments to try `Standard` on, and results Lean judged against the contract |
 | `tests/test_*.py` | One `unittest` test for each fixture, by name |
+| `tests/fixtures/examples/<flow>/<node>.json`, `tests/examples.py` | The [examples](#examples-of-a-body) the binding names for a node, and what runs its body on them. `unittest` doesn't run it |
+| `tests/mutation.py` | Breaks each body that has examples in small ways, and runs the examples on each, when the profile has a `mutation` direction |
 | `flow-directions.json` | What whoever writes the rest is told: each `effect` or `relation` node and each interface with no default, with its [directions](#the-binding) |
 | `flow-manifest.json` | The generator's version, the graph's digest, the binding's digest and what the binding says, the verdict, every file with its SHA-256, each body file with its directions, each provided interface with its direction and its default, and each fixture that couldn't be computed, with the reason |
 
@@ -692,6 +694,7 @@ Only `package`, and the profile's `language` and `component`, are required.
 | `api` | `flow-bind-py:fastapi` | How an API is built. A binding has an API only when its profile has this |
 | `provides` | `flow-bind-py:standard-library`, `earlier-instant`, `later-instant`, and `flow-bind:supplied` | Says what answers a [provided interface](#what-you-supply) |
 | `body` | Any, each `instructed` | Tells the author of a body how to write it |
+| `mutation` | `flow-bind-py:ast-mutation` | How a body is broken to try its [examples](#examples-of-a-body). Without it none is |
 
 - **`provides`** is by the interface's name. `standard-library` answers an interface with Python's library.
   `zone.to_instant` takes `earlier-instant` or `later-instant`, which say which instant a local time gives where it
@@ -730,6 +733,32 @@ These are refused, each with the name in the message:
   would say which flow it is for.
 - A `bodies` entry for a node the flows don't have, or for one the generator writes itself, and two entries whose
   names differ only in case.
+
+#### Examples of a body
+
+The generated tests hold a body to its node's types and `ensures`. A body that returns one constant can pass them.
+Examples say what the body must do: for this input, exactly this output. The binding names them by node in `judgedBy`:
+
+```json
+"judgedBy": { "check-item/check-claim": {
+  "name": "check-claim-examples", "flow": "check-item", "node": "check-claim", "survivors": 2,
+  "cases": [ { "name": "empty-id", "in": { "id": "" }, "out": { "tag": "Failed", "value": { "reason": "no claim id" } } } ] } }
+```
+
+On the server they are an `Examples` of their own, so one set judges the node's body in every language.
+`examples/examples/check-claim.json` is such a set, and `examples/bodies/` has bodies that pass it.
+
+- **An `out` of `null`** says the body must give no answer.
+- **`shown`** says whether whoever writes the body may see the example. It is false unless given. The name of a hidden
+  one that fails is printed, and what it asks for isn't.
+- **`survivors`** is the most small breaks of the body that may pass every example. Without it they are only reported.
+- **`chth-ctx flow judge`** runs the package's tests, the examples and the breaks, and says whether the body is
+  accepted. It is in `chthonios-context-agents`, and reads how from `tests` in the manifest.
+- **A body that isn't written** fails its examples, and skips the generated tests.
+
+`flow emit` refuses an `in` or an `out` that isn't of the node's type, an `out` that breaks the node's `ensures`, two
+examples with one name or one input, a set with none, and examples for a node that has no body. It names the example.
+Where an `ensures` calls a provided interface, the package's own tests hold the output to it instead.
 
 A binding names its language, and the generator for that language writes the package. This page describes Python's.
 Three more write the library with its tests, and a command and an API where the binding names them:
