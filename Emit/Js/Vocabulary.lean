@@ -26,6 +26,7 @@ def standard : Standard :=
 def vocabulary : Vocabulary :=
   { language := "flow-bind-js:node-22", group := "flow-bind-js", word := "javascript",
     rows := [
+      ⟨"flow-bind-js:acorn-mutation", "mutation", none⟩,
       ⟨"flow-bind-js:camel-case", "naming", none⟩,
       ⟨"flow-bind-js:earlier-instant", "provides", some "zone.to_instant"⟩,
       ⟨"flow-bind-js:express", "api", none⟩,
@@ -52,6 +53,7 @@ def vocabulary : Vocabulary :=
       else none,
     packageFor := kebab,
     testing := { image := "node:22.24.0-slim", install := ["npm", "install", "--no-audit", "--no-fund", "--no-package-lock", "--loglevel=error"],
-                 tests := ["node", "--test"], examples := ["node", "test/examples.js"], fixtures := "test/fixtures" } }
+                 tests := ["node", "--test"], examples := ["node", "scripts/examples.js"],
+                 mutation := [("flow-bind-js:acorn-mutation", ["node", "scripts/mutation.js"])], fixtures := "test/fixtures" } }
 
 end Emit.Js

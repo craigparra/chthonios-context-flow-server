@@ -33,7 +33,8 @@ tools/test_emitted_js.sh order # run one package's
 inside the container, and runs `npm install --no-audit --no-fund --no-package-lock` in the copy. No `node_modules`
 and no lock file reaches a checked-in package. npm's cache is the Docker volume `flow-npm-js`. A name that is no
 package under `examples/emitted/js/` ends the script with exit code 2, before anything runs. With no name, it then
-runs `tools/test_mounted_js.mjs`, which mounts two packages in one application.
+runs `tools/test_mounted_js.mjs`, which mounts two packages in one application, and `tools/test_judged_js.mjs`, which
+[judges the corpus check's body](#how-a-body-is-judged).
 
 To run the tests of a package with no dependency yourself:
 
@@ -60,6 +61,8 @@ A test fails with the name of the fixture's case, such as `echo-words, node join
 | `src/api-express.js` or `src/api-hono.js`, `src/openapi.json` | The API, and the description it serves. Only with an API |
 | `test/cli.test.js`, `test/api.test.js` | Each layer, held to Lean's cases under `test/fixtures/cli/` and `test/fixtures/api/`, and to what it must refuse |
 | `test/` | The tests, `harness.js` which they share, and Lean's fixtures under `fixtures/` |
+| `test/fixtures/examples/<flow>/<node>.json`, `scripts/examples.js` | A node's examples, and what runs its body on them. Only when the binding names examples |
+| `scripts/mutation.js` | What breaks a judged body to try its examples. Only with examples and a `mutation` direction |
 | `test/runtime.test.js` | The runtime, held where no fixture reaches: JSON's limits, long inputs, bodies, and the runtime's own answers. It is the same text in every package |
 | `flow-manifest.json`, `flow-directions.json` | The record of the emit, with the same keys as Python's |
 
@@ -373,6 +376,7 @@ The vocabulary is `flow-bind-js` in `chthonios-context`. Its rows are in `Emit/J
 | `flow-bind-js:parse-args` | `command` | A command is built with Node's own `parseArgs`, and is a `bin` of the package |
 | `flow-bind-js:express` | `api` | An API is an Express application, and `package.json` pins `express` |
 | `flow-bind-js:hono` | `api` | An API is a Hono application, and `package.json` pins `hono` and `@hono/node-server` |
+| `flow-bind-js:acorn-mutation` | `mutation` | A judged body is broken in small ways to try its examples, and `package.json` pins `acorn` for development |
 | `flow-bind-js:camel-case` | `naming` | The names, as above. It is the standard, and the only one |
 | `flow-bind-js:package-exports` | `layout` | `package.json`, `src/` and `test/`. The standard, and the only one |
 | `flow-bind-js:node-test` | `tests` | The tests are for `node --test`. The standard, and the only one |
@@ -419,6 +423,50 @@ marks it `"once": true`.
 Every other file says it is generated. Don't edit one: the next emit writes over the change. Change the flow or the
 binding, and emit again.
 
+## How a body is judged
+
+A binding may name examples for a node in `judgedBy`: for this input, exactly this output. The package then holds what
+`chth-ctx flow judge` runs, and `flow-manifest.json` names each command in `tests`. The contract every language keeps
+is in [Emit to another language](emit-a-language.md#how-a-body-is-judged).
+
+| Command | Does |
+|---|---|
+| `npm install --no-audit --no-fund --no-package-lock --loglevel=error` | Installs what the package names. A failure says nothing of the body |
+| `node --test` | The generated tests: the gate. It passes on a body nobody has written |
+| `node scripts/examples.js` | Runs each judged body on its examples. `npm run examples` does the same |
+| `node scripts/mutation.js` | Breaks each judged body, and runs the examples on each break. `npm run mutation` does the same |
+
+```zsh
+. tools/lang-images.env
+docker run --rm -v "$PWD/examples/emitted/js/corpus-check":/package:ro -w /package "$JS_IMAGE" node scripts/examples.js
+```
+
+The checked-in corpus check holds a body nobody has written, so this prints
+`{"passed":0,"of":8,"failed":[…]}` and exits with 1. `examples/bodies/js/check-claim.js` is a body that passes all
+eight. `tools/test_judged_js.mjs` puts it into a copy and runs both commands.
+
+- **The scripts are under `scripts/`, not `test/`.** `node --test` runs every `.js` file under a folder named `test`,
+  and the examples must fail on a stub that the gate passes.
+- **An output is compared as the codec writes it.** A record's fields may be given in any order, and an optional that
+  is left out is `null`. `1.5` and `1.50` are two decimals, and an empty text is not `null`.
+- **A failure is one example's.** A body that throws, gives `undefined`, gives what is no case of the node, or returns
+  a promise that never settles fails that example, and the rest run. What a body throws after it has answered fails
+  the example that is running then, or the one before. A body that can't be read fails each of its examples.
+- **A body that never returns stops the examples.** Nothing in the process can end a loop, so the judge's own limit
+  does, and the judge reports an error.
+- **A hidden example's values are never printed.** A shown example's failure says what the body gave and what was
+  asked. A hidden one is named, and no more.
+- **`scripts/mutation.js` works in a copy,** in the system's temporary folder, and removes it. It writes nothing in
+  the package's folder and uses `node_modules` where it is.
+- **It breaks only the judged bodies' files,** one change at a time: a comparison turned round, `&&` swapped with
+  `||`, an arithmetic sign changed, a number, a text or a boolean changed, a condition made its opposite, a `return`
+  or an arrow's expression made `null`. It leaves alone what a module is imported from, a member's own name, a
+  template, a regular expression and an assignment's sign.
+- **A break that can't be read, or that doesn't finish in 30 seconds, is counted** and hasn't survived.
+- **`acorn` reads the body, and nothing else is installed for it.** `package.json` names `acorn` 8.19.2 exactly under
+  `devDependencies`, only when the profile has the `mutation` direction and the binding names examples. A body never
+  imports it.
+
 ## Change the generator
 
 | Part | Where |
@@ -432,6 +480,7 @@ binding, and emit again.
 | What no fixture reaches | `Emit/Js/runtime/runtime.test.js`, which every package holds as `test/runtime.test.js` |
 | The command | `Emit/Js/Cli.lean`, with what reads the arguments in `Emit/Js/runtime/cli.js` and its tests in `cli.test.js` |
 | The API | `Emit/Js/Api.lean`. `Emit/Js/runtime/api.js` reads a request and writes a reply, and knows neither framework. `api-express.js` and `api-hono.js` each hand a request over and take a reply back. The tests are `api.test.js`, with `api-express.test.js` or `api-hono.test.js` |
+| How a body is judged | `Emit/Js/runtime/examples.js` and `mutation.js`, which a package holds under `scripts/` with its judged bodies written in. `tools/test_judged_js.mjs` holds both to the corpus check |
 | The files of a package | `Emit/Js/Package.lean` |
 
 `Emit/Js/Runtime.lean` holds the files of `Emit/Js/runtime/` as they are. Lake doesn't see a change to one of them, so

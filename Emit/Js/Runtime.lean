@@ -52,4 +52,10 @@ def apiExpressTestHelpers : String := include_str "runtime/api-express.test.js"
 /-- How the tests call a Hono application, and what they hold it to alone. -/
 def apiHonoTestHelpers : String := include_str "runtime/api-hono.test.js"
 
+/-- `scripts/examples.js`, without its header and its bodies: what runs each judged body on its examples. -/
+def examplesText : String := include_str "runtime/examples.js"
+
+/-- `scripts/mutation.js`, without its header and its bodies: what breaks a judged body to try its examples. -/
+def mutationText : String := include_str "runtime/mutation.js"
+
 end Emit.Js

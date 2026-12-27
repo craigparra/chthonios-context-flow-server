@@ -305,3 +305,29 @@ test("a body answers with a case, or with null for no answer: undefined is a Typ
   await assert.rejects($.run(flow(none), 1n), (fault) => fault instanceof $.NoBody && fault.message === "n of f has no body yet" && fault.node === "n" && fault.flow === "f");
   assert.ok((await $.run(flow(none), 1n, { supplied: { n: () => null } })) instanceof $.Unanswered);
 });
+
+test("an output is compared as its codec writes it: one text however it was made, and two texts for two values", () => {
+  class Price {
+    constructor(fields) {
+      this.amount = fields.amount;
+      this.note = fields.note ?? null;
+      this.zeta = fields.zeta;
+      Object.freeze(this);
+    }
+  }
+  const type = $.recordOf(Price, [["amount", "amount", $.decimalCodec], ["note", "note", $.optionalOf($.textCodec)], ["zeta", "zeta", $.intCodec]]);
+  const given = (value) => $.writeJson(type.write(value));
+  const asked = (text) => $.writeJson($.parseJson(text));
+  // A record's fields, in whatever order the body gave them and the example wrote them.
+  assert.equal(given(new Price({ zeta: 1n, note: "n", amount: $.Decimal.of("1.50") })), asked('{"note": "n", "zeta": 1, "amount": "1.50"}'));
+  assert.equal(asked('{"zeta":1,"amount":"1.50","note":"n"}'), asked('{"amount":"1.50","note":"n","zeta":1}'));
+  // An optional that is absent is null, whether the body left it out or gave null.
+  assert.equal(given(new Price({ amount: new $.Decimal(2n, 0n), zeta: 1n })), asked('{"amount":"2","note":null,"zeta":1}'));
+  assert.equal(given(new Price({ amount: new $.Decimal(2n, 0n), note: null, zeta: 1n })), asked('{"amount":"2","note":null,"zeta":1}'));
+  assert.notEqual(given(new Price({ amount: new $.Decimal(2n, 0n), zeta: 1n })), asked('{"amount":"2","note":"","zeta":1}'));
+  // A decimal's zeros are part of the value: 1.5 and 1.50 are two.
+  assert.notEqual(given(new Price({ amount: $.Decimal.of("1.50"), zeta: 1n })), asked('{"amount":"1.5","note":null,"zeta":1}'));
+  assert.equal(given(new Price({ amount: new $.Decimal(150n, 2n), zeta: 1n })), asked('{"amount":"1.50","note":null,"zeta":1}'));
+  // A whole number is one text, however an example wrote it.
+  assert.equal(asked('{"zeta":1.0}'), asked('{"zeta":1}'));
+});

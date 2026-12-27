@@ -304,7 +304,7 @@
    "path": "test/provided.test.js"},
   {"sha256": "c815cb22349150cb15029076b05593535a05d3154e7f10dbb267208a49805fe2",
    "path": "test/reads.test.js"},
-  {"sha256": "09c81aa49ff13a183cfecf5aa226f7ed17bf22f3421c125454793f5837d9ab93",
+  {"sha256": "4dfe58ce3f9f02244d2839a9aa9de3f20826034308d2a79d66c5d40c9e955225",
    "path": "test/runtime.test.js"}],
  "digest": "b68bb01ee9813bf0f74addb1b516fbd035c6284c43908493e340bec0fb727226",
  "cut": [],
