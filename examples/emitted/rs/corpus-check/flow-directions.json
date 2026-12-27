@@ -5,7 +5,7 @@
   "graph": "35cdc2471cc9da429fac8983e6d07fec99d4077b67a63eb9eb16d7201779a1fb",
   "generator": "0.3.0",
   "by": "flow emit"},
- "digest": "e2978f75012b2ad5bfe205b4dd68a7b3475965a74cc101159582aad0243f1b89",
+ "digest": "f22aa242932e7a5c20230d83e511fb86804f5c7b116601ddae94767f5134e845",
  "bodies":
  [{"node": "check-claim",
    "kind": "effect",

@@ -268,6 +268,19 @@ def runtimeTestModule (lib : String) : String :=
    "        assert!(matches!(&refused, Err(why) if why.ends_with(\"for a request\")), \"{:?}\", refused);",
    "    }",
    "}", "",
+   "/// An answer is compared with what an example asks for as the text the codec writes. Values equal in meaning and",
+   "/// written differently are one text or two as they are in every language: a decimal keeps its zeros, any JSON",
+   "/// keeps no order of names and one form of a number, and nothing is null.",
+   "#[test]", "fn answers_compare_as_the_codec_writes_them() {",
+   "    let decimal = |unscaled: i64, scale: u32| rt::Decimal::new(rt::BigInt::from(unscaled), scale).to_json().text();",
+   "    assert_eq!(decimal(15, 1), \"\\\"1.5\\\"\");",
+   "    assert_eq!(decimal(150, 2), \"\\\"1.50\\\"\");",
+   "    let any = |text: &str| rt::Json::parse(text).map(|j| j.to_json().text());",
+   "    assert_eq!(any(\"{\\\"b\\\":1,\\\"a\\\":{\\\"y\\\":2,\\\"b\\\":3}}\"), any(\"{\\\"a\\\": {\\\"b\\\": 3, \\\"y\\\": 2}, \\\"b\\\": 1}\"));",
+   "    assert_eq!(any(\"[1.50, 1e2, 100.0, 1.0]\"), Some(\"[1.5,100,100,1]\".to_string()));",
+   "    assert_eq!(<Option<String> as Wire>::to_json(&None).text(), \"null\");",
+   "    assert_eq!(json::parse(\"{\\\"a\\\": null}\").map(|j| j.text()), Ok(\"{\\\"a\\\":null}\".to_string()));",
+   "}", "",
    "/// Text nested as deep as the reader allows is read, written, compared and dropped on a test's own stack.",
    "#[test]", "fn nesting_at_the_limit() {",
    "    let deep = |levels: usize| format!(\"{}{}\", \"[\".repeat(levels), \"]\".repeat(levels));",
@@ -283,6 +296,29 @@ def runtimeTestModule (lib : String) : String :=
    "    let keyed = format!(\"{}1{}\", \"{\\\"a\\\":\".repeat(512), \"}\".repeat(512));",
    "    assert_eq!(json::parse(&keyed).map(|j| j.text()), Ok(keyed.clone()));",
    "}"]) ++ "\n"
+
+/-- Where the package holds the programs a judge runs. They are example targets, so no folder Cargo looks in for
+tests or examples holds them. -/
+def examplesProgramPath : String := "tests/judge/examples.rs"
+def mutationProgramPath : String := "tests/judge/mutation.rs"
+
+/-- `tests/judge/examples.rs`, without its header: each judged node's body, run on the node's examples. -/
+def examplesProgram (lib : String) (mods : List (String × String)) (judged : List (Flow × Node)) : M String := do
+  let rows ← judged.mapM (fun (f, n) => do
+    let inT ← tyName (inputHint n) n.inTy
+    pure ("\n".intercalate [s!"        ({rsString f.name}, {rsString n.name}, &|j| " ++ "{",
+      s!"            let input = <{inT} as Wire>::from_json(j)?;",
+      s!"            Ok(::{lib}::bodies::{ident (flowMod mods f.name)}::{ident (nodeName f n)}::body(&input).map_err(|fault| fault.to_string())?.map(|output| output.to_json()))",
+      "        }),"]))
+  pure (((examplesSource.replace "__LIB__" lib).replace "__COUNT__" (toString judged.length)).replace "__BODIES__" ("\n".intercalate rows))
+
+/-- `tests/judge/mutation.rs`, without its header, which breaks only the files at `paths`. -/
+def mutationProgram (paths : List String) : String :=
+  mutationSource.replace "__BODIES__" ("\n".intercalate (paths.map (fun p => s!"    {rsString p},")))
+
+/-- What `Cargo.toml` says of a program a judge runs: an example target, which `cargo test` builds and never runs. -/
+def exampleTable (name path : String) : List String :=
+  ["", "[[example]]", s!"name = {rsString name}", s!"path = {rsString path}"]
 
 /-- `tests/provided.rs`, without its header: each interface's contract as Lean checks it, and each default held to its
 type, its contract, and what Lean knows of its answer. `later` is which instant the binding's direction gives. -/

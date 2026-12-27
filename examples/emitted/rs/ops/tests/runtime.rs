@@ -78,6 +78,21 @@ fn numbers_of_a_request() {
     }
 }
 
+/// An answer is compared with what an example asks for as the text the codec writes. Values equal in meaning and
+/// written differently are one text or two as they are in every language: a decimal keeps its zeros, any JSON
+/// keeps no order of names and one form of a number, and nothing is null.
+#[test]
+fn answers_compare_as_the_codec_writes_them() {
+    let decimal = |unscaled: i64, scale: u32| rt::Decimal::new(rt::BigInt::from(unscaled), scale).to_json().text();
+    assert_eq!(decimal(15, 1), "\"1.5\"");
+    assert_eq!(decimal(150, 2), "\"1.50\"");
+    let any = |text: &str| rt::Json::parse(text).map(|j| j.to_json().text());
+    assert_eq!(any("{\"b\":1,\"a\":{\"y\":2,\"b\":3}}"), any("{\"a\": {\"b\": 3, \"y\": 2}, \"b\": 1}"));
+    assert_eq!(any("[1.50, 1e2, 100.0, 1.0]"), Some("[1.5,100,100,1]".to_string()));
+    assert_eq!(<Option<String> as Wire>::to_json(&None).text(), "null");
+    assert_eq!(json::parse("{\"a\": null}").map(|j| j.text()), Ok("{\"a\":null}".to_string()));
+}
+
 /// Text nested as deep as the reader allows is read, written, compared and dropped on a test's own stack.
 #[test]
 fn nesting_at_the_limit() {

@@ -73,7 +73,8 @@ def vocabulary : Vocabulary :=
       ⟨"flow-bind-rs:rust-2021", "language", none⟩,
       ⟨"flow-bind-rs:rust-api-guidelines", "naming", none⟩,
       ⟨"flow-bind-rs:sha2-crate", "provides", none⟩,
-      ⟨"flow-bind-rs:standard-library", "provides", none⟩],
+      ⟨"flow-bind-rs:standard-library", "provides", none⟩,
+      ⟨"flow-bind-rs:token-mutation", "mutation", none⟩],
     libraryAnswers, standardAnswer, standard := some standard,
     refusesAnswer := fun i t =>
       if !t.term.startsWith "flow-bind-rs:" || answersWith i t.term then none
@@ -91,7 +92,11 @@ def vocabulary : Vocabulary :=
         some s!"{p} is a name Rust or one of the package's crates has already. Name another with package"
       else none,
     packageFor,
-    testing := { image := "rust:1.100.1-slim", install := ["cargo", "fetch", "--quiet"], tests := ["cargo", "test", "--quiet"],
-                 examples := ["cargo", "test", "--quiet", "--test", "examples"], fixtures := "tests/fixtures" } }
+    -- `install` fetches every crate the package names, for every target and feature, and writes `Cargo.lock`. The
+    -- commands after it are offline, so that a crate that can't be had is a failed install and never a failed test.
+    testing := { image := "rust:1.100.1-slim", install := ["cargo", "fetch", "--quiet"], tests := ["cargo", "test", "--quiet", "--offline"],
+                 examples := ["cargo", "run", "--quiet", "--offline", "--example", "examples"],
+                 mutation := [("flow-bind-rs:token-mutation", ["cargo", "run", "--quiet", "--offline", "--example", "mutation"])],
+                 fixtures := "tests/fixtures" } }
 
 end Emit.Rs

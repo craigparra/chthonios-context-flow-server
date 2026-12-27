@@ -25,7 +25,8 @@ def run : IO Unit := do
      ("flow-bind-rs:chrono-tz-earlier-instant", "provides", none), ("flow-bind-rs:chrono-tz-later-instant", "provides", none),
      ("flow-bind-rs:clap", "command", none), ("flow-bind-rs:flate2-crate", "provides", none), ("flow-bind-rs:regex-crate", "provides", none),
      ("flow-bind-rs:rust-2021", "language", none), ("flow-bind-rs:rust-api-guidelines", "naming", none),
-     ("flow-bind-rs:sha2-crate", "provides", none), ("flow-bind-rs:standard-library", "provides", none)]
+     ("flow-bind-rs:sha2-crate", "provides", none), ("flow-bind-rs:standard-library", "provides", none),
+     ("flow-bind-rs:token-mutation", "mutation", none)]
   expectEq "it is the vocabulary of its language direction" ((Emit.vocabularyOf "flow-bind-rs:rust-2021").map (·.group)) (some "flow-bind-rs")
   let b := (read binding).toOption
   expectEq "a profile that names no naming, layout or tests takes Rust's standard ones"

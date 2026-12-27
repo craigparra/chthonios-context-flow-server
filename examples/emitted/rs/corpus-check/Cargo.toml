@@ -15,6 +15,14 @@ name = "corpus-check"
 path = "src/bin/corpus-check.rs"
 required-features = ["cli"]
 
+[[example]]
+name = "examples"
+path = "tests/judge/examples.rs"
+
+[[example]]
+name = "mutation"
+path = "tests/judge/mutation.rs"
+
 [features]
 default = ["api", "cli"]
 api = ["dep:axum", "dep:tokio"]

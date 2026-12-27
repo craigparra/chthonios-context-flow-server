@@ -23,9 +23,17 @@ def apiSource : String := include_str "runtime/api.rs"
 /-- What every package's `tests/api.rs` holds, whatever its routes. -/
 def apiTestSource : String := include_str "runtime/api_test.rs"
 
+/-- `tests/judge/examples.rs`: each judged body, run on its examples. `__LIB__` stands for the library's name, and
+`__COUNT__` and `__BODIES__` for the judged bodies. -/
+def examplesSource : String := include_str "runtime/examples.rs"
+/-- `tests/judge/mutation.rs`: each judged body broken, and its examples run on each break. `__BODIES__` stands for
+the judged bodies' files. -/
+def mutationSource : String := include_str "runtime/mutation.rs"
+
 /-- Each file of the runtime, by its name under `Emit/Rs/runtime/`. -/
 def runtimeSources : List (String × String) :=
   [("json.rs", jsonSource), ("rt.rs", rtSource), ("ops.rs", opsSource), ("rest.rs", restSource), ("common.rs", commonSource),
-   ("cli.rs", cliSource), ("cli_test.rs", cliTestSource), ("api.rs", apiSource), ("api_test.rs", apiTestSource)]
+   ("cli.rs", cliSource), ("cli_test.rs", cliTestSource), ("api.rs", apiSource), ("api_test.rs", apiTestSource),
+   ("examples.rs", examplesSource), ("mutation.rs", mutationSource)]
 
 end Emit.Rs

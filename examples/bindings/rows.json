@@ -59,7 +59,8 @@
   {"term": "flow-bind-rs:rust-2021", "slot": "language"},
   {"term": "flow-bind-rs:rust-api-guidelines", "slot": "naming"},
   {"term": "flow-bind-rs:sha2-crate", "slot": "provides"},
-  {"term": "flow-bind-rs:standard-library", "slot": "provides"}],
+  {"term": "flow-bind-rs:standard-library", "slot": "provides"},
+  {"term": "flow-bind-rs:token-mutation", "slot": "mutation"}],
  "answered":
  {"flow-bind-rs":
   ["compress.deflate",
