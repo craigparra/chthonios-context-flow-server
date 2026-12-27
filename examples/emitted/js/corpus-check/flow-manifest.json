@@ -28,9 +28,9 @@
    "path": "flow-directions.json"},
   {"sha256": "86c12936294608fcd24fb5c4db37be59c166dcb93f5dbc1860e6ff589a7edb6d",
    "path": "package.json"},
-  {"sha256": "457d2e1661de37fbf7695ccf359c20fdc76157de50633a07808f25df915df441",
+  {"sha256": "d6aad89779dec478092e81877d61a259a0fa54944aa91e2de9fd2f61144ed42b",
    "path": "scripts/examples.js"},
-  {"sha256": "02f74dc320b0d821d667b68f50ac67c801a3f056242340375684c9ef5f926d28",
+  {"sha256": "aae0ba9787fe9341be6860faef5d48aefe5fda5db7961720263fe3ca649d7fff",
    "path": "scripts/mutation.js"},
   {"sha256": "02c0593a31edcaf4b65ee3525f91ac34e818f67151ceaccdf3fbee10f0b2f493",
    "path": "src/api-express.js"},
@@ -169,27 +169,63 @@
    "path": "src/bodies/check-item/check-claim.js",
    "node": "check-claim",
    "flow": "check-item",
-   "directions":
-   ["flow-bind-js:web-standards-only", "flow-bind-js:no-network"]},
+   "directions": ["flow-bind-js:web-standards-only", "flow-bind-js:no-network"],
+   "brief":
+   {"reads": ["src/types.js"],
+    "examples":
+    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+      "in": {"id": "claim-1"}},
+     {"out": {"value": {"verdict": {"tag": "Failed"}}, "tag": "Judged"},
+      "in": {"id": "claim-2"}},
+     {"out": {"value": {"reason": "the model didn't answer"}, "tag": "Failed"},
+      "in": {"id": "claim-3"}}]}},
   {"stub":
    "// Made once by flow emit, and never written again. This file is yours: write the body of check-unit here.\nimport * as $ from \"../../runtime.js\";\nimport * as T from \"../../types.js\";\n\n/**\n * The effect node check-unit of check-item. Give one of new T.Judged(value), new T.Failed2(value),\n * or null when there is no answer. The function may be async. Until it is written it throws $.NoBody, so that\n * a body nobody has written is never taken for a body with no answer.\n *\n * Directions, from the binding corpus-check-javascript:\n * - flow-bind-js:web-standards-only: Write the body with what web standards give alone. Use no module of Node's own and nothing that has to be installed.\n *\n * @param {T.ClaimValue} input\n * @returns {T.CheckClaimOutput | null | Promise<T.CheckClaimOutput | null>}\n */\nexport function checkUnit(input) {\n  throw new $.NoBody(\"check-unit\", \"check-item\");\n}\n",
    "path": "src/bodies/check-item/check-unit.js",
    "node": "check-unit",
    "flow": "check-item",
-   "directions": ["flow-bind-js:web-standards-only"]},
+   "directions": ["flow-bind-js:web-standards-only"],
+   "brief":
+   {"reads": ["src/types.js"],
+    "examples":
+    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+      "in": {"id": "unit-1"}},
+     {"out": {"value": {"verdict": {"tag": "Unsure"}}, "tag": "Judged"},
+      "in": {"id": "unit-2"}}]}},
   {"stub":
    "// Made once by flow emit, and never written again. This file is yours: write the body of check-corpus here.\nimport * as $ from \"../../runtime.js\";\nimport * as T from \"../../types.js\";\n\n/**\n * The effect node check-corpus of corpus-check. Give one of new T.Listed(value), new T.Failed2(value),\n * or null when there is no answer. The function may be async. Until it is written it throws $.NoBody, so that\n * a body nobody has written is never taken for a body with no answer.\n *\n * Directions, from the binding corpus-check-javascript:\n * - flow-bind-js:web-standards-only: Write the body with what web standards give alone. Use no module of Node's own and nothing that has to be installed.\n *\n * @param {T.CheckCorpusInput} input\n * @returns {T.CheckCorpusOutput | null | Promise<T.CheckCorpusOutput | null>}\n */\nexport function checkCorpus(input) {\n  throw new $.NoBody(\"check-corpus\", \"corpus-check\");\n}\n",
    "path": "src/bodies/corpus-check/check-corpus.js",
    "node": "check-corpus",
    "flow": "corpus-check",
-   "directions": ["flow-bind-js:web-standards-only"]},
+   "directions": ["flow-bind-js:web-standards-only"],
+   "brief":
+   {"reads": ["src/types.js"],
+    "examples":
+    [{"out":
+      {"value":
+       {"items":
+        [{"value": {"id": "claim-1"}, "tag": "Claim"},
+         {"value": {"id": "unit-1"}, "tag": "Unit"}],
+        "check": "c1"},
+       "tag": "Listed"},
+      "in": {"corpus": "handbook"}},
+     {"out": {"value": {"items": [], "check": "c2"}, "tag": "Listed"},
+      "in": {"corpus": "empty"}},
+     {"out": {"value": {"reason": "no such corpus"}, "tag": "Failed"},
+      "in": {"corpus": "missing"}}]}},
   {"stub":
    "// Made once by flow emit, and never written again. This file is yours: write the body of summarise-check here.\nimport * as $ from \"../../runtime.js\";\nimport * as T from \"../../types.js\";\n\n/**\n * The effect node summarise-check of corpus-check. Give one of new T.Summary(value), new T.Failed2(value),\n * or null when there is no answer. The function may be async. Until it is written it throws $.NoBody, so that\n * a body nobody has written is never taken for a body with no answer.\n *\n * Directions, from the binding corpus-check-javascript:\n * - flow-bind-js:web-standards-only: Write the body with what web standards give alone. Use no module of Node's own and nothing that has to be installed.\n * - flow-bind-js:idempotent: Running the body twice with one input leaves the world as running it once does, and gives the same output both times.\n *\n * @param {T.SummariseValue} input\n * @returns {T.SummariseCheckOutput | null | Promise<T.SummariseCheckOutput | null>}\n */\nexport function summariseCheck(input) {\n  throw new $.NoBody(\"summarise-check\", \"corpus-check\");\n}\n",
    "path": "src/bodies/corpus-check/summarise-check.js",
    "node": "summarise-check",
    "flow": "corpus-check",
-   "directions":
-   ["flow-bind-js:web-standards-only", "flow-bind-js:idempotent"]}],
+   "directions": ["flow-bind-js:web-standards-only", "flow-bind-js:idempotent"],
+   "brief":
+   {"reads": ["src/types.js"],
+    "examples":
+    [{"out": {"value": {"passed": 2, "failed": 0}, "tag": "Summary"},
+      "in": {"name": "c1-final"}},
+     {"out": {"value": {"passed": 0, "failed": 0}, "tag": "Summary"},
+      "in": {"name": "c2-final"}}]}}],
  "bindingDigest":
  "1884436732f93780e671dc3c10152b3a6143aa36bf3bf86d411ebe3dd651769f",
  "binding":

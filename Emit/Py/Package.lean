@@ -796,7 +796,7 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
       (f.name, n.name, s!"{b.package}.bodies.{flowModuleName f}.{nodeFn n}", nodeFn n,
        s!"{b.package}.{flowModuleName f}", ensuresFn n, callsAny n.ensures.toList))))⟩]
     if (b.profile.mutation.bind (fun m => b.vocabulary.testing.mutation.lookup m.term)).isSome then
-      files := files ++ [⟨"tests/mutation.py", py (mutationScript (judgedBodies.map (fun (f, n) => bodyPath b f n)))⟩]
+      files := files ++ [⟨"tests/mutation.py", py (mutationScript (judgedBodies.map (fun (f, n) => (s!"{f.name}/{n.name}", bodyPath b f n))))⟩]
   let sorted := (files.toArray.qsort (fun a b => a.path < b.path)).toList
   -- Two files at one path would be one file, and the other's tests would be gone without a word.
   if let some twice := (sorted.zip (sorted.drop 1)).find? (fun (a, b) => a.path == b.path) then
@@ -808,7 +808,8 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     ("bodies", .arr (written.map (fun (f, n) => Json.mkObj [("path", .str (bodyPath b f n)),
       -- As it is before it is written, so that a judge can tell a fault of the body from one of the machine.
       ("stub", .str (((sorted.find? (·.path == bodyPath b f n)).map (·.content)).getD "")), ("flow", .str f.name), ("node", .str n.name),
-      ("directions", .arr ((b.bodyDirections top.name f.name n.name).map (fun t => Json.str t.term)).toArray)])).toArray),
+      ("directions", .arr ((b.bodyDirections top.name f.name n.name).map (fun t => Json.str t.term)).toArray),
+      ("brief", briefJson n [s!"src/{b.package}/types.py"])])).toArray),
     ("files", .arr (sorted.map (fun f => Json.mkObj ([("path", .str f.path), ("sha256", .str (sha256Text f.content))]
       ++ (if f.once then [("once", .bool true)] else [])))).toArray),
     ("provided", providedManifest b ds),

@@ -7,7 +7,7 @@
 // The last line it prints is {"passed", "of", "failed", "contract", "notes"}, for a judge: `failed` names the
 // examples, and `contract` the fixtures' inputs. It exits 0 when neither names any. An example no body may satisfy is
 // {"error"}, and exits 2. What a hidden example asks for is never printed. Given `examples`, it runs the examples
-// alone. It is outside the folder `node --test` looks in, so a body nobody has
+// alone. With FLOW_JUDGE_ONLY, a judged node as <flow>/<node>, everything here is of that node alone. It is outside the folder `node --test` looks in, so a body nobody has
 // written fails here and not in the generated tests.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -20,6 +20,8 @@ import * as $ from "../src/runtime.js";
 const BODIES = [
 __BODIES__
 ];
+const ONLY = process.env.FLOW_JUDGE_ONLY;
+const JUDGED = ONLY ? BODIES.filter(([flow, node]) => `${flow}/${node}` === ONLY) : BODIES;
 
 /** A fixture, read as Lean wrote it: no number passes through a JavaScript number. */
 function fixture(...path) {
@@ -94,8 +96,9 @@ async function tried(body, ins, outs, example) {
   }
 }
 
+if (JUDGED.length === 0) await end({ error: `${ONLY} is no node of this package that has examples` }, 2);
 const whole = process.argv[2] !== "examples";
-for (const [flow, node, , , of] of whole ? BODIES : []) {
+for (const [flow, node, , , of] of whole ? JUDGED : []) {
   let held;
   try {
     held = (await answered(import(of))).flow;
@@ -109,7 +112,7 @@ for (const [flow, node, , , of] of whole ? BODIES : []) {
   }
 }
 
-for (const [flow, node, module, name] of BODIES) {
+for (const [flow, node, module, name] of JUDGED) {
   const key = `${flow}/${node}`;
   let body = null;
   let unread = null;
@@ -150,7 +153,7 @@ async function broke(body, flow, node, ins, outs, given) {
 
 const contract = [];
 if (whole && failed.length === 0) {
-  for (const [flow, node, module, name, of] of BODIES) {
+  for (const [flow, node, module, name, of] of JUDGED) {
     const key = `${flow}/${node}`;
     const body = (await import(module))[name];
     const held = (await import(of)).flow;

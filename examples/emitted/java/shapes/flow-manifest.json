@@ -512,31 +512,66 @@
    "path": "src/main/java/flows/shapes/bodies/choose/PickBody.java",
    "node": "pick",
    "flow": "choose",
-   "directions": ["flow-bind-example:awkward-text"]},
+   "directions": ["flow-bind-example:awkward-text"],
+   "brief":
+   {"reads":
+    ["src/main/java/flows/shapes/CountInput.java",
+     "src/main/java/flows/shapes/Picked.java",
+     "src/main/java/flows/shapes/PickedValue.java"],
+    "examples": [],
+    "ensures": "out == Picked({ m: in.n })"}},
   {"stub":
    "// Made once by flow emit, and never written again. This file is yours: write the body of ask here.\npackage flows.shapes.bodies.askinner;\n\nimport flows.shapes.AskInput;\nimport flows.shapes.AskOutput;\nimport java.util.Optional;\n\n/**\n * The effect node ask of ask-inner. Give an empty Optional when there is no answer: the run then rests\n * at this node, unanswered. Until the body is written it throws, and so does a run that reaches it.\n */\npublic final class AskBody {\n    private AskBody() {}\n\n    public static Optional<AskOutput> ask(AskInput input) {\n        throw new UnsupportedOperationException(\"ask of ask-inner has no body yet\");\n    }\n}\n",
    "path": "src/main/java/flows/shapes/bodies/askinner/AskBody.java",
    "node": "ask",
    "flow": "ask-inner",
-   "directions": []},
+   "directions": [],
+   "brief":
+   {"reads":
+    ["src/main/java/flows/shapes/AskInput.java",
+     "src/main/java/flows/shapes/AskOutput.java",
+     "src/main/java/flows/shapes/No.java",
+     "src/main/java/flows/shapes/Yes.java"],
+    "examples": []}},
   {"stub":
    "// Made once by flow emit, and never written again. This file is yours: write the body of ask here.\npackage flows.shapes.bodies.asktop;\n\nimport flows.shapes.AskInput;\nimport flows.shapes.AskOutput;\nimport java.util.Optional;\n\n/**\n * The effect node ask of ask-top. Give an empty Optional when there is no answer: the run then rests\n * at this node, unanswered. Until the body is written it throws, and so does a run that reaches it.\n */\npublic final class AskBody2 {\n    private AskBody2() {}\n\n    public static Optional<AskOutput> ask(AskInput input) {\n        throw new UnsupportedOperationException(\"ask of ask-top has no body yet\");\n    }\n}\n",
    "path": "src/main/java/flows/shapes/bodies/asktop/AskBody2.java",
    "node": "ask",
    "flow": "ask-top",
-   "directions": []},
+   "directions": [],
+   "brief":
+   {"reads":
+    ["src/main/java/flows/shapes/AskInput.java",
+     "src/main/java/flows/shapes/AskOutput.java",
+     "src/main/java/flows/shapes/No.java",
+     "src/main/java/flows/shapes/Yes.java"],
+    "examples": []}},
   {"stub":
    "// Made once by flow emit, and never written again. This file is yours: write the body of ask-inner here.\npackage flows.shapes.bodies.asktop;\n\nimport flows.shapes.AskInput;\nimport flows.shapes.Go;\nimport java.util.Optional;\n\n/**\n * The relation node ask-inner of ask-top. Give an empty Optional when there is no answer: the run then rests\n * at this node, unanswered. Until the body is written it throws, and so does a run that reaches it.\n */\npublic final class AskInnerBody {\n    private AskInnerBody() {}\n\n    public static Optional<Go> askInner(AskInput input) {\n        throw new UnsupportedOperationException(\"ask-inner of ask-top has no body yet\");\n    }\n}\n",
    "path": "src/main/java/flows/shapes/bodies/asktop/AskInnerBody.java",
    "node": "ask-inner",
    "flow": "ask-top",
-   "directions": []},
+   "directions": [],
+   "brief":
+   {"reads":
+    ["src/main/java/flows/shapes/AskInput.java",
+     "src/main/java/flows/shapes/Go.java"],
+    "examples": [],
+    "ensures": "out == Go(in)"}},
   {"stub":
    "// Made once by flow emit, and never written again. This file is yours: write the body of image here.\npackage flows.shapes.bodies.called;\n\nimport flows.shapes.ImageInput;\nimport flows.shapes.Named;\nimport java.util.Optional;\n\n/**\n * The relation node image of called. Give an empty Optional when there is no answer: the run then rests\n * at this node, unanswered. Until the body is written it throws, and so does a run that reaches it.\n */\npublic final class ImageBody {\n    private ImageBody() {}\n\n    public static Optional<Named> image(ImageInput input) {\n        throw new UnsupportedOperationException(\"image of called has no body yet\");\n    }\n}\n",
    "path": "src/main/java/flows/shapes/bodies/called/ImageBody.java",
    "node": "image",
    "flow": "called",
-   "directions": []}],
+   "directions": [],
+   "brief":
+   {"reads":
+    ["src/main/java/flows/shapes/ImageInput.java",
+     "src/main/java/flows/shapes/Named.java",
+     "src/main/java/flows/shapes/NamedValue.java"],
+    "examples": [],
+    "ensures":
+    "match out { Named d => d.ok == regex.matches(\"^a\", in.name) }"}}],
  "bindingDigest":
  "4897e7dfb8dbd006d192433ae8eb0020a852d83d15dce1994c18ef9b8c59e353",
  "binding":

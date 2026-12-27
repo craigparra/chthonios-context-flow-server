@@ -45,6 +45,15 @@ class ExamplesTest {
         new Written("\"e\\u0301\"", "\"\u00e9\"", "\"e\u0301\"", "\"\u00e9\""));
 
     @Test
+    void oneNodeIsJudgedAloneByItsFlowAndName() {
+        List<Examples.Judged> bodies = List.of(new Examples.Judged("f", "n", "N.java", in -> in, (in, out) -> true),
+            new Examples.Judged("f", "m", "M.java", in -> in, (in, out) -> true));
+        assertEquals(bodies, Examples.only(bodies, null));
+        assertEquals(List.of(bodies.get(1)), Examples.only(bodies, "f/m"));
+        assertEquals(List.of(), Examples.only(bodies, "g/m"));
+    }
+
+    @Test
     void theCodecWritesEachValueAsPythonsDoes() {
         for (Written written : PYTHONS) {
             assertEquals(written.first(), Json.parse(written.a()).text(), written.a());

@@ -101,9 +101,9 @@
    "path": "tests/flow_check_item.rs"},
   {"sha256": "0a6d582efb2084ffef5820424e6ad10d5f84a141940e813d49373e8a069ff901",
    "path": "tests/flow_corpus_check.rs"},
-  {"sha256": "f479215c15249785c638ddaf35ce5b1a3b44ac002daa80ea91c9d23f607be013",
+  {"sha256": "a716d2ac6601f6798326cdf5da7ac364fe5dc6973707ac1393e390e9041c56e9",
    "path": "tests/judge/examples.rs"},
-  {"sha256": "4832d1fad0b01e1041797c913f18e7359a0cfb8d748576e71b9a3504961c8d01",
+  {"sha256": "e836d389ef687ba079eba1fa84c4bf0a75ed463469c0497f09f80958c9204669",
    "path": "tests/judge/mutation.rs"},
   {"sha256": "9bd5874fda09aaebcaaf94012a9fa3e21b836629fdf1de902b31e93e0a9522ce",
    "path": "tests/reads.rs"},
@@ -176,25 +176,63 @@
    "path": "src/bodies/check_item/check_claim.rs",
    "node": "check-claim",
    "flow": "check-item",
-   "directions": ["flow-bind-rs:no-unsafe", "flow-bind-rs:no-network"]},
+   "directions": ["flow-bind-rs:no-unsafe", "flow-bind-rs:no-network"],
+   "brief":
+   {"reads": ["src/types.rs"],
+    "examples":
+    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+      "in": {"id": "claim-1"}},
+     {"out": {"value": {"verdict": {"tag": "Failed"}}, "tag": "Judged"},
+      "in": {"id": "claim-2"}},
+     {"out": {"value": {"reason": "the model didn't answer"}, "tag": "Failed"},
+      "in": {"id": "claim-3"}}]}},
   {"stub":
    "// Made once by flow emit, and never written again. This file is yours: write the body of check-unit here.\n//\n// The effect node check-unit of check-item. It takes types::ClaimValue and gives types::CheckClaimOutput.\n// Give `Ok(None)` when there is no answer: the run rests there, unanswered. Give a failure to stop the run.\n// Until the body is written it gives the failure below, which says so.\n//\n// Directions, from the binding corpus-check-rust:\n// - flow-bind-rs:no-unsafe: Write the body in safe Rust alone. It has no unsafe block, and it returns a failure where it can't answer and never panics.\n#![allow(unused_imports, unused_variables)]\n\nuse crate::rest::Fault;\nuse crate::{rt, types};\n\npub fn body(input: &types::ClaimValue) -> Result<Option<types::CheckClaimOutput>, Fault> {\n    Err(Fault::NoBody { flow: \"check-item\", node: \"check-unit\" })\n}\n",
    "path": "src/bodies/check_item/check_unit.rs",
    "node": "check-unit",
    "flow": "check-item",
-   "directions": ["flow-bind-rs:no-unsafe"]},
+   "directions": ["flow-bind-rs:no-unsafe"],
+   "brief":
+   {"reads": ["src/types.rs"],
+    "examples":
+    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+      "in": {"id": "unit-1"}},
+     {"out": {"value": {"verdict": {"tag": "Unsure"}}, "tag": "Judged"},
+      "in": {"id": "unit-2"}}]}},
   {"stub":
    "// Made once by flow emit, and never written again. This file is yours: write the body of check-corpus here.\n//\n// The effect node check-corpus of corpus-check. It takes types::CheckCorpusInput and gives types::CheckCorpusOutput.\n// Give `Ok(None)` when there is no answer: the run rests there, unanswered. Give a failure to stop the run.\n// Until the body is written it gives the failure below, which says so.\n//\n// Directions, from the binding corpus-check-rust:\n// - flow-bind-rs:no-unsafe: Write the body in safe Rust alone. It has no unsafe block, and it returns a failure where it can't answer and never panics.\n#![allow(unused_imports, unused_variables)]\n\nuse crate::rest::Fault;\nuse crate::{rt, types};\n\npub fn body(input: &types::CheckCorpusInput) -> Result<Option<types::CheckCorpusOutput>, Fault> {\n    Err(Fault::NoBody { flow: \"corpus-check\", node: \"check-corpus\" })\n}\n",
    "path": "src/bodies/corpus_check/check_corpus.rs",
    "node": "check-corpus",
    "flow": "corpus-check",
-   "directions": ["flow-bind-rs:no-unsafe"]},
+   "directions": ["flow-bind-rs:no-unsafe"],
+   "brief":
+   {"reads": ["src/types.rs"],
+    "examples":
+    [{"out":
+      {"value":
+       {"items":
+        [{"value": {"id": "claim-1"}, "tag": "Claim"},
+         {"value": {"id": "unit-1"}, "tag": "Unit"}],
+        "check": "c1"},
+       "tag": "Listed"},
+      "in": {"corpus": "handbook"}},
+     {"out": {"value": {"items": [], "check": "c2"}, "tag": "Listed"},
+      "in": {"corpus": "empty"}},
+     {"out": {"value": {"reason": "no such corpus"}, "tag": "Failed"},
+      "in": {"corpus": "missing"}}]}},
   {"stub":
    "// Made once by flow emit, and never written again. This file is yours: write the body of summarise-check here.\n//\n// The effect node summarise-check of corpus-check. It takes types::SummariseValue and gives types::SummariseCheckOutput.\n// Give `Ok(None)` when there is no answer: the run rests there, unanswered. Give a failure to stop the run.\n// Until the body is written it gives the failure below, which says so.\n//\n// Directions, from the binding corpus-check-rust:\n// - flow-bind-rs:no-unsafe: Write the body in safe Rust alone. It has no unsafe block, and it returns a failure where it can't answer and never panics.\n// - flow-bind-rs:idempotent: Running the body twice with one input leaves the world as running it once does, and gives the same output both times.\n#![allow(unused_imports, unused_variables)]\n\nuse crate::rest::Fault;\nuse crate::{rt, types};\n\npub fn body(input: &types::SummariseValue) -> Result<Option<types::SummariseCheckOutput>, Fault> {\n    Err(Fault::NoBody { flow: \"corpus-check\", node: \"summarise-check\" })\n}\n",
    "path": "src/bodies/corpus_check/summarise_check.rs",
    "node": "summarise-check",
    "flow": "corpus-check",
-   "directions": ["flow-bind-rs:no-unsafe", "flow-bind-rs:idempotent"]}],
+   "directions": ["flow-bind-rs:no-unsafe", "flow-bind-rs:idempotent"],
+   "brief":
+   {"reads": ["src/types.rs"],
+    "examples":
+    [{"out": {"value": {"passed": 2, "failed": 0}, "tag": "Summary"},
+      "in": {"name": "c1-final"}},
+     {"out": {"value": {"passed": 0, "failed": 0}, "tag": "Summary"},
+      "in": {"name": "c2-final"}}]}}],
  "bindingDigest":
  "f22aa242932e7a5c20230d83e511fb86804f5c7b116601ddae94767f5134e845",
  "binding":

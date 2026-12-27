@@ -12,9 +12,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-/// The body files of the nodes that have examples. Nothing else is broken.
-const BODIES: &[&str] = &[
-    "src/bodies/check_item/check_claim.rs",
+/// Each node that has examples, as <flow>/<node>, and its body file. Nothing else is broken.
+const BODIES: &[(&str, &str)] = &[
+    ("check-item/check-claim", "src/bodies/check_item/check_claim.rs"),
 ];
 /// How long the examples may take on one break, and how long building it may.
 const SECONDS: u64 = 30;
@@ -484,11 +484,11 @@ fn quoted(text: &str) -> String {
 }
 
 /// The result's line, or none when the examples don't all pass on the bodies as they are.
-fn run(folder: &Path, target: &Path, said: &Path) -> Option<String> {
+fn run(folder: &Path, target: &Path, said: &Path, only: &str) -> Option<String> {
     let whole = examples(folder, target, said, true)?;
     let mut count = 0usize;
     let mut survivors: Vec<String> = Vec::new();
-    for path in BODIES {
+    for (_, path) in BODIES.iter().filter(|(key, _)| only.is_empty() || *key == only) {
         let file = folder.join(path);
         let source = match std::fs::read_to_string(&file) {
             Ok(source) => source,
@@ -509,13 +509,19 @@ fn run(folder: &Path, target: &Path, said: &Path) -> Option<String> {
 }
 
 fn main() {
+    // With this, a judged node as <flow>/<node>, its body alone is broken, and its examples alone are run.
+    let only = std::env::var("FLOW_JUDGE_ONLY").unwrap_or_default();
+    if !only.is_empty() && !BODIES.iter().any(|(key, _)| *key == only) {
+        println!("{{\"error\": {}}}", quoted(&format!("{} is no node of this package that has examples", only)));
+        std::process::exit(2);
+    }
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let work = std::env::temp_dir().join(format!("flow-mutation-{}", std::process::id()));
     let folder = work.join("package");
     // The copy is built in a folder of its own, so that nothing the package has built is written over.
     let target = work.join("target");
     let result = match copy(&root, &folder) {
-        Ok(()) => run(&folder, &target, &work.join("said")),
+        Ok(()) => run(&folder, &target, &work.join("said"), &only),
         Err(why) => {
             eprintln!("the package can't be copied: {}", why);
             let _ = std::fs::remove_dir_all(&work);

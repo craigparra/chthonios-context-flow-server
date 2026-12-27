@@ -143,4 +143,12 @@ def testsJson (emitted : List Flow) (top : Flow) (b : Binding) : Json :=
       ++ (if allowed.isEmpty then [] else [("survivors", Json.mkObj allowed)])
       ++ (mutation.map (fun m => [("mutation", Json.arr (m.map Json.str).toArray)])).getD []))
 
+/-- What whoever writes a node's body is told beside its stub: the generated files that define its types, what it
+ensures as the flow says it, and the flow's own examples. No example a binding names is here. -/
+def briefJson (n : Node) (reads : List String) : Json :=
+  Json.mkObj ([("reads", .arr (reads.map Json.str).toArray)]
+    ++ (if n.ensuresText.isEmpty then [] else [("ensures", .str n.ensuresText)])
+    ++ [("examples", .arr (n.examples.map (fun (i, o) =>
+      Json.mkObj [("in", i.toJson n.inTy), ("out", o.toJson (.union n.outW))])).toArray)])
+
 end Emit

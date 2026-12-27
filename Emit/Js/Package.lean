@@ -25,9 +25,10 @@ def examplesScript (bodies : List (String × String × String × String × Strin
   examplesText.replace "__BODIES__" ("\n".intercalate (bodies.map (fun (flow, node, module, function, flowModule) =>
     s!"  [{jsString flow}, {jsString node}, {jsString module}, {jsString function}, {jsString flowModule}],")))
 
-/-- `scripts/mutation.js`, without its header, which breaks only the files at `paths`. -/
-def mutationScript (paths : List String) : String :=
-  mutationText.replace "__BODIES__" ("\n".intercalate (paths.map (fun p => s!"  {jsString p},")))
+/-- `scripts/mutation.js`, without its header, which breaks only the files of `bodies`, each after its node
+as `<flow>/<node>`. -/
+def mutationScript (bodies : List (String × String)) : String :=
+  mutationText.replace "__BODIES__" ("\n".intercalate (bodies.map (fun (key, p) => s!"  [{jsString key}, {jsString p}],")))
 
 /-- Whether two values of the type can have one JSON. An optional `Json` can: a `Json` that is `null` and no `Json`
 at all are both written `null`, in Lean as here, and read back as none. A test of such a type compares what is
@@ -304,7 +305,7 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     files := files ++ [{ path := "scripts/examples.js", content := js (examplesScript (judgedBodies.map (fun (f, n) =>
       (f.name, n.name, "../" ++ bodyPath emitted f n, nodeFn f n, s!"../src/{flowStem emitted f}.js")))) }]
     if breaks then
-      files := files ++ [{ path := "scripts/mutation.js", content := js (mutationScript (judgedBodies.map (fun (f, n) => bodyPath emitted f n))) }]
+      files := files ++ [{ path := "scripts/mutation.js", content := js (mutationScript (judgedBodies.map (fun (f, n) => (s!"{f.name}/{n.name}", bodyPath emitted f n)))) }]
   let sorted := (files.toArray.qsort (fun a b => a.path < b.path)).toList
   -- Two files at one path would be one file, and the other's tests would be gone without a word.
   if let some twice := (sorted.zip (sorted.drop 1)).find? (fun (a, b) => a.path == b.path) then
@@ -316,7 +317,8 @@ def package (file : Json) (flows : List Flow) (flowName : String) (b : Binding) 
     ("bodies", .arr (written.map (fun (f, n) => Json.mkObj [("path", .str (bodyPath emitted f n)),
       -- As it is before it is written, so that a judge can tell a fault of the body from one of the machine.
       ("stub", .str (((sorted.find? (·.path == bodyPath emitted f n)).map (·.content)).getD "")), ("flow", .str f.name), ("node", .str n.name),
-      ("directions", .arr ((b.bodyDirections top.name f.name n.name).map (fun t => Json.str t.term)).toArray)])).toArray),
+      ("directions", .arr ((b.bodyDirections top.name f.name n.name).map (fun t => Json.str t.term)).toArray),
+      ("brief", briefJson n ["src/types.js"])])).toArray),
     ("files", .arr (sorted.map (fun f => Json.mkObj ([("path", .str f.path), ("sha256", .str (sha256Text f.content))]
       ++ (if f.once then [("once", .bool true)] else [])))).toArray),
     ("provided", providedManifest b ds),

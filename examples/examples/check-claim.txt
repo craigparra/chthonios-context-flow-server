@@ -1,0 +1,3 @@
+A claim is named "claim-" and its number, in the digits 0 to 9, such as claim-12. The number may be longer than any fixed-size integer, and may start with zeros. The rule is made up, for trying a judge with: the number's remainder when it is divided by three decides the claim's verdict. A remainder of 1 is Judged with the verdict Passed, 2 is Judged with Failed, and 0 is Judged with Unsure.
+
+An id that is empty isn't judged: the output is Failed, with the reason "no claim id". Neither is an id that doesn't start with "claim-": the output is Failed, with the reason "not a claim: " and then the whole id. When what follows "claim-" isn't a number, or nothing follows it, there is no answer.

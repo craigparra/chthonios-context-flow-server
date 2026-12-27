@@ -385,7 +385,7 @@ def runDirections : IO Unit := do
   expectEq "and the directions each body file is made under"
     ((((manifest.getObjValAs? (Array Json) "bodies").toOption.getD #[]).toList.find? (fun e =>
       (e.getObjValAs? String "path").toOption == some "src/corpus_check/bodies/corpus_check/summarise_check.py")).map (fun e => (match e with
-        | .obj kvs => Json.mkObj (kvs.toList.filter (·.1 != "stub"))
+        | .obj kvs => Json.mkObj (kvs.toList.filter (fun (k, _) => k != "stub" && k != "brief"))
         | other => other).compress))
     (some "{\"directions\":[\"flow-bind-py:standard-library-only\",\"flow-bind-py:no-network\"],\"flow\":\"corpus-check\",\"node\":\"summarise-check\",\"path\":\"src/corpus_check/bodies/corpus_check/summarise_check.py\"}")
   check "flow-directions.json is a file of the package, and isn't made once"

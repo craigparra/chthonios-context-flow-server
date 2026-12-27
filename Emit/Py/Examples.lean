@@ -17,8 +17,8 @@ def examplesScript (package : String) (bodies : List (String × String × String
     ("\n".intercalate (bodies.map (fun (flow, node, module, function, flowModule, ensures, asks) =>
       s!"    ({pyString flow}, {pyString node}): ({pyString module}, {pyString function}, {pyString flowModule}, {pyString ensures}, {if asks then "True" else "False"}),")))
 
-/-- `tests/mutation.py`, which breaks only the files at `paths`. -/
-def mutationScript (paths : List String) : String :=
-  mutationText.replace "__BODIES__" ("\n".intercalate (paths.map (fun p => s!"    {pyString p},")))
+/-- `tests/mutation.py`, which breaks only the files of `bodies`, each after its node as `<flow>/<node>`. -/
+def mutationScript (bodies : List (String × String)) : String :=
+  mutationText.replace "__BODIES__" ("\n".intercalate (bodies.map (fun (key, p) => s!"    ({pyString key}, {pyString p}),")))
 
 end Emit.Py

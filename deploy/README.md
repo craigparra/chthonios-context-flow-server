@@ -133,6 +133,38 @@ git clone --branch flow/context-flows-echo/echo-python /tmp/flows.git /tmp/echo
 A delivery writes a `FlowDelivery` beside the flow, with the branch and the commit. No Route passes one to the flow
 service or to the agent server, so the write starts nothing.
 
+## Have a model write a body
+
+The praxis `bodies` has a model write a node's body several times over. The agent server judges each candidate with the
+package's own examples, and the best goes on the binding's branch. The toolkit's
+[flow page](../../chthonios-context-agents/docs/flow.md#have-a-model-write-a-body) says how it chooses. It needs what
+delivery needs, and these:
+
+```sh
+# 1. The languages' tools, over the image that "Deliver flows" made. Then start its container again, as there.
+../chthonios-context-agents-server/judge/build.sh chthonios/context-agents-server:local chthonios/context-agents-server:local py js
+
+# 2. A route's timeout of up to an hour
+(cd ../chthonios-context && .venv/bin/python -I tools/apply.py --base http://127.0.0.1:18080/iac agent/CustomResourceDefinitions.yaml)
+
+# 3. The praxis: publish its persona and skill, release the versions it prints, and install it
+cd ../chthonios-context-praxes
+CHTH_CTX="node ../chthonios-context-agents/bin/cli.js" tools/publish.sh bodies --base http://127.0.0.1:18080/iac
+node ../chthonios-context-agents/bin/cli.js kit release PersonaProfile/body-writer --version VERSION --base http://127.0.0.1:18080/iac
+node ../chthonios-context-agents/bin/cli.js kit release Skill/task-write-body --version VERSION --base http://127.0.0.1:18080/iac
+node ../chthonios-context-agents/bin/cli.js praxis install bodies --base http://127.0.0.1:18080/iac
+cd -
+
+# 4. A flow whose binding names examples, with what the body must do in words
+python3 -I tools/flow_store.py examples/corpus-check.json --namespace context-flows --binding examples/bindings/corpus-check.json \
+  --describe check-claim-examples=examples/examples/check-claim.txt --apply http://127.0.0.1:18080/iac
+```
+
+Then ask the Secretary: "write a body for `check-claim` with the binding `corpus-check-python`". That is three model calls.
+
+**A body runs in the agent server's container, as its user.** What a writer is told forbids files, connections and
+processes, and nothing makes them impossible.
+
 ## Test
 
 ```sh
@@ -141,7 +173,7 @@ deploy/e2e.sh
 
 It stores the example flows in a namespace of its own, `flow-e2e`, tests the checks, the verbs and the proofs through
 the Chthonios server, and deletes the namespace. It stores good proofs, wrong ones and ones that cheat, and changes a
-flow under a good proof. It stores the order, whose types are the scalars and a map, and runs it. It stores bindings, emits by their names, checks that a binding to a language with no emitter is refused by name and that the server refuses a profile of it that isn't its own, changes one and emits again, and makes a direction of its own in the namespace `flow-bind-e2e`, which it also deletes. It runs the echo's command and calls its API from the emitted folder, checks that an API without its direction and one with a flow twice are refused, and checks that a command without its direction, one of two operations and a quiet handoff that is no handoff are each refused. When the agent server is set up to deliver, it asks for the echo's delivery with requests, as the Secretary does, and checks the branch, the record and the failures. It reads the repository inside the agent server's container, and removes its own branch and requests. Otherwise it prints `skipped: delivery`. It takes about five minutes and exits 1 at the first thing that differs.
+flow under a good proof. It stores the order, whose types are the scalars and a map, and runs it. It stores bindings, emits by their names, checks that a binding to a language with no emitter is refused by name and that the server refuses a profile of it that isn't its own, changes one and emits again, and makes a direction of its own in the namespace `flow-bind-e2e`, which it also deletes. It runs the echo's command and calls its API from the emitted folder, checks that an API without its direction and one with a flow twice are refused, and checks that a command without its direction, one of two operations and a quiet handoff that is no handoff are each refused. When the agent server is set up to deliver, it asks for the echo's delivery with requests, as the Secretary does, and checks the branch, the record and the failures. It reads the repository inside the agent server's container, and removes its own branch and requests. When the agent server has the tools for Python, it writes three candidates' results by hand, asks for the choice between them, and checks that the right one is on the binding's branch and that asking again changes nothing. No model is called. Otherwise it prints `skipped: delivery` or `skipped: the choice of a body`. It takes about five minutes and exits 1 at the first thing that differs.
 
 ## The Routes
 

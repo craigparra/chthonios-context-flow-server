@@ -3,12 +3,14 @@
 
     python3 tools/flow_store.py examples/fading-echo.json --namespace context-flows-echo \\
         [--proofs examples/fading-echo.proofs.json] [--binding examples/bindings/fading-echo.json] \\
-        [--apply http://127.0.0.1:18080/iac]
+        [--describe check-claim-examples=examples/examples/check-claim.txt] [--apply http://127.0.0.1:18080/iac]
 
 It prints one JSON document to a line, the Namespace first, which is also YAML that the server's /resources takes.
 With --binding it adds the Profile and the Binding that store an exported binding, in the same namespace. The
 Directions they name are the binding vocabularies' own, which the pack installs. A direction of another namespace,
-which only an example has, is stored too, with its namespace. With --apply it sends them instead. It is the exporter's inverse, and like the exporter it reshapes and nothing
+which only an example has, is stored too, with its namespace. With --describe it gives a
+binding's Examples a description from a text file: what a body must do, in words. The flow program reads no such thing,
+so no exported binding holds it. With --apply it sends them instead. It is the exporter's inverse, and like the exporter it reshapes and nothing
 more: `tools/flow_resources.py` reads back the same file.
 
 Exit 0, 1 with the reason on stderr when the file can't be stored or the server refuses it, and 2 for usage.
@@ -33,6 +35,7 @@ def main(argv):
     parser.add_argument("--namespace", required=True, help="the namespace to store it in")
     parser.add_argument("--proofs", help="a file of proofs, as `flow check --proofs` reads it")
     parser.add_argument("--binding", action="append", default=[], help="an exported binding, as `flow emit --binding` reads it; repeat for several")
+    parser.add_argument("--describe", action="append", default=[], metavar="EXAMPLES=FILE", help="a text file that says what a body must do, for an Examples of a binding; repeat for several")
     parser.add_argument("--apply", metavar="BASE", help="send the resources to this Chthonios server")
     args = parser.parse_args(argv)
     try:
@@ -47,6 +50,12 @@ def main(argv):
                     own = {"apiVersion": "iac.chthonios.org/v1", "kind": "Namespace", "metadata": {"name": d["metadata"]["namespace"]}, "spec": {}}
                     docs += [x for x in (own, d) if x not in docs]
             docs += [d for d in examples_resources(exported, args.namespace) + binding_resources(exported, args.namespace) if d not in docs]
+        for given in args.describe:
+            name, _, path = given.partition("=")
+            described = [d for d in docs if d["kind"] == "Examples" and d["metadata"]["name"] == name]
+            if not described or not path:
+                raise ValueError(f"--describe {given}: give the name of an Examples of a binding, then = and a file")
+            described[0]["spec"]["dcterms"] = {"description": [{"value": Path(path).read_text(encoding="utf-8").strip(), "language": "en"}]}
     except (OSError, ValueError, KeyError, TypeError, FlowExportError) as e:
         print(f"{args.file}: {e}", file=sys.stderr)
         return 1

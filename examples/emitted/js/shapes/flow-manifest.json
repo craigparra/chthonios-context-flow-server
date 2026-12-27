@@ -344,31 +344,44 @@
    "path": "src/bodies/choose/pick.js",
    "node": "pick",
    "flow": "choose",
-   "directions": ["flow-bind-example:awkward-text"]},
+   "directions": ["flow-bind-example:awkward-text"],
+   "brief":
+   {"reads": ["src/types.js"],
+    "examples": [],
+    "ensures": "out == Picked({ m: in.n })"}},
   {"stub":
    "// Made once by flow emit, and never written again. This file is yours: write the body of ask here.\nimport * as $ from \"../../runtime.js\";\nimport * as T from \"../../types.js\";\n\n/**\n * The effect node ask of ask-inner. Give one of new T.Yes(), new T.No(),\n * or null when there is no answer. The function may be async. Until it is written it throws $.NoBody, so that\n * a body nobody has written is never taken for a body with no answer.\n *\n * @param {T.AskInput} input\n * @returns {T.AskOutput | null | Promise<T.AskOutput | null>}\n */\nexport function ask(input) {\n  throw new $.NoBody(\"ask\", \"ask-inner\");\n}\n",
    "path": "src/bodies/ask-inner/ask.js",
    "node": "ask",
    "flow": "ask-inner",
-   "directions": []},
+   "directions": [],
+   "brief": {"reads": ["src/types.js"], "examples": []}},
   {"stub":
    "// Made once by flow emit, and never written again. This file is yours: write the body of ask here.\nimport * as $ from \"../../runtime.js\";\nimport * as T from \"../../types.js\";\n\n/**\n * The effect node ask of ask-top. Give one of new T.Yes(), new T.No(),\n * or null when there is no answer. The function may be async. Until it is written it throws $.NoBody, so that\n * a body nobody has written is never taken for a body with no answer.\n *\n * @param {T.AskInput} input\n * @returns {T.AskOutput | null | Promise<T.AskOutput | null>}\n */\nexport function ask(input) {\n  throw new $.NoBody(\"ask\", \"ask-top\");\n}\n",
    "path": "src/bodies/ask-top/ask.js",
    "node": "ask",
    "flow": "ask-top",
-   "directions": []},
+   "directions": [],
+   "brief": {"reads": ["src/types.js"], "examples": []}},
   {"stub":
    "// Made once by flow emit, and never written again. This file is yours: write the body of ask-inner here.\nimport * as $ from \"../../runtime.js\";\nimport * as T from \"../../types.js\";\n\n/**\n * The relation node ask-inner of ask-top. Give one of new T.Go(value),\n * or null when there is no answer. The function may be async. Until it is written it throws $.NoBody, so that\n * a body nobody has written is never taken for a body with no answer.\n *\n * @param {T.AskInput} input\n * @returns {T.AskInnerOutput | null | Promise<T.AskInnerOutput | null>}\n */\nexport function askInner(input) {\n  throw new $.NoBody(\"ask-inner\", \"ask-top\");\n}\n",
    "path": "src/bodies/ask-top/ask-inner.js",
    "node": "ask-inner",
    "flow": "ask-top",
-   "directions": []},
+   "directions": [],
+   "brief":
+   {"reads": ["src/types.js"], "examples": [], "ensures": "out == Go(in)"}},
   {"stub":
    "// Made once by flow emit, and never written again. This file is yours: write the body of image here.\nimport * as $ from \"../../runtime.js\";\nimport * as T from \"../../types.js\";\n\n/**\n * The relation node image of called. Give one of new T.Named(value),\n * or null when there is no answer. The function may be async. Until it is written it throws $.NoBody, so that\n * a body nobody has written is never taken for a body with no answer.\n *\n * @param {T.ImageInput} input\n * @returns {T.ImageOutput | null | Promise<T.ImageOutput | null>}\n */\nexport function image(input) {\n  throw new $.NoBody(\"image\", \"called\");\n}\n",
    "path": "src/bodies/called/image.js",
    "node": "image",
    "flow": "called",
-   "directions": []}],
+   "directions": [],
+   "brief":
+   {"reads": ["src/types.js"],
+    "examples": [],
+    "ensures":
+    "match out { Named d => d.ok == regex.matches(\"^a\", in.name) }"}}],
  "bindingDigest":
  "c93a78f4bc4e6e58a68b2aab6c8840e437c50861dbd70b388106916371edbcf5",
  "binding":

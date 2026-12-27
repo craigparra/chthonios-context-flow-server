@@ -51,7 +51,7 @@
    "path": "src/corpus_check/types.py"},
   {"sha256": "cc58e5fdc2eaeed5745d1e220bbdf37b09adb4ac5784da3b715ce6125f9c7a0f",
    "path": "tests/_given.py"},
-  {"sha256": "9a6863a112949860e3f3235e130fda4f71b53af93aafb582ba1dc5355fc3ea4d",
+  {"sha256": "8e7a62abbaf3e57beb392747cc8a93958152fd15ad3d9440140c56d932fa9b14",
    "path": "tests/examples.py"},
   {"sha256": "34fc5e6ddd30b5dfecc1188ca31fa5dee140a2d85e0229894b3d89232ef71021",
    "path": "tests/fixtures/check-item/nodes/check-claim.json"},
@@ -73,7 +73,7 @@
    "path": "tests/fixtures/examples/check-item/check-claim.json"},
   {"sha256": "1ab4582b80d29b808cbd3a84d80098d1c9e5ebf9affb979426c73e4124daa61e",
    "path": "tests/fixtures/reads.json"},
-  {"sha256": "ffb8532832bba22375c2541f84acc1eb2d5468f5ae17acdd7cdfdbcbdb4bf0a6",
+  {"sha256": "882069262d7692c936e433588683e4572e7b7e1d7b8df25108932872849deca9",
    "path": "tests/mutation.py"},
   {"sha256": "ded8d9e80999bae3c62509883e9ddcba472dcd054b37763518a2c585e0aa735e",
    "path": "tests/test_bodies.py"},
@@ -142,26 +142,64 @@
    "node": "check-claim",
    "flow": "check-item",
    "directions":
-   ["flow-bind-py:standard-library-only", "flow-bind-py:no-network"]},
+   ["flow-bind-py:standard-library-only", "flow-bind-py:no-network"],
+   "brief":
+   {"reads": ["src/corpus_check/types.py"],
+    "examples":
+    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+      "in": {"id": "claim-1"}},
+     {"out": {"value": {"verdict": {"tag": "Failed"}}, "tag": "Judged"},
+      "in": {"id": "claim-2"}},
+     {"out": {"value": {"reason": "the model didn't answer"}, "tag": "Failed"},
+      "in": {"id": "claim-3"}}]}},
   {"stub":
    "# Made once by flow emit, and never written again. This file is yours: write the body of check-unit here.\nfrom __future__ import annotations\n\nfrom ...types import CheckClaimOutput, ClaimValue\n\n\ndef check_unit(input: ClaimValue) -> CheckClaimOutput | None:\n    \"\"\"The effect node check-unit of check-item. Return None when there is no answer.\n\n    Directions, from the binding corpus-check-python:\n    - flow-bind-py:standard-library-only: Write the body with Python's standard library alone. Use nothing that has to be installed.\n    \"\"\"\n    raise NotImplementedError(\"check-unit of check-item has no body yet\")\n",
    "path": "src/corpus_check/bodies/check_item/check_unit.py",
    "node": "check-unit",
    "flow": "check-item",
-   "directions": ["flow-bind-py:standard-library-only"]},
+   "directions": ["flow-bind-py:standard-library-only"],
+   "brief":
+   {"reads": ["src/corpus_check/types.py"],
+    "examples":
+    [{"out": {"value": {"verdict": {"tag": "Passed"}}, "tag": "Judged"},
+      "in": {"id": "unit-1"}},
+     {"out": {"value": {"verdict": {"tag": "Unsure"}}, "tag": "Judged"},
+      "in": {"id": "unit-2"}}]}},
   {"stub":
    "# Made once by flow emit, and never written again. This file is yours: write the body of check-corpus here.\nfrom __future__ import annotations\n\nfrom ...types import CheckCorpusInput, CheckCorpusOutput\n\n\ndef check_corpus(input: CheckCorpusInput) -> CheckCorpusOutput | None:\n    \"\"\"The effect node check-corpus of corpus-check. Return None when there is no answer.\n\n    Directions, from the binding corpus-check-python:\n    - flow-bind-py:standard-library-only: Write the body with Python's standard library alone. Use nothing that has to be installed.\n    \"\"\"\n    raise NotImplementedError(\"check-corpus of corpus-check has no body yet\")\n",
    "path": "src/corpus_check/bodies/corpus_check/check_corpus.py",
    "node": "check-corpus",
    "flow": "corpus-check",
-   "directions": ["flow-bind-py:standard-library-only"]},
+   "directions": ["flow-bind-py:standard-library-only"],
+   "brief":
+   {"reads": ["src/corpus_check/types.py"],
+    "examples":
+    [{"out":
+      {"value":
+       {"items":
+        [{"value": {"id": "claim-1"}, "tag": "Claim"},
+         {"value": {"id": "unit-1"}, "tag": "Unit"}],
+        "check": "c1"},
+       "tag": "Listed"},
+      "in": {"corpus": "handbook"}},
+     {"out": {"value": {"items": [], "check": "c2"}, "tag": "Listed"},
+      "in": {"corpus": "empty"}},
+     {"out": {"value": {"reason": "no such corpus"}, "tag": "Failed"},
+      "in": {"corpus": "missing"}}]}},
   {"stub":
    "# Made once by flow emit, and never written again. This file is yours: write the body of summarise-check here.\nfrom __future__ import annotations\n\nfrom ...types import SummariseCheckOutput, SummariseValue\n\n\ndef summarise_check(input: SummariseValue) -> SummariseCheckOutput | None:\n    \"\"\"The effect node summarise-check of corpus-check. Return None when there is no answer.\n\n    Directions, from the binding corpus-check-python:\n    - flow-bind-py:standard-library-only: Write the body with Python's standard library alone. Use nothing that has to be installed.\n    - flow-bind-py:idempotent: Running the body twice with one input leaves the world as running it once does, and gives the same output both times.\n    \"\"\"\n    raise NotImplementedError(\"summarise-check of corpus-check has no body yet\")\n",
    "path": "src/corpus_check/bodies/corpus_check/summarise_check.py",
    "node": "summarise-check",
    "flow": "corpus-check",
    "directions":
-   ["flow-bind-py:standard-library-only", "flow-bind-py:idempotent"]}],
+   ["flow-bind-py:standard-library-only", "flow-bind-py:idempotent"],
+   "brief":
+   {"reads": ["src/corpus_check/types.py"],
+    "examples":
+    [{"out": {"value": {"passed": 2, "failed": 0}, "tag": "Summary"},
+      "in": {"name": "c1-final"}},
+     {"out": {"value": {"passed": 0, "failed": 0}, "tag": "Summary"},
+      "in": {"name": "c2-final"}}]}}],
  "bindingDigest":
  "6c83de164ab09bb63ded1e1ed2304ccf3a8e850f1b8a5a1546e9ef58caa33c51",
  "binding":

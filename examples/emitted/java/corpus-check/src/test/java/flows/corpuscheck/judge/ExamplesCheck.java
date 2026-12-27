@@ -22,9 +22,9 @@ public final class ExamplesCheck {
 
     public static void main(String[] args) {
         if (args.length == 1 && args[0].equals("mutation")) {
-            Mutation.report(BODIES, ExamplesCheck.class);
+            Mutation.report(Examples.only(BODIES), ExamplesCheck.class);
             return;
         }
-        Examples.report(BODIES, args.length == 1 && args[0].equals("examples"));
+        Examples.report(Examples.only(BODIES), args.length == 1 && args[0].equals("examples"));
     }
 }

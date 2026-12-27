@@ -345,31 +345,46 @@
    "path": "src/shapes/bodies/choose/pick.py",
    "node": "pick",
    "flow": "choose",
-   "directions": ["flow-bind-example:awkward-text"]},
+   "directions": ["flow-bind-example:awkward-text"],
+   "brief":
+   {"reads": ["src/shapes/types.py"],
+    "examples": [],
+    "ensures": "out == Picked({ m: in.n })"}},
   {"stub":
    "# Made once by flow emit, and never written again. This file is yours: write the body of ask here.\nfrom __future__ import annotations\n\nfrom ...types import AskInput, AskOutput\n\n\ndef ask(input: AskInput) -> AskOutput | None:\n    \"\"\"The effect node ask of ask-inner. Return None when there is no answer.\"\"\"\n    raise NotImplementedError(\"ask of ask-inner has no body yet\")\n",
    "path": "src/shapes/bodies/ask_inner/ask.py",
    "node": "ask",
    "flow": "ask-inner",
-   "directions": []},
+   "directions": [],
+   "brief": {"reads": ["src/shapes/types.py"], "examples": []}},
   {"stub":
    "# Made once by flow emit, and never written again. This file is yours: write the body of ask here.\nfrom __future__ import annotations\n\nfrom ...types import AskInput, AskOutput\n\n\ndef ask(input: AskInput) -> AskOutput | None:\n    \"\"\"The effect node ask of ask-top. Return None when there is no answer.\"\"\"\n    raise NotImplementedError(\"ask of ask-top has no body yet\")\n",
    "path": "src/shapes/bodies/ask_top/ask.py",
    "node": "ask",
    "flow": "ask-top",
-   "directions": []},
+   "directions": [],
+   "brief": {"reads": ["src/shapes/types.py"], "examples": []}},
   {"stub":
    "# Made once by flow emit, and never written again. This file is yours: write the body of ask-inner here.\nfrom __future__ import annotations\n\nfrom ...types import AskInput, Go\n\n\ndef ask_inner(input: AskInput) -> Go | None:\n    \"\"\"The relation node ask-inner of ask-top. Return None when there is no answer.\"\"\"\n    raise NotImplementedError(\"ask-inner of ask-top has no body yet\")\n",
    "path": "src/shapes/bodies/ask_top/ask_inner.py",
    "node": "ask-inner",
    "flow": "ask-top",
-   "directions": []},
+   "directions": [],
+   "brief":
+   {"reads": ["src/shapes/types.py"],
+    "examples": [],
+    "ensures": "out == Go(in)"}},
   {"stub":
    "# Made once by flow emit, and never written again. This file is yours: write the body of image here.\nfrom __future__ import annotations\n\nfrom ...types import ImageInput, Named\n\n\ndef image(input: ImageInput) -> Named | None:\n    \"\"\"The relation node image of called. Return None when there is no answer.\"\"\"\n    raise NotImplementedError(\"image of called has no body yet\")\n",
    "path": "src/shapes/bodies/called/image.py",
    "node": "image",
    "flow": "called",
-   "directions": []}],
+   "directions": [],
+   "brief":
+   {"reads": ["src/shapes/types.py"],
+    "examples": [],
+    "ensures":
+    "match out { Named d => d.ok == regex.matches(\"^a\", in.name) }"}}],
  "bindingDigest":
  "4d55d2f1a9592313713c6739d9b9d1ee895222cd2afa05d412a5b42ffc78d1f1",
  "binding": {"package": "shapes", "language": "python", "component": "library"}}

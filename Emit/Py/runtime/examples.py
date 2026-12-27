@@ -6,9 +6,11 @@ the node's types and its ensures. A body that isn't written for one of them fail
 The last line it prints is {"passed", "of", "failed", "contract", "notes"}, for a judge: `failed` names the examples,
 and `contract` the fixtures' inputs. It exits 0 when neither names any. An example no body may satisfy is
 {"error"}, and exits 2. What a hidden example asks for is never printed. Given `examples`, it runs the examples alone.
+With FLOW_JUDGE_ONLY, a judged node as <flow>/<node>, everything here is of that node alone.
 """
 import importlib
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -22,6 +24,9 @@ from __PACKAGE__ import codec  # noqa: E402
 BODIES = {
 __BODIES__
 }
+ONLY = os.environ.get("FLOW_JUDGE_ONLY")
+if ONLY:
+    BODIES = {key: body for key, body in BODIES.items() if "/".join(key) == ONLY}
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
@@ -112,6 +117,8 @@ def end(result: dict, code: int) -> None:
 
 
 if __name__ == "__main__":
+    if not BODIES:
+        end({"error": f"{ONLY} is no node of this package that has examples"}, 2)
     whole = sys.argv[1:] != ["examples"]
     why = impossible() if whole else None
     if why is not None:

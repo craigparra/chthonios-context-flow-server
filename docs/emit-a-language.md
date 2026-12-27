@@ -169,10 +169,15 @@ that into the manifest as `tests`. `packageWith` refuses a package without it.
   the node's `ensures` first, with the package's defaults for the provided interfaces, which Lean can't ask.
 - **`notes` is all a reader is shown.** A judge never shows what the command prints beside its result, because a body
   may print its input, and that may be a hidden example's.
+- **With `FLOW_JUDGE_ONLY` in the environment, both commands are of one node alone.** It holds a judged node as
+  `<flow>/<node>`, in lower case. The other judged bodies aren't run, held to their contract or broken. A name that is
+  no judged node is `{"error": "…"}` from both, with exit 2.
 - **Given the argument `examples`, it runs the examples alone.** The mutation command calls it so.
 - **The manifest's `bodies` hold each body as `stub`,** as it is before it is written. When the gate fails, the judge
   runs it again on the stubs, and a gate that fails then too says nothing of the body.
 - **The manifest's `bound` names a hidden example and leaves its values out.** The examples fixture alone holds them.
+- **Each body's `brief` is for whoever writes it:** `reads`, the generated files that hold the types it works with,
+  `ensures`, if the node has one, as the flow writes it, and `examples`, the flow's own. It never holds a hidden example.
 - **An output is compared as the codec writes it.** Two outputs are the same when their JSON is the same text. A body
   that gives no answer gives `null`.
 - **A body that throws, or that isn't written, fails its example.** The rest still run.
@@ -184,7 +189,8 @@ that into the manifest as `tests`. `packageWith` refuses a package without it.
 
 Each language's binding of the corpus check names `examples/examples/check-claim.json`, and
 `examples/bodies/<language>/` holds a body that passes it. `tools/test_judged.sh` judges the stub and that body in each
-language.
+language, and one body of two. `check-claim.txt` beside the examples says in words what the body must do, for the
+description of a stored `Examples`.
 
 ## Build and test
 

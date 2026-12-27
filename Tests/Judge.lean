@@ -91,6 +91,28 @@ def run : IO Unit := do
       check s!"{lang}: the manifest holds each body as it was before it was written"
         (bodies.length == 4 && bodies.all (fun b => (files.find? (fun f => some f.path == (b.getObjValAs? String "path").toOption)).map (·.content)
           == (b.getObjValAs? String "stub").toOption))
+      -- What the body's writer is told beside the stub
+      let brief := ((bodies.find? (fun b => (b.getObjValAs? String "node").toOption == some "check-claim")).bind (fun b => (b.getObjVal? "brief").toOption)).getD .null
+      let reads := (brief.getObjValAs? (List String) "reads").toOption.getD []
+      check s!"{lang}: a body's brief names files of the package that define its types"
+        (!reads.isEmpty && reads.all (fun p => files.any (·.path == p)) && ["Judged", "Unsure"].all (fun word =>
+          reads.any (fun p => (((files.find? (·.path == p)).map (·.content)).getD "").contains word)))
+      check s!"{lang}: and none that is a test, a fixture or another body" (reads.all (fun p => !p.contains "test" && !p.contains "bodies"))
+      check s!"{lang}: it holds the flow's own examples, each with its in and its out"
+        ((brief.getObjValAs? (List Json) "examples").toOption.any (fun xs => xs.all (fun x => (x.getObjVal? "in").isOk && (x.getObjVal? "out").isOk)))
+      expectEq s!"{lang}: a node that ensures nothing says nothing of it" ((brief.getObjVal? "ensures").toOption.map (·.compress)) none
+  -- A node that ensures something, in a flow whose nodes have it
+  let shapes ← Tests.Review.flowsOf "examples/emitted/shapes.json"
+  let shapesFile ← Tests.Emit.readFile "examples/emitted/shapes.json"
+  let shapesBound ← Tests.Emit.readFile "examples/bindings/shapes.json"
+  match (do Emit.package shapesFile shapes "json" (← Emit.Binding.read "shapes.json" (some shapesBound)) "open" : Except String (List Emit.File)) with
+  | .error e => check s!"the shapes are emitted ({e})" false
+  | .ok files =>
+    let nodes := shapes.flatMap (fun f => (f.nodes.filter (fun n => !n.ensuresText.isEmpty)).map (fun n => (f.name, n.name, n.ensuresText)))
+    let told := ((manifestOf files).getObjValAs? (List Json) "bodies").toOption.getD []
+    let checked := nodes.filterMap (fun (f, n, text) => (told.find? (fun b => (b.getObjValAs? String "flow").toOption == some f && (b.getObjValAs? String "node").toOption == some n)).map
+      (fun b => ((b.getObjVal? "brief").toOption.bind (fun x => (x.getObjValAs? String "ensures").toOption)) == some text))
+    check "a node's ensures is in its brief as the flow says it" (!checked.isEmpty && checked.all id)
   -- Python's examples check and its mutation script
   let text := fun (files : List Emit.File) (path : String) => ((files.find? (·.path == path)).map (·.content)).getD ""
   match ← corpus "examples/bindings/corpus-check.json" (fun j => withoutMutation (bare j)) with
@@ -164,7 +186,7 @@ def run : IO Unit := do
   | .error e => check s!"java: the corpus check is emitted with a mutation direction ({e})" false
   | .ok files =>
     check "java: with a mutation direction the package holds what breaks a body" ((text files (judge ++ "Mutation.java")).contains "package flows.corpuscheck.judge;")
-    check "java: and the examples check runs it when asked" ((text files (judge ++ "ExamplesCheck.java")).contains "Mutation.report(BODIES, ExamplesCheck.class);")
+    check "java: and the examples check runs it when asked" ((text files (judge ++ "ExamplesCheck.java")).contains "Mutation.report(Examples.only(BODIES), ExamplesCheck.class);")
     expectEq "java: and the manifest gives its command" ((((manifestOf files).getObjVal? "tests").toOption.getD .null).getObjValAs? (List String) "mutation" |>.toOption)
       (some ["mvn", "-q", "-B", "test-compile", s!"{exec}:java", "-Dexec.classpathScope=test", "-Dexec.args=mutation"])
   match ← corpus javaBinding (fun j => withMutation "flow-bind-java:compiler-tree-mutation" (bare j)) with
@@ -214,7 +236,7 @@ def run : IO Unit := do
   | .ok files =>
     let script := text files "scripts/mutation.js"
     check "javascript: with a mutation direction there is the mutation script" (script != "")
-    check "javascript: it breaks only the judged node's body file" (script.contains "  \"src/bodies/check-item/check-claim.js\"," && !script.contains "check-unit")
+    check "javascript: it breaks only the judged node's body file" (script.contains "  [\"check-item/check-claim\", \"src/bodies/check-item/check-claim.js\"]," && !script.contains "check-unit")
     expectEq "javascript: the manifest gives its command" ((testsOf files).getObjValAs? (List String) "mutation" |>.toOption) (some ["node", "scripts/mutation.js"])
     expectEq "javascript: package.json names it" (((scriptsOf files).getObjValAs? String "mutation").toOption) (some "node scripts/mutation.js")
     expectEq "javascript: what reads a body is installed for development only, and pinned exactly" (needs files).compress "{\"acorn\":\"8.19.2\"}"

@@ -7,7 +7,8 @@
 //! The last line it prints is {"passed", "of", "failed", "contract", "notes"}, for a judge: `failed` names the
 //! examples, and `contract` the fixtures' inputs. It exits 0 when neither names any. An example no body may satisfy is
 //! {"error"}, and exits 2. What a hidden example asks for is never printed. Given `examples`, it runs the examples
-//! alone, and its line ends at `failed`. It is an example target of the package, so `cargo test` builds it and
+//! alone, and its line ends at `failed`. With FLOW_JUDGE_ONLY, a judged node as <flow>/<node>, everything here is of
+//! that node alone. It is an example target of the package, so `cargo test` builds it and
 //! never runs it: a body that isn't written fails here, and not there.
 #![allow(dead_code, unused_imports, unused_variables)]
 
@@ -76,6 +77,12 @@ fn main() {
     let bodies: [(&str, &str, Run, Keeps); __COUNT__] = [
 __BODIES__
     ];
+    let only = std::env::var("FLOW_JUDGE_ONLY").unwrap_or_default();
+    let bodies: Vec<_> = bodies.into_iter().filter(|(flow, node, _, _)| only.is_empty() || format!("{}/{}", flow, node) == only).collect();
+    if bodies.is_empty() {
+        println!("\n{{\"error\": {}}}", json::Value::str(&format!("{} is no node of this package that has examples", only)).text());
+        std::process::exit(2);
+    }
     // A panic is reported below, for an example that is shown, and nowhere else.
     std::panic::set_hook(Box::new(|_| {}));
     let mut passed = 0usize;

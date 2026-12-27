@@ -320,9 +320,10 @@ def examplesProgram (lib : String) (mods : List (String × String)) (judged : Li
       "        }),"]))
   pure (((examplesSource.replace "__LIB__" lib).replace "__COUNT__" (toString judged.length)).replace "__BODIES__" ("\n".intercalate rows))
 
-/-- `tests/judge/mutation.rs`, without its header, which breaks only the files at `paths`. -/
-def mutationProgram (paths : List String) : String :=
-  mutationSource.replace "__BODIES__" ("\n".intercalate (paths.map (fun p => s!"    {rsString p},")))
+/-- `tests/judge/mutation.rs`, without its header, which breaks only the files of `bodies`, each after its
+node as `<flow>/<node>`. -/
+def mutationProgram (bodies : List (String × String)) : String :=
+  mutationSource.replace "__BODIES__" ("\n".intercalate (bodies.map (fun (key, p) => s!"    ({rsString key}, {rsString p}),")))
 
 /-- What `Cargo.toml` says of a program a judge runs: an example target, which `cargo test` builds and never runs. -/
 def exampleTable (name path : String) : List String :=

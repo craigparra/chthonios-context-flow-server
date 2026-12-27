@@ -109,6 +109,7 @@ python3 -I tools/flow_store.py examples/fading-echo.json --namespace "$ns" --bin
 python3 -I tools/flow_store.py examples/zones.json --namespace "$ns" --binding examples/bindings/zones.json \
   --binding examples/bindings/zones-later.json > "$work/zones.yaml"
 python3 -I tools/flow_store.py examples/corpus-check.json --namespace "$ns" --binding examples/bindings/corpus-check.json \
+  --describe check-claim-examples=examples/examples/check-claim.txt \
   | only Profile Binding Examples > "$work/corpus-binding.yaml"
 # A binding whose profile isn't stored, one with a direction of this script's own, and that direction three ways.
 python3 -I - "$ns" "$directions_ns" "$work" <<'PY'
@@ -527,6 +528,79 @@ except (KeyError, TypeError):
     || fail "a request for a binding that isn't stored: $(cat "$work/$missing.result.json")"
   [ "$(head_of "flow/$ns/echo-missing")" = absent ] || fail "a failed delivery made a branch"
   pass "a request for a binding that isn't stored fails at emit, and makes no branch"
+
+  # A body from candidates, all but the model: three parts of a request, finished by hand, and the choice between them.
+  # The request itself is never written, so nothing is asked of a model.
+  if [ -z "$(docker inspect "$agents" --format '{{range .Config.Env}}{{println .}}{{end}}' | grep '^FLOW_JUDGE_IMAGES=.*python' || true)" ]; then
+    echo "skipped: the choice of a body, because the container $agents has no tools for Python"
+  else
+    bodies_branch="flow/$ns/corpus-check-python"
+    own="flow-candidates/$ns/corpus-check-python/check-item.check-claim"
+    forget_bodies() { for b in "$bodies_branch" "$own/1" "$own/2" "$own/3"; do rgit update-ref -d "refs/heads/$b"; done; }
+    forget_bodies
+    verb corpus-check emit '{"binding":"corpus-check-python"}' 200 '"verdict":"sound"'
+    parted="request-$(uuidgen | tr 'A-Z' 'a-z')"
+    # events FILE...: writes each file's Event.
+    events() {
+      for f in "$@"; do
+        curl -sS --fail-with-body -o "$work/apply.txt" -X POST "$base/resources" -H 'Content-Type: application/json' --data-binary "@$f" \
+          || fail "the Event in $f: $(cat "$work/apply.txt")"
+      done
+    }
+    python3 -I - "$work" "$ns" "$parted" "$(emitted corpus-check-python output)" <<'PY'
+import json, pathlib, sys, time
+work, ns, parted, output = sys.argv[1:]
+right = pathlib.Path("examples/bodies/py/check_claim.py").read_text()
+wrong = right.replace("rest == 1", "rest == 0")
+assert wrong != right
+def result(name, reason, context):
+    (pathlib.Path(work) / f"{name}.json").write_text(json.dumps({"apiVersion": "iac.chthonios.org/v1", "kind": "Event",
+        "metadata": {"namespace": "context-requests", "name": f"result-{name}"},
+        "spec": {"type": "Normal", "reason": reason, "time": int(time.time() * 1000), "note": "flow e2e", "context": context}}))
+def ref(n):
+    return {"apiVersion": "flow-bind.chthonios.org/v1", "kind": "Binding", "namespace": ns, "name": "corpus-check-python", "part": f"check-item/check-claim?candidate={n}"}
+parts = [f"{parted}-{n}" for n in (1, 2, 3)]
+result(parts[0], "TaskCompleted", {"task": "write-body", "refs": [ref(1)], "answer": wrong, "judged": {"output": output}})
+result(parts[1], "TaskCompleted", {"task": "write-body", "refs": [ref(2)], "answer": "```python\n" + right + "```", "judged": {"output": output}})
+result(parts[2], "TaskFailed", {"task": "write-body", "refs": [ref(3)], "failure": "model or citation"})
+result(parted, "TaskCompleted", {"task": "write-bodies", "items": parts, "output": {"node": "check-item/check-claim"}})
+PY
+    events "$work/$parted-1.json" "$work/$parted-2.json" "$work/$parted-3.json" "$work/$parted.json"
+    choose() {
+      local name="request-$(uuidgen | tr 'A-Z' 'a-z')"
+      python3 -I -c '
+import json, sys, time
+name, ns, parted = sys.argv[1:]
+print(json.dumps({"apiVersion": "iac.chthonios.org/v1", "kind": "Event",
+  "metadata": {"namespace": "context-requests", "name": name, "annotations": {
+    "context.chthonios.org/protocol": "1", "context.chthonios.org/process": "task", "context.chthonios.org/transition": "requested"}},
+  "spec": {"type": "Normal", "reason": "TaskRequested", "time": int(time.time() * 1000), "note": "flow e2e",
+    "context": {"task": "choose-body", "refs": [{"apiVersion": "iac.chthonios.org/v1", "kind": "Event", "namespace": "context-requests", "name": parted},
+      {"apiVersion": "flow-bind.chthonios.org/v1", "kind": "Binding", "namespace": ns, "name": "corpus-check-python", "part": "check-claim?count=3"}]}}}))' \
+        "$name" "$ns" "$parted" > "$work/$name.json"
+      events "$work/$name.json"
+      echo "$name"
+    }
+    chosen="$(choose)"
+    result "$chosen"
+    [ "$(said "$chosen" reason)" = TaskCompleted ] && [ "$(said "$chosen" context.output.chosen)" = 2 ] && [ "$(said "$chosen" context.calls)" = 0 ] \
+      || fail "the choice of a body: $(cat "$work/$chosen.result.json")"
+    python3 -I - "$work/$chosen.result.json" <<'PY' || fail "the candidates: $(said "$chosen" context.output.candidates)"
+import json, sys
+found = json.load(open(sys.argv[1]))["spec"]["context"]["output"]["candidates"]
+sys.exit([(c["n"], c["verdict"], c.get("passed"), c.get("of")) for c in found] != [(1, "refused", 5, 8), (2, "accepted", 8, 8), (3, "refused", None, None)])
+PY
+    [ "$(head_of "$own/1")" != absent ] && [ "$(head_of "$own/2")" != absent ] && [ "$(head_of "$own/3")" = absent ] || fail "the candidates' branches aren't those of the two that gave a file"
+    at=src/corpus_check/bodies/check_item/check_claim.py
+    [ "$(rgit show "$bodies_branch:$at")" = "$(cat examples/bodies/py/check_claim.py)" ] || fail "the binding's branch doesn't hold the right body"
+    if grep -q "removeprefix\|long-number" "$work/$chosen.result.json"; then fail "the result holds a body or a hidden example"; fi
+    held="$(head_of "$bodies_branch")"
+    repeated="$(choose)"
+    result "$repeated"
+    [ "$(said "$repeated" context.output.commit)" = "$held" ] && [ "$(head_of "$bodies_branch")" = "$held" ] || fail "the same choice again moved the branch"
+    pass "of three candidates the right one is on $bodies_branch, with no model call, and the same request again makes no commit"
+    forget_bodies
+  fi
 
   # grep reads files, not a pipe: with pipefail, a writer cut off at the first match would read as no match.
   if grep -qF -e "$remote" "$work"/request-*.result.json; then fail "a result holds the repository's path"; fi

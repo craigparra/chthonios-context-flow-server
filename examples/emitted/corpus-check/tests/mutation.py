@@ -3,10 +3,12 @@
 
 A break that every example still passes is a survivor: the examples don't tell that body from the right one. It works
 in a copy of the package and writes nothing here. The last line it prints is {"breaks", "survivors"}, for a judge.
+With FLOW_JUDGE_ONLY, a judged node as <flow>/<node>, it breaks that node's body alone.
 """
 import ast
 import copy
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -14,10 +16,13 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-# The body files of the nodes that have examples. Nothing else is broken.
+# Each node that has examples, as <flow>/<node>, and its body file. Nothing else is broken.
 BODIES = [
-    "src/corpus_check/bodies/check_item/check_claim.py",
+    ("check-item/check-claim", "src/corpus_check/bodies/check_item/check_claim.py"),
 ]
+ONLY = os.environ.get("FLOW_JUDGE_ONLY")
+if ONLY:
+    BODIES = [body for body in BODIES if body[0] == ONLY]
 SECONDS = 30
 
 COMPARE = {ast.Eq: ast.NotEq, ast.NotEq: ast.Eq, ast.Lt: ast.GtE, ast.GtE: ast.Lt, ast.Gt: ast.LtE, ast.LtE: ast.Gt,
@@ -110,7 +115,7 @@ def run() -> dict | None:
         if not isinstance(whole, dict) or whole.get("failed") or not whole.get("of"):
             return None
         count, survivors = 0, []
-        for path in BODIES:
+        for _, path in BODIES:
             source = (folder / path).read_text(encoding="utf-8")
             for line, change, text in breaks(source):
                 count += 1
@@ -123,6 +128,9 @@ def run() -> dict | None:
 
 
 if __name__ == "__main__":
+    if not BODIES:
+        print(json.dumps({"error": f"{ONLY} is no node of this package that has examples"}))
+        sys.exit(2)
     result = run()
     if result is None:
         print("the examples don't all pass as the body is, so there is nothing to break", file=sys.stderr)

@@ -16,6 +16,9 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const BODIES = [
 __BODIES__
 ];
+// With FLOW_JUDGE_ONLY, a judged node as <flow>/<node>, its body alone.
+const ONLY = process.env.FLOW_JUDGE_ONLY;
+const JUDGED = ONLY ? BODIES.filter(([key]) => key === ONLY) : BODIES;
 const SECONDS = 30;
 
 const COMPARE = { "===": "!==", "!==": "===", "==": "!=", "!=": "==", "<": ">=", ">=": "<", ">": "<=", "<=": ">" };
@@ -118,7 +121,7 @@ function run() {
     if (whole === null || whole.failed.length > 0 || whole.of === 0) return null;
     let count = 0;
     const survivors = [];
-    for (const path of BODIES) {
+    for (const [, path] of JUDGED) {
       const source = readFileSync(join(folder, path), "utf8");
       for (const found of breaks(source)) {
         count += 1;
@@ -135,6 +138,10 @@ function run() {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  if (JUDGED.length === 0) {
+    console.log(JSON.stringify({ error: `${ONLY} is no node of this package that has examples` }));
+    process.exit(2);
+  }
   const result = run();
   if (result === null) {
     console.error("the examples don't all pass as the body is, so there is nothing to break");

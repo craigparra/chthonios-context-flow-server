@@ -51,6 +51,22 @@ public final class Examples {
         }
     }
 
+    /** The bodies to judge: with {@code FLOW_JUDGE_ONLY}, a judged node as {@code <flow>/<node>}, that one alone. A name
+    that is none of them ends the process with 2. */
+    public static List<Judged> only(List<Judged> bodies) {
+        String only = System.getenv("FLOW_JUDGE_ONLY");
+        List<Judged> found = only(bodies, only);
+        if (found.isEmpty()) {
+            end(Json.object(Map.of("error", Json.of(only + " is no node of this package that has examples"))).text(), 2);
+        }
+        return found;
+    }
+
+    static List<Judged> only(List<Judged> bodies, String only) {
+        return only == null || only.isEmpty() ? bodies
+            : bodies.stream().filter(judged -> (judged.flow() + "/" + judged.node()).equals(only)).toList();
+    }
+
     /** A node's examples, as the package holds them among its fixtures. */
     static List<Json> examplesOf(String flow, String node) {
         return fixture("/fixtures/examples/" + flow + "/" + node + ".json", "examples");
