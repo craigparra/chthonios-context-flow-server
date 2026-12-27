@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from flow_service.resources import FlowExportError, binding_resources, direction_refs, direction_resources, export_binding, profile_ref
+from flow_service.resources import FlowExportError, binding_resources, direction_refs, direction_resources, examples_refs, examples_resources, \
+    export_binding, profile_ref
 
 EXAMPLES = Path(os.environ.get("FLOW_EXAMPLES", Path(__file__).resolve().parents[2] / "examples"))
 NAMES = ["corpus-check", "fading-echo", "label", "ops", "order", "shapes", "zones", "zones-later"]
@@ -221,3 +222,77 @@ def test_a_profile_of_no_language_s_vocabulary_is_refused(api):
     binding["spec"]["flow-bind"]["profile"]["apiVersion"] = api
     with pytest.raises(FlowExportError, match="language's vocabulary"):
         profile_ref(binding)
+
+
+# Examples: what a node's body must do, named by a binding and copied in.
+
+CLAIMS = {"name": "claim-examples", "flow": "check-item", "node": "check-claim", "survivors": 1, "cases": [
+    {"name": "passed", "in": {"id": "claim-1"}, "out": {"tag": "Judged", "value": {"verdict": {"tag": "Passed"}}}},
+    {"name": "nothing", "in": {"id": ""}, "out": None, "shown": True}]}
+
+
+def judged(ns="here"):
+    file = {**exported("corpus-check"), "judgedBy": {"check-item/check-claim": CLAIMS}}
+    binding, profile, directions = stored("corpus-check", ns)
+    profile, binding = binding_resources(file, ns)
+    return file, binding, profile, directions, {(d["metadata"]["namespace"], d["metadata"]["name"]): d for d in examples_resources(file, ns)}
+
+
+def test_a_binding_stores_a_reference_to_its_examples_and_none_of_them():
+    _, binding, _, _, found = judged()
+    assert binding["spec"]["flow-bind"]["judgedBy"] == {
+        "check-item/check-claim": {"apiVersion": "flow-bind.chthonios.org/v1", "kind": "Examples", "name": "claim-examples"}}
+    assert "claim-1" not in json.dumps(binding)
+    doc = found[("here", "claim-examples")]
+    assert doc["kind"] == "Examples" and doc["apiVersion"] == "flow-bind.chthonios.org/v1"
+    assert doc["spec"]["flow-bind"]["flow"] == {"apiVersion": "flow.chthonios.org/v1", "kind": "Flow", "name": "check-item"}
+    assert doc["spec"]["flow-bind"]["node"] == "check-claim" and doc["spec"]["flow-bind"]["survivors"] == 1
+    assert [c["name"] for c in doc["spec"]["flow-bind"]["cases"]] == ["passed", "nothing"]
+
+
+def test_a_stored_binding_with_examples_exports_to_the_file_it_was_made_from():
+    file, binding, profile, directions, found = judged()
+    assert examples_refs(binding) == [(None, "claim-examples")]
+    assert export_binding(binding, profile, directions, {(None, "claim-examples"): found[("here", "claim-examples")]}) == file
+
+
+def test_an_example_is_copied_and_never_read():
+    file, binding, profile, directions, found = judged()
+    doc = found[("here", "claim-examples")]
+    doc["spec"]["flow-bind"]["cases"][0]["in"] = {"anything": ["at", "all", 1e400 if False else 12345678901234567890]}
+    out = export_binding(binding, profile, directions, {(None, "claim-examples"): doc})
+    assert out["judgedBy"]["check-item/check-claim"]["cases"][0]["in"] == {"anything": ["at", "all", 12345678901234567890]}
+    assert out["judgedBy"]["check-item/check-claim"]["cases"][1]["out"] is None
+
+
+def test_examples_that_are_not_there_are_named():
+    _, binding, profile, directions, _ = judged()
+    with pytest.raises(FlowExportError, match="check-item/check-claim.*claim-examples.*no Examples is there"):
+        export_binding(binding, profile, directions, {})
+
+
+def test_examples_in_another_namespace_are_fetched_from_it():
+    _, binding, profile, directions, found = judged()
+    binding["spec"]["flow-bind"]["judgedBy"]["check-item/check-claim"]["namespace"] = "Shared"
+    assert examples_refs(binding) == [("shared", "claim-examples")]
+
+
+@pytest.mark.parametrize("ref", ["claim-examples", {"name": "../../x"}, {"name": "a", "namespace": "b/c"}, {"kind": "Examples"}])
+def test_a_reference_to_examples_that_is_no_reference_is_refused(ref):
+    _, binding, profile, directions, _ = judged()
+    binding["spec"]["flow-bind"]["judgedBy"]["check-item/check-claim"] = ref
+    with pytest.raises(FlowExportError, match="check-item/check-claim"):
+        examples_refs(binding)
+
+
+def test_an_examples_field_the_exporter_does_not_know_is_refused():
+    _, binding, profile, directions, found = judged()
+    doc = found[("here", "claim-examples")]
+    doc["spec"]["flow-bind"]["body"] = "return 1"
+    with pytest.raises(FlowExportError, match="body"):
+        export_binding(binding, profile, directions, {(None, "claim-examples"): doc})
+
+
+def test_a_binding_with_no_examples_exports_none():
+    assert "judgedBy" not in export_binding(*stored("zones"))
+    assert examples_refs(stored("zones")[0]) == []

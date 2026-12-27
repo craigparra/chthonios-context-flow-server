@@ -17,6 +17,7 @@ import Tests.Answers
 import Tests.Emit
 import Tests.EmitRest
 import Tests.Binding
+import Tests.Examples
 import Tests.Cli
 import Tests.OpenApi
 import Tests.Api
@@ -73,6 +74,7 @@ unsafe def main : IO UInt32 := do
   Tests.EmitRest.runNothingRefused
   Tests.EmitRest.runReply
   Tests.Binding.run
+  Tests.Examples.run
   Tests.Binding.runProvided
   Tests.Binding.runExports
   Tests.Binding.runDirections

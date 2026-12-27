@@ -1,5 +1,6 @@
 import Emit.Boundary
 import Emit.Graph
+import Emit.Examples
 import Emit.Write
 import Emit.Py.Package
 import Emit.Java.Package
@@ -99,6 +100,8 @@ def packageWith (e : Emitter) (file : Json) (flows : List Flow) (flowName : Stri
           | .flow => "flow"
           | .relation => "relation"
           | .effect => "effect"} node, which has no body to write. " ++ s!"The nodes to write are {", ".intercalate writable}")
+  -- A body's examples are of its node's types, and ask for nothing its contract refuses.
+  checkExamples emitted top b
   let files ← e.package file flows flowName b verdict
   checkPackage files
   pure files

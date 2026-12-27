@@ -59,6 +59,32 @@ structure Interface where
   operations : List Operation
   deriving Repr, BEq
 
+/-- One example of what a node's body must do: for this input, exactly this output. A `null` output says the body
+gives no answer. `shown` says whether whoever writes the body may see it. -/
+structure Example where
+  name : String
+  input : Json
+  out : Json
+  shown : Bool := false
+
+instance : BEq Example := ⟨fun a b => a.name == b.name && a.input.compress == b.input.compress && a.out.compress == b.out.compress && a.shown == b.shown⟩
+instance : Repr Example := ⟨fun x _ => s!"{x.name}: {x.input.compress} -> {x.out.compress}"⟩
+
+/-- The examples a node's body is judged by, as the resource a binding names holds them. `survivors` is the most
+breaks of a body that may still pass every one. -/
+structure Examples where
+  name : String
+  flow : String
+  node : String
+  examples : List Example
+  survivors : Option Nat := none
+  deriving Repr, BEq
+
+def Examples.toJson (e : Examples) : Json :=
+  Json.mkObj ([("name", .str e.name), ("flow", .str e.flow.toLower), ("node", .str e.node.toLower),
+    ("cases", .arr (e.examples.map (fun x => Json.mkObj [("name", .str x.name), ("in", x.input), ("out", x.out), ("shown", .bool x.shown)])).toArray)]
+    ++ (e.survivors.map (fun n => [("survivors", Json.num n)])).getD [])
+
 /-- What a flow is emitted as. With a package alone it follows the standard profile of `fallback`. -/
 structure Binding where
   package : String
@@ -67,6 +93,8 @@ structure Binding where
   exports : List Export := []
   /-- By a node's name, or `<flow>/<node>` for a node of a flow the bound one runs. -/
   bodies : List (String × List Term) := []
+  /-- By a node's name, as `bodies` is: the examples its body is judged by. -/
+  examples : List (String × Examples) := []
   interfaces : List Interface := []
   profile : Profile := {}
   deriving Repr, BEq
@@ -120,7 +148,9 @@ def Binding.toJson (b : Binding) : Json :=
       ++ (p.api.map (fun t => [("api", t.toJson)])).getD []))]
     ++ (b.flow.map (fun f => [("flow", Json.str f.toLower)])).getD []
     -- A binding with no interface says what it said before there were any, and has the digest it had.
-    ++ (if interfaces.isEmpty then [] else [("interfaces", Json.arr interfaces.toArray)]))
+    ++ (if interfaces.isEmpty then [] else [("interfaces", Json.arr interfaces.toArray)])
+    -- A binding with no examples says what it said before there were any.
+    ++ (if b.examples.isEmpty then [] else [("judgedBy", Json.mkObj (b.examples.map (fun (k, e) => (k.toLower, e.toJson))))]))
 
 /-- The digest of the binding: the SHA-256 of what it says, whatever the order it was written in. -/
 def Binding.digest (b : Binding) : String := sha256Text b.toJson.compress
@@ -398,6 +428,39 @@ private def readInterfaces (profile : Profile) (j : Json) : Except String (List 
     out := out ++ [({ kind, name, operations } : Interface)]
   pure out
 
+/-- The examples a binding names for one node, as the exporter copies them in. -/
+def readExamples (what : String) (j : Json) : Except String Examples := do
+  let fields ← fieldsOf what ["name", "flow", "node", "cases", "survivors"] j
+  let name ← textOf what fields "name"
+  let what := s!"{what}, {name}"
+  let cases ← match fields.lookup "cases" with
+    | some (.arr cs) => pure cs.toList
+    | _ => throw s!"{what}: cases must be a list of examples"
+  if cases.isEmpty then throw s!"{what}: it has no example. Give at least one input with the output the body must give"
+  let examples ← cases.mapM (fun c => do
+    let label := ((c.getObjValAs? String "name").toOption.map (fun n => s!"{what}: the example {n}")).getD s!"{what}: an example"
+    let cf ← fieldsOf label ["name", "in", "out", "shown"] c
+    let n ← textOf label cf "name"
+    let input ← match cf.lookup "in" with
+      | some v => pure v
+      | none => throw s!"{label}: it has no in, the input the body is given"
+    let out ← match cf.lookup "out" with
+      | some v => pure v
+      | none => throw s!"{label}: it has no out, the output the body must give. null says it gives no answer"
+    let shown ← match cf.lookup "shown" with
+      | none => pure false
+      | some (.bool s) => pure s
+      | some _ => throw s!"{label}: shown must be true or false"
+    pure ({ name := n, input, out, shown } : Example))
+  for x in examples do
+    if (examples.filter (·.name == x.name)).length > 1 then throw s!"{what}: the example {x.name} is there twice"
+  let survivors ← match fields.lookup "survivors" with
+    | none => pure none
+    | some j => match j.getNat? with
+      | .ok n => pure (some n)
+      | .error _ => throw s!"{what}: survivors must be a whole number of 0 or more: the most breaks of a body that may pass every example"
+  pure { name, flow := ← textOf what fields "flow", node := ← textOf what fields "node", examples, survivors }
+
 /-- The exported binding in `j`. With none, it is the standard profile and a package named after the flow file. -/
 def Binding.read (fileName : String) (j : Option Json) : Except String Binding := do
   let stem := ((fileName.splitOn "/").getLastD fileName).splitOn "." |>.headD fileName
@@ -406,13 +469,20 @@ def Binding.read (fileName : String) (j : Option Json) : Except String Binding :
     | some j =>
       if (j.getObjVal? "profile").isOk then do
         let what := "the binding"
-        let fields ← fieldsOf what ["binding", "flow", "package", "exports", "bodies", "interfaces", "profile"] j
+        let fields ← fieldsOf what ["binding", "flow", "package", "exports", "bodies", "judgedBy", "interfaces", "profile"] j
         let profile ← readProfile ((j.getObjVal? "profile").toOption.getD .null)
         let bodies ← match fields.lookup "bodies" with
           | none => pure []
           | some (.obj kvs) => kvs.toList.mapM (fun (node, ts) => do
               pure (node, ← readBodies ((vocabularyOf profile.language.term).getD fallback) s!"{what}: the body of {node}" ts))
           | some _ => throw s!"{what}: bodies: expected an object, from a node's name to its directions"
+        let examples ← match fields.lookup "judgedBy" with
+          | none => pure []
+          | some (.obj kvs) => kvs.toList.mapM (fun (node, e) => do pure (node, ← readExamples s!"{what}: the examples of {node}" e))
+          | some _ => throw s!"{what}: judgedBy: expected an object, from a node's name to its examples"
+        for (k, _) in examples do
+          if (examples.filter (·.1.toLower == k.toLower)).length > 1 then
+            throw s!"{what}: judgedBy: {k.toLower} is there twice. Names ignore case, so give a node's examples once"
         let name ← textOf what fields "binding" (some "")
         if !name.isEmpty && !isPlainName name then
           throw s!"{what}: binding, its name, is {(name.take 80).toString.quote}. A name is of letters, digits, -, _ and ."
@@ -427,7 +497,7 @@ def Binding.read (fileName : String) (j : Option Json) : Except String Binding :
                exports := ← (match fields.lookup "exports" with
                  | none => pure []
                  | some es => readExports es),
-               bodies, profile,
+               bodies, examples, profile,
                interfaces := ← (match fields.lookup "interfaces" with
                  | none => pure []
                  | some is => readInterfaces profile is) }

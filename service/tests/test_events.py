@@ -90,7 +90,7 @@ def test_the_namespace_comes_from_the_resource_when_the_headers_have_none():
     assert namespace_of(doc("Flow", ns="other"), h) == "other"
 
 
-@pytest.mark.parametrize("api,kind", [("flow-bind.chthonios.org/v1", "Binding"), ("flow-bind.chthonios.org/v1", "Direction"),
+@pytest.mark.parametrize("api,kind", [("flow-bind.chthonios.org/v1", "Binding"), ("flow-bind.chthonios.org/v1", "Direction"), ("flow-bind.chthonios.org/v1", "Examples"),
                                       ("flow-bind-py.chthonios.org/v1", "Profile")])
 def test_a_write_of_a_binding_a_profile_or_a_direction_asks_for_nothing(api, kind):
     doc = {"apiVersion": api, "kind": kind, "metadata": {"name": "x", "namespace": "ns"}, "spec": {}}

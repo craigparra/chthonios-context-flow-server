@@ -195,7 +195,8 @@ def proofs(resources):
 BIND_API = "flow-bind.chthonios.org/v1"
 BIND = "flow-bind"
 # Every field a Binding and a Profile may have. Anything else is refused, so a misspelt field isn't dropped.
-BINDING_FIELDS = ["binds", "profile", "package", "exports", "bodies", "interfaces"]
+BINDING_FIELDS = ["binds", "profile", "package", "exports", "bodies", "judgedBy", "interfaces"]
+EXAMPLES_FIELDS = ["flow", "node", "cases", "survivors"]
 PROFILE_SLOTS = ["language", "component", "naming", "layout", "tests", "command", "api"]
 INTERFACE_FIELDS = ["kind", "name", "operations"]
 OPERATION_FIELDS = ["flow", "content", "plain", "fails", "quiet"]
@@ -294,8 +295,25 @@ def direction_refs(binding, profile):
     return sorted({_direction_key(what, ref) for what, ref in _each_direction(binding, profile)})
 
 
-def export_binding(binding, profile, directions):
+def _examples_key(what, ref):
+    if not isinstance(ref, dict) or not is_name(ref.get("name")) or not (ref.get("namespace") is None or is_name(ref.get("namespace"))):
+        raise FlowExportError(f"{what}: expected a reference to an Examples, with its name")
+    return (ref["namespace"].lower() if ref.get("namespace") else None), ref["name"].lower()
+
+
+def examples_refs(binding):
+    """The Examples a stored binding names, as (namespace, name) in small letters, each once. The namespace is None
+    for one beside the binding."""
+    what, fields = _group(binding, BIND, BINDING_FIELDS)
+    found = {_examples_key(f"{what}: the examples of {node}", ref)
+             for node, ref in _mapping(f"{what}: judgedBy", fields.get("judgedBy")).items()}
+    return sorted(found, key=lambda k: (k[0] or "", k[1]))
+
+
+def export_binding(binding, profile, directions, examples=None):
     """The stored Binding, its Profile and the Directions they name, as the file `flow emit --binding` reads.
+
+    `examples` maps what `examples_refs` gives to the stored Examples. Each is copied in whole, and no example is read.
 
     `directions` maps (namespace, name), in small letters, to the stored Direction. Each reference becomes the
     direction's term, slot, mode, label, comment and interface, copied as they are stored. Nothing is read for what it
@@ -350,6 +368,23 @@ def export_binding(binding, profile, directions):
     if own:
         out["bodies"] = {node: [direction(f"{what}: the body of {node}", ref) for ref in _listing(f"{what}: the body of {node}", refs)]
                          for node, refs in own.items()}
+    judged = _mapping(f"{what}: judgedBy", fields.get("judgedBy"))
+    if judged:
+        out["judgedBy"] = {}
+        for node, ref in judged.items():
+            where = f"{what}: the examples of {node}"
+            key = _examples_key(where, ref)
+            doc = (examples or {}).get(key)
+            if doc is None:
+                raise FlowExportError(f"{where}: it names {ref['name']}, and no Examples is there")
+            ewhat, efields = _group(doc, BIND, EXAMPLES_FIELDS)
+            copied = {"name": doc["metadata"]["name"]}
+            if "flow" in efields:
+                copied["flow"] = flow_name(f"{ewhat}: flow", efields["flow"])
+            for k in ("node", "survivors", "cases"):
+                if k in efields:
+                    copied[k] = efields[k]
+            out["judgedBy"][node] = copied
     interfaces = _listing(f"{what}: interfaces", fields.get("interfaces"))
     if interfaces:
         out["interfaces"] = []
@@ -425,12 +460,26 @@ def binding_resources(exported, namespace):
         bound["exports"] = [{"name": e["name"], "flows": [_ref("Flow", f) for f in e["flows"]]} for e in exported["exports"]]
     if exported.get("bodies"):
         bound["bodies"] = {node: [_direction_ref(t) for t in ts] for node, ts in exported["bodies"].items()}
+    if exported.get("judgedBy"):
+        bound["judgedBy"] = {node: {"apiVersion": BIND_API, "kind": "Examples", "name": e["name"]} for node, e in exported["judgedBy"].items()}
     if exported.get("interfaces"):
         bound["interfaces"] = [{**i, "operations": [{**o, "flow": _ref("Flow", o["flow"])} for o in i["operations"]]}
                                for i in exported["interfaces"]]
     binding = {"apiVersion": BIND_API, "kind": "Binding", "metadata": {"name": exported["binding"], "namespace": namespace},
                "spec": {BIND: bound}}
     return [profile, binding]
+
+
+def examples_resources(exported, namespace):
+    """The Examples that an exported binding holds, as stored beside it in `namespace`, each once by its name."""
+    out = {}
+    for e in (exported.get("judgedBy") or {}).values():
+        fields = {"flow": _ref("Flow", e["flow"]), "node": e["node"], "cases": e["cases"]}
+        if e.get("survivors") is not None:
+            fields["survivors"] = e["survivors"]
+        out[e["name"]] = {"apiVersion": BIND_API, "kind": "Examples", "metadata": {"name": e["name"], "namespace": namespace},
+                          "spec": {BIND: fields}}
+    return [out[k] for k in sorted(out)]
 
 
 def _ref(kind, name):

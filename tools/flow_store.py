@@ -21,7 +21,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "service"))
-from flow_service.resources import FlowExportError, binding_resources, direction_resources, to_resources  # noqa: E402
+from flow_service.resources import FlowExportError, binding_resources, direction_resources, examples_resources, to_resources  # noqa: E402
 
 # The binding vocabularies, whose Directions the pack installs.
 VOCABULARIES = ("flow-bind", "flow-bind-py")
@@ -46,7 +46,7 @@ def main(argv):
                 if d["metadata"]["namespace"] not in VOCABULARIES:
                     own = {"apiVersion": "iac.chthonios.org/v1", "kind": "Namespace", "metadata": {"name": d["metadata"]["namespace"]}, "spec": {}}
                     docs += [x for x in (own, d) if x not in docs]
-            docs += [d for d in binding_resources(exported, args.namespace) if d not in docs]
+            docs += [d for d in examples_resources(exported, args.namespace) + binding_resources(exported, args.namespace) if d not in docs]
     except (OSError, ValueError, KeyError, TypeError, FlowExportError) as e:
         print(f"{args.file}: {e}", file=sys.stderr)
         return 1

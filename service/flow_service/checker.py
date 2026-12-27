@@ -10,7 +10,7 @@ from typing import Any
 import httpx
 
 from .lean import LeanRefused
-from .resources import BIND_API, FLOW_API, STATEMENT_API, FlowExportError, _name, bound_flow, direction_refs, export, export_binding, \
+from .resources import BIND_API, FLOW_API, STATEMENT_API, FlowExportError, _name, bound_flow, direction_refs, examples_refs, export, export_binding, \
     profile_ref, proofs
 
 log = logging.getLogger("flow.checker")
@@ -154,7 +154,17 @@ class Checker:
                 found = None
             if found is not None:
                 directions[key] = found
-        return doc, export_binding(doc, profile, directions)
+        examples = {}
+        for key in examples_refs(doc):
+            try:
+                found = self.client.get(BIND_API, key[0] or ns, "Examples", key[1])
+            except httpx.HTTPStatusError as e:
+                if e.response.status_code >= 500:
+                    raise
+                found = None
+            if found is not None:
+                examples[key] = found
+        return doc, export_binding(doc, profile, directions, examples)
 
     def _emit(self, ns: str, flow: str, bound: dict, allow_open: bool) -> tuple[dict, str]:
         """What the program gives for a stored flow and an exported binding, and the flow's name as it is stored."""
