@@ -82,10 +82,14 @@ def run : IO Unit := do
   expectEq "a list of Text" (prop "items") "{\"items\":{\"type\":\"string\"},\"type\":\"array\"}"
   expectEq "a failing ending is a 400, and not a 200"
     (has (at_ taken ["paths", "/fields", "post", "responses", "400"]) "Refused", has (at_ taken ["paths", "/fields", "post", "responses", "200"]) "Refused") (true, false)
-  expectEq "a scalar's schema is its JSON form" ((Emit.scalarSchema .decimal).compress, (Emit.scalarSchema .int8).compress, (Emit.scalarSchema .instant).compress)
+  expectEq "a scalar's schema is its JSON form" ((Flow.scalarSchema .decimal).compress, (Flow.scalarSchema .int8).compress, (Flow.scalarSchema .instant).compress)
     ("{\"format\":\"decimal\",\"type\":\"string\"}", "{\"maximum\":127,\"minimum\":-128,\"type\":\"integer\"}", "{\"format\":\"date-time\",\"type\":\"string\"}")
-  check "every scalar has a schema of its own form" (Scalar.all.all (fun s => (Emit.scalarSchema s).compress != "{}"))
-  check "a 64-bit integer may be its digits as text" (has (Emit.scalarSchema .uint64).compress "pattern" && has (Emit.scalarSchema .uint64).compress "18446744073709551615")
+  check "every scalar has a schema of its own form" (Scalar.all.all (fun s => (Flow.scalarSchema s).compress != "{}"))
+  check "a 64-bit integer may be its digits as text" (has (Flow.scalarSchema .uint64).compress "pattern" && has (Flow.scalarSchema .uint64).compress "18446744073709551615")
+  let nested : Ty := .record (.cons "r" (.opt (.union (.cons "A" Ty.unit (.cons "B" (.record (.cons "n" .int .nil)) .nil)))) .nil)
+  let written := (Flow.tySchema Flow.inPlace nested).compress
+  check "a schema written in place refers to nothing"
+    (!has written "$ref" && has written "\"const\":\"B\"" && has written "\"type\":\"null\"")
   -- What is refused, each by name
   expectError "content with a needed field that fits no query parameter" (← fields "fields" (op "fields" [("content", .str "note")])) ["note", "items", "query"]
   expectError "content that isn't text, as a command's is refused" (← fields "fields" (op "fields" [("content", .str "items")])) ["items", "Text"]

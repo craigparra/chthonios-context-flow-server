@@ -10,6 +10,7 @@ import Flow.Eval
 import Flow.Theorems.Soundness
 import Flow.Theorems.World
 import Flow.Graph
+import Flow.Schema
 import Flow.Structure
 import Flow.Exec
 import Flow.Report
