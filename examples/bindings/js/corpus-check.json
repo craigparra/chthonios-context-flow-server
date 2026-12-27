@@ -53,6 +53,13 @@
    "label": "Express",
    "comment": "An API is an Express application with a route for each operation, made by a function the package exports. It needs express 5.3.0, which the package's dependencies name exactly. It serves the OpenAPI description the generator wrote, takes JSON, takes plain text where the binding names a content field, and its status says how the run rested. It reads each body as the bytes that were sent and gives their text to the package's own reader, so that no number is lost. Express has to be installed to run it, and the library and the command need nothing."
   },
+  "mutation": {
+   "term": "flow-bind-js:acorn-mutation",
+   "slot": "mutation",
+   "mode": "determined",
+   "label": "acorn mutation",
+   "comment": "Each body that has examples is broken in small ways, one change at a time: a comparison turned round, && swapped with ||, an arithmetic sign changed, a constant changed, a condition made its opposite, a return emptied. A small script of the package does it, and reads the body with acorn 8.19.2, which is a development dependency that the package names exactly: a body never needs it. The examples run on each break in a copy of the package, and a break they all still pass is reported as a survivor."
+  },
   "bodies": [
    {
     "term": "flow-bind-js:web-standards-only",
@@ -102,5 +109,117 @@
     "comment": "The body opens no network connection of any kind and looks up no host name. Whatever it needs from outside arrives in its input."
    }
   ]
+ },
+ "judgedBy": {
+  "check-item/check-claim": {
+   "name": "check-claim-examples",
+   "flow": "check-item",
+   "node": "check-claim",
+   "cases": [
+    {
+     "name": "passed",
+     "in": {
+      "id": "claim-1"
+     },
+     "out": {
+      "tag": "Judged",
+      "value": {
+       "verdict": {
+        "tag": "Passed"
+       }
+      }
+     },
+     "shown": true
+    },
+    {
+     "name": "failed",
+     "in": {
+      "id": "claim-2"
+     },
+     "out": {
+      "tag": "Judged",
+      "value": {
+       "verdict": {
+        "tag": "Failed"
+       }
+      }
+     },
+     "shown": true
+    },
+    {
+     "name": "unsure",
+     "in": {
+      "id": "claim-6"
+     },
+     "out": {
+      "tag": "Judged",
+      "value": {
+       "verdict": {
+        "tag": "Unsure"
+       }
+      }
+     }
+    },
+    {
+     "name": "empty-id",
+     "in": {
+      "id": ""
+     },
+     "out": {
+      "tag": "Failed",
+      "value": {
+       "reason": "no claim id"
+      }
+     }
+    },
+    {
+     "name": "not-a-claim",
+     "in": {
+      "id": "unit-7"
+     },
+     "out": {
+      "tag": "Failed",
+      "value": {
+       "reason": "not a claim: unit-7"
+      }
+     }
+    },
+    {
+     "name": "no-number",
+     "in": {
+      "id": "claim-x"
+     },
+     "out": null
+    },
+    {
+     "name": "long-number",
+     "in": {
+      "id": "claim-1000000000000000000001"
+     },
+     "out": {
+      "tag": "Judged",
+      "value": {
+       "verdict": {
+        "tag": "Failed"
+       }
+      }
+     }
+    },
+    {
+     "name": "leading-zero",
+     "in": {
+      "id": "claim-04"
+     },
+     "out": {
+      "tag": "Judged",
+      "value": {
+       "verdict": {
+        "tag": "Passed"
+       }
+      }
+     }
+    }
+   ]
+  }
  }
 }

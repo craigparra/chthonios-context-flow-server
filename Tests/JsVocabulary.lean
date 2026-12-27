@@ -23,13 +23,13 @@ def read (j : Json) : Except String Emit.Binding := Emit.Binding.read "x.json" (
 def run : IO Unit := do
   let v := Emit.Js.vocabulary
   expectEq "JavaScript's rows are its determined directions, each with its slot" (v.rows.map (fun r => (r.term, r.slot, r.interface)))
-    [("flow-bind-js:camel-case", "naming", none), ("flow-bind-js:earlier-instant", "provides", some "zone.to_instant"),
+    [("flow-bind-js:acorn-mutation", "mutation", none), ("flow-bind-js:camel-case", "naming", none), ("flow-bind-js:earlier-instant", "provides", some "zone.to_instant"),
      ("flow-bind-js:express", "api", none), ("flow-bind-js:hono", "api", none),
      ("flow-bind-js:later-instant", "provides", some "zone.to_instant"), ("flow-bind-js:node-22", "language", none),
      ("flow-bind-js:node-test", "tests", none), ("flow-bind-js:package-exports", "layout", none),
      ("flow-bind-js:parse-args", "command", none), ("flow-bind-js:runtime", "provides", none)]
   expectEq "its language, its group and its word" (v.language, v.group, v.word) ("flow-bind-js:node-22", "flow-bind-js", "javascript")
-  expectEq "it is the vocabulary registered for its language" ((Emit.vocabularyOf "flow-bind-js:node-22").map (·.rows.length)) (some 10)
+  expectEq "it is the vocabulary registered for its language" ((Emit.vocabularyOf "flow-bind-js:node-22").map (·.rows.length)) (some 11)
   let b := (read binding).toOption
   expectEq "a profile that names no naming, layout or tests takes the standard ones"
     (b.map (fun b => (b.profile.naming.term, b.profile.layout.term, b.profile.tests.term)))

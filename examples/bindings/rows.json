@@ -21,6 +21,7 @@
   {"term": "flow-bind-py:src-layout", "slot": "layout"},
   {"term": "flow-bind-py:standard-library", "slot": "provides"},
   {"term": "flow-bind-py:unittest", "slot": "tests"},
+  {"term": "flow-bind-js:acorn-mutation", "slot": "mutation"},
   {"term": "flow-bind-js:camel-case", "slot": "naming"},
   {"term": "flow-bind-js:earlier-instant",
    "slot": "provides",

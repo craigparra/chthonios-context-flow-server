@@ -65,7 +65,7 @@
    "path": "test/provided.test.js"},
   {"sha256": "0fa5a8dbc1d7e83c723de963be5d479de69ee66076ab5ae99193f2f4d958c00d",
    "path": "test/reads.test.js"},
-  {"sha256": "0a4778890ded37e99868132d9c2c2a7a1eec87516e20e70292afd57ffa0a65c3",
+  {"sha256": "1a1994887685603e8b0ff014e0efdd91610e79d3ef818ca4e8e4c112f5864d98",
    "path": "test/runtime.test.js"},
   {"sha256": "d8e8bb385bb148d194d6c4ddded6ebe797bc0730c34a1d0a35ddab43e6693916",
    "path": "test/scalars.test.js"}],

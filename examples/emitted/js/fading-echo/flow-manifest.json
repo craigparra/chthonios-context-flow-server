@@ -66,7 +66,7 @@
    "path": "test/harness.js"},
   {"sha256": "ec2945256415aa6ba44b23293c35d51ba6e43fc4b9f1661197bd38dcdc70a756",
    "path": "test/reads.test.js"},
-  {"sha256": "f7e92b8d159b5d01bbb2641e3ffdc650661b62bd09e6837e213acff81b566bf5",
+  {"sha256": "9e2c5cb20c9f249947a9332f59da7cd213217b26cffa9f6935425448f62d33d7",
    "path": "test/runtime.test.js"}],
  "digest": "0119a750a2cdaa25bb3d0d47b25242b6c5d1205d9e990aafa9d2f468c25f0239",
  "cut": [],
