@@ -749,6 +749,8 @@ On the server they are an `Examples` of their own, so one set judges the node's 
 `examples/examples/check-claim.json` is such a set, and `examples/bodies/` has bodies that pass it.
 
 - **An `out` of `null`** says the body must give no answer.
+- **An output is compared as the package writes it,** in every language: the order of a record's fields doesn't
+  matter, and a `Decimal` of `1.50` isn't `1.5`. Write the form the body must give.
 - **`shown`** says whether whoever writes the body may see the example. It is false unless given. The name of a hidden
   one that fails is printed, and what it asks for isn't.
 - **`survivors`** is the most small breaks of the body that may pass every example. Without it they are only reported.

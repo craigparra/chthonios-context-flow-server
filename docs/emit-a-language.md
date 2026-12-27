@@ -171,7 +171,8 @@ that into the manifest as `tests`. `packageWith` refuses a package without it.
   When the examples don't all pass on the body as it is, it exits 2.
 
 Each language's binding of the corpus check names `examples/examples/check-claim.json`, and
-`examples/bodies/<language>/` holds a body that passes it.
+`examples/bodies/<language>/` holds a body that passes it. `tools/test_judged.sh` judges the stub and that body in each
+language.
 
 ## Build and test
 
