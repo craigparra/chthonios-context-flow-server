@@ -1,0 +1,105 @@
+# The Routes behind two Producers that answer a flow's questions from the flow player. apply.sh fills it in.
+#
+# calls-now replies at once with what the service says. calls-later puts the call on a queue and replies nothing.
+# calls-worker asks the service and puts its reply, or why there is none, on another queue. calls-answer stores that as
+# a FlowAnswer with the call's name, where the player looks for it. A FlowAnswer starts no work.
+#
+# One Camel route in each Route resource, with spec.id its id: Chthonios finds, replaces and removes it by spec.id.
+---
+apiVersion: iac.chthonios.org/v1
+kind: Route
+metadata: {namespace: flow, name: calls-now}
+spec:
+  id: calls-now
+  dsl: yaml
+  definition:
+    - route:
+        id: calls-now
+        description: flow calls - to the service, and its reply back
+        from:
+          uri: "direct:calls-now"
+          steps:
+            - removeHeaders: {pattern: "x-chth-iam*"}
+            - removeHeaders: {pattern: "CamelHttp*"}
+            - setHeader: {name: Content-Type, constant: application/json}
+            - to: {uri: "$CALLS_URI?httpMethod=POST&bridgeEndpoint=true&responseTimeout=$CALLS_TIMEOUT_MS"}
+---
+apiVersion: iac.chthonios.org/v1
+kind: Route
+metadata: {namespace: flow, name: calls-later}
+spec:
+  id: calls-later
+  dsl: yaml
+  definition:
+    - route:
+        id: calls-later
+        description: flow calls - onto the queue of requests
+        from:
+          uri: "direct:calls-later"
+          steps:
+            - removeHeaders: {pattern: "x-chth-iam*"}
+            - removeHeaders: {pattern: "CamelHttp*"}
+            - convertBodyTo: {type: java.lang.String}
+            - to: {uri: "$CALLS_REQUESTS_URI", pattern: InOnly}
+---
+apiVersion: iac.chthonios.org/v1
+kind: Route
+metadata: {namespace: flow, name: calls-worker}
+spec:
+  id: calls-worker
+  dsl: yaml
+  definition:
+    - route:
+        id: calls-worker
+        description: flow calls - from the queue of requests to the service, and its reply onto the queue of replies
+        from:
+          uri: "$CALLS_REQUESTS_URI"
+          steps:
+            - removeHeaders: {pattern: "JMS*"}
+            - setHeader: {name: Content-Type, constant: application/json}
+            - doTry:
+                steps:
+                  - to: {uri: "$CALLS_URI?httpMethod=POST&bridgeEndpoint=true&responseTimeout=$CALLS_TIMEOUT_MS"}
+                  - convertBodyTo: {type: java.lang.String}
+                  - choice:
+                      when:
+                        - simple: "${body} == null || ${body} == ''"
+                          steps:
+                            - setHeader: {name: x-chth-flow-error, constant: The service replied with nothing.}
+                doCatch:
+                  - exception: [java.lang.Exception]
+                    steps:
+                      - setHeader:
+                          name: x-chth-flow-error
+                          groovy: |
+                            def e = exchange.getProperty('CamelExceptionCaught')
+                            e.hasProperty('statusCode') ? "The service answered ${e.statusCode}.".toString() : "The service gave no reply: ${e.message ?: e.class.simpleName}".toString()
+                      - setBody: {constant: ""}
+            - to: {uri: "$CALLS_REPLIES_URI", pattern: InOnly}
+---
+apiVersion: iac.chthonios.org/v1
+kind: Route
+metadata: {namespace: flow, name: calls-answer}
+spec:
+  id: calls-answer
+  dsl: yaml
+  definition:
+    - route:
+        id: calls-answer
+        description: flow calls - from the queue of replies to a stored FlowAnswer
+        from:
+          uri: "$CALLS_REPLIES_URI"
+          steps:
+            - convertBodyTo: {type: java.lang.String}
+            - setBody:
+                groovy: |
+                  def of = { headers['x-chth-flow-' + it]?.toString() }
+                  def error = of('error')
+                  groovy.json.JsonOutput.toJson([
+                    apiVersion: 'flow.chthonios.org/v1', kind: 'FlowAnswer',
+                    metadata: [namespace: of('namespace'), name: of('call')],
+                    spec: [flow: [answers: [apiVersion: 'flow.chthonios.org/v1', kind: 'Flow', name: of('flow')], asked: of('node')] +
+                      (error ? [error: error] : [reply: body.toString()])]])
+            - removeHeaders: {pattern: "*"}
+            - setHeader: {name: Content-Type, constant: application/json}
+            - to: {uri: "$CHTHONIOS_URI/resources?httpMethod=POST"}

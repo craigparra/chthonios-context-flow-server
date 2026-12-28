@@ -1,0 +1,21 @@
+# The example service that answers a flow's questions, and a broker for the replies that go over JMS.
+#   docker compose -f deploy/calls/compose.yml up -d                  the service alone
+#   docker compose -f deploy/calls/compose.yml --profile jms up -d    with the broker
+# Both join the network Chthonios is on, and publish no port.
+name: chthonios-calls
+services:
+  calls:
+    image: python:3.13-alpine
+    command: [python3, -I, /service.py]
+    environment: {CALLS_DELAY_SECONDS: "${CALLS_DELAY_SECONDS:-3}"}
+    volumes: ["./service.py:/service.py:ro"]
+    init: true
+    restart: unless-stopped
+  calls-broker:
+    image: apache/artemis:2.57.0-alpine
+    profiles: [jms]
+    restart: unless-stopped
+networks:
+  default:
+    name: "${CALLS_NETWORK:-chthonios-agents_default}"
+    external: true

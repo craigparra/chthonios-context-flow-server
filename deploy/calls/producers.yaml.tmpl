@@ -1,0 +1,13 @@
+# What a person picks in the flow player, in the namespace of their flows. The label says that a reply comes later.
+apiVersion: iac.chthonios.org/v1
+kind: Producer
+metadata: {namespace: $NAMESPACE, name: judge-now}
+spec: {uri: "direct:calls-now"}
+---
+apiVersion: iac.chthonios.org/v1
+kind: Producer
+metadata:
+  namespace: $NAMESPACE
+  name: judge-later
+  labels: {flow.chthonios.org/reply: later}
+spec: {uri: "direct:calls-later"}
