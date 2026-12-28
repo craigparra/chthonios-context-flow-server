@@ -105,10 +105,10 @@ spec:
     - route:
         id: calls-answer
         description: flow calls - from the queue of replies to a stored FlowAnswer
-        # A reply that can't be stored is tried again for five minutes.
+        # A reply that can't be stored is tried again for a minute, and the log says why.
         errorHandler:
           defaultErrorHandler:
-            redeliveryPolicy: {maximumRedeliveries: 30, redeliveryDelay: "10000", logRetryAttempted: false}
+            redeliveryPolicy: {maximumRedeliveries: 12, redeliveryDelay: "5000", retryAttemptedLogLevel: WARN, logStackTrace: false}
         from:
           uri: "$CALLS_REPLIES_FROM"
           steps:
