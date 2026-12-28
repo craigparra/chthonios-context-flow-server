@@ -1,6 +1,6 @@
 # chthonios-context-flow-server
 
-The flow language and its checker, for [Proved Flows](../chthonios-session-work/docs/superpowers/specs/2026-12-22-proved-flows-design.md).
+The flow language and its checker, for [Chthonios](https://github.com/craigparra/chthonios).
 A flow is a program written as a graph: each node is a function with a strict input and output, and each edge is a
 rule that says when to go on. This repository defines what a flow means, in Lean 4, and checks one.
 
@@ -1071,7 +1071,7 @@ tools/test_emitted.sh
 
 A flow is stored in a Chthonios server as `Flow`, `Node` and `Edge` resources of `flow.chthonios.org/v1`. Where each
 edge leaves and arrives is said by two Statements, `flow:from` and `flow:to`, with the Flow as their context. The
-context pack's [`flow` vocabulary](../chthonios-context/flow/index.md) defines the kinds, and its schema refuses a
+context pack's [`flow` vocabulary](https://github.com/craigparra/chthonios-context/blob/main/flow/index.md) defines the kinds, and its schema refuses a
 malformed resource when it is written.
 
 ```sh
@@ -1175,7 +1175,7 @@ A verb is refused with a 400 and the reason when its body doesn't fit the verb's
 the program refuses the request. A flow that isn't stored is a 404, and an `emit` that names a binding that isn't stored is a 400 that names it.
 
 **A binding is stored beside its flow.** A `Binding` names its `Flow`, a `Profile` and the package, and both refer to
-`Direction`s, as [the binding vocabularies](../chthonios-context/flow-bind/index.md) say. For an emit the service reads
+`Direction`s, as [the binding vocabularies](https://github.com/craigparra/chthonios-context/blob/main/flow-bind/index.md) say. For an emit the service reads
 the `Binding`, the `Profile` it names, in the namespace the reference gives or the binding's own, and each `Direction`
 from its vocabulary's namespace. It writes them as [the exported binding](#the-binding) and gives that to the program.
 It resolves references and copies fields, and decides nothing: a direction that was changed on the server is exported
@@ -1191,7 +1191,7 @@ package, and the exported binding to the program, which checks the flow before i
 binding, the `bindingDigest`, the `package`, the `graph`, the `output`, the `generator` and the `verdict`, each as the
 program printed it. The service writes the record only when it differs from the stored one, and a refused emit keeps
 none. A check of the namespace deletes the `FlowEmit` of a flow or a binding that is gone. The record's fields are in
-[the vocabulary's page](../chthonios-context/flow/index.md).
+[the vocabulary's page](https://github.com/craigparra/chthonios-context/blob/main/flow/index.md).
 
 **It answers one verb on a stored `Binding`,** `check`:
 
@@ -1220,7 +1220,7 @@ is computed when it is asked for, and a profile that names a direction the gener
 | Whether the flow has changed since it was emitted | Compare the `FlowEmit`'s `graph` with the `FlowCheck`'s `graph` |
 | Whether a folder is that emit | Compare the SHA-256 of the folder's `flow-manifest.json` with the `FlowEmit`'s `output` |
 
-[`chth-ctx flow emit`](../chthonios-context-agents/docs/flow.md), in the toolkit, calls the verb and writes the folder:
+[`chth-ctx flow emit`](https://github.com/craigparra/chthonios-context-agents/blob/main/docs/flow.md), in the toolkit, calls the verb and writes the folder:
 
 ```sh
 chth-ctx flow emit echo-text --namespace context-flows-echo --binding echo-python \
@@ -1478,3 +1478,7 @@ Recorded as they are made.
 - The package's runtime lifts Python's limit on the digits of a whole number when it is imported. The setting is
   the process's, so it reaches the caller's own code. The other way, converting in pieces at every place a number
   is read or written, is some thirty places to keep right.
+
+## License
+
+[MIT](LICENSE)

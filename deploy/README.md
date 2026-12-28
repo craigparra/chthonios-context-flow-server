@@ -82,7 +82,7 @@ curl -X POST 'http://127.0.0.1:18080/iac/namespaces/context-flows/Flow/corpus-ch
 The agent server delivers a flow's package when a request asks for the task `deliver-flow`: it commits the package on
 the binding's own branch and pushes it to a bare repository. No model is called. `deploy/compose.demo.yml` gives the
 agent server the volume `deliver` at `/deliver`, and names `/deliver/flows.git` as the remote. The agent server's
-[container page](../../chthonios-context-agents-server/docs/container.md#deliver-flows-with-git) lists the settings.
+[container page](https://github.com/craigparra/chthonios-context-agents-server/blob/main/docs/container.md#deliver-flows-with-git) lists the settings.
 
 The repository is in a volume, not in a folder of this machine. On this stack, on a Mac, git now and then read a sound
 file as corrupt in a folder that Docker Desktop shares, and a delivery then failed at `fetch` or `push`.
@@ -137,7 +137,7 @@ service or to the agent server, so the write starts nothing.
 
 The praxis `bodies` has a model write a node's body several times over. The agent server judges each candidate with the
 package's own examples, and the best goes on the binding's branch. The toolkit's
-[flow page](../../chthonios-context-agents/docs/flow.md#have-a-model-write-a-body) says how it chooses. It needs what
+[flow page](https://github.com/craigparra/chthonios-context-agents/blob/main/docs/flow.md#have-a-model-write-a-body) says how it chooses. It needs what
 delivery needs, and these:
 
 ```sh

@@ -1,9 +1,7 @@
 # chthonios-context-flow-server: agent guide
 
 This repository holds the flow language and its checker, in Lean 4, and the service that checks stored flows. Start
-with the [README](README.md), then the
-[design](../chthonios-session-work/docs/superpowers/specs/2026-12-22-proved-flows-design.md). The board and the plans
-are in `chthonios-session-work`.
+with the [README](README.md).
 
 ## Rules
 
