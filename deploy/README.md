@@ -1,45 +1,44 @@
-# The flow service on the demo stack
+# Run the flow service beside Chthonios
 
-The service runs beside eval and the agents server. The Chthonios server is the only thing that calls it, and it
-calls only the Chthonios server. It keeps nothing: every answer is read from what is stored.
+The service checks, runs and emits flows stored in Chthonios. Only the Chthonios server calls it, and it calls only the
+Chthonios server. It keeps nothing: every answer is read from what is stored.
 
-## Before you begin
+- [Run it with the whole stack](#run-it-with-the-whole-stack)
+- [Add it to a Chthonios of your own](#add-it-to-a-chthonios-of-your-own)
+- [Store and emit a flow](#store-and-emit-a-flow)
+- [Deliver flows](#deliver-flows)
+- [Have a model write a body](#have-a-model-write-a-body)
+- [Run your own build](#run-your-own-build)
+- [Test](#test)
+- [The Routes](#the-routes)
+- [Settings](#settings)
+- [Remove](#remove)
 
-- The demo stack runs, with Chthonios on `127.0.0.1:18080`. Its Compose file is in `chthonios-context-agents-server`,
-  beside this repository, and its settings are in `~/.local/share/chthonios-demo/stack.env`.
-- You have `envsubst`, which is part of GNU gettext.
+## Run it with the whole stack
 
-Run every command from the root of this repository.
+The agent server's Compose stack includes this service.
+[Run the whole stack](https://github.com/craigparra/chthonios-context-agents-server/blob/main/deploy/README.md) starts it,
+with Chthonios on `127.0.0.1:18080`, and connects it. The rest of this page uses that address.
 
-## Install
+## Add it to a Chthonios of your own
 
-```sh
-# 1. The image
-docker build -t chthonios/context-flow-server:local .
+You need the context pack on the server, which brings the kinds for flows and bindings.
 
-# 2. The flow vocabulary, whose Flow kind has the verbs, and the binding vocabularies: their kinds, and the
-#    Directions that a profile and a binding name: the core, and each language's. Their namespaces come first, from
-#    default/Namespace/index.yaml.
-(cd ../chthonios-context && .venv/bin/python -I - > /tmp/flow-bind-namespaces.yaml <<'PY'
-import json, yaml
-docs = [d for d in yaml.safe_load_all(open("default/Namespace/index.yaml")) if d and d["metadata"]["name"].startswith("flow-bind")]
-print("\n---\n".join(json.dumps(d) for d in docs))
-PY
-.venv/bin/python -I tools/apply.py --base http://127.0.0.1:18080/iac /tmp/flow-bind-namespaces.yaml \
-  flow/ref-schemas.yaml flow/CustomResourceDefinitions.yaml \
-  flow-bind/ref-schemas.yaml flow-bind/CustomResourceDefinitions.yaml flow-bind/instances.yaml \
-  flow-bind-py/CustomResourceDefinitions.yaml flow-bind-py/instances.yaml \
-  flow-bind-js/CustomResourceDefinitions.yaml flow-bind-js/instances.yaml \
-  flow-bind-java/CustomResourceDefinitions.yaml flow-bind-java/instances.yaml \
-  flow-bind-rs/CustomResourceDefinitions.yaml flow-bind-rs/instances.yaml)
+1. Run the image on the network that Chthonios is on. **Publish no port.**
 
-# 3. The container
-OPENCODE_API_KEY=unused docker compose --env-file ~/.local/share/chthonios-demo/stack.env \
-  -f ../chthonios-context-agents-server/deploy/compose.yml -f deploy/compose.demo.yml up -d --no-deps flow
+   ```sh
+   docker run -d --name flow --network context --memory 4g -e CHTHONIOS_BASE=http://chthonios:8080/iac --entrypoint uvicorn \
+     chthonios/context-flow-server:unstable flow_service.app:build --factory --host 0.0.0.0 --port 8000 --no-access-log
+   ```
 
-# 4. The Routes
-deploy/apply-routes.sh http://127.0.0.1:18080/iac deploy/standalone.env
-```
+2. Create its Routes. [`standalone.env`](standalone.env) names the event topic, a queue and the service's address: copy and
+   change it if yours differ.
+
+   ```sh
+   deploy/apply-routes.sh http://127.0.0.1:18080/iac deploy/standalone.env
+   ```
+
+## Store and emit a flow
 
 **Store a binding beside its flow.** An emit names a stored `Binding`. `tools/flow_store.py --binding` writes one, with
 its `Profile`, from an exported binding:
@@ -65,10 +64,6 @@ over JMS may also cut a reply off at 60 seconds. One emit or check runs at a tim
 A `FlowCheck` written before the service took its digest from Lean keeps its old `graph` until its flow is next
 checked. Until then it differs from the `graph` of a `FlowEmit` of the same flow. The `check` verb checks one now.
 
-Keep `--no-deps flow` in step 3. It leaves the stack's other containers alone. The agents server's Compose file asks for
-`OPENCODE_API_KEY` even though this container doesn't use it, and without `--no-deps flow` the value `unused` would
-reach the agents server.
-
 A flow that was stored before the service ran has no `FlowCheck` until something in its namespace changes. Applying the
 same resources again changes nothing. Ask for a check instead:
 
@@ -80,44 +75,14 @@ curl -X POST 'http://127.0.0.1:18080/iac/namespaces/context-flows/Flow/corpus-ch
 ## Deliver flows
 
 The agent server delivers a flow's package when a request asks for the task `deliver-flow`: it commits the package on
-the binding's own branch and pushes it to a bare repository. No model is called. `deploy/compose.demo.yml` gives the
-agent server the volume `deliver` at `/deliver`, and names `/deliver/flows.git` as the remote. The agent server's
-[container page](https://github.com/craigparra/chthonios-context-agents-server/blob/main/docs/container.md#deliver-flows-with-git) lists the settings.
+the binding's own branch and pushes it. No model is called. The whole stack has a git repository for this, in its volume
+`deliver`, at `/deliver/flows.git`. To deliver somewhere else, see the agent server's
+[settings](https://github.com/craigparra/chthonios-context-agents-server/blob/main/docs/container.md#deliver-flows-with-git).
 
-The repository is in a volume, not in a folder of this machine. On this stack, on a Mac, git now and then read a sound
-file as corrupt in a folder that Docker Desktop shares, and a delivery then failed at `fetch` or `push`.
-
-It needs the `chthonios-context-agents-server`, `chthonios-context-agents`, `chthonios-context-praxes` and
-`chthonios-context` checkouts beside this one.
+Install the praxis, which is one route. Run this from `chthonios-context-praxes`.
 
 ```sh
-# 1. The agent server's image, with git. Skip the second build once the image's own toolkit has the tool deliver_flow:
-#    it installs this machine's toolkit over the one the image pins.
-docker build -t chthonios/context-agents-server:5b ../chthonios-context-agents-server
-rm -rf /tmp/agents-image && mkdir -p /tmp/agents-image && (cd ../chthonios-context-agents && npm pack --pack-destination /tmp/agents-image)
-(cd /tmp/agents-image && mv chthonios-context-agents-*.tgz toolkit.tgz && docker build -t chthonios/context-agents-server:local -f - . <<'EOF'
-FROM chthonios/context-agents-server:5b
-USER root
-COPY toolkit.tgz /tmp/toolkit.tgz
-RUN npm install --omit=dev --ignore-scripts --no-save /tmp/toolkit.tgz && npm cache clean --force && rm /tmp/toolkit.tgz
-USER node
-EOF
-)
-
-# 2. The agent server's container, and no other. The env file holds the stack's keys: never print it.
-AGENTS_TAG=local docker compose --env-file ~/.local/share/chthonios-demo/stack.env \
-  -f ../chthonios-context-agents-server/deploy/compose.yml -f deploy/compose.demo.yml up -d --no-deps agents
-
-# 3. The repository, in the volume, owned by the container's user
-docker run --rm -u root -v chthonios-agents_deliver:/deliver --entrypoint sh chthonios/context-agents-server:local \
-  -c 'git init --bare /deliver/flows.git && chown -R node:node /deliver'
-
-# 4. The kinds: a route's timeout, and the record of a delivery
-(cd ../chthonios-context && .venv/bin/python -I tools/apply.py --base http://127.0.0.1:18080/iac \
-  agent/CustomResourceDefinitions.yaml prov/ref-schemas.yaml flow/CustomResourceDefinitions.yaml)
-
-# 5. The praxis, which is one route
-(cd ../chthonios-context-praxes && node ../chthonios-context-agents/bin/cli.js praxis install delivery --base http://127.0.0.1:18080/iac)
+chth-ctx praxis install delivery --base http://127.0.0.1:18080/iac
 ```
 
 Ask the Secretary to deliver a binding, such as `echo-python` in `context-flows-echo`. Then read its branch, or copy
@@ -138,24 +103,20 @@ service or to the agent server, so the write starts nothing.
 The praxis `bodies` has a model write a node's body several times over. The agent server judges each candidate with the
 package's own examples, and the best goes on the binding's branch. The toolkit's
 [flow page](https://github.com/craigparra/chthonios-context-agents/blob/main/docs/flow.md#have-a-model-write-a-body) says how it chooses. It needs what
-delivery needs, and these:
+delivery needs, and these, from the root of this repository with the other repositories beside it:
 
 ```sh
-# 1. The languages' tools, over the image that "Deliver flows" made. Then start its container again, as there.
-../chthonios-context-agents-server/judge/build.sh chthonios/context-agents-server:local chthonios/context-agents-server:local py js
+# 1. The languages' tools, over the agent server's image. Then start its container again with AGENTS_TAG=judge.
+../chthonios-context-agents-server/judge/build.sh chthonios/context-agents-server:unstable chthonios/context-agents-server:judge py js
 
-# 2. A route's timeout of up to an hour
-(cd ../chthonios-context && .venv/bin/python -I tools/apply.py --base http://127.0.0.1:18080/iac agent/CustomResourceDefinitions.yaml)
-
-# 3. The praxis: publish its persona and skill, release the versions it prints, and install it
+# 2. The praxis: publish its persona and skill, release the versions it prints, and install it
 cd ../chthonios-context-praxes
-CHTH_CTX="node ../chthonios-context-agents/bin/cli.js" tools/publish.sh bodies --base http://127.0.0.1:18080/iac
-node ../chthonios-context-agents/bin/cli.js kit release PersonaProfile/body-writer --version VERSION --base http://127.0.0.1:18080/iac
-node ../chthonios-context-agents/bin/cli.js kit release Skill/task-write-body --version VERSION --base http://127.0.0.1:18080/iac
-node ../chthonios-context-agents/bin/cli.js praxis install bodies --base http://127.0.0.1:18080/iac
+tools/publish.sh bodies --base http://127.0.0.1:18080/iac
+chth-ctx kit release VERSION --reason "Reviewed" --base http://127.0.0.1:18080/iac    # once for each
+chth-ctx praxis install bodies --base http://127.0.0.1:18080/iac
 cd -
 
-# 4. A flow whose binding names examples, with what the body must do in words
+# 3. A flow whose binding names examples, with what the body must do in words
 python3 -I tools/flow_store.py examples/corpus-check.json --namespace context-flows --binding examples/bindings/corpus-check.json \
   --describe check-claim-examples=examples/examples/check-claim.txt --apply http://127.0.0.1:18080/iac
 ```
@@ -164,6 +125,17 @@ Then ask the Secretary: "write a body for `check-claim` with the binding `corpus
 
 **A body runs in the agent server's container, as its user.** What a writer is told forbids files, connections and
 processes, and nothing makes them impossible.
+
+## Run your own build
+
+Build the image, then start only this service with it. `stack.env` holds your stack's settings.
+
+```sh
+docker build -t chthonios/context-flow-server:local .
+FLOW_TAG=local docker compose --env-file stack.env -f ../chthonios-context-agents-server/deploy/compose.yml up -d --no-deps flow
+```
+
+Keep `--no-deps flow`: it leaves the other containers alone.
 
 ## Test
 
@@ -206,7 +178,7 @@ The container has 4 GB of memory. A stored proof can make Lean's kernel ask for 
 ## Remove
 
 ```sh
-docker rm -f chthonios-agents-flow-1
+docker rm -f chthonios-agents-flow-1    # or the name you gave it
 for r in flow-events-topic flow-events-forward flow-verbs; do
   curl -X DELETE "http://127.0.0.1:18080/iac/namespaces/flow/Route/$r?apiVersion=iac.chthonios.org/v1"
 done

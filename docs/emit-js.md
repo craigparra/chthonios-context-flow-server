@@ -4,7 +4,7 @@
 generator is `Emit/Js/`. This page says what a package holds, how each type is represented, what each direction
 decides, and what a reader of a package may edit.
 
-Read [Emit a flow as software](../README.md#emit-a-flow-as-software) first, then
+Read [Emit a flow as software](emit.md) first, then
 [Emit a flow in another language](emit-a-language.md).
 
 A package is a library. A binding that names a command or an API adds one, as a thin layer over the library: see
@@ -100,7 +100,7 @@ if (rest instanceof Ended && rest.case === "Priced") console.log(String(rest.val
 ## The command
 
 A binding's `command` interface, with the profile's `command` direction `flow-bind-js:parse-args`, adds a command. Its
-arguments, its exit codes and what it writes are [the same as Python's](../README.md#an-interface), and its
+arguments, its exit codes and what it writes are [the same as Python's](emit.md#an-interface), and its
 tests run the same cases, `test/fixtures/cli/<command>.json`.
 
 ```zsh
@@ -172,7 +172,7 @@ framework. Each route is it with its own table, and the tests call it with a tab
 installs no package into one of its own name.
 
 The routes, the statuses, the content types and the bodies are
-[the same as Python's](../README.md#an-api): `POST /<flow>` for each operation, and `GET /openapi.json`.
+[the same as Python's](emit.md#an-api): `POST /<flow>` for each operation, and `GET /openapi.json`.
 The description is the neutral `Emit/OpenApi.lean`'s, so it is Python's with JavaScript's names. The tests run the same
 cases, `test/fixtures/api/<package>.json`, and compare each reply byte for byte.
 

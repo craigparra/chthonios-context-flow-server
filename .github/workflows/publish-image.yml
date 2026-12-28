@@ -1,0 +1,127 @@
+# Test and publish docker.io/chthonios/context-flow-server for AMD64 and ARM64.
+# A push to main publishes :unstable and :sha-<commit>. A manual run with "release" publishes the service's version and
+# :latest instead of :unstable.
+#
+# The image's own build runs every test and the audit of the theorems, and stops if one fails. Each platform is built on
+# a machine of its kind, because building Lean's proofs under emulation takes hours. Nothing is tagged until both pass.
+name: Publish flow server image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - Flow/**
+      - Prove/**
+      - Emit/**
+      - Tests/**
+      - examples/**
+      - service/**
+      - '*.lean'
+      - lakefile.toml
+      - lake-manifest.json
+      - lean-toolchain
+      - audit.sh
+      - tools/lang-images.env
+      - docs/language.md
+      - LICENSE
+      - Dockerfile
+      - .dockerignore
+      - .github/workflows/publish-image.yml
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Publish the service's version and latest
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-image-${{ inputs.release || false }}
+  cancel-in-progress: ${{ !inputs.release }}
+
+env:
+  IMAGE: docker.io/chthonios/context-flow-server
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=MIT
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
+      - name: Keep the digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: mkdir -p "$RUNNER_TEMP/digests" && touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: digest-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digest-*
+          merge-multiple: true
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Tag both platforms as one image
+        env:
+          RELEASE: ${{ inputs.release || false }}
+        run: |
+          tags=(-t "$IMAGE:sha-${GITHUB_SHA:0:7}")
+          if [[ "$RELEASE" == true ]]; then
+            version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' service/flow_service/__init__.py)
+            [[ "$version" =~ ^0\.[0-9]+\.[0-9]+$ ]] || { echo "Set a release version first, not $version" >&2; exit 1; }
+            tags+=(-t "$IMAGE:$version" -t "$IMAGE:latest")
+          else
+            tags+=(-t "$IMAGE:unstable")
+          fi
+          images=()
+          for f in "$RUNNER_TEMP"/digests/*; do images+=("$IMAGE@sha256:$(basename "$f")"); done
+          [[ ${#images[@]} == 2 ]] || { echo "Expected two platforms, not ${#images[@]}" >&2; exit 1; }
+          docker buildx imagetools create "${tags[@]}" "${images[@]}"
+          docker buildx imagetools inspect "$IMAGE:sha-${GITHUB_SHA:0:7}"
+      - name: Try the published image
+        run: |
+          docker run --rm "$IMAGE:sha-${GITHUB_SHA:0:7}" \
+            check /examples/loan-approval.json --proofs /examples/loan-approval.proofs.json

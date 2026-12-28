@@ -511,12 +511,12 @@ def restOps : IO Unit := do
     (some "[{\"p\":\"1.25\"},{\"p\":\"2.5\"}]")
   expectError "sort_by a Bool" (tyOf [] none "sort_by([1], x => true)") ["sort_by", "Bool"]
 
-/-- Every operation is in the README's table, so that a writer of flows can find it. -/
+/-- Every operation is in the language page's table, so that a writer of flows can find it. -/
 def documented : IO Unit := do
-  let readme ← IO.FS.readFile "README.md"
+  let readme ← IO.FS.readFile "docs/language.md"
   for op in Op.all do
-    check s!"the README's table has {op.name}" (has readme s!"`{op.name}(")
-  check "the README's table has sort_by" (has readme "`sort_by(")
+    check s!"the language page's table has {op.name}" (has readme s!"`{op.name}(")
+  check "the language page's table has sort_by" (has readme "`sort_by(")
   expectEq "Op.all lists every operation once" (Op.all.map (·.name)).eraseDups.length Op.all.length
   for op in Op.all do
     expectEq s!"{op.name} is found by its name" (Op.ofName? op.name) (some op)

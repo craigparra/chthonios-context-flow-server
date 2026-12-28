@@ -124,9 +124,9 @@ def runParse : IO Unit := do
     ((contractOf "provided x.f(a: Text): Int\n  ensures size(\"--\") == 2 -- note\n    and out == size(a)").map (·.1)
       == (contractOf "provided x.f(a: Text): Int ensures size(\"--\") == 2 and out == size(a)").map (·.1))
 
-  let readme ← IO.FS.readFile "README.md"
+  let readme ← IO.FS.readFile "docs/language.md"
   for d in std do
-    check s!"the README's table has {d.name}" ((readme.splitOn s!"`{d.name}(").length > 1)
+    check s!"the language page's table has {d.name}" ((readme.splitOn s!"`{d.name}(").length > 1)
 
   -- A flow's own
   let decls := parseDecls own std

@@ -236,7 +236,7 @@ the exit code. It exits nothing and reads no environment, so a test calls it in 
 pub fn fading_echo<I, T>(args: I, stdin: &mut dyn Read, stdout: &mut dyn Write, stderr: &mut dyn Write) -> i32
 ```
 
-The command reads its arguments as [Python's command](../README.md#an-interface) does: a switch for each field,
+The command reads its arguments as [Python's command](emit.md#an-interface) does: a switch for each field,
 `--json` and `--input FILE` for the whole input as JSON, and the content field's text after the switches or on
 standard input. A switch given twice takes the last value. JSON from a stranger is held to
 [a request's limits](#types) before it is read. The exit codes are the same:
@@ -305,7 +305,7 @@ library's `Standard`, where the package has one, and `Bodies`, or your own. The 
 run borrows them as its `Context`.
 
 The routes are `POST /<flow>` for each operation and `GET /openapi.json`. A request and a reply are as
-[Python's API](../README.md#an-api) has them:
+[Python's API](emit.md#an-api) has them:
 
 | Status | Means |
 |---|---|

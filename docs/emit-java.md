@@ -5,7 +5,7 @@
 use JUnit 5. A binding that names a command or an API gets one as a layer over the library: a picocli command line, a
 Spring Boot starter, or both.
 
-Read the [README](../README.md#emit-a-flow-as-software) first: it says what a package holds and what its tests prove.
+Read [Emit a flow as software](emit.md) first: it says what a package holds and what its tests prove.
 [Emit a flow in another language](emit-a-language.md) says what a language's generator may touch.
 
 ## Emit and test

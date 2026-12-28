@@ -3,7 +3,7 @@
 `flow emit` writes a package in the language its binding names. Python's generator is `Emit/Py/`. This page says how
 to add another, and what a language's generator may and may not touch.
 
-Read the [README](../README.md#emit-a-flow-as-software) first: it says what a package holds and what its tests prove.
+Read [Emit a flow as software](emit.md) first: it says what a package holds and what its tests prove.
 
 ## The rule
 
@@ -13,8 +13,8 @@ right when its own tests pass against those fixtures.
 
 Exactness comes before idiom. A decimal keeps its scale, an `Int` has no upper bound, a float is its bits, text is
 counted in code points, and `upper` and `lower` change only `a` to `z`. Where the language's own type can't hold that,
-the package's runtime carries the code. The README's tables of [types](../README.md#types) and
-[operations](../README.md#operations) are the authority.
+the package's runtime carries the code. The tables of [types](language.md#types) and
+[operations](language.md#operations) are the authority.
 
 ## What a language owns
 

@@ -106,8 +106,8 @@ def floats : IO Unit := do
     same s!"the double {j}" "Float64" j
     same s!"the single {j}" "Float32" j
   -- From the review. Lean's JSON reader keeps no sign on a zero, so the number -0.0 can't be told from 0 once read.
-  -- The README says so: negative zero is written as the text "-0.0".
-  expectEq "the JSON number -0.0 reads as zero, as the README says" (round "Float64" "-0.0").toOption (some "0")
+  -- docs/language.md says so: negative zero is written as the text "-0.0".
+  expectEq "the JSON number -0.0 reads as zero, as the language page says" (round "Float64" "-0.0").toOption (some "0")
   expectEq "a negative number that isn't zero keeps its sign" (round "Float64" "-0.5").toOption (some "-0.5")
   expectEq "negative zero has its sign bit" (read "Float64" "\"-0.0\"") (some (.float true 9223372036854775808))
   expectEq "infinity" (read "Float32" "\"Infinity\"") (some (.float false 2139095040))

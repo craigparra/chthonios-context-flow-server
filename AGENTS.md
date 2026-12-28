@@ -15,11 +15,11 @@ with the [README](README.md).
 - **Names of flows, nodes and edges ignore case,** because Chthonios names do.
 - **Lean reserves** `structure`, `open`, `case`, `from`, `in`, `end` and `at`. Don't use them as names.
 - **Change a definition before a theorem's statement.** If a proof is hard, the definition is usually what is wrong.
-  If a statement must change, record the new one in the README.
-- **Add a dependency only when a proof needs it,** and say why in the README.
-- **A scalar type is a row of `Scalar`:** its test, its JSON both ways, its samples. Add it to the README's table.
+  If a statement must change, record the new one in `docs/theorems.md`.
+- **Add a dependency only when a proof needs it,** and say why in `docs/develop.md`.
+- **A scalar type is a row of `Scalar`:** its test, its JSON both ways, its samples. Add it to the table in `docs/language.md`.
 - **An operation is a row in `Flow/Ops.lean`:** its type, its meaning, and its part of `Op.sound`. It is total. Add it to
-  the README's table. `Tests/Ops.lean` fails when one is missing there.
+  the table in `docs/language.md`. `Tests/Ops.lean` fails when one is missing there.
 - **Ask Craig before pushing.**
 - **A proof counts only through the kernel.** `Prove/Check.lean` builds the statement, replays the result through the
   kernel and lists the axioms. Never accept a proof on the elaborator's word, and never weaken a statement, a limit

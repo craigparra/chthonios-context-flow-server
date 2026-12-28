@@ -19,8 +19,8 @@ COPY Emit Emit
 COPY Tests Tests
 COPY examples examples
 RUN lake build flow tests
-# A test holds the README's table of operations to the operations there are.
-COPY README.md ./
+# A test holds the language page's tables to the operations and the interfaces there are.
+COPY docs/language.md docs/
 # And each language's image to the one its packages name.
 COPY tools/lang-images.env tools/
 RUN lake test
