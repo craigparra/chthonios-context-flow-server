@@ -16,6 +16,7 @@ for name in ("CALLS_REQUESTS_URI", "CALLS_REPLIES_URI", "CALLS_REPLIES_FROM", "C
         sys.exit(f"{name} is not set")
     text = text.replace("$" + name, os.environ[name])
 print(text)' "$here/routes.yaml.tmpl" "$here/producers.yaml.tmpl")
+curl -s -o /dev/null "$1/kinds/Namespace?limit=1" || { echo "no Chthonios server at $1" >&2; exit 1; }
 for name in calls-now calls-later calls-worker calls-answer; do
   code=$(curl -s -o /dev/null -w '%{http_code}' -X DELETE "$1/namespaces/flow/Route/$name?apiVersion=iac.chthonios.org/v1")
   case $code in 2??|404) ;; *) echo "Route flow/$name can't be deleted: $code" >&2; exit 1 ;; esac
