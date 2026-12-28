@@ -44,6 +44,11 @@ def stored(call, seconds=40):
     sys.exit(f"FAIL: no FlowAnswer {call} after {seconds} seconds")
 
 
+def times(call):
+    """How often the service got a call."""
+    return json.loads(ask("judge-now", "request", {"call": call}, node="asked")[2])
+
+
 def check(label, ok, found):
     print(("PASS: " if ok else "FAIL: ") + label + ("" if ok else f"\n  found: {found}"))
     if not ok:
@@ -52,8 +57,9 @@ def check(label, ok, found):
 
 _, status, text = ask("judge-now", "request", {"corpus": "handbook"})
 check("a reply comes at once", status == 200 and json.loads(text) == LISTED, (status, text))
-_, status, text = ask("judge-now", "request", {"corpus": "down"})
-check("a service that is down gives its reason", status == 500 and "503" in text, (status, text))
+down, status, text = ask("judge-now", "request", {"corpus": "down"})
+check("a service that is down gives its reason, without its address", status == 500 and "The service answered 503." in text and "http" not in text, (status, text))
+check("a service that is down is asked once", times(down) == 1, times(down))
 
 # All at once, so that the slow service is waited for only a few times.
 sent = {name: ask("judge-later", "send", {"corpus": name}) for name in ("handbook", "down", "silent", "garbled")}
@@ -63,5 +69,6 @@ one = answers["handbook"]
 check("a later reply is stored for its flow and its node",
       json.loads(one["reply"]) == LISTED and one["asked"] == "check-corpus" and one["answers"]["name"] == "corpus-check", one)
 check("a later failure is stored as an error", answers["down"].get("error") == "The service answered 503.", answers["down"])
+check("a later call is asked once, also when it fails", all(times(call) == 1 for call, _, _ in sent.values()), sent)
 check("an empty reply is an error", answers["silent"].get("error") == "The service replied with nothing.", answers["silent"])
 check("a reply that isn't JSON is stored as it came", answers["garbled"].get("reply") == 'He said "no"\nand hung up', answers["garbled"])

@@ -22,7 +22,21 @@ spec:
             - removeHeaders: {pattern: "x-chth-iam*"}
             - removeHeaders: {pattern: "CamelHttp*"}
             - setHeader: {name: Content-Type, constant: application/json}
-            - to: {uri: "$CALLS_URI?httpMethod=POST&bridgeEndpoint=true&responseTimeout=$CALLS_TIMEOUT_MS"}
+            - doTry:
+                steps:
+                  - to: {uri: "$CALLS_URI?httpMethod=POST&bridgeEndpoint=true&responseTimeout=$CALLS_TIMEOUT_MS"}
+                doCatch:
+                  # The reason without the service's address, which a person who asks has no need of.
+                  - exception: [java.lang.Exception]
+                    steps:
+                      - setProperty:
+                          name: why
+                          groovy: |
+                            def e = exchange.getProperty('CamelExceptionCaught')
+                            if (e.hasProperty('statusCode')) return ('The service answered ' + e.statusCode + '.')
+                            for (def c = e; c != null; c = c.cause) if (c instanceof java.net.SocketTimeoutException) return 'The service did not answer in time. It may have acted.'
+                            'The service can not be reached.'
+                      - throwException: {exceptionType: java.io.IOException, message: "${exchangeProperty.why}"}
 ---
 apiVersion: iac.chthonios.org/v1
 kind: Route
@@ -53,7 +67,9 @@ spec:
         id: calls-worker
         description: flow calls - from the queue of requests to the service, and its reply onto the queue of replies
         from:
-          uri: "$CALLS_REQUESTS_URI"
+          # Four at a time, so that one slow answer doesn't hold up the rest. A call leaves the queue before the service is
+          # asked, so it is never asked twice.
+          uri: "$CALLS_REQUESTS_URI?concurrentConsumers=4"
           steps:
             - removeHeaders: {pattern: "JMS*"}
             - setHeader: {name: Content-Type, constant: application/json}
@@ -73,7 +89,9 @@ spec:
                           name: x-chth-flow-error
                           groovy: |
                             def e = exchange.getProperty('CamelExceptionCaught')
-                            e.hasProperty('statusCode') ? "The service answered ${e.statusCode}.".toString() : "The service gave no reply: ${e.message ?: e.class.simpleName}".toString()
+                            if (e.hasProperty('statusCode')) return ('The service answered ' + e.statusCode + '.')
+                            for (def c = e; c != null; c = c.cause) if (c instanceof java.net.SocketTimeoutException) return 'The service did not answer in time. It may have acted.'
+                            'The service can not be reached.'
                       - setBody: {constant: ""}
             - to: {uri: "$CALLS_REPLIES_URI", pattern: InOnly}
 ---
@@ -87,8 +105,12 @@ spec:
     - route:
         id: calls-answer
         description: flow calls - from the queue of replies to a stored FlowAnswer
+        # A reply that can't be stored is tried again for five minutes.
+        errorHandler:
+          defaultErrorHandler:
+            redeliveryPolicy: {maximumRedeliveries: 30, redeliveryDelay: "10000", logRetryAttempted: false}
         from:
-          uri: "$CALLS_REPLIES_URI"
+          uri: "$CALLS_REPLIES_FROM"
           steps:
             - convertBodyTo: {type: java.lang.String}
             - setBody:

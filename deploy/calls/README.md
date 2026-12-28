@@ -38,7 +38,9 @@ under **Ask a service…** and press **Ask it**. The service takes three seconds
 ## Put the queues on JMS
 
 With `in-process.env` the queues are in the server's own process, and a restart loses the calls that are waiting. With
-`jms.env` they are on the JMS broker that the server is connected to, and nothing else changes.
+`jms.env` they are on the JMS broker that the server is connected to, and outlive a restart. A call that the service is
+answering when the server stops is lost either way, because it isn't sent twice. The player goes on waiting, and a person
+can send it again.
 
 If your server has a broker, run `apply.sh` with `jms.env`. For the whole stack, which has none, this starts one:
 

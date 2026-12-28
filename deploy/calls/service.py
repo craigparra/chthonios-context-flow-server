@@ -4,10 +4,12 @@ It judges nothing: each answer is fixed. Run it with compose.yml, or with CALLS_
 """
 import json
 import os
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-NODE = "x-chth-flow-node"
+NODE, CALL = "x-chth-flow-node", "x-chth-flow-call"
+ASKED, LOCK = {}, threading.Lock()  # How often each call has come.
 CORPORA = {
     "handbook": ("c1", [("Claim", "claim-1"), ("Unit", "unit-1")]),
     "draft": ("c3", [("Claim", "claim-1"), ("Claim", "claim-2"), ("Unit", "unit-1")]),
@@ -46,6 +48,8 @@ ANSWERS = {"check-corpus": check_corpus, "check-claim": check_item, "check-unit"
 def reply(node, given):
     """The status and the body. Three corpora go wrong on purpose."""
     corpus = given.get("corpus")
+    if node == "asked":  # For the test: how often a call has come.
+        return 200, json.dumps(ASKED.get(given["call"], 0)).encode()
     if corpus == "down":
         return 503, b"down for repairs"
     if corpus == "silent":
@@ -59,12 +63,16 @@ def reply(node, given):
 
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
+        call = self.headers.get(CALL) or ""
+        with LOCK:
+            ASKED[call] = ASKED.get(call, 0) + 1
         text = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         try:
             status, body = reply(self.headers.get(NODE) or "", json.loads(text))
         except (ValueError, KeyError, TypeError, AttributeError):
             status, body = 400, b"this isn't what the node is given"
-        time.sleep(float(os.environ.get("CALLS_DELAY_SECONDS") or 0))
+        if self.headers.get(NODE) != "asked":
+            time.sleep(float(os.environ.get("CALLS_DELAY_SECONDS") or 0))
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
