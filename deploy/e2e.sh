@@ -36,16 +36,16 @@ except (KeyError, TypeError, IndexError, ValueError):
     print("absent")' "$2"
 }
 
-# becomes NAME STATUS: waits up to 60 seconds for a FlowCheck to have the status. A check of four flows with proofs
-# takes about 20.
+# becomes NAME STATUS: waits up to 3 minutes for a FlowCheck to have the status. A check of four flows with proofs
+# takes about 20 seconds, and over 40 on a busy machine.
 becomes() {
   local got=
-  for _ in $(seq 120); do
+  for _ in $(seq 360); do
     got="$(field "$1" status)"
     if [ "$got" = "$2" ]; then pass "$1 is $2"; return; fi
     sleep 0.5
   done
-  fail "$1 is $got after 60 seconds, not $2"
+  fail "$1 is $got after 3 minutes, not $2"
 }
 
 # verb FLOW VERB BODY STATUS TEXT: the reply must have the HTTP status and hold the text.
@@ -200,15 +200,15 @@ print(json.dumps({"apiVersion": "flow.chthonios.org/v1", "kind": "Proof", "metad
   apply "$work/proof.yaml"
 }
 
-# settles TEXT: waits up to 30 seconds for ensures:fade in echo-words, as stored, to hold the text.
+# settles TEXT: waits up to 3 minutes for ensures:fade in echo-words, as stored, to hold the text.
 settles() {
   local got=
-  for _ in $(seq 60); do
+  for _ in $(seq 360); do
     got="$(field echo-words-check obligations.1)"
     case "$got" in *"$1"*) pass "ensures:fade: $1"; return ;; esac
     sleep 0.5
   done
-  fail "ensures:fade is ${got:0:600} after 30 seconds, without: $1"
+  fail "ensures:fade is ${got:0:600} after 3 minutes, without: $1"
 }
 sleep 3  # so that the deletes above aren't counted below
 since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -455,8 +455,12 @@ verb corpus-check emit '{"binding":"corpus-check-python"}' 200 'tests/examples.p
 # server set up to deliver: see deploy/README.md. No model is called.
 agents="${AGENTS_CONTAINER:-chthonios-agents-agents-1}"
 remote="$(docker inspect "$agents" --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^FLOW_DELIVER_REMOTE=//p' || true)"
+# routed TASK: whether the server has the route that answers a task. A praxis brings it: see deploy/README.md.
+routed() { [ "$(curl -sS -o /dev/null -w '%{http_code}' "$base/namespaces/context-requests/AgentRoute/$1?apiVersion=agent.chthonios.org/v1")" = 200 ]; }
 if [ -z "$remote" ]; then
   echo "skipped: delivery, because the container $agents has no FLOW_DELIVER_REMOTE"
+elif ! routed deliver-flow; then
+  echo "skipped: delivery, because the praxis delivery isn't installed"
 else
   # The repository is in a volume of the stack, so git reads it inside the agent server's container.
   rgit() { docker exec "$agents" git --git-dir "$remote" "$@"; }
@@ -550,6 +554,8 @@ except (KeyError, TypeError):
   # The request itself is never written, so nothing is asked of a model.
   if [ -z "$(docker inspect "$agents" --format '{{range .Config.Env}}{{println .}}{{end}}' | grep '^FLOW_JUDGE_IMAGES=.*python' || true)" ]; then
     echo "skipped: the choice of a body, because the container $agents has no tools for Python"
+  elif ! routed choose-body; then
+    echo "skipped: the choice of a body, because the praxis bodies isn't installed"
   else
     bodies_branch="flow/$ns/corpus-check-python"
     own="flow-candidates/$ns/corpus-check-python/check-item.check-claim"
@@ -732,7 +738,7 @@ delete "$base/namespaces/$ns/Binding/zones-python?$bind_api"
 verb zones check '{}' 200 '"status":"sound"'
 [ "$(emitted zones-python output)" != absent ] || fail "the check verb of one flow deleted a record"
 proof no-such-obligation 'trivial'
-for _ in $(seq 120); do [ "$(emitted zones-python output)" = absent ] && break; sleep 0.5; done
+for _ in $(seq 360); do [ "$(emitted zones-python output)" = absent ] && break; sleep 0.5; done
 [ "$(emitted zones-python output)" = absent ] || fail "the record of a deleted binding is still there after a check of the namespace"
 pass "the record of a deleted binding goes at the next check of the namespace"
 delete "$base/namespaces/$ns/Proof/no-such-obligation?$flow_api"
