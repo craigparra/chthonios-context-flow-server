@@ -8,6 +8,7 @@ Chthonios server. It keeps nothing: every answer is read from what is stored.
 - [Store and emit a flow](#store-and-emit-a-flow)
 - [Deliver flows](#deliver-flows)
 - [Have a model write a body](#have-a-model-write-a-body)
+- [Answer a flow's questions with a service](#answer-a-flows-questions-with-a-service)
 - [Run your own build](#run-your-own-build)
 - [Test](#test)
 - [The Routes](#the-routes)
@@ -125,6 +126,11 @@ Then ask the Secretary: "write a body for `check-claim` with the binding `corpus
 
 **A body runs in the agent server's container, as its user.** What a writer is told forbids files, connections and
 processes, and nothing makes them impossible.
+
+## Answer a flow's questions with a service
+
+In the context reader's flow player, a service can answer what a flow can't compute, at once or later.
+[`calls/`](calls/README.md) has an example with its Routes, in process or over JMS.
 
 ## Run your own build
 
