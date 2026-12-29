@@ -17,5 +17,5 @@ services:
     restart: unless-stopped
 networks:
   default:
-    name: "${CALLS_NETWORK:-chthonios-agents_default}"
+    name: "${CALLS_NETWORK:-chthonios-agents_context}"
     external: true
